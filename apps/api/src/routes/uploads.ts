@@ -21,7 +21,8 @@ import { fail, ok } from '../lib/envelope';
  *
  * The API's job is to validate ownership, content type and size, and to CHOOSE
  * the object key. It never accepts a key from the client, which is what makes the
- * `scans/{userId}/…` prefix a real ownership boundary rather than a convention.
+ * `{environment}/scans/{userId}/…` prefix a real ownership boundary rather
+ * than a convention.
  */
 export const uploadsRouter: Router = Router();
 uploadsRouter.use(requireAuth);

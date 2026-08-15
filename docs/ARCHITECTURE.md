@@ -82,16 +82,23 @@ future native client.
 
 The API validates ownership, content type and size, then **chooses** the object
 key and returns a short-lived presigned URL. It never accepts a key from the
-client, which is what makes the `scans/{userId}/…` prefix a real ownership
-boundary rather than a convention.
+client, which is what makes the `{S3_ENV}/scans/{userId}/…` prefix a real
+ownership boundary rather than a convention.
 
 Clients upload and download directly from S3. **Express never proxies or
 base64-encodes a file body** — including the teacher's question paper, which used
 to be multiparted through the API and parsed in-process.
 
-Each environment injects its own `S3_BUCKET`. Development uses a real, isolated
-bucket with a 7–14 day lifecycle policy. There is no local S3 emulator and no
-`S3_ENDPOINT`.
+New uploads use the `public-read` object ACL. The bucket must have ACLs enabled,
+must not ignore public ACLs, and must not grant blanket public read through its
+bucket policy. Uploads still require a presigned `PUT`; the resulting object can
+be read through its ordinary S3 URL.
+
+All application environments can share `S3_BUCKET`. Every object key is rooted
+under the explicit `S3_ENV` (`local`, `development`, `test`, `staging` or
+`production`), isolating deployment paths in the same bucket. Local and
+development prefixes should have a 7–14 day lifecycle policy. There is no local
+S3 emulator and no `S3_ENDPOINT`.
 
 ## Live progress
 

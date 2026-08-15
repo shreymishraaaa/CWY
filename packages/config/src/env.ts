@@ -49,6 +49,7 @@ const schema = z.object({
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
   S3_BUCKET: z.string().min(1, 'S3_BUCKET is required'),
+  S3_ENV: z.enum(['local', 'development', 'test', 'staging', 'production']),
   S3_PRESIGN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
 
   // Optional so the stack boots and every non-AI surface works without a key.

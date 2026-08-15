@@ -88,10 +88,11 @@ garden, streaks — with no error anywhere.
   and bounded polling as the fallback. This fixed a real defect: Socket.IO ran
   without a Redis adapter, so worker-emitted events never reached clients connected
   to an API process, and the poller was silently carrying the feature.
-- **LocalStack replaced by a real development bucket** selected through
-  `S3_BUCKET`. `S3_ENDPOINT`, path-style addressing and the presign-rewrite client
-  are gone. All transfer is presigned URLs — including the teacher's PDF, which
-  removed `multer` from the API entirely.
+- **LocalStack replaced by a real shared bucket** selected through `S3_BUCKET`
+  and partitioned by the explicit `S3_ENV` object-key prefix. `S3_ENDPOINT`,
+  path-style addressing and the presign-rewrite client are gone. All transfer is
+  presigned URLs — including the teacher's PDF, which removed `multer` from the
+  API entirely.
 - **Custom email verification replaced** by Better Auth and Resend.
 - **Terraform/ECS replaced** by three multi-stage Dockerfiles.
 

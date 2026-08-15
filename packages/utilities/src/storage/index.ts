@@ -7,9 +7,9 @@
  *
  * The LocalStack support is gone: no `S3_ENDPOINT`, no path-style addressing, and
  * no second "presign client" that rewrote the endpoint host from `localstack` to
- * `localhost` so browser signatures would match. Development now uses a real,
- * isolated bucket, which also means presigned URLs behave identically in every
- * environment.
+ * `localhost` so browser signatures would match. Objects share a real bucket and
+ * are isolated by the explicit S3_ENV prefix, so presigned URLs behave
+ * identically in every environment.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -24,6 +24,7 @@ import { env } from '@cwy/config';
 import { UPLOAD_CONTENT_TYPES } from '@cwy/config/contracts';
 
 export const S3_BUCKET = env.S3_BUCKET;
+export const S3_ENV = env.S3_ENV;
 
 let client: S3Client | null = null;
 
@@ -44,7 +45,7 @@ export function s3(): S3Client {
   return client;
 }
 
-/** Presigned PUT URL for a direct browser upload. ContentType must match the PUT. */
+/** Presigned PUT URL for a direct, publicly readable browser upload. */
 export async function presignPut(
   key: string,
   contentType: string,
@@ -52,7 +53,12 @@ export async function presignPut(
 ): Promise<string> {
   return getSignedUrl(
     s3(),
-    new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, ContentType: contentType }),
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      ContentType: contentType,
+      ACL: 'public-read',
+    }),
     { expiresIn },
   );
 }
@@ -75,15 +81,21 @@ export async function getObjectBytes(key: string): Promise<Buffer> {
 /** Upload bytes server-side. */
 export async function putObject(key: string, body: Buffer, contentType: string): Promise<void> {
   await s3().send(
-    new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, Body: body, ContentType: contentType }),
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      ACL: 'public-read',
+    }),
   );
 }
 
 // ─────────────────────────── Object keys ───────────────────────────
 //
-// Keys are student-scoped, and the prefix check IS the ownership check. Anything
-// that accepts a client-supplied key must run it through `assertKeyOwnedBy`
-// before signing or fetching.
+// Keys are environment- and user-scoped, and the prefix check IS the ownership
+// check. Anything that accepts a client-supplied key must run it through
+// `assertKeyOwnedBy` before fetching.
 
 export type UploadContentType = keyof typeof UPLOAD_CONTENT_TYPES;
 
@@ -93,7 +105,7 @@ function extensionFor(contentType: string): string {
   return ext;
 }
 
-/** `scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
+/** `{environment}/scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
 export function scanKey({
   userId,
   studentPaperId,
@@ -105,10 +117,10 @@ export function scanKey({
   questionId: string;
   contentType: string;
 }): string {
-  return `scans/${userId}/${studentPaperId}/${questionId}/${randomUUID()}.${extensionFor(contentType)}`;
+  return `${S3_ENV}/scans/${userId}/${studentPaperId}/${questionId}/${randomUUID()}.${extensionFor(contentType)}`;
 }
 
-/** `doubts/{userId}/{uuid}.{ext}` */
+/** `{environment}/doubts/{userId}/{uuid}.{ext}` */
 export function doubtKey({
   userId,
   contentType,
@@ -116,12 +128,12 @@ export function doubtKey({
   userId: string;
   contentType: string;
 }): string {
-  return `doubts/${userId}/${randomUUID()}.${extensionFor(contentType)}`;
+  return `${S3_ENV}/doubts/${userId}/${randomUUID()}.${extensionFor(contentType)}`;
 }
 
-/** `papers/{teacherId}/{uuid}.pdf` — teacher question-paper uploads. */
+/** `{environment}/papers/{teacherId}/{uuid}.pdf` — teacher question-paper uploads. */
 export function paperKey({ teacherId }: { teacherId: string }): string {
-  return `papers/${teacherId}/${randomUUID()}.pdf`;
+  return `${S3_ENV}/papers/${teacherId}/${randomUUID()}.pdf`;
 }
 
 /**
@@ -132,7 +144,7 @@ export function paperKey({ teacherId }: { teacherId: string }): string {
  */
 export function isKeyOwnedBy(key: string, userId: string, prefix: 'scans' | 'doubts' | 'papers'): boolean {
   if (!key || key.includes('..') || key.startsWith('/')) return false;
-  return key.startsWith(`${prefix}/${userId}/`);
+  return key.startsWith(`${S3_ENV}/${prefix}/${userId}/`);
 }
 
 /** Throwing variant, for use directly in a route guard. */
