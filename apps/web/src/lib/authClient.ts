@@ -16,10 +16,13 @@
  * `GET /api/v1/me`, which reads the database rather than a stale token claim.
  */
 import { createAuthClient } from 'better-auth/react';
+import { apiOrigin } from '@/lib/apiOrigin';
 
 export const authClient = createAuthClient({
-  // Same-origin: Vite proxies /api to the API in development, and the two are
-  // served from one origin in production.
+  // The session cookie is HTTP-only and crosses the web/API subdomains through
+  // credentialed CORS. `apiOrigin` falls back to the current origin for local
+  // proxy-based development when VITE_API_URL is absent.
+  baseURL: apiOrigin,
   basePath: '/api/auth',
 });
 

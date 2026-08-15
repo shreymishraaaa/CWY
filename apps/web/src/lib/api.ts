@@ -11,9 +11,10 @@
  */
 import axios from 'axios';
 import type { ApiEnvelope } from '@cwy/config/contracts';
+import { apiOrigin } from '@/lib/apiOrigin';
 
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${apiOrigin}/api/v1`,
   timeout: 20_000,
   withCredentials: true,
 });
