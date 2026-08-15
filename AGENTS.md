@@ -1,0 +1,183 @@
+# CWY — project instructions
+
+Compete With Yourself: an adaptive assessment and mastery platform for Indian
+school students. **MVP scope is hard: Grades 10 and 12 only, boards ICSE and CBSE
+only.** The `Grade` and `Board` Prisma enums enforce that at the database level,
+backed by redundant named CHECK constraints.
+
+Design detail lives in `docs/ARCHITECTURE.md`; setup and troubleshooting in
+`docs/SETUP.md`; what was migrated and why in `docs/MIGRATION.md`.
+
+## Skills
+
+Task-specific playbooks live in `.agents/skills/`. Load the matching one before
+starting — they carry the traps this file only summarises.
+
+| Skill | Use it when |
+|---|---|
+| `add-api-endpoint` | Adding or changing an HTTP route, or reviewing its authorization |
+| `add-background-job` | Adding a queue, cron or worker consumer; debugging a job that runs twice or not at all |
+| `change-db-schema` | Touching `schema.prisma`, writing a migration, or a Prisma type error |
+| `work-on-ai` | Editing prompts, guardrails, grading, OCR, doubt, tutor or paper solve |
+| `add-web-feature` | Any page, component, hook or style in `apps/web` |
+| `verify-changes` | Before calling anything done |
+
+## Architecture
+
+```text
+Web (React 19 / Vite)  ─┐
+future mobile          ─┤
+                        ▼
+      apps/api · Express 5 + Better Auth + SSE
+                        │
+                        ├──► PostgreSQL 16   system of record
+                        ├──► Redis 7         rate limits, caches, pub/sub
+                        └──► presigned S3 URLs ──► direct client upload/download
+                        │
+                        └──► BullMQ / Redis ──► apps/worker ──► Gemini · Resend · PostgreSQL / S3
+```
+
+| Path | Role |
+|---|---|
+| `apps/api` | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 18 routers, 91 endpoints. |
+| `apps/worker` | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.** |
+| `apps/web` | React/Vite client. Port `3000`. A future mobile client uses the same contracts. |
+| `packages/config` | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`. |
+| `packages/db` | Prisma schema, migrations, shared client. |
+| `packages/core` | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading. |
+| `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status. |
+
+Dependency order is `config → db → utilities → core → apps`, and nothing else.
+
+## Rules that are load-bearing
+
+Violating any of these has broken something real.
+
+1. **Never send answer keys to the client pre-submission.** `Question.options` is
+   display text and ships by design; `correctOptionIdx` and `correctAnswer` are
+   the answer key and are stripped on the way out. Exam delivery additionally
+   strips all seven learning-support fields — hints and re-teach content appear
+   only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
+   `stripQuestionAnswerFields()` from `@cwy/core`.
+
+2. **Authentication is not authorization.** Every path checks ownership and scope:
+   students reach their own rows only, teachers are scoped by subject and school,
+   report routes check paper access. All of it reads role/board/grade/school from
+   the server-side session, never from client input. Five teacher endpoints once
+   shipped without an ownership check — assume a new one is missing it until you
+   have looked.
+
+3. **Assessment writes are idempotent.** Each has a natural unique key and upserts
+   on it: `Attempt(studentPaperId, questionId, attemptIndex)`,
+   `QuestionResult(studentPaperId, questionId)`, `TaskCard(studentId, questionId)`,
+   `PracticeResult(sessionId, questionId)`, `Homework(paperId, studentId)`,
+   `Notification.dedupeKey`, `DailyStudyPlan(studentId, dayKey)`,
+   `WeeklySheet(studentId, weekKey)`. A retry, a double-click and a cron re-run
+   must all be safe.
+
+4. **The worker is the system of record for assessment outcomes.** Finalization
+   lives in `packages/core` and is called from the worker. A re-delivered job must
+   short-circuit on already-done state — re-running `finalizeAttempt` resets the
+   task card's SM-2 schedule and silently corrupts the student's review queue.
+
+5. **Express never proxies or base64-encodes a file body.** All transfer is
+   presigned URLs directly between client and S3. The API validates ownership,
+   content type and size, then **chooses** the key — it never accepts one from the
+   client. Keys are student-scoped (`scans/{userId}/…`) and the prefix check
+   **is** the ownership check.
+
+6. **AI calls are bounded.** Input clamped before the prompt is built, output
+   tokens capped, retries finite, quota errors never retried. Guardrails run on
+   both input and output, and a guardrail trip routes to manual review — it never
+   fails a student. **System prompts are verbatim**: `guardrails.ts` fingerprints
+   them, so rewording one silently disables a check.
+
+7. **Packages must not open sockets or start processes at import time.** Redis
+   connections, BullMQ queues and the S3 client are lazy accessors. The old
+   codebase violated this and a route file had to duplicate a helper rather than
+   import it, purely to avoid dragging a queue construction along.
+
+8. **Prisma migrations only** — `pnpm db:migrate` locally, `pnpm db:deploy` in CI.
+   No manual DDL. Migrations are expand/contract so a rolling deploy is safe.
+
+9. **No writes from `useEffect`.** StrictMode double-invokes effects, so a write
+   from one fires twice. Enforced by two `no-restricted-syntax` rules in
+   `eslint.config.mjs`.
+
+10. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
+    entry reads `env` and would pull secrets and Node built-ins into the bundle.
+
+## Commands
+
+```bash
+pnpm install
+pnpm dev               # web :3000, api :4000, worker headless
+pnpm db:migrate        # create + apply a migration locally
+pnpm db:deploy         # apply existing migrations
+pnpm seed              # dev accounts, then curriculum + questions
+pnpm seed:demo         # paint the demo student's dashboard
+pnpm typecheck && pnpm test && pnpm lint
+```
+
+Local infrastructure is native, not containerised:
+
+```bash
+brew install postgresql@16 redis
+brew services start postgresql@16 && brew services start redis
+createdb cwy
+```
+
+Dev accounts (`docs/SETUP.md`): `student@` / `teacher@` / `admin@cwy.local`,
+password `cwy-dev-password`.
+
+## Conventions
+
+- TypeScript, ESM (`"type": "module"`), strict mode.
+- `packages/*` are **source-only** — their `exports` point at `./src/*.ts` with no
+  build step. `apps/api` and `apps/worker` bundle with `tsup`, `apps/web` with
+  Vite. This is what avoids appending `.js` to every relative import.
+- Every API response uses `{ success, data?, error? }`. Never a bare object, and
+  never a stack trace or internal message to a client.
+- Request bodies and job payloads are Zod-validated at the boundary using the
+  schemas in `packages/config/src/contracts`, so a form and its endpoint cannot
+  drift.
+- Prettier: single quotes, semicolons, width 100, trailing commas.
+- Comments explain **why**, not what. The codebase is written this way; match it.
+
+## Design system
+
+`apps/web` follows the CWY design system — `src/styles/tokens.css` plus the
+primitives in `src/components/ds/`. The parts that are easy to break:
+
+- The **five-bin mastery ramp** is the core visual language: Green (mastered
+  fast, 100%), Purple (mastered slow, 100%), Blue (2nd attempt, 50%), Orange (3rd
+  attempt, 25%), Pink (unsolved, 0%). Each bin has `-bg` / `-border` / `-text` /
+  `-deep` stops. Bins are capitalised proper nouns in copy.
+- Palette: forest `#2E4A1C`, lime `#C0DD97`, paper `#F7F6F2`, mint `#9FE1CB`. The
+  `slate-*` ramp is re-skinned onto it, so `slate-900` **is** forest.
+- Tailwind 4: the theme is an `@theme` block in `globals.css`. There is no
+  `tailwind.config.js`.
+- Flat only — no gradients, photos or textures. Shadows on floating elements only.
+  Hairline `1px #E2E0D8` cards at radius 14px.
+- `globals.css` sets `html { font-size: 112.5% }`, which scales every rem-based
+  spacing value. Do not remove it.
+- Motion 120–180ms, with one exception: the 600ms 3D task-card flip.
+- Deliberately icon-light; the bin dots are the iconography. Sentence case,
+  Indian-English exam vocabulary.
+
+## Retired — do not reintroduce
+
+Keycloak (its realm JSON, admin client, and the hand-rolled 6-digit Redis OTP),
+the Python FastAPI AI service, Socket.IO, LocalStack and `S3_ENDPOINT`, Appwrite,
+the `whisper-grade` queue and audio stub, `prom-client` and `/metrics`, WhatsApp
+and FCM delivery, Puppeteer PDF rendering, `multer`, Terraform/ECS, and
+`INTERNAL_API_TOKEN`.
+
+**Gemini is the only AI provider.** OpenAI and Google Cloud Vision are gone.
+
+## Working with the old repository
+
+`../CWY` is the pre-migration source. It is **read-only** — never modify it. It is
+useful for archaeology (why a rule exists, what a screen used to do), but it is not
+the current design: it predates Better Auth, SSE, presigned uploads and the
+Gemini-only AI surface.

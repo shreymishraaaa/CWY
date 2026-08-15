@@ -1,1 +1,22 @@
-// TODO: Add AI/OCR providers, prompts, guardrails and grading orchestration here.
+/**
+ * AI surface for CWY — the TypeScript port of the retired Python FastAPI service.
+ *
+ * Gemini is the only provider. Grading, scan transcription, doubt solving,
+ * tutoring and paper solving all run through `providers/gemini.ts`, wrapped by
+ * the two-layer guardrails in `guardrails.ts`.
+ *
+ * Interactive surfaces (doubt, tutor) are called in-process by `apps/api`;
+ * durable and expensive ones (grading, paper solve) are called by `apps/worker`.
+ */
+
+export * from './guardrails';
+export * from './textguard';
+export * from './lang';
+export * from './prompts';
+export * from './schemas';
+export * from './providers/gemini';
+export * from './grading';
+export * from './ocr';
+export * from './doubt';
+export * from './tutor';
+export * from './paper';

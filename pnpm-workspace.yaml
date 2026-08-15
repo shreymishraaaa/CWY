@@ -1,3 +1,14 @@
 packages:
   - apps/*
   - packages/*
+
+# Explicit allowlist instead of the interactive `pnpm approve-builds`, so a
+# fresh clone installs identically without a prompt.
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - prisma
+  - esbuild
+  - msgpackr-extract
+  - protobufjs
+  - '@google/genai'

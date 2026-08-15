@@ -8,13 +8,29 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --ui=stream",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint"
+    "lint": "eslint .",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,css,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,css,json,md}\"",
+    "db:generate": "pnpm --filter @cwy/db generate",
+    "db:migrate": "pnpm --filter @cwy/db migrate",
+    "db:deploy": "pnpm --filter @cwy/db deploy",
+    "db:studio": "pnpm --filter @cwy/db studio",
+    "seed": "pnpm seed:users && pnpm seed:content",
+    "seed:users": "pnpm --filter @cwy/api seed:users",
+    "seed:content": "pnpm --filter @cwy/db seed",
+    "seed:demo": "pnpm --filter @cwy/db seed:demo"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.8.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.9.6",
     "turbo": "^2.10.9",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.67.0"
   }
 }

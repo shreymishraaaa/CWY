@@ -1,0 +1,135 @@
+/**
+ * Paper item normalization, ported from `chains/paper.py`'s post-processing.
+ *
+ * This is the highest-consequence deterministic logic in the AI port: an item
+ * accepted as MCQ gets a `correctOptionIdx` that becomes a published question's
+ * answer key. The rule is that options are accepted ONLY as a well-formed pair
+ * (2–6 non-empty strings plus an in-range integer index); anything else degrades
+ * to a descriptive question, which is safer than publishing a wrong key.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { MAX_ITEMS, normalizePaperItem } from './paper';
+
+const base = {
+  index: 1,
+  question: 'Solve x^2 - 5x + 6 = 0.',
+  answer: 'x = 2 or x = 3',
+  hint: 'Split the middle term.',
+  concept: 'Quadratic Factorisation',
+};
+
+describe('normalizePaperItem', () => {
+  it('rejects non-objects', () => {
+    expect(normalizePaperItem('nope', 1)).toBeNull();
+    expect(normalizePaperItem(null, 1)).toBeNull();
+    expect(normalizePaperItem(42, 1)).toBeNull();
+  });
+
+  it('rejects an entry with no question text', () => {
+    expect(normalizePaperItem({ ...base, question: '   ' }, 1)).toBeNull();
+    expect(normalizePaperItem({ ...base, question: undefined }, 1)).toBeNull();
+  });
+
+  it('keeps a descriptive question', () => {
+    const item = normalizePaperItem(base, 1);
+    expect(item).toMatchObject({
+      index: 1,
+      question: base.question,
+      answer: base.answer,
+      hint: base.hint,
+      concept: base.concept,
+      options: null,
+      correctOptionIdx: null,
+    });
+  });
+
+  it('falls back to the positional index when index is missing or invalid', () => {
+    expect(normalizePaperItem({ ...base, index: undefined }, 7)?.index).toBe(7);
+    expect(normalizePaperItem({ ...base, index: 'four' }, 7)?.index).toBe(7);
+    expect(normalizePaperItem({ ...base, index: 0 }, 7)?.index).toBe(7);
+  });
+
+  it('coerces marks and nulls anything unparseable', () => {
+    expect(normalizePaperItem({ ...base, marks: 3 }, 1)?.marks).toBe(3);
+    expect(normalizePaperItem({ ...base, marks: '2' }, 1)?.marks).toBe(2);
+    expect(normalizePaperItem({ ...base, marks: null }, 1)?.marks).toBeNull();
+    expect(normalizePaperItem({ ...base, marks: undefined }, 1)?.marks).toBeNull();
+    expect(normalizePaperItem({ ...base, marks: 'three' }, 1)?.marks).toBeNull();
+  });
+
+  describe('MCQ acceptance', () => {
+    it('accepts a well-formed pair', () => {
+      const item = normalizePaperItem(
+        { ...base, options: ['2 and 3', '-2 and -3', '1 and 6'], correctOptionIdx: 0 },
+        1,
+      );
+      expect(item?.options).toEqual(['2 and 3', '-2 and -3', '1 and 6']);
+      expect(item?.correctOptionIdx).toBe(0);
+    });
+
+    it('accepts the boundary sizes of 2 and 6 options', () => {
+      const two = normalizePaperItem({ ...base, options: ['a', 'b'], correctOptionIdx: 1 }, 1);
+      expect(two?.options).toHaveLength(2);
+      const six = normalizePaperItem(
+        { ...base, options: ['a', 'b', 'c', 'd', 'e', 'f'], correctOptionIdx: 5 },
+        1,
+      );
+      expect(six?.options).toHaveLength(6);
+    });
+
+    it('degrades to descriptive when there are too few or too many options', () => {
+      expect(normalizePaperItem({ ...base, options: ['a'], correctOptionIdx: 0 }, 1)?.options).toBeNull();
+      expect(
+        normalizePaperItem(
+          { ...base, options: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], correctOptionIdx: 0 },
+          1,
+        )?.options,
+      ).toBeNull();
+    });
+
+    it('degrades when the index is out of range', () => {
+      expect(
+        normalizePaperItem({ ...base, options: ['a', 'b'], correctOptionIdx: 2 }, 1)?.options,
+      ).toBeNull();
+      expect(
+        normalizePaperItem({ ...base, options: ['a', 'b'], correctOptionIdx: -1 }, 1)?.options,
+      ).toBeNull();
+    });
+
+    it('degrades when the index is missing or not an integer', () => {
+      expect(normalizePaperItem({ ...base, options: ['a', 'b'] }, 1)?.options).toBeNull();
+      expect(
+        normalizePaperItem({ ...base, options: ['a', 'b'], correctOptionIdx: '1' }, 1)?.options,
+      ).toBeNull();
+      expect(
+        normalizePaperItem({ ...base, options: ['a', 'b'], correctOptionIdx: 1.5 }, 1)?.options,
+      ).toBeNull();
+    });
+
+    it('drops blank options before counting, and re-checks the index against the cleaned list', () => {
+      // Three raw entries, one blank → two usable options, so index 2 is now
+      // out of range and the whole pair must be rejected.
+      const item = normalizePaperItem(
+        { ...base, options: ['a', '   ', 'c'], correctOptionIdx: 2 },
+        1,
+      );
+      expect(item?.options).toBeNull();
+      expect(item?.correctOptionIdx).toBeNull();
+
+      const ok = normalizePaperItem({ ...base, options: ['a', '  ', 'c'], correctOptionIdx: 1 }, 1);
+      expect(ok?.options).toEqual(['a', 'c']);
+      expect(ok?.correctOptionIdx).toBe(1);
+    });
+
+    it('degrades when options is not an array', () => {
+      expect(
+        normalizePaperItem({ ...base, options: 'a, b, c', correctOptionIdx: 0 }, 1)?.options,
+      ).toBeNull();
+    });
+  });
+
+  it('keeps the output cap from the Python chain', () => {
+    expect(MAX_ITEMS).toBe(60);
+  });
+});

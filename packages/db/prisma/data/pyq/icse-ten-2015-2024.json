@@ -1,0 +1,2023 @@
+{
+  "board": "ICSE",
+  "grade": "TEN",
+  "years": [
+    {
+      "year": 2015,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "Sales Tax / VAT",
+          "type": "SHORT_DESC",
+          "prompt": "A shopkeeper buys an article at a discount of 30% on the printed price of Rs. 2000. He sells it to a consumer at the printed price and charges sales tax at the rate of 8%. Find the VAT paid by the shopkeeper.",
+          "answer": "Printed price = Rs. 2000. Purchase price = $2000 - 30\\% \\times 2000 = 2000 - 600 = $ Rs. 1400. Tax paid by shopkeeper on purchase = $8\\% \\times 1400 = $ Rs. 112. Selling price to consumer = Rs. 2000, tax collected = $8\\% \\times 2000 = $ Rs. 160. VAT = tax collected - tax paid = $160 - 112 = $ Rs. 48.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["vat", "discount"],
+          "tip": "VAT = Tax on sale price - Tax on purchase price.",
+          "theoryRef": "VAT is charged on the value added at each stage.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Purchase price = 2000 - 30% of 2000 = 1400."},
+            {"step": "Step 2", "explanation": "Tax paid = 8% of 1400 = 112; Tax collected = 8% of 2000 = 160."},
+            {"step": "Step 3", "explanation": "VAT = 160 - 112 = Rs. 48."}
+          ],
+          "markingScheme": "1 mark purchase price, 1 mark both taxes, 1 mark VAT.",
+          "commonErrors": ["Applying tax on discount instead of price", "Forgetting to subtract input tax"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "Recurring Deposit Maturity Value",
+          "type": "LONG_DESC",
+          "prompt": "Mr. Sharma deposits Rs. 600 per month in a recurring deposit account for 2 years. If he receives Rs. 15600 at the time of maturity, find the rate of interest per annum.",
+          "answer": "Monthly deposit P = Rs. 600, n = 24 months. Total deposited = $600 \\times 24 = $ Rs. 14400. Interest = $15600 - 14400 = $ Rs. 1200. Interest formula: $I = P \\times \\frac{n(n+1)}{2 \\times 12} \\times \\frac{r}{100}$. So $1200 = 600 \\times \\frac{24 \\times 25}{24} \\times \\frac{r}{100} = 600 \\times 25 \\times \\frac{r}{100} = 150r$. Thus $r = \\frac{1200}{150} = 8\\%$ per annum.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "rate-of-interest"],
+          "tip": "Use I = P·n(n+1)/(2·12)·(r/100); here n(n+1)/2 = 300 months of interest.",
+          "theoryRef": "RD interest uses equivalent principal for one month.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Total deposit = 600×24 = 14400; Interest = 1200."},
+            {"step": "Step 2", "explanation": "1200 = 600 × (24×25)/(2×12) × r/100 = 150r."},
+            {"step": "Step 3", "explanation": "r = 8% per annum."}
+          ],
+          "markingScheme": "1 mark total deposit, 1 mark interest, 2 marks formula and r.",
+          "commonErrors": ["Using n instead of n(n+1)/2", "Dividing by 12 wrongly"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Dividend and Yield",
+          "type": "SHORT_DESC",
+          "prompt": "A man invests Rs. 9600 in Rs. 100 shares at Rs. 120. If the company pays a dividend of 15%, find his annual income and the rate of return on his investment.",
+          "answer": "Number of shares = $\\frac{9600}{120} = 80$. Annual income (dividend) = $15\\% \\times 100 \\times 80 = 15 \\times 80 = $ Rs. 1200. Rate of return = $\\frac{\\text{income}}{\\text{investment}} \\times 100 = \\frac{1200}{9600} \\times 100 = 12.5\\%$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "yield"],
+          "tip": "Dividend is on nominal (face) value; return is on investment.",
+          "theoryRef": "Income = dividend% × FV × number of shares.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Shares = 9600/120 = 80."},
+            {"step": "Step 2", "explanation": "Income = 15% of (100×80) = 1200."},
+            {"step": "Step 3", "explanation": "Return = 1200/9600 ×100 = 12.5%."}
+          ],
+          "markingScheme": "1 mark shares, 1 mark income, 1 mark return.",
+          "commonErrors": ["Computing dividend on market value", "Return on FV instead of investment"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Solving by Formula",
+          "type": "SHORT_DESC",
+          "prompt": "Solve the quadratic equation $2x^2 - 7x + 3 = 0$ and give your answer correct to two decimal places (use the quadratic formula).",
+          "answer": "Here $a=2, b=-7, c=3$. Discriminant $= b^2 - 4ac = 49 - 24 = 25$. $x = \\frac{7 \\pm 5}{4}$. So $x = \\frac{12}{4} = 3$ or $x = \\frac{2}{4} = 0.5$. Thus $x = 3.00$ or $x = 0.50$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["quadratic", "formula"],
+          "tip": "Compute discriminant first; if it's a perfect square the roots are exact.",
+          "theoryRef": "x = (-b ± √(b²-4ac))/2a.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "D = 49 - 24 = 25, √D = 5."},
+            {"step": "Step 2", "explanation": "x = (7±5)/4."},
+            {"step": "Step 3", "explanation": "x = 3.00 or 0.50."}
+          ],
+          "markingScheme": "1 mark discriminant, 2 marks roots.",
+          "commonErrors": ["Sign error in -b", "Wrong denominator 2a"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Matrix Multiplication",
+          "type": "SHORT_DESC",
+          "prompt": "If $A = \\begin{pmatrix} 2 & 1 \\\\ 0 & 3 \\end{pmatrix}$ and $B = \\begin{pmatrix} 1 & -1 \\\\ 2 & 0 \\end{pmatrix}$, find $AB$.",
+          "answer": "$AB = \\begin{pmatrix} 2 & 1 \\\\ 0 & 3 \\end{pmatrix}\\begin{pmatrix} 1 & -1 \\\\ 2 & 0 \\end{pmatrix}$. Entry (1,1) $= 2\\cdot1 + 1\\cdot2 = 4$; (1,2) $= 2\\cdot(-1)+1\\cdot0 = -2$; (2,1) $= 0\\cdot1+3\\cdot2 = 6$; (2,2) $= 0\\cdot(-1)+3\\cdot0 = 0$. So $AB = \\begin{pmatrix} 4 & -2 \\\\ 6 & 0 \\end{pmatrix}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["matrices", "multiplication"],
+          "tip": "Row of A times column of B.",
+          "theoryRef": "(AB)_{ij} = sum_k A_{ik}B_{kj}.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Multiply row 1 by each column."},
+            {"step": "Step 2", "explanation": "Multiply row 2 by each column."},
+            {"step": "Step 3", "explanation": "Assemble result matrix."}
+          ],
+          "markingScheme": "Half mark per correct entry, 1 mark presentation.",
+          "commonErrors": ["Doing BA instead of AB", "Adding instead of dot product"]
+        },
+        {
+          "chapter": "Arithmetic Progression",
+          "subtopic": "Sum of n terms",
+          "type": "SHORT_DESC",
+          "prompt": "Find the sum of the first 20 terms of the arithmetic progression $5, 8, 11, 14, \\ldots$",
+          "answer": "First term $a = 5$, common difference $d = 3$, $n = 20$. Sum $S_n = \\frac{n}{2}[2a + (n-1)d] = \\frac{20}{2}[2\\cdot5 + 19\\cdot3] = 10[10 + 57] = 10 \\times 67 = 670$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["ap", "sum"],
+          "tip": "Identify a and d before substituting.",
+          "theoryRef": "S_n = n/2 [2a + (n-1)d].",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a=5, d=3, n=20."},
+            {"step": "Step 2", "explanation": "S = 10[10+57]."},
+            {"step": "Step 3", "explanation": "S = 670."}
+          ],
+          "markingScheme": "1 mark a,d; 1 mark formula; 1 mark answer.",
+          "commonErrors": ["Using (n-1)=20", "Wrong d"]
+        },
+        {
+          "chapter": "Trigonometric Identities",
+          "subtopic": "Proving Identities",
+          "type": "LONG_DESC",
+          "prompt": "Prove that $\\frac{\\sin\\theta}{1+\\cos\\theta} + \\frac{1+\\cos\\theta}{\\sin\\theta} = \\frac{2}{\\sin\\theta}$.",
+          "answer": "LHS $= \\frac{\\sin^2\\theta + (1+\\cos\\theta)^2}{\\sin\\theta(1+\\cos\\theta)}$. Numerator $= \\sin^2\\theta + 1 + 2\\cos\\theta + \\cos^2\\theta = (\\sin^2\\theta + \\cos^2\\theta) + 1 + 2\\cos\\theta = 1 + 1 + 2\\cos\\theta = 2 + 2\\cos\\theta = 2(1+\\cos\\theta)$. So LHS $= \\frac{2(1+\\cos\\theta)}{\\sin\\theta(1+\\cos\\theta)} = \\frac{2}{\\sin\\theta} = $ RHS. Hence proved.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["identity", "pythagorean"],
+          "tip": "Take common denominator and use sin²+cos²=1.",
+          "theoryRef": "sin²θ + cos²θ = 1.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Combine over common denominator."},
+            {"step": "Step 2", "explanation": "Expand numerator and use identity."},
+            {"step": "Step 3", "explanation": "Cancel (1+cosθ)."}
+          ],
+          "markingScheme": "1 mark common denom, 2 marks simplification, 1 mark conclusion.",
+          "commonErrors": ["Forgetting cross term 2cosθ", "Not cancelling correctly"]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Angle Properties",
+          "type": "MCQ",
+          "prompt": "In a circle with centre O, AB is a diameter and C is a point on the circle. The angle $\\angle ACB$ equals:",
+          "options": ["$45^\\circ$", "$60^\\circ$", "$90^\\circ$", "$180^\\circ$"],
+          "correctOptionIdx": 2,
+          "answer": "Angle in a semicircle is a right angle. Since AB is a diameter, $\\angle ACB = 90^\\circ$. Correct option: $90^\\circ$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["circle", "semicircle-angle"],
+          "tip": "Angle subtended by a diameter at the circumference is 90°.",
+          "theoryRef": "Angle in a semicircle is a right angle.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "AB is diameter."},
+            {"step": "Step 2", "explanation": "Angle in semicircle = 90°."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Confusing with central angle 180°"]
+        },
+        {
+          "chapter": "Mensuration",
+          "subtopic": "Cylinder Volume and Surface Area",
+          "type": "SHORT_DESC",
+          "prompt": "A solid cylinder has radius 7 cm and height 10 cm. Find its total surface area. (Take $\\pi = \\frac{22}{7}$.)",
+          "answer": "Total surface area $= 2\\pi r(r + h) = 2 \\times \\frac{22}{7} \\times 7 \\times (7 + 10) = 2 \\times 22 \\times 17 = 748$ cm². So TSA = 748 cm².",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["cylinder", "surface-area"],
+          "tip": "TSA of cylinder = 2πr(r+h).",
+          "theoryRef": "TSA = 2πrh + 2πr².",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Use 2πr(r+h)."},
+            {"step": "Step 2", "explanation": "= 2×22×17 = 748 cm²."}
+          ],
+          "markingScheme": "1 mark formula, 1 mark substitution, 1 mark answer.",
+          "commonErrors": ["Using only curved surface area", "Forgetting two circular ends"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mean by Direct Method",
+          "type": "SHORT_DESC",
+          "prompt": "Find the mean of the following data: marks 10, 20, 30, 40, 50 with frequencies 3, 5, 8, 3, 1 respectively.",
+          "answer": "$\\sum f = 3+5+8+3+1 = 20$. $\\sum fx = 10\\cdot3 + 20\\cdot5 + 30\\cdot8 + 40\\cdot3 + 50\\cdot1 = 30 + 100 + 240 + 120 + 50 = 540$. Mean $= \\frac{\\sum fx}{\\sum f} = \\frac{540}{20} = 27$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["statistics", "mean"],
+          "tip": "Mean = Σfx / Σf.",
+          "theoryRef": "Direct method mean.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Σf = 20."},
+            {"step": "Step 2", "explanation": "Σfx = 540."},
+            {"step": "Step 3", "explanation": "Mean = 27."}
+          ],
+          "markingScheme": "1 mark Σf, 1 mark Σfx, 1 mark mean.",
+          "commonErrors": ["Dividing by number of classes", "Arithmetic slips in Σfx"]
+        }
+      ]
+    },
+    {
+      "year": 2016,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "VAT in a Chain",
+          "type": "SHORT_DESC",
+          "prompt": "A manufacturer sells a TV to a wholesaler for Rs. 22000. The wholesaler sells it to a retailer at a profit of Rs. 3000 and the retailer sells it to a consumer at a profit of Rs. 2000. If the sales tax (VAT) rate is 10%, find the VAT paid by the wholesaler.",
+          "answer": "Wholesaler buys at Rs. 22000, sells at $22000 + 3000 = $ Rs. 25000. VAT paid by wholesaler = tax on value added = $10\\% \\times 3000 = $ Rs. 300. (Equivalently tax collected $= 10\\% \\times 25000 = 2500$ minus tax paid $= 10\\% \\times 22000 = 2200$, giving $2500 - 2200 = 300$.)",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["vat", "supply-chain"],
+          "tip": "VAT at a stage = tax rate × profit (value added) at that stage.",
+          "theoryRef": "VAT = output tax - input tax.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Value added by wholesaler = 3000."},
+            {"step": "Step 2", "explanation": "VAT = 10% of 3000 = 300."}
+          ],
+          "markingScheme": "1 mark value added, 1 mark VAT, 1 mark working.",
+          "commonErrors": ["Taxing whole 25000 as VAT", "Including retailer's profit"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "Recurring Deposit Interest",
+          "type": "SHORT_DESC",
+          "prompt": "Rekha opened a recurring deposit account depositing Rs. 800 per month at 6% per annum for 18 months. Find the interest earned and the maturity value.",
+          "answer": "P = 800, n = 18, r = 6. Interest $= P \\times \\frac{n(n+1)}{2\\times12} \\times \\frac{r}{100} = 800 \\times \\frac{18\\times19}{24} \\times \\frac{6}{100} = 800 \\times \\frac{342}{24} \\times 0.06 = 800 \\times 14.25 \\times 0.06 = 684$. Total deposited $= 800 \\times 18 = 14400$. Maturity value $= 14400 + 684 = $ Rs. 15084.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "maturity"],
+          "tip": "n(n+1)/2 here gives 171 month-deposits of interest, /12 for years.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "18×19/(2×12)=14.25."},
+            {"step": "Step 2", "explanation": "I = 800×14.25×0.06 = 684."},
+            {"step": "Step 3", "explanation": "MV = 14400 + 684 = 15084."}
+          ],
+          "markingScheme": "2 marks interest, 1 mark deposit total, 1 mark MV.",
+          "commonErrors": ["Wrong n(n+1)/2", "Forgetting principal in MV"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Finding Investment",
+          "type": "SHORT_DESC",
+          "prompt": "How much should a man invest in Rs. 50 shares selling at Rs. 60 to obtain an annual income of Rs. 450, if the dividend declared is 7.5%?",
+          "answer": "Dividend per share = $7.5\\% \\times 50 = $ Rs. 3.75. Number of shares = $\\frac{450}{3.75} = 120$. Investment = $120 \\times 60 = $ Rs. 7200.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "investment"],
+          "tip": "Find income per share first (on FV), then number of shares.",
+          "theoryRef": "Income per share = dividend% × FV.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Income/share = 3.75."},
+            {"step": "Step 2", "explanation": "Shares = 450/3.75 = 120."},
+            {"step": "Step 3", "explanation": "Investment = 120×60 = 7200."}
+          ],
+          "markingScheme": "1 mark dividend/share, 1 mark shares, 1 mark investment.",
+          "commonErrors": ["Dividend on Rs. 60", "Investing at FV"]
+        },
+        {
+          "chapter": "Linear Inequations",
+          "subtopic": "Solving and Representing",
+          "type": "SHORT_DESC",
+          "prompt": "Solve the inequation $3(x-2) \\le 5x + 4 < 7x - 2$ where $x \\in \\mathbb{R}$, and represent the solution on a number line.",
+          "answer": "Split: (i) $3(x-2) \\le 5x+4 \\Rightarrow 3x-6 \\le 5x+4 \\Rightarrow -10 \\le 2x \\Rightarrow x \\ge -5$. (ii) $5x+4 < 7x-2 \\Rightarrow 6 < 2x \\Rightarrow x > 3$. Combining: $x > 3$ (since $x>3$ already satisfies $x \\ge -5$). Solution set $= \\{x : x > 3, x \\in \\mathbb{R}\\}$, shown as an open circle at 3 with arrow to the right.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["inequation", "number-line"],
+          "tip": "Solve the two inequalities separately, then intersect.",
+          "theoryRef": "Combined inequations require intersection of solution sets.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Left: x ≥ -5."},
+            {"step": "Step 2", "explanation": "Right: x > 3."},
+            {"step": "Step 3", "explanation": "Intersection: x > 3."}
+          ],
+          "markingScheme": "1 mark each inequality, 1 mark intersection, 1 mark number line.",
+          "commonErrors": ["Not intersecting", "Closed circle at 3"]
+        },
+        {
+          "chapter": "Ratio and Proportion",
+          "subtopic": "Continued Proportion",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $x$ such that $x$ is the mean proportional between 4 and 16.",
+          "answer": "If $x$ is the mean proportional between 4 and 16, then $x^2 = 4 \\times 16 = 64$, so $x = 8$ (taking positive value). Thus $x = 8$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": ["mean-proportional", "proportion"],
+          "tip": "Mean proportional b between a and c satisfies b² = ac.",
+          "theoryRef": "b is mean proportional ⇒ a:b = b:c.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "x² = 4×16 = 64."},
+            {"step": "Step 2", "explanation": "x = 8."}
+          ],
+          "markingScheme": "1 mark equation, 1 mark answer.",
+          "commonErrors": ["Adding instead of multiplying", "Taking x=64"]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Section Formula",
+          "type": "SHORT_DESC",
+          "prompt": "Find the coordinates of the point which divides the line segment joining $A(2, -3)$ and $B(5, 6)$ in the ratio $1:2$ internally.",
+          "answer": "Using section formula $\\left(\\frac{m x_2 + n x_1}{m+n}, \\frac{m y_2 + n y_1}{m+n}\\right)$ with $m:n = 1:2$: $x = \\frac{1\\cdot5 + 2\\cdot2}{3} = \\frac{9}{3} = 3$; $y = \\frac{1\\cdot6 + 2\\cdot(-3)}{3} = \\frac{0}{3} = 0$. Point $= (3, 0)$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["section-formula", "coordinate"],
+          "tip": "Keep m with the second point's coordinates.",
+          "theoryRef": "Internal division section formula.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "x = (5+4)/3 = 3."},
+            {"step": "Step 2", "explanation": "y = (6-6)/3 = 0."}
+          ],
+          "markingScheme": "1 mark formula, 1 mark x, 1 mark y.",
+          "commonErrors": ["Swapping m and n", "Sign error with -3"]
+        },
+        {
+          "chapter": "Reflection",
+          "subtopic": "Reflection in Axes",
+          "type": "MCQ",
+          "prompt": "The point $P(3, -5)$ is reflected in the x-axis to give point $P'$. The coordinates of $P'$ are:",
+          "options": ["$(-3, -5)$", "$(3, 5)$", "$(-3, 5)$", "$(5, 3)$"],
+          "correctOptionIdx": 1,
+          "answer": "Reflection in the x-axis changes the sign of the y-coordinate: $(x, y) \\to (x, -y)$. So $P(3, -5) \\to P'(3, 5)$. Correct option: $(3, 5)$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["reflection", "x-axis"],
+          "tip": "Reflection in x-axis: y changes sign; x stays.",
+          "theoryRef": "M_x(x,y) = (x,-y).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Change sign of y."},
+            {"step": "Step 2", "explanation": "(3,-5)→(3,5)."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Reflecting in y-axis instead"]
+        },
+        {
+          "chapter": "Similarity",
+          "subtopic": "Areas of Similar Triangles",
+          "type": "SHORT_DESC",
+          "prompt": "Two triangles are similar. The ratio of their corresponding sides is $3:5$. If the area of the smaller triangle is 27 cm², find the area of the larger triangle.",
+          "answer": "Ratio of areas = (ratio of sides)² $= \\left(\\frac{3}{5}\\right)^2 = \\frac{9}{25}$. So $\\frac{27}{\\text{larger}} = \\frac{9}{25}$, giving larger $= 27 \\times \\frac{25}{9} = 3 \\times 25 = 75$ cm².",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["similarity", "area-ratio"],
+          "tip": "Area ratio is the square of the side ratio.",
+          "theoryRef": "Areas of similar triangles ∝ square of corresponding sides.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Area ratio = 9/25."},
+            {"step": "Step 2", "explanation": "Larger = 27×25/9 = 75 cm²."}
+          ],
+          "markingScheme": "1 mark area ratio, 2 marks answer.",
+          "commonErrors": ["Using side ratio directly for areas"]
+        },
+        {
+          "chapter": "Heights and Distances",
+          "subtopic": "Single Angle of Elevation",
+          "type": "SHORT_DESC",
+          "prompt": "The angle of elevation of the top of a tower from a point 50 m from its base is $60^\\circ$. Find the height of the tower. (Take $\\sqrt{3} = 1.73$.)",
+          "answer": "Let height = h. $\\tan 60^\\circ = \\frac{h}{50}$, so $h = 50 \\times \\tan 60^\\circ = 50 \\times \\sqrt{3} = 50 \\times 1.73 = 86.5$ m.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["heights-distances", "elevation"],
+          "tip": "tan(angle) = opposite/adjacent = height/distance.",
+          "theoryRef": "tan 60° = √3.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "tan60° = h/50."},
+            {"step": "Step 2", "explanation": "h = 50√3 = 86.5 m."}
+          ],
+          "markingScheme": "1 mark equation, 1 mark substitution, 1 mark answer.",
+          "commonErrors": ["Using sin/cos instead of tan", "Wrong √3 value"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Single Event",
+          "type": "MCQ",
+          "prompt": "A die is thrown once. The probability of getting a number greater than 4 is:",
+          "options": ["$\\frac{1}{6}$", "$\\frac{1}{3}$", "$\\frac{1}{2}$", "$\\frac{2}{3}$"],
+          "correctOptionIdx": 1,
+          "answer": "Numbers greater than 4 are 5 and 6, i.e. 2 favourable outcomes out of 6. Probability $= \\frac{2}{6} = \\frac{1}{3}$. Correct option: $\\frac{1}{3}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["probability", "die"],
+          "tip": "Probability = favourable / total outcomes.",
+          "theoryRef": "P(E) = n(E)/n(S).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Favourable = {5,6}."},
+            {"step": "Step 2", "explanation": "P = 2/6 = 1/3."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Including 4 (greater than means strictly)"]
+        }
+      ]
+    },
+    {
+      "year": 2017,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "VAT with Discount",
+          "type": "SHORT_DESC",
+          "prompt": "A shopkeeper buys an article whose list price is Rs. 8000 at a discount of 20%. He sells it at the list price. If the sales tax rate is 12%, find the VAT paid by the shopkeeper.",
+          "answer": "Cost price = $8000 - 20\\% \\times 8000 = 8000 - 1600 = $ Rs. 6400. Input tax = $12\\% \\times 6400 = 768$. Output tax = $12\\% \\times 8000 = 960$. VAT = $960 - 768 = $ Rs. 192.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["vat", "discount"],
+          "tip": "VAT = output tax - input tax.",
+          "theoryRef": "VAT charged on value added.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "CP = 6400."},
+            {"step": "Step 2", "explanation": "Input 768, output 960."},
+            {"step": "Step 3", "explanation": "VAT = 192."}
+          ],
+          "markingScheme": "1 mark CP, 1 mark taxes, 1 mark VAT.",
+          "commonErrors": ["Tax on discount", "Wrong subtraction order"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Comparing Investments",
+          "type": "LONG_DESC",
+          "prompt": "A man invests Rs. 20020 in buying Rs. 100 shares at a premium of Rs. 10. The company pays a dividend of 15%. Find (i) the number of shares, (ii) the dividend received, and (iii) the percentage return on his investment.",
+          "answer": "Market price = $100 + 10 = 110$. (i) Number of shares = $\\frac{20020}{110} = 182$. (ii) Dividend = $15\\% \\times 100 \\times 182 = 15 \\times 182 = $ Rs. 2730. (iii) Return = $\\frac{2730}{20020} \\times 100 = 13.636... \\approx 13.64\\%$.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "return"],
+          "tip": "Premium adds to face value to give market price.",
+          "theoryRef": "Return% = income/investment ×100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "MP = 110; shares = 182."},
+            {"step": "Step 2", "explanation": "Dividend = 2730."},
+            {"step": "Step 3", "explanation": "Return ≈ 13.64%."}
+          ],
+          "markingScheme": "1 mark shares, 1 mark dividend, 2 marks return.",
+          "commonErrors": ["Dividend on 110", "Return on FV total"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Word Problem",
+          "type": "LONG_DESC",
+          "prompt": "The product of two consecutive positive integers is 156. Form a quadratic equation and find the integers.",
+          "answer": "Let the integers be $x$ and $x+1$. Then $x(x+1) = 156 \\Rightarrow x^2 + x - 156 = 0$. Factorise: $x^2 + 13x - 12x - 156 = 0 \\Rightarrow x(x+13) - 12(x+13) = 0 \\Rightarrow (x-12)(x+13)=0$. So $x = 12$ (positive) or $x = -13$ (rejected). Integers are 12 and 13. Check: $12 \\times 13 = 156$.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["quadratic", "word-problem"],
+          "tip": "Represent consecutive integers as x and x+1.",
+          "theoryRef": "Factorisation of quadratics.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "x²+x-156=0."},
+            {"step": "Step 2", "explanation": "(x-12)(x+13)=0."},
+            {"step": "Step 3", "explanation": "x=12; integers 12,13."}
+          ],
+          "markingScheme": "1 mark equation, 2 marks solving, 1 mark answer/check.",
+          "commonErrors": ["Keeping negative root", "Wrong factor pair"]
+        },
+        {
+          "chapter": "Factorisation of Polynomials",
+          "subtopic": "Factor Theorem",
+          "type": "SHORT_DESC",
+          "prompt": "Using the factor theorem, show that $(x-2)$ is a factor of $x^3 - 3x^2 + 4x - 4$, and hence factorise it completely.",
+          "answer": "Let $f(x) = x^3 - 3x^2 + 4x - 4$. $f(2) = 8 - 12 + 8 - 4 = 0$, so $(x-2)$ is a factor. Dividing: $x^3 - 3x^2 + 4x - 4 = (x-2)(x^2 - x + 2)$. The quadratic $x^2 - x + 2$ has discriminant $1 - 8 = -7 < 0$, so it has no real factors. Full factorisation over reals: $(x-2)(x^2 - x + 2)$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": ["factor-theorem", "polynomial"],
+          "tip": "If f(a)=0 then (x-a) is a factor.",
+          "theoryRef": "Factor theorem and polynomial division.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "f(2)=0."},
+            {"step": "Step 2", "explanation": "Divide to get x²-x+2."},
+            {"step": "Step 3", "explanation": "Quadratic is irreducible (D<0)."}
+          ],
+          "markingScheme": "1 mark f(2)=0, 1 mark division, 1 mark conclusion.",
+          "commonErrors": ["Division errors", "Forcing further factorisation"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Finding Unknowns",
+          "type": "SHORT_DESC",
+          "prompt": "If $\\begin{pmatrix} 2 & 0 \\\\ 0 & 2 \\end{pmatrix}\\begin{pmatrix} x \\\\ y \\end{pmatrix} = \\begin{pmatrix} 6 \\\\ 8 \\end{pmatrix}$, find $x$ and $y$.",
+          "answer": "LHS $= \\begin{pmatrix} 2x \\\\ 2y \\end{pmatrix}$. Equating: $2x = 6 \\Rightarrow x = 3$; $2y = 8 \\Rightarrow y = 4$. So $x = 3, y = 4$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": ["matrices", "equations"],
+          "tip": "Multiply then equate corresponding entries.",
+          "theoryRef": "Equality of matrices entrywise.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Multiply: (2x, 2y)."},
+            {"step": "Step 2", "explanation": "x=3, y=4."}
+          ],
+          "markingScheme": "1 mark multiplication, 1 mark values.",
+          "commonErrors": ["Not multiplying correctly"]
+        },
+        {
+          "chapter": "Geometric Progression",
+          "subtopic": "Finding nth term",
+          "type": "SHORT_DESC",
+          "prompt": "Find the 6th term of the geometric progression $2, 6, 18, 54, \\ldots$",
+          "answer": "First term $a = 2$, common ratio $r = 3$. $n$th term $= ar^{n-1}$. $T_6 = 2 \\times 3^{5} = 2 \\times 243 = 486$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": ["gp", "nth-term"],
+          "tip": "r = ratio of consecutive terms.",
+          "theoryRef": "T_n = a r^{n-1}.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a=2, r=3."},
+            {"step": "Step 2", "explanation": "T6 = 2×3^5 = 486."}
+          ],
+          "markingScheme": "1 mark a,r; 1 mark answer.",
+          "commonErrors": ["Using r^n instead of r^{n-1}"]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent and Chord (Alternate Segment)",
+          "type": "MCQ",
+          "prompt": "PT is a tangent to a circle at point A, and AB is a chord. If the angle between tangent and chord $\\angle TAB = 50^\\circ$, then the angle in the alternate segment is:",
+          "options": ["$40^\\circ$", "$50^\\circ$", "$100^\\circ$", "$130^\\circ$"],
+          "correctOptionIdx": 1,
+          "answer": "By the alternate segment theorem, the angle between a tangent and chord equals the angle in the alternate segment. So the required angle = $50^\\circ$. Correct option: $50^\\circ$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["circle", "alternate-segment"],
+          "tip": "Tangent-chord angle = angle in alternate segment.",
+          "theoryRef": "Alternate segment theorem.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply alternate segment theorem."},
+            {"step": "Step 2", "explanation": "Angle = 50°."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Taking supplement 130°"]
+        },
+        {
+          "chapter": "Mensuration",
+          "subtopic": "Cone and Hemisphere",
+          "type": "LONG_DESC",
+          "prompt": "A solid is in the form of a cone mounted on a hemisphere of the same radius 3.5 cm. The total height of the solid is 9.5 cm. Find the volume of the solid. (Take $\\pi = \\frac{22}{7}$.)",
+          "answer": "Radius $r = 3.5$ cm. Hemisphere height = r = 3.5 cm, so cone height $h = 9.5 - 3.5 = 6$ cm. Volume of cone $= \\frac{1}{3}\\pi r^2 h = \\frac{1}{3}\\times\\frac{22}{7}\\times3.5^2\\times6 = \\frac{1}{3}\\times\\frac{22}{7}\\times12.25\\times6$. $\\frac{22}{7}\\times12.25 = 38.5$; $\\times 6 = 231$; $\\div 3 = 77$ cm³. Volume of hemisphere $= \\frac{2}{3}\\pi r^3 = \\frac{2}{3}\\times\\frac{22}{7}\\times42.875 = \\frac{2}{3}\\times134.75 = 89.833... \\approx 89.83$ cm³. Total $\\approx 77 + 89.83 = 166.83$ cm³.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "HARD",
+          "tags": ["mensuration", "composite-solid"],
+          "tip": "Hemisphere's height equals its radius; subtract to get cone height.",
+          "theoryRef": "V_cone = ⅓πr²h, V_hemisphere = ⅔πr³.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Cone height = 9.5 - 3.5 = 6."},
+            {"step": "Step 2", "explanation": "Cone volume = 77 cm³."},
+            {"step": "Step 3", "explanation": "Hemisphere = 89.83; total ≈ 166.83 cm³."}
+          ],
+          "markingScheme": "1 mark heights, 1.5 marks cone, 1.5 marks hemisphere+total.",
+          "commonErrors": ["Forgetting to subtract hemisphere height", "Using full height for cone"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Median of Grouped Data",
+          "type": "SHORT_DESC",
+          "prompt": "The marks of 40 students are given. Find the median if the cumulative frequency just reaches 20 at marks 35 and 25 at marks 45, with the median class being 30-40 having frequency 12, lower boundary 30, class width 10, and cumulative frequency before the median class equal to 14.",
+          "answer": "n = 40, so $\\frac{n}{2} = 20$. Median class = 30-40, lower boundary $l = 30$, cf before = 14, frequency $f = 12$, class width $h = 10$. Median $= l + \\frac{\\frac{n}{2} - cf}{f} \\times h = 30 + \\frac{20 - 14}{12} \\times 10 = 30 + \\frac{6}{12}\\times10 = 30 + 5 = 35$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["statistics", "median"],
+          "tip": "Median = l + ((n/2 - cf)/f)·h.",
+          "theoryRef": "Median formula for grouped data.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "n/2 = 20."},
+            {"step": "Step 2", "explanation": "Median = 30 + (6/12)×10 = 35."}
+          ],
+          "markingScheme": "1 mark n/2, 1 mark substitution, 1 mark answer.",
+          "commonErrors": ["Wrong cf", "Using upper boundary"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Cards",
+          "type": "SHORT_DESC",
+          "prompt": "A card is drawn at random from a well-shuffled pack of 52 cards. Find the probability that it is (i) a king, (ii) a red face card.",
+          "answer": "(i) There are 4 kings, so $P(\\text{king}) = \\frac{4}{52} = \\frac{1}{13}$. (ii) Red face cards are King, Queen, Jack of hearts and diamonds = $2 \\times 3 = 6$ cards. $P = \\frac{6}{52} = \\frac{3}{26}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["probability", "cards"],
+          "tip": "Face cards are J, Q, K; red suits are hearts and diamonds.",
+          "theoryRef": "P(E)=n(E)/52.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Kings: 4/52 = 1/13."},
+            {"step": "Step 2", "explanation": "Red face: 6/52 = 3/26."}
+          ],
+          "markingScheme": "1.5 marks each part.",
+          "commonErrors": ["Counting Ace as face card", "Only one red suit"]
+        }
+      ]
+    },
+    {
+      "year": 2018,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "VAT Computation",
+          "type": "SHORT_DESC",
+          "prompt": "A retailer buys an article from a wholesaler at Rs. 5000 and sells it to a customer at Rs. 6500. If the rate of sales tax is 12%, find the VAT paid by the retailer.",
+          "answer": "Input tax = $12\\% \\times 5000 = 600$. Output tax = $12\\% \\times 6500 = 780$. VAT = $780 - 600 = $ Rs. 180. (Equivalently $12\\%$ of value added $6500-5000=1500$ gives $180$.)",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["vat", "retailer"],
+          "tip": "VAT = 12% of (selling - cost).",
+          "theoryRef": "VAT = output tax - input tax.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Input 600, output 780."},
+            {"step": "Step 2", "explanation": "VAT = 180."}
+          ],
+          "markingScheme": "1 mark each tax, 1 mark VAT.",
+          "commonErrors": ["Taxing full 6500"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "Recurring Deposit",
+          "type": "LONG_DESC",
+          "prompt": "Mohan deposits Rs. 1200 per month in a recurring deposit account for 2 years at 9% per annum. Find the amount he will receive at the time of maturity.",
+          "answer": "P = 1200, n = 24, r = 9. Total deposit $= 1200 \\times 24 = 28800$. Interest $= P\\times\\frac{n(n+1)}{2\\times12}\\times\\frac{r}{100} = 1200\\times\\frac{24\\times25}{24}\\times\\frac{9}{100} = 1200\\times25\\times0.09 = 2700$. Maturity value $= 28800 + 2700 = $ Rs. 31500.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "maturity"],
+          "tip": "n(n+1)/(2×12) simplifies nicely when n=24.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Total deposit = 28800."},
+            {"step": "Step 2", "explanation": "Interest = 1200×25×0.09 = 2700."},
+            {"step": "Step 3", "explanation": "MV = 31500."}
+          ],
+          "markingScheme": "1 mark deposit, 2 marks interest, 1 mark MV.",
+          "commonErrors": ["Forgetting principal in MV", "Wrong n(n+1)/2"]
+        },
+        {
+          "chapter": "Ratio and Proportion",
+          "subtopic": "Componendo and Dividendo",
+          "type": "LONG_DESC",
+          "prompt": "Using componendo and dividendo, solve for $x$: $\\frac{\\sqrt{x+4} + \\sqrt{x-4}}{\\sqrt{x+4} - \\sqrt{x-4}} = \\frac{5}{1}$.",
+          "answer": "Apply componendo and dividendo: $\\frac{(\\sqrt{x+4}+\\sqrt{x-4}) + (\\sqrt{x+4}-\\sqrt{x-4})}{(\\sqrt{x+4}+\\sqrt{x-4}) - (\\sqrt{x+4}-\\sqrt{x-4})} = \\frac{5+1}{5-1} = \\frac{6}{4} = \\frac{3}{2}$. LHS $= \\frac{2\\sqrt{x+4}}{2\\sqrt{x-4}} = \\frac{\\sqrt{x+4}}{\\sqrt{x-4}} = \\frac{3}{2}$. Squaring: $\\frac{x+4}{x-4} = \\frac{9}{4} \\Rightarrow 4(x+4) = 9(x-4) \\Rightarrow 4x + 16 = 9x - 36 \\Rightarrow 52 = 5x \\Rightarrow x = \\frac{52}{5} = 10.4$.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "HARD",
+          "tags": ["componendo-dividendo", "proportion"],
+          "tip": "Componendo-dividendo: (a+b)/(a-b) = (c+d)/(c-d).",
+          "theoryRef": "If a/b=c/d then (a+b)/(a-b)=(c+d)/(c-d).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply C&D to get √(x+4)/√(x-4)=3/2."},
+            {"step": "Step 2", "explanation": "Square: (x+4)/(x-4)=9/4."},
+            {"step": "Step 3", "explanation": "Solve: x=52/5=10.4."}
+          ],
+          "markingScheme": "2 marks C&D, 1 mark squaring, 1 mark x.",
+          "commonErrors": ["Errors in applying C&D", "Not squaring"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Nature of Roots",
+          "type": "SHORT_DESC",
+          "prompt": "Without solving, find the value of $k$ for which the equation $x^2 - kx + 9 = 0$ has equal roots.",
+          "answer": "For equal roots, discriminant $= 0$: $b^2 - 4ac = 0$. Here $(-k)^2 - 4(1)(9) = 0 \\Rightarrow k^2 - 36 = 0 \\Rightarrow k^2 = 36 \\Rightarrow k = \\pm 6$. So $k = 6$ or $k = -6$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["quadratic", "discriminant"],
+          "tip": "Equal roots ⇒ discriminant = 0.",
+          "theoryRef": "D = b² - 4ac; D=0 for equal roots.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "k² - 36 = 0."},
+            {"step": "Step 2", "explanation": "k = ±6."}
+          ],
+          "markingScheme": "1 mark D=0, 1 mark equation, 1 mark both values.",
+          "commonErrors": ["Only taking +6", "Wrong discriminant"]
+        },
+        {
+          "chapter": "Arithmetic Progression",
+          "subtopic": "Finding a term",
+          "type": "SHORT_DESC",
+          "prompt": "The 7th term of an AP is 20 and the 13th term is 32. Find the first term and the common difference.",
+          "answer": "$a + 6d = 20$ ... (i); $a + 12d = 32$ ... (ii). Subtract (i) from (ii): $6d = 12 \\Rightarrow d = 2$. Then $a + 12 = 20 \\Rightarrow a = 8$. First term $a = 8$, common difference $d = 2$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["ap", "simultaneous"],
+          "tip": "Set up two equations from the two given terms.",
+          "theoryRef": "T_n = a + (n-1)d.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a+6d=20, a+12d=32."},
+            {"step": "Step 2", "explanation": "6d=12 ⇒ d=2."},
+            {"step": "Step 3", "explanation": "a=8."}
+          ],
+          "markingScheme": "1 mark equations, 1 mark d, 1 mark a.",
+          "commonErrors": ["Using n instead of n-1"]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Equation of a Line",
+          "type": "SHORT_DESC",
+          "prompt": "Find the equation of the line passing through the point $(2, 3)$ and having slope $-2$.",
+          "answer": "Using point-slope form $y - y_1 = m(x - x_1)$: $y - 3 = -2(x - 2) \\Rightarrow y - 3 = -2x + 4 \\Rightarrow y = -2x + 7$, i.e. $2x + y = 7$.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["line", "point-slope"],
+          "tip": "Use y - y₁ = m(x - x₁).",
+          "theoryRef": "Point-slope form of a line.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "y-3 = -2(x-2)."},
+            {"step": "Step 2", "explanation": "2x + y = 7."}
+          ],
+          "markingScheme": "1 mark form, 1 mark equation.",
+          "commonErrors": ["Sign error in slope"]
+        },
+        {
+          "chapter": "Loci",
+          "subtopic": "Locus Definition",
+          "type": "MCQ",
+          "prompt": "The locus of a point equidistant from two fixed points A and B is:",
+          "options": ["The line segment AB", "The perpendicular bisector of AB", "A circle with AB as diameter", "The midpoint of AB only"],
+          "correctOptionIdx": 1,
+          "answer": "A point equidistant from two fixed points lies on the perpendicular bisector of the segment joining them. Correct option: The perpendicular bisector of AB.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["loci", "perpendicular-bisector"],
+          "tip": "Equidistant from two points → perpendicular bisector.",
+          "theoryRef": "Locus theorem on equidistance.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Equidistant condition."},
+            {"step": "Step 2", "explanation": "Perpendicular bisector of AB."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Choosing midpoint only"]
+        },
+        {
+          "chapter": "Similarity",
+          "subtopic": "Basic Proportionality (Thales)",
+          "type": "SHORT_DESC",
+          "prompt": "In triangle ABC, DE is parallel to BC. If AD = 3 cm, DB = 5 cm and AE = 4.5 cm, find EC.",
+          "answer": "By the Basic Proportionality Theorem (Thales), $\\frac{AD}{DB} = \\frac{AE}{EC}$. So $\\frac{3}{5} = \\frac{4.5}{EC} \\Rightarrow EC = \\frac{4.5 \\times 5}{3} = \\frac{22.5}{3} = 7.5$ cm.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["similarity", "thales"],
+          "tip": "DE∥BC ⇒ AD/DB = AE/EC.",
+          "theoryRef": "Basic Proportionality Theorem.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "3/5 = 4.5/EC."},
+            {"step": "Step 2", "explanation": "EC = 7.5 cm."}
+          ],
+          "markingScheme": "1 mark BPT, 1 mark equation, 1 mark answer.",
+          "commonErrors": ["Inverting the ratio"]
+        },
+        {
+          "chapter": "Heights and Distances",
+          "subtopic": "Two Angles of Elevation",
+          "type": "LONG_DESC",
+          "prompt": "From the top of a cliff 100 m high, the angles of depression of two boats due south of the observer are $30^\\circ$ and $45^\\circ$. Find the distance between the two boats. (Take $\\sqrt{3} = 1.73$.)",
+          "answer": "Let the cliff be 100 m. For the nearer boat with depression $45^\\circ$: $\\tan 45^\\circ = \\frac{100}{d_1} \\Rightarrow d_1 = 100$ m. For the farther boat with depression $30^\\circ$: $\\tan 30^\\circ = \\frac{100}{d_2} \\Rightarrow d_2 = 100\\sqrt{3} = 173$ m. Distance between boats $= d_2 - d_1 = 173 - 100 = 73$ m.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "HARD",
+          "tags": ["heights-distances", "depression"],
+          "tip": "Angle of depression equals angle of elevation from the boat.",
+          "theoryRef": "tan of depression = height/horizontal distance.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "d1 = 100 (45°)."},
+            {"step": "Step 2", "explanation": "d2 = 100√3 = 173 (30°)."},
+            {"step": "Step 3", "explanation": "Distance = 73 m."}
+          ],
+          "markingScheme": "1.5 marks each distance, 1 mark difference.",
+          "commonErrors": ["Adding instead of subtracting", "Swapping angles"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mode of Grouped Data",
+          "type": "SHORT_DESC",
+          "prompt": "Find the mode of the grouped data whose modal class is 40-50 with frequency 25, the preceding class frequency 18, the succeeding class frequency 14, and class width 10 (lower boundary 40).",
+          "answer": "Mode $= l + \\frac{f_1 - f_0}{2f_1 - f_0 - f_2} \\times h$ where $l = 40, f_1 = 25, f_0 = 18, f_2 = 14, h = 10$. $= 40 + \\frac{25-18}{2\\cdot25 - 18 - 14}\\times10 = 40 + \\frac{7}{50-32}\\times10 = 40 + \\frac{7}{18}\\times10 = 40 + 3.888... \\approx 43.89$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["statistics", "mode"],
+          "tip": "Mode = l + (f1-f0)/(2f1-f0-f2) × h.",
+          "theoryRef": "Mode formula for grouped data.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute values."},
+            {"step": "Step 2", "explanation": "= 40 + 70/18 ≈ 43.89."}
+          ],
+          "markingScheme": "1 mark formula, 1 mark substitution, 1 mark answer.",
+          "commonErrors": ["Wrong denominator", "Swapping f0 and f2"]
+        }
+      ]
+    },
+    {
+      "year": 2019,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "VAT in Manufacturing Chain",
+          "type": "LONG_DESC",
+          "prompt": "A manufacturer marks an article at Rs. 10000. He sells it to a wholesaler at a discount of 25% on the marked price, and the wholesaler sells it to a retailer at a discount of 10% on the marked price. If the sales tax rate is 8%, find the VAT paid by the wholesaler.",
+          "answer": "Wholesaler's purchase price = $10000 - 25\\% = 7500$. Wholesaler's selling price = $10000 - 10\\% = 9000$. Input tax = $8\\% \\times 7500 = 600$. Output tax = $8\\% \\times 9000 = 720$. VAT paid by wholesaler = $720 - 600 = $ Rs. 120.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["vat", "chain"],
+          "tip": "Compute each party's buy and sell prices from the marked price.",
+          "theoryRef": "VAT = output tax - input tax.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Buy 7500, sell 9000."},
+            {"step": "Step 2", "explanation": "Input 600, output 720."},
+            {"step": "Step 3", "explanation": "VAT = 120."}
+          ],
+          "markingScheme": "1 mark each price, 1 mark taxes, 1 mark VAT.",
+          "commonErrors": ["Using marked price as cost", "Wrong discount base"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Change in Investment",
+          "type": "SHORT_DESC",
+          "prompt": "A man buys 200 shares of nominal value Rs. 100 each at a discount of Rs. 20. The company pays a dividend of 8%. Find his annual income and the rate of return.",
+          "answer": "Market price = $100 - 20 = 80$. Investment = $200 \\times 80 = 16000$. Annual income = $8\\% \\times 100 \\times 200 = 8 \\times 200 = 1600$. Rate of return = $\\frac{1600}{16000}\\times100 = 10\\%$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "discount"],
+          "tip": "Discount reduces market price below face value.",
+          "theoryRef": "Return = income/investment ×100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "MP = 80; investment 16000."},
+            {"step": "Step 2", "explanation": "Income = 1600."},
+            {"step": "Step 3", "explanation": "Return = 10%."}
+          ],
+          "markingScheme": "1 mark income, 1 mark investment, 1 mark return.",
+          "commonErrors": ["Dividend on 80", "Investment at FV"]
+        },
+        {
+          "chapter": "Linear Inequations",
+          "subtopic": "Integer Solutions",
+          "type": "SHORT_DESC",
+          "prompt": "Solve the inequation $-3 < \\frac{1}{2} - \\frac{2x}{3} \\le \\frac{5}{6}$, $x \\in \\mathbb{R}$, and list the integral solutions.",
+          "answer": "Subtract 1/2: $-3 - \\frac{1}{2} < -\\frac{2x}{3} \\le \\frac{5}{6} - \\frac{1}{2}$, i.e. $-\\frac{7}{2} < -\\frac{2x}{3} \\le \\frac{1}{3}$. Multiply by $-\\frac{3}{2}$ (reverse inequalities): $\\frac{21}{4} > x \\ge -\\frac{1}{2}$, i.e. $-\\frac{1}{2} \\le x < 5.25$. Integral solutions: $0, 1, 2, 3, 4, 5$.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "HARD",
+          "tags": ["inequation", "integers"],
+          "tip": "Reverse the inequality when multiplying by a negative.",
+          "theoryRef": "Inequality direction flips on multiplying by a negative.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Subtract 1/2 throughout."},
+            {"step": "Step 2", "explanation": "Multiply by -3/2 and flip."},
+            {"step": "Step 3", "explanation": "x in [-0.5, 5.25); integers 0..5."}
+          ],
+          "markingScheme": "2 marks solving, 1 mark flip, 1 mark integers.",
+          "commonErrors": ["Forgetting to reverse signs", "Missing 5 or 0"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Word Problem (Speed)",
+          "type": "LONG_DESC",
+          "prompt": "A train travels a distance of 300 km at a uniform speed. If the speed had been 5 km/h more, it would have taken 2 hours less for the journey. Find the original speed of the train.",
+          "answer": "Let speed = $x$ km/h. Time at $x$: $\\frac{300}{x}$; at $x+5$: $\\frac{300}{x+5}$. Given $\\frac{300}{x} - \\frac{300}{x+5} = 2$. So $300\\left(\\frac{(x+5)-x}{x(x+5)}\\right) = 2 \\Rightarrow \\frac{300\\times5}{x^2+5x} = 2 \\Rightarrow 1500 = 2(x^2+5x) \\Rightarrow x^2 + 5x - 750 = 0$. Factorise: $(x+30)(x-25)=0 \\Rightarrow x = 25$ (reject $-30$). Original speed = 25 km/h.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["quadratic", "speed-time"],
+          "tip": "Time = distance/speed; set up the time-difference equation.",
+          "theoryRef": "Quadratic word problems.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "300/x - 300/(x+5) = 2."},
+            {"step": "Step 2", "explanation": "x²+5x-750=0."},
+            {"step": "Step 3", "explanation": "x=25 km/h."}
+          ],
+          "markingScheme": "1 mark setup, 2 marks equation, 1 mark answer.",
+          "commonErrors": ["Sign of time difference", "Keeping negative root"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Matrix Equation",
+          "type": "SHORT_DESC",
+          "prompt": "If $A = \\begin{pmatrix} 1 & 3 \\\\ 2 & 1 \\end{pmatrix}$, find $A^2 - 2A$.",
+          "answer": "$A^2 = \\begin{pmatrix} 1 & 3 \\\\ 2 & 1 \\end{pmatrix}\\begin{pmatrix} 1 & 3 \\\\ 2 & 1 \\end{pmatrix} = \\begin{pmatrix} 1+6 & 3+3 \\\\ 2+2 & 6+1 \\end{pmatrix} = \\begin{pmatrix} 7 & 6 \\\\ 4 & 7 \\end{pmatrix}$. $2A = \\begin{pmatrix} 2 & 6 \\\\ 4 & 2 \\end{pmatrix}$. $A^2 - 2A = \\begin{pmatrix} 7-2 & 6-6 \\\\ 4-4 & 7-2 \\end{pmatrix} = \\begin{pmatrix} 5 & 0 \\\\ 0 & 5 \\end{pmatrix}$.",
+          "marks": 3,
+          "seconds": 160,
+          "difficulty": "MEDIUM",
+          "tags": ["matrices", "powers"],
+          "tip": "Compute A² by multiplication, then subtract 2A entrywise.",
+          "theoryRef": "Matrix multiplication and scalar multiple.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "A² = [[7,6],[4,7]]."},
+            {"step": "Step 2", "explanation": "2A = [[2,6],[4,2]]."},
+            {"step": "Step 3", "explanation": "Difference = [[5,0],[0,5]]."}
+          ],
+          "markingScheme": "1.5 marks A², 1.5 marks result.",
+          "commonErrors": ["Squaring entries instead of multiplying"]
+        },
+        {
+          "chapter": "Geometric Progression",
+          "subtopic": "Sum of GP",
+          "type": "SHORT_DESC",
+          "prompt": "Find the sum of the first 6 terms of the GP $3, 6, 12, \\ldots$",
+          "answer": "$a = 3, r = 2, n = 6$. Since $r > 1$, $S_n = \\frac{a(r^n - 1)}{r - 1} = \\frac{3(2^6 - 1)}{2 - 1} = 3(64 - 1) = 3 \\times 63 = 189$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["gp", "sum"],
+          "tip": "Use S_n = a(rⁿ-1)/(r-1) when r>1.",
+          "theoryRef": "Sum of n terms of a GP.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a=3, r=2, n=6."},
+            {"step": "Step 2", "explanation": "S = 3(64-1) = 189."}
+          ],
+          "markingScheme": "1 mark a,r; 1 mark formula; 1 mark answer.",
+          "commonErrors": ["Using 2^5", "Wrong formula sign"]
+        },
+        {
+          "chapter": "Reflection",
+          "subtopic": "Reflection in Origin",
+          "type": "MCQ",
+          "prompt": "The image of the point $(-4, 7)$ under reflection in the origin is:",
+          "options": ["$(4, -7)$", "$(-4, -7)$", "$(4, 7)$", "$(7, -4)$"],
+          "correctOptionIdx": 0,
+          "answer": "Reflection in the origin maps $(x, y) \\to (-x, -y)$. So $(-4, 7) \\to (4, -7)$. Correct option: $(4, -7)$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["reflection", "origin"],
+          "tip": "Reflection in origin negates both coordinates.",
+          "theoryRef": "M_O(x,y) = (-x,-y).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Negate both: (4,-7)."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Only changing one sign"]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Cyclic Quadrilateral",
+          "type": "SHORT_DESC",
+          "prompt": "In a cyclic quadrilateral ABCD, $\\angle A = (2x + 4)^\\circ$ and $\\angle C = (3x - 24)^\\circ$. Find the value of $x$ and hence $\\angle A$.",
+          "answer": "In a cyclic quadrilateral, opposite angles are supplementary: $\\angle A + \\angle C = 180^\\circ$. So $(2x+4) + (3x-24) = 180 \\Rightarrow 5x - 20 = 180 \\Rightarrow 5x = 200 \\Rightarrow x = 40$. Then $\\angle A = 2(40)+4 = 84^\\circ$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["circle", "cyclic-quadrilateral"],
+          "tip": "Opposite angles of a cyclic quadrilateral sum to 180°.",
+          "theoryRef": "Cyclic quadrilateral angle property.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Sum = 180."},
+            {"step": "Step 2", "explanation": "5x-20=180 ⇒ x=40."},
+            {"step": "Step 3", "explanation": "∠A = 84°."}
+          ],
+          "markingScheme": "1 mark property, 1 mark x, 1 mark angle.",
+          "commonErrors": ["Setting angles equal instead of supplementary"]
+        },
+        {
+          "chapter": "Mensuration",
+          "subtopic": "Sphere Volume",
+          "type": "SHORT_DESC",
+          "prompt": "A metallic sphere of radius 6 cm is melted and recast into small spheres each of radius 2 cm. How many small spheres are formed?",
+          "answer": "Volume is conserved. Number $= \\frac{\\frac{4}{3}\\pi R^3}{\\frac{4}{3}\\pi r^3} = \\frac{R^3}{r^3} = \\frac{6^3}{2^3} = \\frac{216}{8} = 27$. So 27 small spheres are formed.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["mensuration", "sphere"],
+          "tip": "Equate volumes; π and 4/3 cancel.",
+          "theoryRef": "Volume conserved on recasting.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Number = R³/r³."},
+            {"step": "Step 2", "explanation": "= 216/8 = 27."}
+          ],
+          "markingScheme": "1 mark volume idea, 1 mark ratio, 1 mark answer.",
+          "commonErrors": ["Using radius ratio not cubed"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Marbles",
+          "type": "SHORT_DESC",
+          "prompt": "A bag contains 5 red, 4 blue and 3 green marbles. One marble is drawn at random. Find the probability that it is (i) not blue, (ii) red or green.",
+          "answer": "Total = $5 + 4 + 3 = 12$. (i) Not blue means red or green = $5 + 3 = 8$ favourable, $P = \\frac{8}{12} = \\frac{2}{3}$. (ii) Red or green is the same 8 outcomes, $P = \\frac{2}{3}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["probability", "marbles"],
+          "tip": "Not blue = total minus blue.",
+          "theoryRef": "P(not E) = 1 - P(E).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Total = 12."},
+            {"step": "Step 2", "explanation": "Not blue = 8/12 = 2/3."}
+          ],
+          "markingScheme": "1.5 marks each part.",
+          "commonErrors": ["Wrong total", "Counting blue"]
+        }
+      ]
+    },
+    {
+      "year": 2020,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "Intra-state GST (CGST/SGST)",
+          "type": "SHORT_DESC",
+          "prompt": "A dealer in Lucknow (UP) sells an article to a consumer in the same city. The marked price is Rs. 6000 and the GST rate is 18%. Find the amount of CGST and SGST charged, and the total amount paid by the consumer.",
+          "answer": "GST = $18\\% \\times 6000 = 1080$. For intra-state sale, GST is split equally into CGST and SGST: CGST = SGST = $\\frac{1080}{2} = 540$ each. Total amount = $6000 + 1080 = $ Rs. 7080.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["gst", "cgst-sgst"],
+          "tip": "Intra-state GST splits equally into CGST and SGST.",
+          "theoryRef": "Intra-state: CGST = SGST = GST/2.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "GST = 1080."},
+            {"step": "Step 2", "explanation": "CGST = SGST = 540."},
+            {"step": "Step 3", "explanation": "Total = 7080."}
+          ],
+          "markingScheme": "1 mark GST, 1 mark split, 1 mark total.",
+          "commonErrors": ["Not halving GST", "Forgetting to add price"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "Recurring Deposit",
+          "type": "LONG_DESC",
+          "prompt": "Priya deposits Rs. 500 per month in a recurring deposit account for 1 year 6 months. If the rate of interest is 10% per annum, find the maturity amount.",
+          "answer": "P = 500, n = 18, r = 10. Total deposit $= 500 \\times 18 = 9000$. Interest $= 500\\times\\frac{18\\times19}{2\\times12}\\times\\frac{10}{100} = 500\\times\\frac{342}{24}\\times0.10 = 500\\times14.25\\times0.10 = 712.50$. Maturity value $= 9000 + 712.50 = $ Rs. 9712.50.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "maturity"],
+          "tip": "1 year 6 months = 18 months.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Total deposit = 9000."},
+            {"step": "Step 2", "explanation": "Interest = 712.50."},
+            {"step": "Step 3", "explanation": "MV = 9712.50."}
+          ],
+          "markingScheme": "1 mark deposit, 2 marks interest, 1 mark MV.",
+          "commonErrors": ["Wrong n", "n(n+1)/2 error"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Yield Comparison",
+          "type": "SHORT_DESC",
+          "prompt": "Which is a better investment: 7% Rs. 100 shares at Rs. 120 or 8% Rs. 100 shares at Rs. 150?",
+          "answer": "For first: income on investment of Rs. 120 = Rs. 7, yield = $\\frac{7}{120}\\times100 = 5.83\\%$. For second: income on Rs. 150 = Rs. 8, yield = $\\frac{8}{150}\\times100 = 5.33\\%$. Since $5.83\\% > 5.33\\%$, the first (7% at Rs. 120) is the better investment.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "yield-comparison"],
+          "tip": "Compare percentage yield = dividend/market price ×100.",
+          "theoryRef": "Yield = annual income / investment.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Yield1 = 7/120 = 5.83%."},
+            {"step": "Step 2", "explanation": "Yield2 = 8/150 = 5.33%."},
+            {"step": "Step 3", "explanation": "First is better."}
+          ],
+          "markingScheme": "1 mark each yield, 1 mark conclusion.",
+          "commonErrors": ["Comparing dividend % not yield"]
+        },
+        {
+          "chapter": "Linear Inequations",
+          "subtopic": "Solution Set",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $5x - 3 \\le 4x + 2$ where $x \\in \\{1, 2, 3, 4, 5, 6\\}$ and write the solution set.",
+          "answer": "$5x - 3 \\le 4x + 2 \\Rightarrow 5x - 4x \\le 2 + 3 \\Rightarrow x \\le 5$. From the given set $\\{1,...,6\\}$, the values satisfying $x \\le 5$ are $\\{1, 2, 3, 4, 5\\}$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": ["inequation", "solution-set"],
+          "tip": "Solve then pick from the replacement set.",
+          "theoryRef": "Solution set depends on the domain.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "x ≤ 5."},
+            {"step": "Step 2", "explanation": "Set = {1,2,3,4,5}."}
+          ],
+          "markingScheme": "1 mark inequality, 1 mark set.",
+          "commonErrors": ["Including 6"]
+        },
+        {
+          "chapter": "Factorisation of Polynomials",
+          "subtopic": "Remainder Theorem",
+          "type": "SHORT_DESC",
+          "prompt": "Find the remainder when $2x^3 - 3x^2 + 7x - 8$ is divided by $(x - 2)$.",
+          "answer": "By the remainder theorem, remainder = $f(2)$ where $f(x) = 2x^3 - 3x^2 + 7x - 8$. $f(2) = 2(8) - 3(4) + 7(2) - 8 = 16 - 12 + 14 - 8 = 10$. Remainder = 10.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["remainder-theorem", "polynomial"],
+          "tip": "Remainder on dividing by (x-a) is f(a).",
+          "theoryRef": "Remainder theorem.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Evaluate f(2)."},
+            {"step": "Step 2", "explanation": "f(2) = 10."}
+          ],
+          "markingScheme": "1 mark f(2), 1 mark value.",
+          "commonErrors": ["Using x=-2", "Arithmetic slips"]
+        },
+        {
+          "chapter": "Arithmetic Progression",
+          "subtopic": "Sum given conditions",
+          "type": "LONG_DESC",
+          "prompt": "The sum of the first three terms of an AP is 33. If the product of the first and third terms exceeds the second term by 29, find the AP.",
+          "answer": "Let the terms be $a-d, a, a+d$. Sum $= 3a = 33 \\Rightarrow a = 11$. Product of first and third $= (a-d)(a+d) = a^2 - d^2 = 121 - d^2$. Given this exceeds the second term ($a=11$) by 29: $121 - d^2 = 11 + 29 = 40 \\Rightarrow d^2 = 81 \\Rightarrow d = \\pm 9$. With $d = 9$: AP is $2, 11, 20, ...$; with $d = -9$: AP is $20, 11, 2, ...$.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "HARD",
+          "tags": ["ap", "symmetric-terms"],
+          "tip": "Take three terms as a-d, a, a+d for easy sum.",
+          "theoryRef": "Symmetric representation of AP terms.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "3a=33 ⇒ a=11."},
+            {"step": "Step 2", "explanation": "121 - d² = 40 ⇒ d²=81."},
+            {"step": "Step 3", "explanation": "d=±9; AP 2,11,20,..."}
+          ],
+          "markingScheme": "1 mark a, 2 marks equation, 1 mark AP.",
+          "commonErrors": ["Misreading 'exceeds by 29'", "Only one value of d"]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Distance Formula",
+          "type": "SHORT_DESC",
+          "prompt": "Find the distance between the points $A(3, 4)$ and $B(-3, -4)$.",
+          "answer": "Distance $= \\sqrt{(x_2-x_1)^2 + (y_2-y_1)^2} = \\sqrt{(-3-3)^2 + (-4-4)^2} = \\sqrt{(-6)^2 + (-8)^2} = \\sqrt{36 + 64} = \\sqrt{100} = 10$ units.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["distance-formula", "coordinate"],
+          "tip": "Distance formula uses squared differences.",
+          "theoryRef": "Distance = √((Δx)²+(Δy)²).",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Δx=-6, Δy=-8."},
+            {"step": "Step 2", "explanation": "√(36+64)=10."}
+          ],
+          "markingScheme": "1 mark formula, 1 mark answer.",
+          "commonErrors": ["Sign errors before squaring"]
+        },
+        {
+          "chapter": "Trigonometric Identities",
+          "subtopic": "Evaluating Expression",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate: $\\frac{\\sin 30^\\circ \\cos 60^\\circ + \\cos 30^\\circ \\sin 60^\\circ}{\\tan 45^\\circ}$.",
+          "answer": "Numerator $= \\sin30°\\cos60° + \\cos30°\\sin60° = \\frac{1}{2}\\cdot\\frac{1}{2} + \\frac{\\sqrt3}{2}\\cdot\\frac{\\sqrt3}{2} = \\frac{1}{4} + \\frac{3}{4} = 1$. (This equals $\\sin(30°+60°) = \\sin90° = 1$.) Denominator $= \\tan45° = 1$. Value $= \\frac{1}{1} = 1$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["trigonometry", "standard-angles"],
+          "tip": "Recognise the sine addition formula sin(A+B).",
+          "theoryRef": "sin(A+B)=sinAcosB+cosAsinB.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Numerator = 1/4+3/4 = 1."},
+            {"step": "Step 2", "explanation": "tan45° = 1."},
+            {"step": "Step 3", "explanation": "Value = 1."}
+          ],
+          "markingScheme": "2 marks numerator, 1 mark final.",
+          "commonErrors": ["Wrong standard values", "Arithmetic on fractions"]
+        },
+        {
+          "chapter": "Constructions",
+          "subtopic": "Tangents to a Circle",
+          "type": "MCQ",
+          "prompt": "To construct a pair of tangents to a circle from an external point P, the first step is to:",
+          "options": ["Draw a tangent randomly", "Join the centre O to P and bisect OP", "Draw two radii", "Draw a chord through P"],
+          "correctOptionIdx": 1,
+          "answer": "To construct tangents from an external point P, we join OP, find its midpoint, draw a circle with OP as diameter; its intersections with the given circle are the points of tangency. The first key step is to join O to P and bisect OP. Correct option: Join the centre O to P and bisect OP.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["construction", "tangents"],
+          "tip": "Use the circle on OP as diameter to locate tangent points.",
+          "theoryRef": "Tangent from external point construction.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Join OP and bisect."},
+            {"step": "Step 2", "explanation": "Circle on OP meets given circle at tangent points."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Drawing tangent before construction"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Ogive / Median",
+          "type": "MCQ",
+          "prompt": "The point of intersection of the 'less than' and 'more than' ogives gives the:",
+          "options": ["Mean", "Mode", "Median", "Range"],
+          "correctOptionIdx": 2,
+          "answer": "The x-coordinate of the point where the two ogives intersect gives the median of the data. Correct option: Median.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["statistics", "ogive"],
+          "tip": "Two ogives intersect at the median.",
+          "theoryRef": "Ogive intersection gives the median.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Ogives cross at median value."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Confusing with mode"]
+        }
+      ]
+    },
+    {
+      "year": 2021,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "Inter-state IGST",
+          "type": "SHORT_DESC",
+          "prompt": "A dealer in Delhi sells goods worth Rs. 25000 to a dealer in Mumbai. If the GST rate is 12%, find the IGST charged and the total amount of the bill.",
+          "answer": "For an inter-state sale, the whole GST is charged as IGST. IGST = $12\\% \\times 25000 = 3000$. Total amount = $25000 + 3000 = $ Rs. 28000.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["gst", "igst"],
+          "tip": "Inter-state sale → full GST as IGST (no split).",
+          "theoryRef": "Inter-state: IGST = full GST.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "IGST = 12% of 25000 = 3000."},
+            {"step": "Step 2", "explanation": "Total = 28000."}
+          ],
+          "markingScheme": "1 mark IGST, 1 mark total.",
+          "commonErrors": ["Splitting into CGST/SGST for inter-state"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "Recurring Deposit (find P)",
+          "type": "LONG_DESC",
+          "prompt": "A man deposits a fixed sum every month for 2 years in a recurring deposit account at 8% per annum. If he receives Rs. 1900 as interest, find the monthly deposit.",
+          "answer": "n = 24, r = 8. Interest $= P\\times\\frac{n(n+1)}{2\\times12}\\times\\frac{r}{100} = P\\times\\frac{24\\times25}{24}\\times\\frac{8}{100} = P\\times25\\times0.08 = 2P$. Given $2P = 1900 \\Rightarrow P = 950$. Monthly deposit = Rs. 950.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "find-deposit"],
+          "tip": "Express interest in terms of P, then solve.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "I = 2P."},
+            {"step": "Step 2", "explanation": "2P = 1900 ⇒ P = 950."}
+          ],
+          "markingScheme": "2 marks formula, 1 mark equation, 1 mark P.",
+          "commonErrors": ["Including principal in interest equation"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Solving by Formula (decimals)",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $x^2 - 5x - 10 = 0$, giving your answer correct to two decimal places. (Take $\\sqrt{65} = 8.06$.)",
+          "answer": "$a=1, b=-5, c=-10$. $D = 25 + 40 = 65$. $x = \\frac{5 \\pm \\sqrt{65}}{2} = \\frac{5 \\pm 8.06}{2}$. So $x = \\frac{13.06}{2} = 6.53$ or $x = \\frac{-3.06}{2} = -1.53$. Thus $x = 6.53$ or $x = -1.53$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["quadratic", "formula"],
+          "tip": "Compute D, then apply the quadratic formula.",
+          "theoryRef": "x = (-b±√D)/2a.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "D = 65."},
+            {"step": "Step 2", "explanation": "x = (5±8.06)/2."},
+            {"step": "Step 3", "explanation": "x = 6.53 or -1.53."}
+          ],
+          "markingScheme": "1 mark D, 2 marks roots.",
+          "commonErrors": ["Sign of c", "Rounding errors"]
+        },
+        {
+          "chapter": "Ratio and Proportion",
+          "subtopic": "Finding ratio",
+          "type": "SHORT_DESC",
+          "prompt": "If $\\frac{a}{b} = \\frac{3}{5}$, find the value of $\\frac{3a + 2b}{3a - 2b}$.",
+          "answer": "Let $a = 3k, b = 5k$. Then $3a + 2b = 9k + 10k = 19k$ and $3a - 2b = 9k - 10k = -k$. So $\\frac{3a+2b}{3a-2b} = \\frac{19k}{-k} = -19$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["ratio", "substitution"],
+          "tip": "Substitute a=3k, b=5k.",
+          "theoryRef": "Use a proportional constant k.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a=3k, b=5k."},
+            {"step": "Step 2", "explanation": "(19k)/(-k) = -19."}
+          ],
+          "markingScheme": "1 mark substitution, 2 marks value.",
+          "commonErrors": ["Sign error in denominator"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Order and Addition",
+          "type": "MCQ",
+          "prompt": "If $A$ is a $2 \\times 3$ matrix and $B$ is a $3 \\times 2$ matrix, then the order of $AB$ is:",
+          "options": ["$3 \\times 3$", "$2 \\times 2$", "$2 \\times 3$", "Not defined"],
+          "correctOptionIdx": 1,
+          "answer": "For $AB$, inner dimensions (3 and 3) match, so it is defined and has order = (rows of A) × (columns of B) = $2 \\times 2$. Correct option: $2 \\times 2$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["matrices", "order"],
+          "tip": "Order of AB = (rows of A) × (cols of B).",
+          "theoryRef": "Matrix product order rule.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Inner dims 3,3 match."},
+            {"step": "Step 2", "explanation": "Order = 2×2."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Saying not defined"]
+        },
+        {
+          "chapter": "Similarity",
+          "subtopic": "Similar Triangles (sides)",
+          "type": "SHORT_DESC",
+          "prompt": "In triangles ABC and PQR, $\\angle A = \\angle P$, $\\angle B = \\angle Q$. If $AB = 6$ cm, $BC = 8$ cm and $PQ = 9$ cm, find $QR$.",
+          "answer": "By AA similarity, $\\triangle ABC \\sim \\triangle PQR$, so $\\frac{AB}{PQ} = \\frac{BC}{QR}$. Thus $\\frac{6}{9} = \\frac{8}{QR} \\Rightarrow QR = \\frac{8 \\times 9}{6} = 12$ cm.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["similarity", "aa-criterion"],
+          "tip": "Match corresponding sides using the vertex order.",
+          "theoryRef": "AA similarity, corresponding sides proportional.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "AB/PQ = BC/QR."},
+            {"step": "Step 2", "explanation": "QR = 72/6 = 12 cm."}
+          ],
+          "markingScheme": "1 mark similarity, 1 mark ratio, 1 mark answer.",
+          "commonErrors": ["Mismatched correspondence"]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent Length",
+          "type": "SHORT_DESC",
+          "prompt": "The length of a tangent from a point P to a circle of radius 5 cm is 12 cm. Find the distance of P from the centre of the circle.",
+          "answer": "The tangent is perpendicular to the radius at the point of contact, so by Pythagoras $OP^2 = r^2 + (\\text{tangent})^2 = 5^2 + 12^2 = 25 + 144 = 169$. Thus $OP = 13$ cm.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["circle", "tangent-length"],
+          "tip": "Radius ⊥ tangent; use Pythagoras.",
+          "theoryRef": "OP² = r² + tangent².",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "OP² = 25+144 = 169."},
+            {"step": "Step 2", "explanation": "OP = 13 cm."}
+          ],
+          "markingScheme": "1 mark perpendicularity, 1 mark Pythagoras, 1 mark answer.",
+          "commonErrors": ["Subtracting instead of adding squares"]
+        },
+        {
+          "chapter": "Mensuration",
+          "subtopic": "Cylinder to Cone",
+          "type": "LONG_DESC",
+          "prompt": "A solid metallic cylinder of radius 6 cm and height 18 cm is melted and recast into a cone of radius 9 cm. Find the height of the cone.",
+          "answer": "Volume of cylinder $= \\pi r^2 h = \\pi \\times 6^2 \\times 18 = \\pi \\times 36 \\times 18 = 648\\pi$. Volume of cone $= \\frac{1}{3}\\pi R^2 H = \\frac{1}{3}\\pi \\times 81 \\times H = 27\\pi H$. Equate: $27\\pi H = 648\\pi \\Rightarrow H = \\frac{648}{27} = 24$ cm. Height of cone = 24 cm.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["mensuration", "recasting"],
+          "tip": "Equate volumes; π cancels.",
+          "theoryRef": "V_cylinder = πr²h, V_cone = ⅓πR²H.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Cylinder = 648π."},
+            {"step": "Step 2", "explanation": "Cone = 27πH."},
+            {"step": "Step 3", "explanation": "H = 24 cm."}
+          ],
+          "markingScheme": "1.5 marks cylinder, 1.5 marks cone, 1 mark H.",
+          "commonErrors": ["Forgetting 1/3 for cone"]
+        },
+        {
+          "chapter": "Heights and Distances",
+          "subtopic": "Angle of Elevation",
+          "type": "SHORT_DESC",
+          "prompt": "A ladder 10 m long leans against a wall and reaches a height of 8 m. Find the angle the ladder makes with the ground.",
+          "answer": "$\\sin\\theta = \\frac{\\text{height}}{\\text{ladder}} = \\frac{8}{10} = 0.8$. So $\\theta = \\sin^{-1}(0.8) \\approx 53.13^\\circ$, i.e. approximately $53^\\circ$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["heights-distances", "elevation"],
+          "tip": "sinθ = opposite/hypotenuse.",
+          "theoryRef": "Trigonometric ratios in right triangle.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "sinθ = 8/10 = 0.8."},
+            {"step": "Step 2", "explanation": "θ ≈ 53°."}
+          ],
+          "markingScheme": "1 mark ratio, 2 marks angle.",
+          "commonErrors": ["Using cos or tan"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Number Cards",
+          "type": "SHORT_DESC",
+          "prompt": "Cards numbered 1 to 20 are placed in a box. One card is drawn at random. Find the probability that the number on the card is (i) a prime number, (ii) a multiple of 5.",
+          "answer": "Total = 20. (i) Primes from 1 to 20: 2, 3, 5, 7, 11, 13, 17, 19 = 8 numbers, $P = \\frac{8}{20} = \\frac{2}{5}$. (ii) Multiples of 5: 5, 10, 15, 20 = 4 numbers, $P = \\frac{4}{20} = \\frac{1}{5}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["probability", "numbers"],
+          "tip": "List primes carefully; 1 is not prime.",
+          "theoryRef": "P(E) = favourable/total.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "8 primes ⇒ 2/5."},
+            {"step": "Step 2", "explanation": "4 multiples of 5 ⇒ 1/5."}
+          ],
+          "markingScheme": "1.5 marks each part.",
+          "commonErrors": ["Counting 1 as prime", "Missing 19"]
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "GST with Discount",
+          "type": "LONG_DESC",
+          "prompt": "The marked price of an article is Rs. 12000. A shopkeeper gives a discount of 10% and charges GST at 18%. Find (i) the discounted price, (ii) the GST amount, (iii) the total amount paid by the customer.",
+          "answer": "(i) Discounted price = $12000 - 10\\% \\times 12000 = 12000 - 1200 = $ Rs. 10800. (ii) GST = $18\\% \\times 10800 = 1944$. (iii) Total = $10800 + 1944 = $ Rs. 12744.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["gst", "discount"],
+          "tip": "GST is charged on the discounted (net) price.",
+          "theoryRef": "GST applies to the value after discount.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Discounted = 10800."},
+            {"step": "Step 2", "explanation": "GST = 1944."},
+            {"step": "Step 3", "explanation": "Total = 12744."}
+          ],
+          "markingScheme": "1 mark each part.",
+          "commonErrors": ["GST on marked price not net price"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Number of Shares and Income",
+          "type": "SHORT_DESC",
+          "prompt": "Mr. Roy buys Rs. 50 shares paying 12% dividend at Rs. 40. If he invests Rs. 12000, find his annual income.",
+          "answer": "Number of shares = $\\frac{12000}{40} = 300$. Annual income = $12\\% \\times 50 \\times 300 = 6 \\times 300 = $ Rs. 1800.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["shares", "income"],
+          "tip": "Dividend per share = 12% of face value Rs. 50.",
+          "theoryRef": "Income = dividend% × FV × shares.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Shares = 300."},
+            {"step": "Step 2", "explanation": "Income = 6×300 = 1800."}
+          ],
+          "markingScheme": "1 mark shares, 2 marks income.",
+          "commonErrors": ["Dividend on Rs. 40"]
+        },
+        {
+          "chapter": "Linear Inequations",
+          "subtopic": "Combined Inequation",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $2 \\le 2x - 3 \\le 9$, $x \\in \\mathbb{R}$, and represent on a number line.",
+          "answer": "Add 3 throughout: $5 \\le 2x \\le 12$. Divide by 2: $2.5 \\le x \\le 6$. Solution set $= \\{x : 2.5 \\le x \\le 6, x \\in \\mathbb{R}\\}$, represented with filled circles at 2.5 and 6 and a line joining them.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["inequation", "number-line"],
+          "tip": "Add/divide across all three parts equally.",
+          "theoryRef": "Compound inequality solving.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Add 3: 5 ≤ 2x ≤ 12."},
+            {"step": "Step 2", "explanation": "Divide 2: 2.5 ≤ x ≤ 6."}
+          ],
+          "markingScheme": "1 mark add, 1 mark divide, 1 mark number line.",
+          "commonErrors": ["Open circles when ≤", "Dividing only middle"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Word Problem (Numbers)",
+          "type": "LONG_DESC",
+          "prompt": "The sum of the squares of two consecutive natural numbers is 313. Find the numbers.",
+          "answer": "Let the numbers be $x$ and $x+1$. Then $x^2 + (x+1)^2 = 313 \\Rightarrow x^2 + x^2 + 2x + 1 = 313 \\Rightarrow 2x^2 + 2x - 312 = 0 \\Rightarrow x^2 + x - 156 = 0$. Factorise: $(x-12)(x+13)=0 \\Rightarrow x = 12$ (natural). Numbers are 12 and 13. Check: $144 + 169 = 313$.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "MEDIUM",
+          "tags": ["quadratic", "word-problem"],
+          "tip": "Expand (x+1)² carefully.",
+          "theoryRef": "Quadratic word problem.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "2x²+2x-312=0 ⇒ x²+x-156=0."},
+            {"step": "Step 2", "explanation": "(x-12)(x+13)=0 ⇒ x=12."},
+            {"step": "Step 3", "explanation": "Numbers 12, 13."}
+          ],
+          "markingScheme": "1 mark equation, 2 marks solving, 1 mark check.",
+          "commonErrors": ["Forgetting cross term 2x", "Keeping -13"]
+        },
+        {
+          "chapter": "Arithmetic Progression",
+          "subtopic": "nth term from end",
+          "type": "SHORT_DESC",
+          "prompt": "Find the 10th term of the AP $7, 10, 13, \\ldots, 184$ from the beginning.",
+          "answer": "$a = 7, d = 3$. $T_{10} = a + 9d = 7 + 9\\times3 = 7 + 27 = 34$. (The value 184 is the last term, not needed here.) So $T_{10} = 34$.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["ap", "nth-term"],
+          "tip": "T_n = a + (n-1)d.",
+          "theoryRef": "nth term of AP.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "a=7, d=3."},
+            {"step": "Step 2", "explanation": "T10 = 7+27 = 34."}
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": ["Using 10d instead of 9d"]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Midpoint and Slope",
+          "type": "SHORT_DESC",
+          "prompt": "Find the midpoint of the segment joining $A(-2, 5)$ and $B(6, -1)$, and the slope of AB.",
+          "answer": "Midpoint $= \\left(\\frac{-2+6}{2}, \\frac{5+(-1)}{2}\\right) = \\left(\\frac{4}{2}, \\frac{4}{2}\\right) = (2, 2)$. Slope $= \\frac{y_2-y_1}{x_2-x_1} = \\frac{-1-5}{6-(-2)} = \\frac{-6}{8} = -\\frac{3}{4}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["coordinate", "midpoint", "slope"],
+          "tip": "Midpoint averages coordinates; slope is rise over run.",
+          "theoryRef": "Midpoint and slope formulae.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Midpoint = (2,2)."},
+            {"step": "Step 2", "explanation": "Slope = -6/8 = -3/4."}
+          ],
+          "markingScheme": "1.5 marks each.",
+          "commonErrors": ["Sign error with -2"]
+        },
+        {
+          "chapter": "Reflection",
+          "subtopic": "Invariant Points",
+          "type": "MCQ",
+          "prompt": "Under reflection in the y-axis, which point remains invariant (unchanged)?",
+          "options": ["$(3, 0)$", "$(0, 4)$", "$(2, 5)$", "$(-1, 1)$"],
+          "correctOptionIdx": 1,
+          "answer": "Reflection in the y-axis maps $(x, y) \\to (-x, y)$. A point is invariant only if $x = 0$. Among the options, $(0, 4)$ has $x = 0$, so it is invariant. Correct option: $(0, 4)$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["reflection", "invariant"],
+          "tip": "Points on the y-axis (x=0) are invariant under reflection in the y-axis.",
+          "theoryRef": "Invariant points lie on the mirror line.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Reflection in y-axis fixes points with x=0."},
+            {"step": "Step 2", "explanation": "(0,4) is invariant."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Choosing point on x-axis"]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Angle at Centre and Circumference",
+          "type": "SHORT_DESC",
+          "prompt": "In a circle with centre O, an arc AB subtends an angle of $80^\\circ$ at the centre. Find the angle subtended by the same arc at a point C on the major arc.",
+          "answer": "The angle subtended at the centre is twice the angle at any point on the remaining (major) arc. So $\\angle ACB = \\frac{1}{2}\\angle AOB = \\frac{1}{2}\\times80^\\circ = 40^\\circ$.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["circle", "central-angle"],
+          "tip": "Angle at centre = 2 × angle at circumference.",
+          "theoryRef": "Central angle theorem.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "∠ACB = ½ × 80°."},
+            {"step": "Step 2", "explanation": "= 40°."}
+          ],
+          "markingScheme": "1 mark property, 1 mark answer.",
+          "commonErrors": ["Doubling instead of halving"]
+        },
+        {
+          "chapter": "Trigonometric Identities",
+          "subtopic": "Proving Identity",
+          "type": "LONG_DESC",
+          "prompt": "Prove that $(1 + \\cot\\theta - \\csc\\theta)(1 + \\tan\\theta + \\sec\\theta) = 2$.",
+          "answer": "Write in terms of sin and cos. $1 + \\cot\\theta - \\csc\\theta = 1 + \\frac{\\cos\\theta}{\\sin\\theta} - \\frac{1}{\\sin\\theta} = \\frac{\\sin\\theta + \\cos\\theta - 1}{\\sin\\theta}$. Similarly $1 + \\tan\\theta + \\sec\\theta = \\frac{\\cos\\theta + \\sin\\theta + 1}{\\cos\\theta}$. Product $= \\frac{(\\sin\\theta+\\cos\\theta-1)(\\sin\\theta+\\cos\\theta+1)}{\\sin\\theta\\cos\\theta} = \\frac{(\\sin\\theta+\\cos\\theta)^2 - 1}{\\sin\\theta\\cos\\theta}$. Now $(\\sin\\theta+\\cos\\theta)^2 = \\sin^2\\theta + \\cos^2\\theta + 2\\sin\\theta\\cos\\theta = 1 + 2\\sin\\theta\\cos\\theta$, so numerator $= 2\\sin\\theta\\cos\\theta$. Product $= \\frac{2\\sin\\theta\\cos\\theta}{\\sin\\theta\\cos\\theta} = 2$. Hence proved.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["identity", "manipulation"],
+          "tip": "Convert to sin/cos and use the (a-1)(a+1)=a²-1 pattern.",
+          "theoryRef": "sin²+cos²=1; difference of squares.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Express both factors over sinθ and cosθ."},
+            {"step": "Step 2", "explanation": "Use (s+c)²-1 = 2sc."},
+            {"step": "Step 3", "explanation": "Product = 2."}
+          ],
+          "markingScheme": "2 marks conversion, 1 mark difference of squares, 1 mark result.",
+          "commonErrors": ["Sign grouping error", "Not recognising a²-1"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mean by Assumed Mean",
+          "type": "SHORT_DESC",
+          "prompt": "Find the mean of: class marks 15, 25, 35, 45 with frequencies 4, 6, 8, 2 respectively.",
+          "answer": "$\\sum f = 4+6+8+2 = 20$. $\\sum fx = 15\\cdot4 + 25\\cdot6 + 35\\cdot8 + 45\\cdot2 = 60 + 150 + 280 + 90 = 580$. Mean $= \\frac{580}{20} = 29$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["statistics", "mean"],
+          "tip": "Mean = Σfx/Σf.",
+          "theoryRef": "Direct method for mean.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Σf = 20."},
+            {"step": "Step 2", "explanation": "Σfx = 580."},
+            {"step": "Step 3", "explanation": "Mean = 29."}
+          ],
+          "markingScheme": "1 mark Σf, 1 mark Σfx, 1 mark mean.",
+          "commonErrors": ["Arithmetic slips"]
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "GST Input/Output",
+          "type": "LONG_DESC",
+          "prompt": "A wholesaler buys goods worth Rs. 40000 (before GST) from a manufacturer and sells them to a retailer at a profit of Rs. 8000. If the GST rate throughout is 12%, find the GST payable by the wholesaler to the government.",
+          "answer": "Wholesaler's purchase value = 40000; input GST paid = $12\\% \\times 40000 = 4800$. Selling value = $40000 + 8000 = 48000$; output GST collected = $12\\% \\times 48000 = 5760$. GST payable = output - input = $5760 - 4800 = $ Rs. 960. (This equals $12\\%$ of the value added Rs. 8000.)",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["gst", "input-output"],
+          "tip": "GST payable = output GST - input tax credit.",
+          "theoryRef": "GST payable = output GST - input GST.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Input GST = 4800."},
+            {"step": "Step 2", "explanation": "Output GST = 5760."},
+            {"step": "Step 3", "explanation": "Payable = 960."}
+          ],
+          "markingScheme": "1 mark input, 1 mark output, 2 marks payable.",
+          "commonErrors": ["Not claiming input credit", "Taxing only profit incorrectly"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "RD Maturity (3 years)",
+          "type": "SHORT_DESC",
+          "prompt": "Sunita deposits Rs. 1000 per month for 3 years in a recurring deposit at 7% per annum. Find the interest earned.",
+          "answer": "P = 1000, n = 36, r = 7. Interest $= P\\times\\frac{n(n+1)}{2\\times12}\\times\\frac{r}{100} = 1000\\times\\frac{36\\times37}{24}\\times\\frac{7}{100}$. $\\frac{36\\times37}{24} = \\frac{1332}{24} = 55.5$. Interest $= 1000\\times55.5\\times0.07 = 1000\\times3.885 = 3885$. Interest earned = Rs. 3885.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "interest"],
+          "tip": "36 months: n(n+1)/(2×12) = 55.5.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "36×37/24 = 55.5."},
+            {"step": "Step 2", "explanation": "I = 1000×55.5×0.07 = 3885."}
+          ],
+          "markingScheme": "1 mark factor, 1 mark substitution, 1 mark answer.",
+          "commonErrors": ["n(n+1)/2 error", "Forgetting /12"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Market Value from Yield",
+          "type": "SHORT_DESC",
+          "prompt": "A company pays a dividend of 9% on Rs. 100 shares. At what price should the shares be bought so that the return on investment is 7.5%?",
+          "answer": "Income per share = Rs. 9. If yield is 7.5%, then $\\frac{9}{\\text{MP}}\\times100 = 7.5 \\Rightarrow \\text{MP} = \\frac{9\\times100}{7.5} = \\frac{900}{7.5} = 120$. So shares should be bought at Rs. 120.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "market-value"],
+          "tip": "Yield = income/MP ×100; solve for MP.",
+          "theoryRef": "MP = income×100/yield.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Income = 9."},
+            {"step": "Step 2", "explanation": "MP = 900/7.5 = 120."}
+          ],
+          "markingScheme": "1 mark income, 2 marks MP.",
+          "commonErrors": ["Dividing yield by income"]
+        },
+        {
+          "chapter": "Quadratic Equations in One Variable",
+          "subtopic": "Reciprocal Word Problem",
+          "type": "LONG_DESC",
+          "prompt": "The sum of a number and its reciprocal is $\\frac{10}{3}$. Find the number.",
+          "answer": "Let the number be $x$. Then $x + \\frac{1}{x} = \\frac{10}{3}$. Multiply by $3x$: $3x^2 + 3 = 10x \\Rightarrow 3x^2 - 10x + 3 = 0$. Factorise: $3x^2 - 9x - x + 3 = 0 \\Rightarrow 3x(x-3) - 1(x-3) = 0 \\Rightarrow (3x-1)(x-3)=0$. So $x = 3$ or $x = \\frac{1}{3}$. (Both are valid; the number is 3 and its reciprocal is 1/3.)",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "MEDIUM",
+          "tags": ["quadratic", "reciprocal"],
+          "tip": "Multiply through by x to clear the fraction.",
+          "theoryRef": "Quadratic from reciprocal relation.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "3x²-10x+3=0."},
+            {"step": "Step 2", "explanation": "(3x-1)(x-3)=0."},
+            {"step": "Step 3", "explanation": "x=3 or 1/3."}
+          ],
+          "markingScheme": "1 mark equation, 2 marks factorising, 1 mark roots.",
+          "commonErrors": ["Wrong factorisation", "Discarding 1/3"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Solving Matrix Equation",
+          "type": "SHORT_DESC",
+          "prompt": "Find the matrix $X$ such that $X + \\begin{pmatrix} 2 & 3 \\\\ 1 & 0 \\end{pmatrix} = \\begin{pmatrix} 5 & 1 \\\\ 4 & 2 \\end{pmatrix}$.",
+          "answer": "$X = \\begin{pmatrix} 5 & 1 \\\\ 4 & 2 \\end{pmatrix} - \\begin{pmatrix} 2 & 3 \\\\ 1 & 0 \\end{pmatrix} = \\begin{pmatrix} 5-2 & 1-3 \\\\ 4-1 & 2-0 \\end{pmatrix} = \\begin{pmatrix} 3 & -2 \\\\ 3 & 2 \\end{pmatrix}$.",
+          "marks": 2,
+          "seconds": 100,
+          "difficulty": "EASY",
+          "tags": ["matrices", "subtraction"],
+          "tip": "Subtract matrices entrywise.",
+          "theoryRef": "Matrix subtraction.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "X = RHS - given matrix."},
+            {"step": "Step 2", "explanation": "X = [[3,-2],[3,2]]."}
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": ["Adding instead of subtracting"]
+        },
+        {
+          "chapter": "Geometric Progression",
+          "subtopic": "Common Ratio",
+          "type": "SHORT_DESC",
+          "prompt": "The third term of a GP is 12 and the sixth term is 96. Find the common ratio and the first term.",
+          "answer": "$T_3 = ar^2 = 12$; $T_6 = ar^5 = 96$. Dividing: $\\frac{ar^5}{ar^2} = r^3 = \\frac{96}{12} = 8 \\Rightarrow r = 2$. Then $a\\times4 = 12 \\Rightarrow a = 3$. So $r = 2$, first term $a = 3$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["gp", "common-ratio"],
+          "tip": "Divide the two term equations to eliminate a.",
+          "theoryRef": "T_n = ar^{n-1}.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "r³ = 96/12 = 8 ⇒ r=2."},
+            {"step": "Step 2", "explanation": "a = 12/4 = 3."}
+          ],
+          "markingScheme": "1 mark equations, 1 mark r, 1 mark a.",
+          "commonErrors": ["r² instead of r³"]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Equation through two points",
+          "type": "SHORT_DESC",
+          "prompt": "Find the equation of the line passing through $A(1, 2)$ and $B(3, 6)$.",
+          "answer": "Slope $m = \\frac{6-2}{3-1} = \\frac{4}{2} = 2$. Using $y - y_1 = m(x - x_1)$ with $A(1,2)$: $y - 2 = 2(x - 1) \\Rightarrow y - 2 = 2x - 2 \\Rightarrow y = 2x$, i.e. $2x - y = 0$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["coordinate", "line"],
+          "tip": "Find slope first, then use point-slope form.",
+          "theoryRef": "Two-point form of a line.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Slope = 2."},
+            {"step": "Step 2", "explanation": "y = 2x."}
+          ],
+          "markingScheme": "1 mark slope, 2 marks equation.",
+          "commonErrors": ["Slope inverted"]
+        },
+        {
+          "chapter": "Loci",
+          "subtopic": "Locus of Constant Distance",
+          "type": "MCQ",
+          "prompt": "The locus of a point at a constant distance of 4 cm from a fixed point O is:",
+          "options": ["A straight line", "A circle of radius 4 cm centred at O", "A pair of parallel lines", "The point O itself"],
+          "correctOptionIdx": 1,
+          "answer": "A point that stays at a fixed distance from a fixed point traces a circle with that point as centre and the fixed distance as radius. So the locus is a circle of radius 4 cm centred at O. Correct option: A circle of radius 4 cm centred at O.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["loci", "circle"],
+          "tip": "Constant distance from a point → circle.",
+          "theoryRef": "Definition of a circle as a locus.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Fixed distance from a point = circle."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Choosing straight line"]
+        },
+        {
+          "chapter": "Mensuration",
+          "subtopic": "Frustum / Hemisphere combo",
+          "type": "LONG_DESC",
+          "prompt": "A hemispherical bowl of internal radius 9 cm is full of liquid. The liquid is to be filled into cylindrical bottles of radius 1.5 cm and height 4 cm. Find the number of bottles needed.",
+          "answer": "Volume of hemisphere $= \\frac{2}{3}\\pi r^3 = \\frac{2}{3}\\pi \\times 9^3 = \\frac{2}{3}\\pi\\times729 = 486\\pi$. Volume of one bottle $= \\pi R^2 h = \\pi \\times 1.5^2 \\times 4 = \\pi\\times2.25\\times4 = 9\\pi$. Number of bottles $= \\frac{486\\pi}{9\\pi} = 54$. So 54 bottles are needed.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["mensuration", "volume-conservation"],
+          "tip": "Number = volume of bowl / volume of one bottle.",
+          "theoryRef": "Volume conservation when transferring liquid.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Hemisphere = 486π."},
+            {"step": "Step 2", "explanation": "Bottle = 9π."},
+            {"step": "Step 3", "explanation": "Number = 54."}
+          ],
+          "markingScheme": "1.5 marks hemisphere, 1.5 marks bottle, 1 mark count.",
+          "commonErrors": ["Using full sphere", "r=1.5 squared wrong"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Two Dice",
+          "type": "SHORT_DESC",
+          "prompt": "Two dice are thrown simultaneously. Find the probability of getting a sum of 9.",
+          "answer": "Total outcomes = $6\\times6 = 36$. Favourable outcomes giving sum 9: (3,6), (4,5), (5,4), (6,3) = 4 outcomes. Probability $= \\frac{4}{36} = \\frac{1}{9}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["probability", "two-dice"],
+          "tip": "List ordered pairs giving the required sum.",
+          "theoryRef": "Sample space of two dice has 36 outcomes.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Total = 36."},
+            {"step": "Step 2", "explanation": "Sum 9: 4 pairs."},
+            {"step": "Step 3", "explanation": "P = 1/9."}
+          ],
+          "markingScheme": "1 mark total, 1 mark favourable, 1 mark probability.",
+          "commonErrors": ["Missing ordered pairs", "Wrong total"]
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "questions": [
+        {
+          "chapter": "Goods and Services Tax (GST)",
+          "subtopic": "Inter-state and Intra-state GST",
+          "type": "LONG_DESC",
+          "prompt": "A shopkeeper in Kolkata sells an article of marked price Rs. 15000 to a customer in Kolkata at a discount of 20%. If GST is charged at 18%, find the CGST, SGST and the total amount paid by the customer.",
+          "answer": "Selling price = $15000 - 20\\% \\times 15000 = 15000 - 3000 = 12000$. GST = $18\\% \\times 12000 = 2160$. Since intra-state, CGST = SGST = $\\frac{2160}{2} = 1080$ each. Total amount = $12000 + 2160 = $ Rs. 14160.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["gst", "cgst-sgst"],
+          "tip": "Apply discount first, then GST split equally (intra-state).",
+          "theoryRef": "Intra-state: CGST = SGST = GST/2.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "SP = 12000."},
+            {"step": "Step 2", "explanation": "GST = 2160; CGST=SGST=1080."},
+            {"step": "Step 3", "explanation": "Total = 14160."}
+          ],
+          "markingScheme": "1 mark SP, 1 mark GST, 1 mark split, 1 mark total.",
+          "commonErrors": ["GST on marked price", "Not halving"]
+        },
+        {
+          "chapter": "Banking",
+          "subtopic": "RD find rate",
+          "type": "LONG_DESC",
+          "prompt": "Amit deposits Rs. 2000 per month in a recurring deposit account for 2 years. If he gets Rs. 50000 at maturity, find the rate of interest.",
+          "answer": "P = 2000, n = 24. Total deposit $= 2000 \\times 24 = 48000$. Interest $= 50000 - 48000 = 2000$. $I = P\\times\\frac{n(n+1)}{2\\times12}\\times\\frac{r}{100} = 2000\\times\\frac{24\\times25}{24}\\times\\frac{r}{100} = 2000\\times25\\times\\frac{r}{100} = 500r$. So $500r = 2000 \\Rightarrow r = 4\\%$ per annum.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["recurring-deposit", "rate"],
+          "tip": "Find interest = maturity - deposits, then solve for r.",
+          "theoryRef": "I = P·n(n+1)/(2·12)·r/100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Interest = 2000."},
+            {"step": "Step 2", "explanation": "500r = 2000 ⇒ r=4%."}
+          ],
+          "markingScheme": "1 mark deposits, 1 mark interest, 2 marks rate.",
+          "commonErrors": ["n(n+1)/2 error", "Forgetting /12"]
+        },
+        {
+          "chapter": "Shares and Dividends",
+          "subtopic": "Total Income",
+          "type": "SHORT_DESC",
+          "prompt": "A man buys Rs. 25 shares at Rs. 30, the dividend being 10%. If he buys 400 shares, find his total annual dividend and the rate of return.",
+          "answer": "Dividend per share = $10\\% \\times 25 = 2.5$. Total dividend = $2.5 \\times 400 = 1000$. Investment = $400 \\times 30 = 12000$. Rate of return = $\\frac{1000}{12000}\\times100 = 8.33\\%$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["shares", "return"],
+          "tip": "Dividend on face value; return on investment.",
+          "theoryRef": "Return = income/investment ×100.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Dividend/share = 2.5; total = 1000."},
+            {"step": "Step 2", "explanation": "Return = 1000/12000 = 8.33%."}
+          ],
+          "markingScheme": "1 mark dividend, 1 mark investment, 1 mark return.",
+          "commonErrors": ["Dividend on Rs. 30"]
+        },
+        {
+          "chapter": "Ratio and Proportion",
+          "subtopic": "Continued Proportion",
+          "type": "SHORT_DESC",
+          "prompt": "If 6, $x$, 24 are in continued proportion, find $x$.",
+          "answer": "In continued proportion, $\\frac{6}{x} = \\frac{x}{24} \\Rightarrow x^2 = 6 \\times 24 = 144 \\Rightarrow x = 12$ (positive value). So $x = 12$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": ["proportion", "continued"],
+          "tip": "Middle term squared = product of extremes.",
+          "theoryRef": "a:b = b:c ⇒ b²=ac.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "x² = 144."},
+            {"step": "Step 2", "explanation": "x = 12."}
+          ],
+          "markingScheme": "1 mark equation, 1 mark answer.",
+          "commonErrors": ["x = 144"]
+        },
+        {
+          "chapter": "Linear Inequations",
+          "subtopic": "Greatest/Least value",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $\\frac{2x - 3}{4} + 1 \\le \\frac{x}{2}$, $x \\in \\mathbb{R}$, and find the greatest value of $x$.",
+          "answer": "Multiply by 4: $(2x - 3) + 4 \\le 2x \\Rightarrow 2x + 1 \\le 2x \\Rightarrow 1 \\le 0$. This is false for all $x$, so there is no solution; the inequation has an empty solution set and hence no greatest value of $x$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "HARD",
+          "tags": ["inequation", "no-solution"],
+          "tip": "If the variable cancels and a false statement remains, the solution set is empty.",
+          "theoryRef": "Inconsistent inequations have no solution.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Multiply by 4: 2x+1 ≤ 2x."},
+            {"step": "Step 2", "explanation": "1 ≤ 0 is false; no solution."}
+          ],
+          "markingScheme": "1 mark clearing fractions, 1 mark simplification, 1 mark conclusion.",
+          "commonErrors": ["Forcing a numeric answer", "Sign error multiplying"]
+        },
+        {
+          "chapter": "Factorisation of Polynomials",
+          "subtopic": "Factor Theorem with two factors",
+          "type": "LONG_DESC",
+          "prompt": "If $(x - 1)$ and $(x + 2)$ are factors of $x^3 + ax^2 + bx - 2$, find the values of $a$ and $b$.",
+          "answer": "Let $f(x) = x^3 + ax^2 + bx - 2$. Since $(x-1)$ is a factor, $f(1) = 0$: $1 + a + b - 2 = 0 \\Rightarrow a + b = 1$ ...(i). Since $(x+2)$ is a factor, $f(-2) = 0$: $-8 + 4a - 2b - 2 = 0 \\Rightarrow 4a - 2b = 10 \\Rightarrow 2a - b = 5$ ...(ii). Add (i) and (ii): $3a = 6 \\Rightarrow a = 2$. Then $b = 1 - 2 = -1$. So $a = 2, b = -1$.",
+          "marks": 4,
+          "seconds": 220,
+          "difficulty": "HARD",
+          "tags": ["factor-theorem", "simultaneous"],
+          "tip": "Each factor gives one equation via the factor theorem.",
+          "theoryRef": "If (x-c) is a factor then f(c)=0.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "f(1)=0 ⇒ a+b=1."},
+            {"step": "Step 2", "explanation": "f(-2)=0 ⇒ 2a-b=5."},
+            {"step": "Step 3", "explanation": "a=2, b=-1."}
+          ],
+          "markingScheme": "1 mark each equation, 2 marks solving.",
+          "commonErrors": ["Sign errors with f(-2)", "Arithmetic in simultaneous equations"]
+        },
+        {
+          "chapter": "Similarity",
+          "subtopic": "Map / Scale and Areas",
+          "type": "SHORT_DESC",
+          "prompt": "A model of a building is made to a scale of 1 : 200. If the actual area of the floor is 8000 m², find the area of the floor in the model.",
+          "answer": "Linear scale $= \\frac{1}{200}$, so area scale $= \\left(\\frac{1}{200}\\right)^2 = \\frac{1}{40000}$. Model area $= 8000 \\times \\frac{1}{40000} = 0.2$ m² = $0.2 \\times 10^4 = 2000$ cm². So model floor area = 0.2 m² (2000 cm²).",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["similarity", "scale-factor"],
+          "tip": "Area scales as the square of the linear scale.",
+          "theoryRef": "Area ratio = (scale)².",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Area scale = 1/40000."},
+            {"step": "Step 2", "explanation": "Model area = 8000/40000 = 0.2 m²."}
+          ],
+          "markingScheme": "1 mark area scale, 2 marks model area.",
+          "commonErrors": ["Using linear scale for area"]
+        },
+        {
+          "chapter": "Heights and Distances",
+          "subtopic": "Two positions",
+          "type": "LONG_DESC",
+          "prompt": "A man observes the angle of elevation of the top of a tower to be $30^\\circ$. On walking 40 m towards the tower, the angle becomes $60^\\circ$. Find the height of the tower. (Take $\\sqrt{3} = 1.73$.)",
+          "answer": "Let height = h, and let the foot of the perpendicular to the nearer position be at distance x from the tower. From the nearer point: $\\tan 60^\\circ = \\frac{h}{x} \\Rightarrow h = x\\sqrt{3}$. From the farther point (40 m more): $\\tan 30^\\circ = \\frac{h}{x+40} \\Rightarrow h = \\frac{x+40}{\\sqrt{3}}$. Equate: $x\\sqrt{3} = \\frac{x+40}{\\sqrt{3}} \\Rightarrow 3x = x + 40 \\Rightarrow 2x = 40 \\Rightarrow x = 20$. So $h = 20\\sqrt{3} = 20 \\times 1.73 = 34.6$ m.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["heights-distances", "two-positions"],
+          "tip": "Set up two tan equations and eliminate the unknown distance.",
+          "theoryRef": "tan 30° = 1/√3, tan 60° = √3.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "h = x√3 and h = (x+40)/√3."},
+            {"step": "Step 2", "explanation": "3x = x+40 ⇒ x=20."},
+            {"step": "Step 3", "explanation": "h = 20√3 = 34.6 m."}
+          ],
+          "markingScheme": "1 mark each equation, 1 mark x, 1 mark height.",
+          "commonErrors": ["Mixing up near/far angles", "Algebra slips"]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mean of Grouped Data",
+          "type": "LONG_DESC",
+          "prompt": "Find the mean of the following frequency distribution: class intervals 0-10, 10-20, 20-30, 30-40, 40-50 with frequencies 5, 8, 15, 16, 6.",
+          "answer": "Class marks (midpoints): 5, 15, 25, 35, 45. $\\sum f = 5+8+15+16+6 = 50$. $\\sum fx = 5\\cdot5 + 8\\cdot15 + 15\\cdot25 + 16\\cdot35 + 6\\cdot45 = 25 + 120 + 375 + 560 + 270 = 1350$. Mean $= \\frac{1350}{50} = 27$.",
+          "marks": 4,
+          "seconds": 200,
+          "difficulty": "MEDIUM",
+          "tags": ["statistics", "grouped-mean"],
+          "tip": "Use midpoints of class intervals as x.",
+          "theoryRef": "Mean = Σfx/Σf using class marks.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Midpoints 5,15,25,35,45."},
+            {"step": "Step 2", "explanation": "Σf=50, Σfx=1350."},
+            {"step": "Step 3", "explanation": "Mean = 27."}
+          ],
+          "markingScheme": "1 mark midpoints, 1 mark Σf, 1 mark Σfx, 1 mark mean.",
+          "commonErrors": ["Using class boundaries not midpoints", "Arithmetic slips"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Without Replacement",
+          "type": "MCQ",
+          "prompt": "A bag has 3 white and 2 black balls. Two balls are drawn one after another without replacement. The probability that both are white is:",
+          "options": ["$\\frac{3}{10}$", "$\\frac{9}{25}$", "$\\frac{3}{5}$", "$\\frac{6}{25}$"],
+          "correctOptionIdx": 0,
+          "answer": "P(first white) = $\\frac{3}{5}$. After removing one white, 2 white remain out of 4 balls, so P(second white) = $\\frac{2}{4} = \\frac{1}{2}$. P(both white) = $\\frac{3}{5}\\times\\frac{1}{2} = \\frac{3}{10}$. Correct option: $\\frac{3}{10}$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": ["probability", "without-replacement"],
+          "tip": "Update counts after the first draw (no replacement).",
+          "theoryRef": "Dependent events multiply conditional probabilities.",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "P(W1)=3/5."},
+            {"step": "Step 2", "explanation": "P(W2|W1)=2/4."},
+            {"step": "Step 3", "explanation": "Product = 3/10."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Treating as with replacement (9/25)"]
+        }
+      ]
+    }
+  ]
+}

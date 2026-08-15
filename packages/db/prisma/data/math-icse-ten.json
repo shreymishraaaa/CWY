@@ -1,0 +1,3363 @@
+{
+  "board": "ICSE",
+  "grade": "TEN",
+  "subject": "Mathematics",
+  "questions": [
+    {
+      "chapter": "Goods and Services Tax (GST)",
+      "subtopic": "Computation of GST",
+      "type": "MCQ",
+      "prompt": "A shopkeeper buys an article for ₹8,000 and marks it up by 25%. He sells it to a customer. GST is charged at 18%. Calculate (i) the selling price before GST, (ii) the amount of GST paid by the customer, and (iii) the net GST payable to the government, given that the shopkeeper had already paid GST of ₹360 on the purchase.",
+      "options": [
+        "₹1,260",
+        "₹1,440",
+        "₹1,800",
+        "₹2,160"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "(i) Marked price = 8000 × 1.25 = ₹10,000.\n(ii) GST on sale = 18% of 10,000 = ₹1,800. CGST = ₹900, SGST = ₹900.\n(iii) GST already paid (input tax) = ₹360. Net GST payable = 1800 − 360 = ₹1,440.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "commercial-mathematics",
+        "goods-and-services-tax",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Computation of GST",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(i) Marked price = 8000 × 1.25 = ₹10,000.\n(ii) GST on sale = 18% of 10,000 = ₹1,800. CGST = ₹900, SGST = ₹900.\n(iii) GST already paid (input tax) = ₹360. Net GST payable = 1800 − 360 = ₹1,440."
+        }
+      ],
+      "markingScheme": "B1: correct marked price. A1: correct GST amount. A1: correct CGST/SGST split. A1: correct net GST using input tax credit.",
+      "commonErrors": [
+        "ignores input tax credit",
+        "confuses GST rate with profit percentage",
+        "adds GST to cost price instead of marked price"
+      ],
+      "sourceId": "SQ001"
+    },
+    {
+      "chapter": "Banking",
+      "subtopic": "Recurring deposit accounts",
+      "type": "MCQ",
+      "prompt": "Priya deposits ₹500 per month in a Recurring Deposit account for 3 years at 8% per annum simple interest. Calculate the maturity value.",
+      "options": [
+        "₹2,220",
+        "₹19,440",
+        "₹20,220",
+        "₹18,000"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "n = 36 months, P = 500, r = 8% p.a.\nInterest = P × n(n+1)/(2×12) × r/100 = 500 × (36×37)/(24) × 8/100 = 500 × 55.5 × 0.08 = ₹2,220.\nMaturity value = 500 × 36 + 2220 = 18,000 + 2,220 = ₹20,220.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "commercial-mathematics",
+        "banking",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Recurring deposit accounts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "n = 36 months, P = 500, r = 8% p.a.\nInterest = P × n(n+1)/(2×12) × r/100 = 500 × (36×37)/(24) × 8/100 = 500 × 55.5 × 0.08 = ₹2,220.\nMaturity value = 500 × 36 + 2220 = 18,000 + 2,220 = ₹20,220."
+        }
+      ],
+      "markingScheme": "M1: correct formula for RD interest. A1: correct substitution n=36. A1: correct interest = ₹2,220. A1: correct maturity value = ₹20,220.",
+      "commonErrors": [
+        "uses flat SI instead of RD formula",
+        "uses n=3 instead of n=36",
+        "forgets to add principal to interest"
+      ],
+      "sourceId": "SQ002"
+    },
+    {
+      "chapter": "Shares and Dividends",
+      "subtopic": "Dividend calculation",
+      "type": "MCQ",
+      "prompt": "A man buys 200 shares of a company at a premium of ₹20 each. The face value of each share is ₹10 and the company pays a dividend of 15%. Calculate (i) his annual income from dividends, and (ii) the percentage return on his investment.",
+      "options": [
+        "15%",
+        "7.5%",
+        "10%",
+        "5%"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "(i) Dividend per share = 15% of face value = 0.15 × 10 = ₹1.50.\nAnnual income = 200 × 1.50 = ₹300.\n(ii) Cost per share = face value + premium = 10 + 20 = ₹30. Total investment = 200 × 30 = ₹6,000.\nReturn % = (300/6000) × 100 = 5%.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "commercial-mathematics",
+        "shares-and-dividends",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Dividend calculation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(i) Dividend per share = 15% of face value = 0.15 × 10 = ₹1.50.\nAnnual income = 200 × 1.50 = ₹300.\n(ii) Cost per share = face value + premium = 10 + 20 = ₹30. Total investment = 200 × 30 = ₹6,000.\nReturn % = (300/6000) × 100 = 5%."
+        }
+      ],
+      "markingScheme": "B1: correct dividend per share. A1: correct annual income. M1: correct investment calculation. A1: correct return percentage.",
+      "commonErrors": [
+        "computes dividend on market price not face value",
+        "forgets to include premium in investment cost",
+        "confuses face value with market value"
+      ],
+      "sourceId": "SQ003"
+    },
+    {
+      "chapter": "Quadratic Equations in One Variable",
+      "subtopic": "Solving by factorisation",
+      "type": "MCQ",
+      "prompt": "Solve: 2x² − 5x − 3 = 0 by factorisation.",
+      "options": [
+        "x = −1/2 or x = 3",
+        "x = 1/2 or x = −3",
+        "x = −1/2 or x = −3",
+        "x = 1/2 or x = 3"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "2x² − 6x + x − 3 = 0\n2x(x − 3) + 1(x − 3) = 0\n(2x + 1)(x − 3) = 0\nx = −1/2 or x = 3.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "EASY",
+      "tags": [
+        "algebra",
+        "quadratic-equations",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Solving by factorisation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "2x² − 6x + x − 3 = 0\n2x(x − 3) + 1(x − 3) = 0\n(2x + 1)(x − 3) = 0\nx = −1/2 or x = 3."
+        }
+      ],
+      "markingScheme": "M1: correct splitting of middle term (−6x + x). A1: correct factored form. A1: both roots correct.",
+      "commonErrors": [
+        "wrong split of middle term",
+        "only gives one root",
+        "sign error in factoring"
+      ],
+      "sourceId": "SQ004"
+    },
+    {
+      "chapter": "Quadratic Equations in One Variable",
+      "subtopic": "Quadratic formula",
+      "type": "MCQ",
+      "prompt": "Find the value of k for which the equation 3x² − kx + 4 = 0 has equal roots. Hence find the roots.",
+      "options": [
+        "k = ±4√6",
+        "k = ±4√3",
+        "k = ±2√3",
+        "k = ±48"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "For equal roots, discriminant D = 0.\nD = k² − 4(3)(4) = k² − 48 = 0\nk² = 48 → k = ±4√3.\nFor k = 4√3: x = k/(2×3) = 4√3/6 = 2√3/3 (both roots equal).",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "quadratic-equations",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quadratic formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "For equal roots, discriminant D = 0.\nD = k² − 4(3)(4) = k² − 48 = 0\nk² = 48 → k = ±4√3.\nFor k = 4√3: x = k/(2×3) = 4√3/6 = 2√3/3 (both roots equal)."
+        }
+      ],
+      "markingScheme": "B1: correct discriminant condition D=0. M1: correct expansion of discriminant. A1: k = ±4√3. A1: correct equal root value.",
+      "commonErrors": [
+        "forgets ± in square root",
+        "finds discriminant but doesn't compute roots",
+        "uses k instead of −k in formula"
+      ],
+      "sourceId": "SQ005"
+    },
+    {
+      "chapter": "Ratio and Proportion",
+      "subtopic": "Componendo and dividendo",
+      "type": "MCQ",
+      "prompt": "If (3x + 5) : (4x − 3) = 7 : 4, find the value of x. Verify using componendo–dividendo.",
+      "options": [
+        "x = 1/16",
+        "x = 41/8",
+        "x = 41/16",
+        "x = −41/16"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Cross multiply: 4(3x+5) = 7(4x−3)\n12x + 20 = 28x − 21 → 16x = 41 → x = 41/16.\nVerification by componendo–dividendo: (3x+5+4x−3)/(3x+5−(4x−3)) = (7+4)/(7−4) = 11/3. (7x+2)/(−x+8) = 11/3; substituting x=41/16 confirms.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "ratio-and-proportion",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Componendo and dividendo",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Cross multiply: 4(3x+5) = 7(4x−3)\n12x + 20 = 28x − 21 → 16x = 41 → x = 41/16.\nVerification by componendo–dividendo: (3x+5+4x−3)/(3x+5−(4x−3)) = (7+4)/(7−4) = 11/3. (7x+2)/(−x+8) = 11/3; substituting x=41/16 confirms."
+        }
+      ],
+      "markingScheme": "M1: correct cross multiplication. A1: correct equation 16x=41. A1: x=41/16. B1: correct componendo–dividendo verification.",
+      "commonErrors": [
+        "adds instead of cross-multiplying",
+        "arithmetic error in expansion",
+        "omits verification step"
+      ],
+      "sourceId": "SQ006"
+    },
+    {
+      "chapter": "Factorisation of Polynomials",
+      "subtopic": "Factor theorem",
+      "type": "MCQ",
+      "prompt": "Using the factor theorem, show that (2x − 1) is a factor of 2x³ + x² − 5x + 2. Hence factorise fully.",
+      "options": [
+        "(2x − 1)(x − 2)(x + 1)",
+        "(2x + 1)(x + 2)(x − 1)",
+        "(2x − 1)(x + 2)(x + 1)",
+        "(2x − 1)(x + 2)(x − 1)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "For (2x−1) to be a factor, f(1/2) = 0.\nf(1/2) = 2(1/8) + (1/4) − 5(1/2) + 2 = 1/4 + 1/4 − 5/2 + 2 = 0. ✓\nDivide 2x³+x²−5x+2 by (2x−1): quotient = x²+x−2.\nFactorise x²+x−2 = (x+2)(x−1).\nFull factorisation: (2x−1)(x+2)(x−1).",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "algebra",
+        "factorisation-of-polynomials",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Factor theorem",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "For (2x−1) to be a factor, f(1/2) = 0.\nf(1/2) = 2(1/8) + (1/4) − 5(1/2) + 2 = 1/4 + 1/4 − 5/2 + 2 = 0. ✓\nDivide 2x³+x²−5x+2 by (2x−1): quotient = x²+x−2.\nFactorise x²+x−2 = (x+2)(x−1).\nFull factorisation: (2x−1)(x+2)(x−1)."
+        }
+      ],
+      "markingScheme": "M1: correct substitution x=1/2. A1: f(1/2)=0 shown. M1: correct polynomial division. A1: correct quotient x²+x−2. A1: complete factorisation.",
+      "commonErrors": [
+        "uses remainder theorem instead of factor theorem",
+        "arithmetic error in substitution",
+        "fails to factorise quadratic quotient"
+      ],
+      "sourceId": "SQ007"
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Matrix multiplication",
+      "type": "MCQ",
+      "prompt": "If A = [[2, 3], [1, −1]] and B = [[1, 0], [−2, 4]], find 2A − 3B and verify that it is not the zero matrix.",
+      "options": [
+        "[[1, 6], [8, −14]]",
+        "[[1, 6], [−4, 10]]",
+        "[[7, 6], [8, −14]]",
+        "[[1, 6], [8, 10]]"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "2A = [[4,6],[2,−2]]. 3B = [[3,0],[−6,12]].\n2A − 3B = [[4−3, 6−0],[2−(−6), −2−12]] = [[1,6],[8,−14]].\nSince not all entries are zero, 2A − 3B ≠ O. ✓",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "matrices",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Matrix multiplication",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "2A = [[4,6],[2,−2]]. 3B = [[3,0],[−6,12]].\n2A − 3B = [[4−3, 6−0],[2−(−6), −2−12]] = [[1,6],[8,−14]].\nSince not all entries are zero, 2A − 3B ≠ O. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct scalar multiplication of A and B. A1: correct 2A. A1: correct 3B. A1: correct subtraction matrix.",
+      "commonErrors": [
+        "scalar multiplies entry-by-entry incorrectly",
+        "subtracts in wrong order",
+        "treats 2×2 matrix as 4 separate equations"
+      ],
+      "sourceId": "SQ008"
+    },
+    {
+      "chapter": "Arithmetic Progression",
+      "subtopic": "Sum of n terms",
+      "type": "MCQ",
+      "prompt": "The sum of the first 20 terms of an AP is 400. The 10th term is 25. Find the first term and common difference.",
+      "options": [
+        "a = −115, d = 10",
+        "a = 115, d = −10",
+        "a = 25, d = −10",
+        "a = 115, d = 10"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "S₂₀ = (20/2)[2a + 19d] = 400 → 2a + 19d = 40 ...(i)\nT₁₀ = a + 9d = 25 ...(ii)\nFrom (ii): a = 25 − 9d. Substitute in (i): 2(25−9d) + 19d = 40 → 50 + d = 40 → d = −10.\na = 25 − 9(−10) = 115.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "arithmetic-progression",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Sum of n terms",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "S₂₀ = (20/2)[2a + 19d] = 400 → 2a + 19d = 40 ...(i)\nT₁₀ = a + 9d = 25 ...(ii)\nFrom (ii): a = 25 − 9d. Substitute in (i): 2(25−9d) + 19d = 40 → 50 + d = 40 → d = −10.\na = 25 − 9(−10) = 115."
+        }
+      ],
+      "markingScheme": "M1: correct sum formula. A1: equation (i) 2a+19d=40. M1: correct Tn formula. A1: equation (ii). A1: correct a=115, d=−10.",
+      "commonErrors": [
+        "uses Sn formula with wrong coefficient",
+        "solves equations with sign error",
+        "substitutes into wrong equation"
+      ],
+      "sourceId": "SQ009"
+    },
+    {
+      "chapter": "Geometric Progression",
+      "subtopic": "Sum of n terms",
+      "type": "MCQ",
+      "prompt": "The first term of a GP is 5 and the sum of the first three terms is 35. Find the common ratio and the sum of the first 6 terms.",
+      "options": [
+        "r = 2, S₆ = 630",
+        "r = 3, S₆ = 280",
+        "r = 2, S₆ = 315",
+        "r = −3, S₆ = 315"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "a = 5. S₃ = a(r³−1)/(r−1) = 35 (if r≠1).\n5(r³−1)/(r−1) = 35 → (r³−1)/(r−1) = 7 → r²+r+1 = 7 → r²+r−6=0 → (r+3)(r−2)=0.\nr = 2 (taking positive ratio). S₆ = 5(2⁶−1)/(2−1) = 5×63 = 315.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "algebra",
+        "geometric-progression",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Sum of n terms",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a = 5. S₃ = a(r³−1)/(r−1) = 35 (if r≠1).\n5(r³−1)/(r−1) = 35 → (r³−1)/(r−1) = 7 → r²+r+1 = 7 → r²+r−6=0 → (r+3)(r−2)=0.\nr = 2 (taking positive ratio). S₆ = 5(2⁶−1)/(2−1) = 5×63 = 315."
+        }
+      ],
+      "markingScheme": "M1: correct sum formula. A1: correct simplification to r²+r−6=0. A1: r=2. M1: correct S₆ formula. A1: S₆=315.",
+      "commonErrors": [
+        "uses Sn formula for arithmetic not geometric",
+        "takes r=−3 without checking context",
+        "arithmetic error in 2⁶"
+      ],
+      "sourceId": "SQ010"
+    },
+    {
+      "chapter": "Reflection",
+      "subtopic": "Reflection in axes",
+      "type": "MCQ",
+      "prompt": "Point P(3, −4) is reflected in the y-axis to give P'. P' is then reflected in the line y = x to give P''. Find the co-ordinates of P' and P''.",
+      "options": [
+        "P′(3, 4), P″(4, 3)",
+        "P′(−3, 4), P″(4, −3)",
+        "P′(−3, −4), P″(−3, −4)",
+        "P′(−3, −4), P″(−4, −3)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Reflection of P(3,−4) in y-axis: P' = (−3, −4).\nReflection of P'(−3,−4) in line y=x: P'' = (−4, −3).",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "coordinate-geometry",
+        "reflection",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Reflection in axes",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Reflection of P(3,−4) in y-axis: P' = (−3, −4).\nReflection of P'(−3,−4) in line y=x: P'' = (−4, −3)."
+        }
+      ],
+      "markingScheme": "B1: P'=(−3,−4). B1: reflection rule for y=x (swap coordinates). A1: P''=(−4,−3).",
+      "commonErrors": [
+        "reflects in x-axis instead of y-axis",
+        "swaps incorrectly for y=x reflection",
+        "negates both coordinates for y=x"
+      ],
+      "sourceId": "SQ011"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Section formula",
+      "type": "MCQ",
+      "prompt": "Point M divides the segment joining A(−2, 5) and B(4, −1) in the ratio 2:1. Find the coordinates of M.",
+      "options": [
+        "(2, 1)",
+        "(1, 2)",
+        "(2, 3)",
+        "(0, 3)"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "M = ((2×4 + 1×(−2))/(2+1), (2×(−1) + 1×5)/(2+1))\n= ((8−2)/3, (−2+5)/3) = (6/3, 3/3) = (2, 1).",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "coordinate-geometry",
+        "section-and-midpoint-formula",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Section formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "M = ((2×4 + 1×(−2))/(2+1), (2×(−1) + 1×5)/(2+1))\n= ((8−2)/3, (−2+5)/3) = (6/3, 3/3) = (2, 1)."
+        }
+      ],
+      "markingScheme": "M1: correct section formula with ratio 2:1. A1: x-coordinate = 2. A1: y-coordinate = 1.",
+      "commonErrors": [
+        "reverses ratio m:n",
+        "uses midpoint formula instead",
+        "arithmetic error in numerator"
+      ],
+      "sourceId": "SQ012"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Equation of a line",
+      "type": "MCQ",
+      "prompt": "A line passes through A(1, 3) and B(5, 7). Find the equation of (i) line AB, (ii) the perpendicular from the origin to AB.",
+      "options": [
+        "y = 2x + 1",
+        "y = x + 2",
+        "y = x − 2",
+        "y = −x + 2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "(i) Slope of AB = (7−3)/(5−1) = 1. Equation: y−3 = 1(x−1) → y = x + 2.\n(ii) Slope of perpendicular = −1. Passes through O(0,0): y = −x.\nFoot of perpendicular: solve y=x+2 and y=−x: −x = x+2 → x=−1, y=1. Foot = (−1, 1).",
+      "marks": 5,
+      "seconds": 300,
+      "difficulty": "HARD",
+      "tags": [
+        "coordinate-geometry",
+        "equation-of-a-line",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(i) Slope of AB = (7−3)/(5−1) = 1. Equation: y−3 = 1(x−1) → y = x + 2.\n(ii) Slope of perpendicular = −1. Passes through O(0,0): y = −x.\nFoot of perpendicular: solve y=x+2 and y=−x: −x = x+2 → x=−1, y=1. Foot = (−1, 1)."
+        }
+      ],
+      "markingScheme": "M1: correct slope of AB. A1: correct equation y=x+2. M1: perpendicular slope = −1. A1: equation y=−x. A1: correct foot (−1,1).",
+      "commonErrors": [
+        "uses wrong slope for perpendicular",
+        "doesn't find the foot",
+        "error in simultaneous equations"
+      ],
+      "sourceId": "SQ013"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Equation of a line",
+      "type": "MCQ",
+      "prompt": "Given line L₁: 3x − 2y + 5 = 0. Write the equation of (i) a line parallel to L₁ passing through (1, −1), and (ii) a line perpendicular to L₁ passing through (0, 4).",
+      "options": [
+        "2x + 3y + 12 = 0",
+        "3x + 2y − 8 = 0",
+        "2x + 3y − 12 = 0",
+        "3x − 2y − 5 = 0"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "(i) Slope of L₁ = 3/2. Parallel line: y−(−1) = (3/2)(x−1) → 3x−2y−5=0.\n(ii) Perpendicular slope = −2/3. Line: y−4 = (−2/3)(x−0) → 2x+3y−12=0.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "coordinate-geometry",
+        "slope",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(i) Slope of L₁ = 3/2. Parallel line: y−(−1) = (3/2)(x−1) → 3x−2y−5=0.\n(ii) Perpendicular slope = −2/3. Line: y−4 = (−2/3)(x−0) → 2x+3y−12=0."
+        }
+      ],
+      "markingScheme": "B1: correct slope of L₁ = 3/2. A1: parallel line equation. M1: perpendicular slope = −2/3. A1: perpendicular line equation.",
+      "commonErrors": [
+        "takes slope as −3/2 from rearranged equation",
+        "uses reciprocal instead of negative reciprocal",
+        "arithmetic in y-intercept"
+      ],
+      "sourceId": "SQ014"
+    },
+    {
+      "chapter": "Similarity",
+      "subtopic": "Similar triangles",
+      "type": "MCQ",
+      "prompt": "In triangle ABC, D and E are points on AB and AC respectively such that DE ∥ BC. If AD = 3 cm, DB = 5 cm, and AE = 4.5 cm, find EC.",
+      "options": [
+        "6 cm",
+        "3.33 cm",
+        "12.5 cm",
+        "7.5 cm"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "By Basic Proportionality Theorem (BPT): AD/DB = AE/EC.\n3/5 = 4.5/EC → EC = 4.5 × 5/3 = 7.5 cm.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "geometry",
+        "similarity",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Similar triangles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By Basic Proportionality Theorem (BPT): AD/DB = AE/EC.\n3/5 = 4.5/EC → EC = 4.5 × 5/3 = 7.5 cm."
+        }
+      ],
+      "markingScheme": "B1: correct statement of BPT. M1: correct ratio setup. A1: correct cross multiplication. A1: EC = 7.5 cm.",
+      "commonErrors": [
+        "inverts ratio",
+        "confuses AB with DB",
+        "arithmetic error in cross multiplication"
+      ],
+      "sourceId": "SQ015"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Tangent and secant properties",
+      "type": "MCQ",
+      "prompt": "PT is a tangent to a circle with centre O at point T. A secant PAB is drawn from P such that PA = 4 cm and AB = 12 cm. Find the length of PT.",
+      "options": [
+        "8 cm",
+        "√48 ≈ 6.93 cm",
+        "4 cm",
+        "12 cm"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "By the tangent-secant theorem: PT² = PA × PB.\nPB = PA + AB = 4 + 12 = 16 cm.\nPT² = 4 × 16 = 64 → PT = 8 cm.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "geometry",
+        "circles",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Tangent and secant properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By the tangent-secant theorem: PT² = PA × PB.\nPB = PA + AB = 4 + 12 = 16 cm.\nPT² = 4 × 16 = 64 → PT = 8 cm."
+        }
+      ],
+      "markingScheme": "B1: correct theorem PT²=PA×PB. M1: PB=16. A1: PT²=64. A1: PT=8 cm.",
+      "commonErrors": [
+        "uses PT = PA + AB incorrectly",
+        "confuses PA and PB",
+        "takes square root incorrectly"
+      ],
+      "sourceId": "SQ016"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Angle properties",
+      "type": "MCQ",
+      "prompt": "In a cyclic quadrilateral ABCD, ∠A = (2x + 15)° and ∠C = (3x − 10)°. Find the angles A and C.",
+      "options": [
+        "∠A = 85°, ∠C = 85°",
+        "∠A = 85°, ∠C = 95°",
+        "∠A = 95°, ∠C = 85°",
+        "∠A = 90°, ∠C = 90°"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Opposite angles of a cyclic quadrilateral are supplementary: ∠A + ∠C = 180°.\n(2x+15) + (3x−10) = 180 → 5x + 5 = 180 → 5x = 175 → x = 35.\n∠A = 2(35)+15 = 85°. ∠C = 3(35)−10 = 95°.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "geometry",
+        "angle-properties-of-circles",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Opposite angles of a cyclic quadrilateral are supplementary: ∠A + ∠C = 180°.\n(2x+15) + (3x−10) = 180 → 5x + 5 = 180 → 5x = 175 → x = 35.\n∠A = 2(35)+15 = 85°. ∠C = 3(35)−10 = 95°."
+        }
+      ],
+      "markingScheme": "B1: correct theorem (opposite angles supplementary). M1: correct equation 5x+5=180. A1: x=35. A1: ∠A=85°, ∠C=95°.",
+      "commonErrors": [
+        "uses sum=360° instead of 180°",
+        "makes algebra error in solving for x",
+        "substitutes x into wrong angle"
+      ],
+      "sourceId": "SQ017"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Surface area",
+      "type": "MCQ",
+      "prompt": "A solid cone has base radius 7 cm and height 24 cm. Find its total surface area and volume. (π = 22/7)",
+      "options": [
+        "TSA = 704 cm², V = 3696 cm³",
+        "TSA = 858 cm², V = 1232 cm³",
+        "TSA = 704 cm², V = 1232 cm³",
+        "TSA = 550 cm², V = 1232 cm³"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Slant height l = √(7² + 24²) = √(49+576) = √625 = 25 cm.\nCurved SA = πrl = (22/7)×7×25 = 550 cm².\nBase area = πr² = (22/7)×49 = 154 cm².\nTotal SA = 550 + 154 = 704 cm².\nVolume = (1/3)πr²h = (1/3)×(22/7)×49×24 = 1232 cm³.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "mensuration",
+        "surface-area-and-volume",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Surface area",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Slant height l = √(7² + 24²) = √(49+576) = √625 = 25 cm.\nCurved SA = πrl = (22/7)×7×25 = 550 cm².\nBase area = πr² = (22/7)×49 = 154 cm².\nTotal SA = 550 + 154 = 704 cm².\nVolume = (1/3)πr²h = (1/3)×(22/7)×49×24 = 1232 cm³."
+        }
+      ],
+      "markingScheme": "B1: correct slant height l=25. A1: curved SA=550. A1: total SA=704. M1: correct volume formula. A1: volume=1232.",
+      "commonErrors": [
+        "uses r instead of l for curved SA",
+        "forgets to add base area",
+        "uses V=(1/3)πrl instead of (1/3)πr²h"
+      ],
+      "sourceId": "SQ018"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Volume of solids",
+      "type": "MCQ",
+      "prompt": "A vessel is in the form of a hollow cone mounted on a cylinder. The diameter of the cylinder is 10 cm. The height of the cylinder is 12 cm and that of the cone is 8 cm. Find the total capacity of the vessel (in litres). (π = 3.14)",
+      "options": [
+        "≈ 0.942 L",
+        "≈ 1.36 L",
+        "≈ 2.30 L",
+        "≈ 1.151 L"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Radius r = 5 cm.\nVolume of cylinder = πr²h = 3.14 × 25 × 12 = 942 cm³.\nVolume of cone = (1/3)πr²h = (1/3) × 3.14 × 25 × 8 = 209.33 cm³.\nTotal volume = 942 + 209.33 = 1151.33 cm³ ≈ 1.151 litres.",
+      "marks": 5,
+      "seconds": 300,
+      "difficulty": "HARD",
+      "tags": [
+        "mensuration",
+        "combined-solids-and-conversions",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Volume of solids",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Radius r = 5 cm.\nVolume of cylinder = πr²h = 3.14 × 25 × 12 = 942 cm³.\nVolume of cone = (1/3)πr²h = (1/3) × 3.14 × 25 × 8 = 209.33 cm³.\nTotal volume = 942 + 209.33 = 1151.33 cm³ ≈ 1.151 litres."
+        }
+      ],
+      "markingScheme": "B1: r=5. M1: cylinder volume formula. A1: 942 cm³. M1: cone volume formula. A1: 209.33 cm³. A1: total ≈ 1.151 L.",
+      "commonErrors": [
+        "uses diameter instead of radius",
+        "adds SAs instead of volumes",
+        "incorrect conversion cm³ to litres"
+      ],
+      "sourceId": "SQ019"
+    },
+    {
+      "chapter": "Trigonometric Identities",
+      "subtopic": "Proving identities",
+      "type": "MCQ",
+      "prompt": "Prove: (sinA − cosA + 1)/(sinA + cosA − 1) = 1/(secA − tanA)",
+      "options": [
+        "Both sides simplify to sec A + tan A",
+        "Both sides simplify to sec A − tan A",
+        "Both sides simplify to cosec A + cot A",
+        "Both sides simplify to 1"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "RHS = 1/(sec A − tan A) = (sec A + tan A)/[(sec A − tan A)(sec A + tan A)] = (sec A + tan A)/(sec²A − tan²A) = sec A + tan A, since sec²A − tan²A = 1.\nLHS = (sin A − cos A + 1)/(sin A + cos A − 1). Divide numerator and denominator by cos A:\n= (tan A − 1 + sec A)/(tan A + 1 − sec A).\nMultiplying numerator and denominator by (sec A + tan A) and using sec²A − tan²A = 1, the expression reduces to sec A + tan A.\nHence LHS = RHS = sec A + tan A.  ∎",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "trigonometry",
+        "trigonometric-identities",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Proving identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "RHS = 1/(sec A − tan A) = (sec A + tan A)/[(sec A − tan A)(sec A + tan A)] = (sec A + tan A)/(sec²A − tan²A) = sec A + tan A, since sec²A − tan²A = 1.\nLHS = (sin A − cos A + 1)/(sin A + cos A − 1). Divide numerator and denominator by cos A:\n= (tan A − 1 + sec A)/(tan A + 1 − sec A).\nMultiplying numerator and denominator by (sec A + tan A) and using sec²A − tan²A = 1, the expression reduces to sec A + tan A.\nHence LHS = RHS = sec A + tan A.  ∎"
+        }
+      ],
+      "markingScheme": "M1: correct manipulation of either LHS or RHS. A1: use of sec²A−tan²A=1 identity. M1: consistent algebraic steps. A1+E1: valid equality demonstrated.",
+      "commonErrors": [
+        "starts from both sides without connecting",
+        "uses sin²+cos²=1 incorrectly mid-proof",
+        "divides by zero at some step"
+      ],
+      "sourceId": "SQ020"
+    },
+    {
+      "chapter": "Heights and Distances",
+      "subtopic": "Application problems",
+      "type": "MCQ",
+      "prompt": "From the top of a cliff 60 m high, the angles of depression of the top and bottom of a tower are 30° and 60° respectively. Find the height of the tower and its distance from the cliff.",
+      "options": [
+        "Height = 30 m, distance = 20√3 m",
+        "Height = 40 m, distance = 20√3 m",
+        "Height = 20 m, distance = 20√3 m",
+        "Height = 40 m, distance = 60√3 m"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Let height of tower = h, distance from cliff = d.\nAngle of depression to bottom = 60°: tan60° = 60/d → d = 60/√3 = 20√3 m.\nAngle of depression to top = 30°: tan30° = (60−h)/d → (60−h) = d/√3 = 20√3/√3 = 20.\nh = 60 − 20 = 40 m.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "trigonometry",
+        "heights-and-distances",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Application problems",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let height of tower = h, distance from cliff = d.\nAngle of depression to bottom = 60°: tan60° = 60/d → d = 60/√3 = 20√3 m.\nAngle of depression to top = 30°: tan30° = (60−h)/d → (60−h) = d/√3 = 20√3/√3 = 20.\nh = 60 − 20 = 40 m."
+        }
+      ],
+      "markingScheme": "M1: correct tan60° equation for d. A1: d=20√3. M1: correct tan30° equation. A1: h=40 m.",
+      "commonErrors": [
+        "confuses angle of elevation with depression",
+        "sets up tan of wrong angle",
+        "doesn't subtract to find tower height"
+      ],
+      "sourceId": "SQ021"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the mean of the following distribution using the step-deviation method:\nClass: 10–20, 20–30, 30–40, 40–50, 50–60\nFrequency: 4, 8, 14, 10, 4",
+      "options": [
+        "34.5",
+        "36",
+        "35.5",
+        "35"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Assumed mean A = 35, h = 10.\nClass mid-pts: 15,25,35,45,55. u = (x−35)/10: −2,−1,0,1,2.\nΣf = 40. Σfu = 4(−2)+8(−1)+14(0)+10(1)+4(2) = −8−8+0+10+8 = 2.\nMean = 35 + (2/40)×10 = 35 + 0.5 = 35.5.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "statistics",
+        "mean",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Assumed mean A = 35, h = 10.\nClass mid-pts: 15,25,35,45,55. u = (x−35)/10: −2,−1,0,1,2.\nΣf = 40. Σfu = 4(−2)+8(−1)+14(0)+10(1)+4(2) = −8−8+0+10+8 = 2.\nMean = 35 + (2/40)×10 = 35 + 0.5 = 35.5."
+        }
+      ],
+      "markingScheme": "M1: correct u values. A1: correct Σfu=2. A1: correct Σf=40. A1: mean=35.5.",
+      "commonErrors": [
+        "uses midpoints as class limits",
+        "wrong Σfu calculation",
+        "forgets to multiply by h"
+      ],
+      "sourceId": "SQ022"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the median for the following distribution:\nMarks: 0–10, 10–20, 20–30, 30–40, 40–50\nFrequency: 5, 8, 16, 11, 10",
+      "options": [
+        "25",
+        "30",
+        "28.5",
+        "27.5"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Σf = 50. N/2 = 25.\nCumulative freq: 5, 13, 29, 40, 50.\nMedian class: 20–30 (cf=13, f=16, l=20, h=10).\nMedian = 20 + [(25−13)/16]×10 = 20 + (12/16)×10 = 20 + 7.5 = 27.5.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "statistics",
+        "median",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Σf = 50. N/2 = 25.\nCumulative freq: 5, 13, 29, 40, 50.\nMedian class: 20–30 (cf=13, f=16, l=20, h=10).\nMedian = 20 + [(25−13)/16]×10 = 20 + (12/16)×10 = 20 + 7.5 = 27.5."
+        }
+      ],
+      "markingScheme": "M1: correct identification of median class. B1: correct cf up to median class = 13. A1: correct substitution in formula. A1: median = 27.5.",
+      "commonErrors": [
+        "uses N/2+1 instead of N/2",
+        "uses wrong cumulative frequency",
+        "subtracts wrong cf in formula"
+      ],
+      "sourceId": "SQ023"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Quartiles",
+      "type": "MCQ",
+      "prompt": "Draw an ogive for the data below and use it to find Q1, Q3, and the inter-quartile range.\nHeight(cm): 130–140, 140–150, 150–160, 160–170, 170–180\nFrequency: 6, 10, 18, 12, 4",
+      "options": [
+        "IQR ≈ 13.2 cm",
+        "IQR ≈ 10 cm",
+        "IQR ≈ 20 cm",
+        "IQR ≈ 161.7 cm"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Cumulative frequencies: 6, 16, 34, 46, 50.\nPlot points: (140,6),(150,16),(160,34),(170,46),(180,50). Join with smooth curve.\nN=50. Q1 at N/4=12.5 → read x at cf=12.5 ≈ 148.5 cm.\nQ3 at 3N/4=37.5 → read x at cf=37.5 ≈ 161.7 cm.\nIQR = Q3 − Q1 ≈ 13.2 cm.",
+      "marks": 5,
+      "seconds": 300,
+      "difficulty": "HARD",
+      "tags": [
+        "statistics",
+        "ogive-and-quartiles",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quartiles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Cumulative frequencies: 6, 16, 34, 46, 50.\nPlot points: (140,6),(150,16),(160,34),(170,46),(180,50). Join with smooth curve.\nN=50. Q1 at N/4=12.5 → read x at cf=12.5 ≈ 148.5 cm.\nQ3 at 3N/4=37.5 → read x at cf=37.5 ≈ 161.7 cm.\nIQR = Q3 − Q1 ≈ 13.2 cm."
+        }
+      ],
+      "markingScheme": "M1: correct cumulative frequency table. A1: correct ogive plot (≥4 correct points). M1: Q1 at N/4, Q3 at 3N/4. A1: Q1 correct. A1: IQR correct.",
+      "commonErrors": [
+        "plots cf against lower boundary not upper",
+        "reads Q1 at N/2",
+        "calculates IQR as Q1+Q3"
+      ],
+      "sourceId": "SQ024"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Theoretical probability",
+      "type": "MCQ",
+      "prompt": "A bag contains 5 red, 7 blue, and 3 green balls. A ball is drawn at random. Find the probability that it is (i) red, (ii) not green, (iii) blue or green.",
+      "options": [
+        "1/5, 4/5, 2/3",
+        "1/3, 4/5, 2/3",
+        "1/3, 1/5, 1/3",
+        "1/3, 4/5, 7/15"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Total = 15.\n(i) P(red) = 5/15 = 1/3.\n(ii) P(not green) = (15−3)/15 = 12/15 = 4/5.\n(iii) P(blue or green) = (7+3)/15 = 10/15 = 2/3.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theoretical probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Total = 15.\n(i) P(red) = 5/15 = 1/3.\n(ii) P(not green) = (15−3)/15 = 12/15 = 4/5.\n(iii) P(blue or green) = (7+3)/15 = 10/15 = 2/3."
+        }
+      ],
+      "markingScheme": "B1: total = 15. A1: P(red)=1/3. A1: P(not green)=4/5. A1: P(blue or green)=2/3.",
+      "commonErrors": [
+        "doesn't simplify fraction",
+        "adds all balls for denominator incorrectly",
+        "subtracts from 1 using wrong value"
+      ],
+      "sourceId": "SQ025"
+    },
+    {
+      "chapter": "Linear Inequations",
+      "subtopic": "Inequations in one variable",
+      "type": "MCQ",
+      "prompt": "Solve the inequation 3x − 7 < 2x + 5, x ∈ R. Represent on a number line.",
+      "options": [
+        "x < −12",
+        "x ≤ 12",
+        "x < 12",
+        "x > 12"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "3x − 2x < 5 + 7 → x < 12. Solution: x ∈ (−∞, 12).\nNumber line: open circle at 12, arrow pointing left.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "EASY",
+      "tags": [
+        "algebra",
+        "linear-inequations",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Inequations in one variable",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "3x − 2x < 5 + 7 → x < 12. Solution: x ∈ (−∞, 12).\nNumber line: open circle at 12, arrow pointing left."
+        }
+      ],
+      "markingScheme": "M1: correct transposition. A1: x < 12. B1: correct number line representation.",
+      "commonErrors": [
+        "reverses inequality sign",
+        "closed circle at 12",
+        "wrong direction of arrow"
+      ],
+      "sourceId": "SQ026"
+    },
+    {
+      "chapter": "Quadratic Equations in One Variable",
+      "subtopic": "Quadratic formula",
+      "type": "MCQ",
+      "prompt": "Show that the equation x² − 6x + 10 = 0 has no real roots.",
+      "options": [
+        "Two equal real roots (D = 0)",
+        "Two distinct real roots (D = 4)",
+        "No real roots (D = −76)",
+        "No real roots (D = −4)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "D = (−6)² − 4(1)(10) = 36 − 40 = −4 < 0. Since D < 0, the equation has no real roots.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "quadratic-equations",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quadratic formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "D = (−6)² − 4(1)(10) = 36 − 40 = −4 < 0. Since D < 0, the equation has no real roots."
+        }
+      ],
+      "markingScheme": "M1: correct discriminant formula. A1: D = −4. E1: correct conclusion.",
+      "commonErrors": [
+        "computes D = 36 + 40",
+        "states 'D < 0 means equal roots'",
+        "fails to compute D numerically"
+      ],
+      "sourceId": "SQ027"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Distance formula",
+      "type": "MCQ",
+      "prompt": "Find the distance between A(−3, 4) and B(5, −2). Hence determine if triangle with vertices A, B, C(−3, −2) is isosceles.",
+      "options": [
+        "AB = 10; triangle is right-angled (scalene)",
+        "AB = 10; triangle is isosceles",
+        "AB = 8; triangle is right-angled",
+        "AB = 14; triangle is scalene"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "AB = √[(5−(−3))²+(−2−4)²] = √[64+36] = √100 = 10.\nAC = √[0+(−2−4)²] = √36 = 6.\nBC = √[(5−(−3))²+0] = √64 = 8.\nAC = 6, BC = 8, AB = 10. Since no two sides equal, triangle is scalene (also 6²+8²=100=10², so right-angled).",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "EASY",
+      "tags": [
+        "coordinate-geometry",
+        "distance-formula",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Distance formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "AB = √[(5−(−3))²+(−2−4)²] = √[64+36] = √100 = 10.\nAC = √[0+(−2−4)²] = √36 = 6.\nBC = √[(5−(−3))²+0] = √64 = 8.\nAC = 6, BC = 8, AB = 10. Since no two sides equal, triangle is scalene (also 6²+8²=100=10², so right-angled)."
+        }
+      ],
+      "markingScheme": "M1: correct distance formula. A1: AB=10. A1: AC=6, BC=8. B1: correct classification.",
+      "commonErrors": [
+        "forgets to square root",
+        "computes only one distance",
+        "identifies wrong pair as equal"
+      ],
+      "sourceId": "SQ028"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Cyclic properties",
+      "type": "MCQ",
+      "prompt": "Prove that equal chords of a circle are equidistant from the centre.",
+      "options": [
+        "The chords must pass through the centre",
+        "The perpendiculars from the centre are equal (OM = ON)",
+        "The chords are perpendicular to each other",
+        "OM = 2·ON"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Let AB = CD be equal chords. Draw OM ⊥ AB, ON ⊥ CD. In Δs OMA and ONA: OA = OC (radii). AM = CN (M,N are midpoints, equal chords have equal half-lengths). ∴ by RHS, ΔOMA ≅ ΔONA, so OM = ON. ✓",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "geometry",
+        "circles",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Cyclic properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let AB = CD be equal chords. Draw OM ⊥ AB, ON ⊥ CD. In Δs OMA and ONA: OA = OC (radii). AM = CN (M,N are midpoints, equal chords have equal half-lengths). ∴ by RHS, ΔOMA ≅ ΔONA, so OM = ON. ✓"
+        }
+      ],
+      "markingScheme": "B1: correct perpendicular bisector property (M, N are midpoints). M1: correct triangle setup. E1: RHS congruence stated. A1: OM=ON conclusion.",
+      "commonErrors": [
+        "uses SSS instead of RHS",
+        "doesn't state AM=CN as half-chords",
+        "confuses congruence with similarity"
+      ],
+      "sourceId": "SQ029"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Volume of solids",
+      "type": "MCQ",
+      "prompt": "A solid metallic sphere of radius 6 cm is melted and recast into a solid cone of radius 6 cm. Find the height of the cone.",
+      "options": [
+        "6 cm",
+        "8 cm",
+        "24 cm",
+        "12 cm"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Volume of sphere = (4/3)πr³ = (4/3)π(6)³ = 288π cm³.\nVolume of cone = (1/3)πR²H = (1/3)π(36)H.\nSet equal: 288π = 12πH → H = 24 cm.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "mensuration",
+        "surface-area-and-volume",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Volume of solids",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Volume of sphere = (4/3)πr³ = (4/3)π(6)³ = 288π cm³.\nVolume of cone = (1/3)πR²H = (1/3)π(36)H.\nSet equal: 288π = 12πH → H = 24 cm."
+        }
+      ],
+      "markingScheme": "M1: correct sphere volume formula. A1: 288π. M1: correct cone volume formula. A1: H=24 cm.",
+      "commonErrors": [
+        "uses (2/3)πr³ for sphere (hemisphere formula)",
+        "doesn't equate volumes",
+        "wrong R in cone formula"
+      ],
+      "sourceId": "SQ030"
+    },
+    {
+      "chapter": "Trigonometric Identities",
+      "subtopic": "Proving identities",
+      "type": "MCQ",
+      "prompt": "Simplify: (sinθ + cosθ)² + (sinθ − cosθ)²",
+      "options": [
+        "1",
+        "2 + 2sinθcosθ",
+        "2sin²θ",
+        "2"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "(sinθ+cosθ)² = sin²θ + 2sinθcosθ + cos²θ = 1 + 2sinθcosθ.\n(sinθ−cosθ)² = sin²θ − 2sinθcosθ + cos²θ = 1 − 2sinθcosθ.\nSum = (1+2sinθcosθ) + (1−2sinθcosθ) = 2.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "trigonometry",
+        "trigonometric-identities",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Proving identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(sinθ+cosθ)² = sin²θ + 2sinθcosθ + cos²θ = 1 + 2sinθcosθ.\n(sinθ−cosθ)² = sin²θ − 2sinθcosθ + cos²θ = 1 − 2sinθcosθ.\nSum = (1+2sinθcosθ) + (1−2sinθcosθ) = 2."
+        }
+      ],
+      "markingScheme": "M1: correct expansion of each square. A1: each square simplifies using sin²+cos²=1. A1: sum = 2.",
+      "commonErrors": [
+        "doesn't expand brackets",
+        "forgets cross-term cancels",
+        "adds without simplifying"
+      ],
+      "sourceId": "SQ031"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the mode of the distribution:\nClass: 20–30, 30–40, 40–50, 50–60, 60–70\nFrequency: 8, 12, 20, 10, 5",
+      "options": [
+        "≈ 44.44",
+        "40",
+        "45",
+        "≈ 46.67"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Modal class = 40–50 (highest frequency = 20).\nMode = l + [(f₁−f₀)/(2f₁−f₀−f₂)] × h\n= 40 + [(20−12)/(40−12−10)] × 10 = 40 + [8/18] × 10 = 40 + 4.44 = 44.44.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "EASY",
+      "tags": [
+        "statistics",
+        "mode",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Modal class = 40–50 (highest frequency = 20).\nMode = l + [(f₁−f₀)/(2f₁−f₀−f₂)] × h\n= 40 + [(20−12)/(40−12−10)] × 10 = 40 + [8/18] × 10 = 40 + 4.44 = 44.44."
+        }
+      ],
+      "markingScheme": "B1: correct modal class. M1: correct mode formula. A1: numerator = 8, denominator = 18. A1: mode = 44.44.",
+      "commonErrors": [
+        "uses median formula",
+        "takes modal class as one with min frequency",
+        "wrong f₀ or f₂"
+      ],
+      "sourceId": "SQ032"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Simple events",
+      "type": "MCQ",
+      "prompt": "A die is thrown once. What is the probability of getting (i) an even number, (ii) a prime number?",
+      "options": [
+        "2/3 and 1/2",
+        "1/2 and 1/2",
+        "1/2 and 1/3",
+        "1/3 and 1/2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Sample space = {1,2,3,4,5,6}, n=6.\n(i) Even = {2,4,6}. P = 3/6 = 1/2.\n(ii) Prime = {2,3,5}. P = 3/6 = 1/2.",
+      "marks": 2,
+      "seconds": 120,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "classical-probability",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Simple events",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Sample space = {1,2,3,4,5,6}, n=6.\n(i) Even = {2,4,6}. P = 3/6 = 1/2.\n(ii) Prime = {2,3,5}. P = 3/6 = 1/2."
+        }
+      ],
+      "markingScheme": "B1: correct sample space. A1: both probabilities = 1/2.",
+      "commonErrors": [
+        "includes 1 in prime",
+        "includes 1 in even",
+        "wrong sample space size"
+      ],
+      "sourceId": "SQ033"
+    },
+    {
+      "chapter": "Loci",
+      "subtopic": "Theorems on loci",
+      "type": "MCQ",
+      "prompt": "Describe and construct the locus of a point that is equidistant from two fixed points A and B that are 6 cm apart.",
+      "options": [
+        "A line parallel to AB",
+        "The angle bisector at A",
+        "Perpendicular bisector of AB",
+        "Circle with AB as diameter"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "The locus is the perpendicular bisector of AB.\nConstruction: Draw AB = 6 cm. With compass, draw arcs from A and B with radius > 3 cm on both sides. Join the two intersection points. This line is the ⊥ bisector. Any point on it is equidistant from A and B.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "geometry",
+        "loci",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theorems on loci",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "The locus is the perpendicular bisector of AB.\nConstruction: Draw AB = 6 cm. With compass, draw arcs from A and B with radius > 3 cm on both sides. Join the two intersection points. This line is the ⊥ bisector. Any point on it is equidistant from A and B."
+        }
+      ],
+      "markingScheme": "B1: correct locus description (perpendicular bisector). M1: correct compass construction method. A1: arcs clearly intersecting both above and below. A1: bisector correctly drawn and labelled.",
+      "commonErrors": [
+        "draws angle bisector instead",
+        "only draws arcs on one side",
+        "doesn't label the midpoint"
+      ],
+      "sourceId": "SQ034"
+    },
+    {
+      "chapter": "Goods and Services Tax (GST)",
+      "subtopic": "Computation of GST",
+      "type": "MCQ",
+      "prompt": "The marked price of a television is ₹25,000. A dealer offers 10% discount. GST is 28%. Find the amount paid by the consumer.",
+      "options": [
+        "₹22,500",
+        "₹32,000",
+        "₹25,200",
+        "₹28,800"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Discounted price = 25,000 × 0.90 = ₹22,500.\nGST = 28% of 22,500 = ₹6,300.\nTotal = 22,500 + 6,300 = ₹28,800.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "commercial-mathematics",
+        "goods-and-services-tax",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Computation of GST",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Discounted price = 25,000 × 0.90 = ₹22,500.\nGST = 28% of 22,500 = ₹6,300.\nTotal = 22,500 + 6,300 = ₹28,800."
+        }
+      ],
+      "markingScheme": "M1: correct discounted price. A1: correct GST = ₹6,300. A1: total = ₹28,800.",
+      "commonErrors": [
+        "applies GST to marked price before discount",
+        "uses 28% as CGST and adds another 28% SGST",
+        "wrong base for discount"
+      ],
+      "sourceId": "SQ035"
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Matrix multiplication",
+      "type": "MCQ",
+      "prompt": "Given A = [[3, 1], [2, 4]], find A² − 5A + 4I, where I is the 2×2 identity matrix.",
+      "options": [
+        "[[0, 2], [4, 2]]",
+        "[[0, 0], [0, 0]]",
+        "[[0, 2], [4, −2]]",
+        "[[2, 2], [4, 2]]"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "A² = [[3,1],[2,4]]×[[3,1],[2,4]] = [[9+2,3+4],[6+8,2+16]] = [[11,7],[14,18]].\n5A = [[15,5],[10,20]]. 4I = [[4,0],[0,4]].\nA²−5A+4I = [[11−15+4, 7−5+0],[14−10+0, 18−20+4]] = [[0,2],[4,2]].",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "algebra",
+        "matrices",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Matrix multiplication",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A² = [[3,1],[2,4]]×[[3,1],[2,4]] = [[9+2,3+4],[6+8,2+16]] = [[11,7],[14,18]].\n5A = [[15,5],[10,20]]. 4I = [[4,0],[0,4]].\nA²−5A+4I = [[11−15+4, 7−5+0],[14−10+0, 18−20+4]] = [[0,2],[4,2]]."
+        }
+      ],
+      "markingScheme": "M1: correct matrix multiplication for A². A1: A²=[[11,7],[14,18]]. A1: 5A and 4I correct. A1: final result [[0,2],[4,2]].",
+      "commonErrors": [
+        "adds entry-by-entry instead of matrix multiplication",
+        "wrong 4I (uses 4 for off-diagonal)",
+        "sign errors in subtraction"
+      ],
+      "sourceId": "SQ036"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Equation of a line",
+      "type": "MCQ",
+      "prompt": "The line 4x − 3y + 12 = 0 meets the x-axis at A and y-axis at B. Find the coordinates of A and B, and the midpoint of AB.",
+      "options": [
+        "(−3, 4)",
+        "(−3/2, 2)",
+        "(3/2, 2)",
+        "(−3/2, −2)"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "At x-axis, y=0: 4x+12=0 → x=−3. A=(−3,0).\nAt y-axis, x=0: −3y+12=0 → y=4. B=(0,4).\nMidpoint M = ((−3+0)/2, (0+4)/2) = (−3/2, 2).",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "coordinate-geometry",
+        "equation-of-a-line",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "At x-axis, y=0: 4x+12=0 → x=−3. A=(−3,0).\nAt y-axis, x=0: −3y+12=0 → y=4. B=(0,4).\nMidpoint M = ((−3+0)/2, (0+4)/2) = (−3/2, 2)."
+        }
+      ],
+      "markingScheme": "B1: correct method (set y=0, x=0). A1: A=(−3,0). A1: B=(0,4). A1: M=(−3/2, 2).",
+      "commonErrors": [
+        "swaps A and B coordinates",
+        "uses wrong midpoint formula",
+        "arithmetic error"
+      ],
+      "sourceId": "SQ037"
+    },
+    {
+      "chapter": "Similarity",
+      "subtopic": "Similar triangles",
+      "type": "MCQ",
+      "prompt": "In triangle ABC, angle A = 90°. D is a point on BC such that AD ⊥ BC. Prove that AB² = BC × BD.",
+      "options": [
+        "AD² = AB × AC",
+        "AB² = AC × BC",
+        "AB² = BC × BD",
+        "AB² = BC × DC"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "In ΔABC and ΔABD: ∠B is common. ∠BAD = ∠ACB (angles in right-angle triangle). ∴ ΔABC ~ ΔABD (AA).\nSo AB/BC = BD/AB → AB² = BC × BD. ✓",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "geometry",
+        "similarity",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Similar triangles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "In ΔABC and ΔABD: ∠B is common. ∠BAD = ∠ACB (angles in right-angle triangle). ∴ ΔABC ~ ΔABD (AA).\nSo AB/BC = BD/AB → AB² = BC × BD. ✓"
+        }
+      ],
+      "markingScheme": "M1: identify similar triangles ΔABC ~ ΔABD. E1: correct AA criterion stated. A1: correct ratio from similarity. E1: correct algebraic conclusion.",
+      "commonErrors": [
+        "uses wrong pair of similar triangles",
+        "states SAS instead of AA",
+        "inverts ratio"
+      ],
+      "sourceId": "SQ038"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Surface area",
+      "type": "MCQ",
+      "prompt": "A cylindrical well is 14 m deep and has inner diameter 4 m. Find the cost of plastering its curved surface at ₹5 per m². (π = 22/7)",
+      "options": [
+        "₹440",
+        "₹176",
+        "₹1,760",
+        "₹880"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "r = 2 m, h = 14 m.\nCSA = 2πrh = 2 × (22/7) × 2 × 14 = 176 m².\nCost = 176 × 5 = ₹880.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "mensuration",
+        "surface-area-and-volume",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Surface area",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "r = 2 m, h = 14 m.\nCSA = 2πrh = 2 × (22/7) × 2 × 14 = 176 m².\nCost = 176 × 5 = ₹880."
+        }
+      ],
+      "markingScheme": "B1: r=2 (half of diameter). M1: correct CSA formula. A1: CSA=176 m². A1: cost=₹880.",
+      "commonErrors": [
+        "uses diameter instead of radius",
+        "uses total SA instead of CSA",
+        "wrong unit conversion"
+      ],
+      "sourceId": "SQ039"
+    },
+    {
+      "chapter": "Heights and Distances",
+      "subtopic": "Application problems",
+      "type": "MCQ",
+      "prompt": "Two poles of heights 10 m and 4 m stand on level ground. Their feet are 12 m apart. Find the distance between their tops.",
+      "options": [
+        "6√5 ≈ 13.42 m",
+        "≈ 15.62 m",
+        "18 m",
+        "12 m"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Height difference = 10 − 4 = 6 m. Horizontal distance = 12 m.\nDistance between tops = √(6² + 12²) = √(36+144) = √180 = 6√5 m ≈ 13.4 m.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "trigonometry",
+        "heights-and-distances",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Application problems",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Height difference = 10 − 4 = 6 m. Horizontal distance = 12 m.\nDistance between tops = √(6² + 12²) = √(36+144) = √180 = 6√5 m ≈ 13.4 m."
+        }
+      ],
+      "markingScheme": "M1: correct subtraction of heights. A1: right triangle formed with legs 6 and 12. A1: √180. A1: 6√5 m.",
+      "commonErrors": [
+        "adds heights instead of subtracting",
+        "uses 10 and 4 directly without differencing",
+        "wrong Pythagoras application"
+      ],
+      "sourceId": "SQ040"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Theoretical probability",
+      "type": "MCQ",
+      "prompt": "A card is drawn from a well-shuffled deck of 52 cards. Find the probability that it is NOT a face card.",
+      "options": [
+        "9/13",
+        "10/13",
+        "3/13",
+        "1/13"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Face cards = 3 per suit × 4 suits = 12. Non-face = 52 − 12 = 40.\nP(not face) = 40/52 = 10/13.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "complementary-and-exhaustive-events",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theoretical probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Face cards = 3 per suit × 4 suits = 12. Non-face = 52 − 12 = 40.\nP(not face) = 40/52 = 10/13."
+        }
+      ],
+      "markingScheme": "B1: face cards = 12. M1: complementary event. A1: P = 10/13.",
+      "commonErrors": [
+        "counts only Jacks and Queens (8 face cards)",
+        "divides by wrong total",
+        "doesn't simplify"
+      ],
+      "sourceId": "SQ041"
+    },
+    {
+      "chapter": "Geometric Progression",
+      "subtopic": "Sum of n terms",
+      "type": "MCQ",
+      "prompt": "Find the 10th term and the sum of the first 10 terms of the GP: 2, 6, 18, 54, ...",
+      "options": [
+        "T₁₀ = 39366, S₁₀ = 88572",
+        "T₁₀ = 118098, S₁₀ = 59048",
+        "T₁₀ = 39366, S₁₀ = 59048",
+        "T₁₀ = 13122, S₁₀ = 59048"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "a=2, r=3. T₁₀ = ar⁹ = 2×3⁹ = 2×19683 = 39366.\nS₁₀ = a(rⁿ−1)/(r−1) = 2(3¹⁰−1)/2 = 3¹⁰−1 = 59049−1 = 59048.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "geometric-progression",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Sum of n terms",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a=2, r=3. T₁₀ = ar⁹ = 2×3⁹ = 2×19683 = 39366.\nS₁₀ = a(rⁿ−1)/(r−1) = 2(3¹⁰−1)/2 = 3¹⁰−1 = 59049−1 = 59048."
+        }
+      ],
+      "markingScheme": "B1: r=3. A1: T₁₀=39366. M1: correct sum formula. A1: S₁₀=59048.",
+      "commonErrors": [
+        "uses n=10 in Tₙ = arⁿ instead of ar^(n-1)",
+        "uses AP sum formula",
+        "arithmetic error in 3⁹ or 3¹⁰"
+      ],
+      "sourceId": "SQ042"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Cyclic properties",
+      "type": "MCQ",
+      "prompt": "Two chords AB and CD of a circle bisect each other at P. Prove that ACBD is a parallelogram.",
+      "options": [
+        "ACBD is a rectangle",
+        "ACBD is a rhombus",
+        "ACBD is a trapezium",
+        "ACBD is a parallelogram"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Since chords bisect each other: PA=PB and PC=PD.\nIn ΔAPC and ΔBPD: PA=PB, PC=PD, ∠APC=∠BPD (vertically opposite).\nBy SAS: ΔAPC ≅ ΔBPD → AC=BD and AC ∥ BD.\nSimilarly, ΔAPD ≅ ΔBPC → AD=BC and AD ∥ BC.\nSince both pairs of opposite sides are equal and parallel, ACBD is a parallelogram. ✓",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "geometry",
+        "circles",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Cyclic properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Since chords bisect each other: PA=PB and PC=PD.\nIn ΔAPC and ΔBPD: PA=PB, PC=PD, ∠APC=∠BPD (vertically opposite).\nBy SAS: ΔAPC ≅ ΔBPD → AC=BD and AC ∥ BD.\nSimilarly, ΔAPD ≅ ΔBPC → AD=BC and AD ∥ BC.\nSince both pairs of opposite sides are equal and parallel, ACBD is a parallelogram. ✓"
+        }
+      ],
+      "markingScheme": "B1: PA=PB, PC=PD stated. M1: SAS congruence for ΔAPC and ΔBPD. E1: AC=BD and AC∥BD. E1: parallelogram conclusion.",
+      "commonErrors": [
+        "uses incorrect congruence criterion",
+        "doesn't show both pairs of parallel sides",
+        "confuses chord bisection with perpendicular bisection"
+      ],
+      "sourceId": "SQ043"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "The mean of the following data is 28.5. Find the missing frequency p.\nClass: 0–10, 10–20, 20–30, 30–40, 40–50, 50–60\nFrequency: 5, 8, p, 15, 7, 2",
+      "options": [
+        "p ≈ 12",
+        "p ≈ 11",
+        "p = 10",
+        "p ≈ 14"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Σf = 37+p. Midpoints: 5,15,25,35,45,55.\nΣfx = 25+120+25p+525+315+110 = 1095+25p.\nMean = (1095+25p)/(37+p) = 28.5.\n1095+25p = 28.5(37+p) = 1054.5+28.5p.\n1095−1054.5 = 28.5p−25p → 40.5 = 3.5p → p = 11.57 ≈ 12.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "statistics",
+        "mean",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Σf = 37+p. Midpoints: 5,15,25,35,45,55.\nΣfx = 25+120+25p+525+315+110 = 1095+25p.\nMean = (1095+25p)/(37+p) = 28.5.\n1095+25p = 28.5(37+p) = 1054.5+28.5p.\n1095−1054.5 = 28.5p−25p → 40.5 = 3.5p → p = 11.57 ≈ 12."
+        }
+      ],
+      "markingScheme": "M1: correct Σfx expression. A1: correct equation. M1: correct algebra. A1: p≈12.",
+      "commonErrors": [
+        "uses class boundaries as midpoints",
+        "wrong Σf",
+        "arithmetic error in solving for p"
+      ],
+      "sourceId": "SQ044"
+    },
+    {
+      "chapter": "Banking",
+      "subtopic": "Recurring deposit accounts",
+      "type": "MCQ",
+      "prompt": "Arun opens a recurring deposit account and deposits ₹1,200 per month for 2 years. If the rate of interest is 9% p.a., find the maturity value.",
+      "options": [
+        "₹30,600",
+        "₹31,500",
+        "₹28,800",
+        "₹2,700"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "n = 24 months, P = ₹1,200 per month, r = 9% p.a.\nInterest = P × [n(n+1)/(2×12)] × r/100 = 1200 × (24×25)/24 × 9/100 = 1200 × 25 × 9/100 = ₹2,700.\nTotal deposited = 1200 × 24 = ₹28,800.\nMaturity value = 28,800 + 2,700 = ₹31,500.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "commercial-mathematics",
+        "banking",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Recurring deposit accounts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "n = 24 months, P = ₹1,200 per month, r = 9% p.a.\nInterest = P × [n(n+1)/(2×12)] × r/100 = 1200 × (24×25)/24 × 9/100 = 1200 × 25 × 9/100 = ₹2,700.\nTotal deposited = 1200 × 24 = ₹28,800.\nMaturity value = 28,800 + 2,700 = ₹31,500."
+        }
+      ],
+      "markingScheme": "M1: correct RD interest formula. A1: I = ₹2,700. A1: maturity = ₹31,500.",
+      "commonErrors": [
+        "uses flat SI for 2 years on total deposit",
+        "uses n=2 instead of n=24",
+        "wrong numerator in formula"
+      ],
+      "sourceId": "SQ045"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Angle properties",
+      "type": "MCQ",
+      "prompt": "O is the centre of a circle. ∠AOB = 80°. Find ∠ACB, where C is any point on the major arc.",
+      "options": [
+        "160°",
+        "20°",
+        "40°",
+        "80°"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Angle at centre = 2 × angle at circumference on same arc.\n∠ACB = ∠AOB/2 = 80°/2 = 40°.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "geometry",
+        "angle-properties-of-circles",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Angle at centre = 2 × angle at circumference on same arc.\n∠ACB = ∠AOB/2 = 80°/2 = 40°."
+        }
+      ],
+      "markingScheme": "B1: correct theorem stated. A1: ∠ACB = 40°.",
+      "commonErrors": [
+        "states angle is same as central angle",
+        "uses ∠ACB = 180°−80° (confusion with cyclic quad)",
+        "wrong arc identification"
+      ],
+      "sourceId": "SQ046"
+    },
+    {
+      "chapter": "Ratio and Proportion",
+      "subtopic": "Componendo and dividendo",
+      "type": "MCQ",
+      "prompt": "If a/b = 3/4, find the value of (4a + 5b)/(4a − 5b) using componendo–dividendo.",
+      "options": [
+        "4",
+        "−1/4",
+        "8",
+        "−4"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "a/b = 3/4 → 4a/5b = 12/20 = 3/5.\nApply componendo–dividendo to 4a/5b = 3/5:\n(4a+5b)/(4a−5b) = (3+5)/(3−5) = 8/(−2) = −4.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "algebra",
+        "ratio-and-proportion",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Componendo and dividendo",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a/b = 3/4 → 4a/5b = 12/20 = 3/5.\nApply componendo–dividendo to 4a/5b = 3/5:\n(4a+5b)/(4a−5b) = (3+5)/(3−5) = 8/(−2) = −4."
+        }
+      ],
+      "markingScheme": "M1: rewrite as 4a/5b. A1: ratio = 3/5. M1: apply componendo–dividendo. A1: result = −4.",
+      "commonErrors": [
+        "applies C-D to original a/b ratio",
+        "wrong sign in denominator",
+        "arithmetic error"
+      ],
+      "sourceId": "SQ047"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Section formula",
+      "type": "MCQ",
+      "prompt": "Prove that A(2, 1), B(−1, 3), C(4, 5), D(7, 3) are vertices of a parallelogram.",
+      "options": [
+        "Yes — diagonals share midpoint (3, 3)",
+        "No — midpoints differ",
+        "Yes — midpoint is (3, 4)",
+        "It is a rectangle"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Midpoint of AC = ((2+4)/2, (1+5)/2) = (3, 3).\nMidpoint of BD = ((−1+7)/2, (3+3)/2) = (3, 3).\nSince diagonals AC and BD have the same midpoint, ABCD is a parallelogram.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "coordinate-geometry",
+        "section-and-midpoint-formula",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Section formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Midpoint of AC = ((2+4)/2, (1+5)/2) = (3, 3).\nMidpoint of BD = ((−1+7)/2, (3+3)/2) = (3, 3).\nSince diagonals AC and BD have the same midpoint, ABCD is a parallelogram."
+        }
+      ],
+      "markingScheme": "M1: midpoint formula applied to AC. A1: midpoint of AC = (3,3). A1: midpoint of BD = (3,3). E1: correct conclusion.",
+      "commonErrors": [
+        "checks side lengths instead of diagonals",
+        "wrong midpoint formula",
+        "arithmetic error"
+      ],
+      "sourceId": "SQ048"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Quartiles",
+      "type": "MCQ",
+      "prompt": "For the data below, draw a cumulative frequency curve and estimate the median.\nMarks: 10–20, 20–30, 30–40, 40–50, 50–60\nFrequency: 3, 7, 15, 10, 5",
+      "options": [
+        "≈ 20",
+        "≈ 36.67",
+        "≈ 40",
+        "≈ 30"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "CF: 3, 10, 25, 35, 40. N=40. Median at N/2=20.\nPlot ogive: points (20,3),(30,10),(40,25),(50,35),(60,40).\nFrom ogive, cf=20 corresponds to marks ≈ 40 (using interpolation: l=30, f=15, cf=10, h=10 → 30+(20−10)/15×10 = 36.67).",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "statistics",
+        "ogive-and-quartiles",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quartiles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "CF: 3, 10, 25, 35, 40. N=40. Median at N/2=20.\nPlot ogive: points (20,3),(30,10),(40,25),(50,35),(60,40).\nFrom ogive, cf=20 corresponds to marks ≈ 40 (using interpolation: l=30, f=15, cf=10, h=10 → 30+(20−10)/15×10 = 36.67)."
+        }
+      ],
+      "markingScheme": "M1: correct cumulative frequency column. A1: correct ogive points. M1: read off at N/2=20. A1: median ≈ 36.7.",
+      "commonErrors": [
+        "uses wrong cumulative frequencies",
+        "reads median at N=40 not N/2",
+        "interpolates incorrectly"
+      ],
+      "sourceId": "SQ049"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Theoretical probability",
+      "type": "MCQ",
+      "prompt": "Two dice are thrown simultaneously. Find the probability that the sum of numbers on the two dice is (i) 8, (ii) a prime number.",
+      "options": [
+        "5/36 and 7/12",
+        "5/36 and 1/3",
+        "5/36 and 5/12",
+        "1/6 and 5/12"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Total outcomes = 36.\n(i) Sum=8: (2,6),(3,5),(4,4),(5,3),(6,2) → 5 outcomes. P = 5/36.\n(ii) Prime sums possible: 2,3,5,7,11.\nSum=2:(1,1)→1. Sum=3:(1,2),(2,1)→2. Sum=5:(1,4),(2,3),(3,2),(4,1)→4. Sum=7:(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)→6. Sum=11:(5,6),(6,5)→2. Total=15. P=15/36=5/12.",
+      "marks": 3,
+      "seconds": 180,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theoretical probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Total outcomes = 36.\n(i) Sum=8: (2,6),(3,5),(4,4),(5,3),(6,2) → 5 outcomes. P = 5/36.\n(ii) Prime sums possible: 2,3,5,7,11.\nSum=2:(1,1)→1. Sum=3:(1,2),(2,1)→2. Sum=5:(1,4),(2,3),(3,2),(4,1)→4. Sum=7:(1,6),(2,5),(3,4),(4,3),(5,2),(6,1)→6. Sum=11:(5,6),(6,5)→2. Total=15. P=15/36=5/12."
+        }
+      ],
+      "markingScheme": "B1: total outcomes=36. A1: P(sum=8)=5/36. M1: correct enumeration of prime sums. A1: P(prime)=5/12.",
+      "commonErrors": [
+        "counts only one arrangement e.g. (2,6) for sum 8",
+        "includes 1 as prime",
+        "wrong total for prime sums"
+      ],
+      "sourceId": "SQ050"
+    },
+    {
+      "chapter": "Goods and Services Tax (GST)",
+      "subtopic": "Computation of GST",
+      "type": "MCQ",
+      "prompt": "A retailer sells an article whose marked price is ₹2,500 to a customer. If the rate of GST is 12%, what is the total amount (including GST) the customer pays?",
+      "options": [
+        "₹2,650",
+        "₹3,000",
+        "₹2,800",
+        "₹2,200"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "GST = 12% of ₹2,500 = (12/100) × 2500 = ₹300. Total amount = 2500 + 300 = ₹2,800.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "gst",
+        "percentage",
+        "selling-price",
+        "practice-mcq",
+        "seed:SQ001",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Computation of GST",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "GST = 12% of ₹2,500 = (12/100) × 2500 = ₹300. Total amount = 2500 + 300 = ₹2,800."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ001"
+    },
+    {
+      "chapter": "Banking",
+      "subtopic": "Recurring deposit accounts",
+      "type": "MCQ",
+      "prompt": "Rahul deposits ₹400 per month in a Recurring Deposit account for 2 years at 6% per annum simple interest. What is the interest earned at maturity?",
+      "options": [
+        "₹576",
+        "₹1,200",
+        "₹300",
+        "₹600"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "n = 24 months, P = ₹400, r = 6%. Equivalent principal-months = P × n(n+1)/2 = 400 × (24×25)/2 = 400 × 300 = 1,20,000 rupee-months. Interest = 1,20,000 × (6/100) × (1/12) = 1,20,000 × 0.005 = ₹600.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "recurring-deposit",
+        "simple-interest",
+        "banking",
+        "practice-mcq",
+        "seed:SQ002",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Recurring deposit accounts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "n = 24 months, P = ₹400, r = 6%. Equivalent principal-months = P × n(n+1)/2 = 400 × (24×25)/2 = 400 × 300 = 1,20,000 rupee-months. Interest = 1,20,000 × (6/100) × (1/12) = 1,20,000 × 0.005 = ₹600."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ002"
+    },
+    {
+      "chapter": "Shares and Dividends",
+      "subtopic": "Dividend calculation",
+      "type": "MCQ",
+      "prompt": "A man holds 150 shares of face value ₹10 each in a company that declares a dividend of 12%. What is his total annual dividend income?",
+      "options": [
+        "₹180",
+        "₹1,500",
+        "₹150",
+        "₹18"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Annual dividend = number of shares × face value × rate = 150 × 10 × (12/100) = 150 × 1.2 = ₹180.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "shares",
+        "dividend",
+        "face-value",
+        "practice-mcq",
+        "seed:SQ003",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Dividend calculation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Annual dividend = number of shares × face value × rate = 150 × 10 × (12/100) = 150 × 1.2 = ₹180."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ003"
+    },
+    {
+      "chapter": "Linear Inequations",
+      "subtopic": "Inequations in one variable",
+      "type": "MCQ",
+      "prompt": "Find the greatest integer value of x that satisfies the inequation 5x − 4 ≤ 2x + 11, where x ∈ Z.",
+      "options": [
+        "3",
+        "5",
+        "4",
+        "6"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "5x − 4 ≤ 2x + 11 ⇒ 5x − 2x ≤ 11 + 4 ⇒ 3x ≤ 15 ⇒ x ≤ 5. The greatest integer value is x = 5.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "linear-inequation",
+        "integer-solution",
+        "practice-mcq",
+        "seed:SQ026",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Inequations in one variable",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "5x − 4 ≤ 2x + 11 ⇒ 5x − 2x ≤ 11 + 4 ⇒ 3x ≤ 15 ⇒ x ≤ 5. The greatest integer value is x = 5."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ026"
+    },
+    {
+      "chapter": "Quadratic Equations in One Variable",
+      "subtopic": "Solving by factorisation",
+      "type": "MCQ",
+      "prompt": "Solve by factorisation: 3x² − 10x + 8 = 0. What are the roots?",
+      "options": [
+        "x = 2 and x = 3/4",
+        "x = 4 and x = 2/3",
+        "x = 2 and x = 4/3",
+        "x = −2 and x = 4/3"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "3x² − 10x + 8 = 0. Split −10x as −6x − 4x: 3x² − 6x − 4x + 8 = 3x(x − 2) − 4(x − 2) = (x − 2)(3x − 4) = 0. So x = 2 or x = 4/3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "quadratic",
+        "factorisation",
+        "roots",
+        "practice-mcq",
+        "seed:SQ004",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Solving by factorisation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "3x² − 10x + 8 = 0. Split −10x as −6x − 4x: 3x² − 6x − 4x + 8 = 3x(x − 2) − 4(x − 2) = (x − 2)(3x − 4) = 0. So x = 2 or x = 4/3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ004"
+    },
+    {
+      "chapter": "Quadratic Equations in One Variable",
+      "subtopic": "Quadratic formula",
+      "type": "MCQ",
+      "prompt": "For what positive value of k does the equation x² − kx + 9 = 0 have equal (real and equal) roots?",
+      "options": [
+        "9",
+        "3",
+        "12",
+        "6"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "For equal roots, discriminant = 0: b² − 4ac = 0 ⇒ k² − 4(1)(9) = 0 ⇒ k² = 36 ⇒ k = ±6. The positive value is k = 6.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "quadratic",
+        "discriminant",
+        "equal-roots",
+        "practice-mcq",
+        "seed:SQ005",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quadratic formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "For equal roots, discriminant = 0: b² − 4ac = 0 ⇒ k² − 4(1)(9) = 0 ⇒ k² = 36 ⇒ k = ±6. The positive value is k = 6."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ005"
+    },
+    {
+      "chapter": "Ratio and Proportion",
+      "subtopic": "Componendo and dividendo",
+      "type": "MCQ",
+      "prompt": "If (2x + 1) : (3x − 2) = 5 : 4, find the value of x.",
+      "options": [
+        "2",
+        "3",
+        "1",
+        "4"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "(2x + 1)/(3x − 2) = 5/4 ⇒ 4(2x + 1) = 5(3x − 2) ⇒ 8x + 4 = 15x − 10 ⇒ 4 + 10 = 15x − 8x ⇒ 14 = 7x ⇒ x = 2. Check: (2·2+1)/(3·2−2) = 5/4. ✓",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "ratio",
+        "proportion",
+        "practice-mcq",
+        "seed:SQ006",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Componendo and dividendo",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(2x + 1)/(3x − 2) = 5/4 ⇒ 4(2x + 1) = 5(3x − 2) ⇒ 8x + 4 = 15x − 10 ⇒ 4 + 10 = 15x − 8x ⇒ 14 = 7x ⇒ x = 2. Check: (2·2+1)/(3·2−2) = 5/4. ✓"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ006"
+    },
+    {
+      "chapter": "Factorisation of Polynomials",
+      "subtopic": "Factor theorem",
+      "type": "MCQ",
+      "prompt": "Using the factor theorem, which of the following is a factor of the polynomial x³ − 6x² + 11x − 6?",
+      "options": [
+        "(x + 2)",
+        "(x − 1)",
+        "(x + 1)",
+        "(x − 4)"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Let p(x) = x³ − 6x² + 11x − 6. p(1) = 1 − 6 + 11 − 6 = 0, so by the factor theorem (x − 1) is a factor. (Check: p(−1) = −1 − 6 − 11 − 6 = −24 ≠ 0.)",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "factor-theorem",
+        "polynomial",
+        "practice-mcq",
+        "seed:SQ007",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Factor theorem",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let p(x) = x³ − 6x² + 11x − 6. p(1) = 1 − 6 + 11 − 6 = 0, so by the factor theorem (x − 1) is a factor. (Check: p(−1) = −1 − 6 − 11 − 6 = −24 ≠ 0.)"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ007"
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Matrix multiplication",
+      "type": "MCQ",
+      "prompt": "If A = [[1, 2], [3, 0]] and B = [[2, 1], [0, 4]], what is the product AB?",
+      "options": [
+        "[[2, 9], [3, 6]]",
+        "[[4, 9], [6, 3]]",
+        "[[2, 9], [6, 3]]",
+        "[[2, 8], [6, 3]]"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "AB row1: [1·2+2·0, 1·1+2·4] = [2, 9]. Row2: [3·2+0·0, 3·1+0·4] = [6, 3]. So AB = [[2, 9], [6, 3]].",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "matrices",
+        "multiplication",
+        "practice-mcq",
+        "seed:SQ008",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Matrix multiplication",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "AB row1: [1·2+2·0, 1·1+2·4] = [2, 9]. Row2: [3·2+0·0, 3·1+0·4] = [6, 3]. So AB = [[2, 9], [6, 3]]."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ008"
+    },
+    {
+      "chapter": "Arithmetic Progression",
+      "subtopic": "Sum of n terms",
+      "type": "MCQ",
+      "prompt": "Find the sum of the first 15 terms of the arithmetic progression 4, 7, 10, 13, …",
+      "options": [
+        "360",
+        "345",
+        "390",
+        "375"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "a = 4, d = 3, n = 15. Sₙ = (n/2)[2a + (n−1)d] = (15/2)[2·4 + 14·3] = (15/2)[8 + 42] = (15/2)(50) = 15 × 25 = 375.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "arithmetic-progression",
+        "sum-of-n-terms",
+        "practice-mcq",
+        "seed:SQ009",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Sum of n terms",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a = 4, d = 3, n = 15. Sₙ = (n/2)[2a + (n−1)d] = (15/2)[2·4 + 14·3] = (15/2)[8 + 42] = (15/2)(50) = 15 × 25 = 375."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ009"
+    },
+    {
+      "chapter": "Geometric Progression",
+      "subtopic": "Sum of n terms",
+      "type": "MCQ",
+      "prompt": "Find the sum of the first 5 terms of the geometric progression 3, 6, 12, 24, …",
+      "options": [
+        "93",
+        "96",
+        "189",
+        "90"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "a = 3, r = 2, n = 5. Sₙ = a(rⁿ − 1)/(r − 1) = 3(2⁵ − 1)/(2 − 1) = 3(32 − 1)/1 = 3 × 31 = 93.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "geometric-progression",
+        "sum-of-n-terms",
+        "practice-mcq",
+        "seed:SQ010",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Sum of n terms",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a = 3, r = 2, n = 5. Sₙ = a(rⁿ − 1)/(r − 1) = 3(2⁵ − 1)/(2 − 1) = 3(32 − 1)/1 = 3 × 31 = 93."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ010"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Distance formula",
+      "type": "MCQ",
+      "prompt": "Find the distance between the points P(2, 3) and Q(−2, 0).",
+      "options": [
+        "25 units",
+        "5 units",
+        "7 units",
+        "√7 units"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Distance = √[(−2 − 2)² + (0 − 3)²] = √[(−4)² + (−3)²] = √(16 + 9) = √25 = 5 units.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "distance-formula",
+        "coordinate-geometry",
+        "practice-mcq",
+        "seed:SQ028",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Distance formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Distance = √[(−2 − 2)² + (0 − 3)²] = √[(−4)² + (−3)²] = √(16 + 9) = √25 = 5 units."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ028"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Section formula",
+      "type": "MCQ",
+      "prompt": "The point P divides the line segment joining A(1, −2) and B(7, 4) in the ratio 1 : 2. Find the coordinates of P.",
+      "options": [
+        "(5, 2)",
+        "(3, −1)",
+        "(3, 0)",
+        "(4, 1)"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Section formula: P = ((m·x₂ + n·x₁)/(m+n), (m·y₂ + n·y₁)/(m+n)) with m:n = 1:2. x = (1·7 + 2·1)/3 = (7+2)/3 = 3. y = (1·4 + 2·(−2))/3 = (4 − 4)/3 = 0. So P = (3, 0).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "section-formula",
+        "coordinate-geometry",
+        "practice-mcq",
+        "seed:SQ012",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Section formula",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Section formula: P = ((m·x₂ + n·x₁)/(m+n), (m·y₂ + n·y₁)/(m+n)) with m:n = 1:2. x = (1·7 + 2·1)/3 = (7+2)/3 = 3. y = (1·4 + 2·(−2))/3 = (4 − 4)/3 = 0. So P = (3, 0)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ012"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Equation of a line",
+      "type": "MCQ",
+      "prompt": "Find the equation of the line passing through the points A(2, 1) and B(4, 7).",
+      "options": [
+        "x − 3y + 1 = 0",
+        "3x + y − 7 = 0",
+        "x + 3y − 5 = 0",
+        "3x − y − 5 = 0"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Slope m = (7 − 1)/(4 − 2) = 6/2 = 3. Using point A(2,1): y − 1 = 3(x − 2) ⇒ y − 1 = 3x − 6 ⇒ 3x − y − 5 = 0.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "equation-of-line",
+        "two-point-form",
+        "slope",
+        "practice-mcq",
+        "seed:SQ013",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Slope m = (7 − 1)/(4 − 2) = 6/2 = 3. Using point A(2,1): y − 1 = 3(x − 2) ⇒ y − 1 = 3x − 6 ⇒ 3x − y − 5 = 0."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ013"
+    },
+    {
+      "chapter": "Coordinate Geometry",
+      "subtopic": "Equation of a line",
+      "type": "MCQ",
+      "prompt": "What is the slope of a line perpendicular to the line 2x + 3y − 6 = 0?",
+      "options": [
+        "3/2",
+        "−2/3",
+        "−3/2",
+        "2/3"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Line 2x + 3y − 6 = 0 has slope = −2/3. The slope of a perpendicular line is the negative reciprocal: −1 ÷ (−2/3) = 3/2.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "slope",
+        "perpendicular-lines",
+        "practice-mcq",
+        "seed:SQ014",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Line 2x + 3y − 6 = 0 has slope = −2/3. The slope of a perpendicular line is the negative reciprocal: −1 ÷ (−2/3) = 3/2."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ014"
+    },
+    {
+      "chapter": "Reflection",
+      "subtopic": "Reflection in axes",
+      "type": "MCQ",
+      "prompt": "Point A(5, −3) is reflected in the x-axis to give A'. A' is then reflected in the line y = x to give A''. What are the coordinates of A''?",
+      "options": [
+        "(3, −5)",
+        "(3, 5)",
+        "(−3, 5)",
+        "(5, 3)"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Reflection of (5, −3) in the x-axis: A' = (5, 3) (y-sign changes). Reflection of (5, 3) in y = x: swap coordinates ⇒ A'' = (3, 5).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "reflection",
+        "x-axis",
+        "line-y=x",
+        "practice-mcq",
+        "seed:SQ011",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Reflection in axes",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Reflection of (5, −3) in the x-axis: A' = (5, 3) (y-sign changes). Reflection of (5, 3) in y = x: swap coordinates ⇒ A'' = (3, 5)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ011"
+    },
+    {
+      "chapter": "Similarity",
+      "subtopic": "Similar triangles",
+      "type": "MCQ",
+      "prompt": "In triangle PQR, S and T are points on PQ and PR respectively such that ST ∥ QR. If PS = 4 cm, SQ = 6 cm, and PT = 6 cm, find TR.",
+      "options": [
+        "8 cm",
+        "10 cm",
+        "9 cm",
+        "4 cm"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "By the Basic Proportionality Theorem, PS/SQ = PT/TR ⇒ 4/6 = 6/TR ⇒ TR = (6 × 6)/4 = 36/4 = 9 cm.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "similarity",
+        "basic-proportionality-theorem",
+        "practice-mcq",
+        "seed:SQ015",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Similar triangles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By the Basic Proportionality Theorem, PS/SQ = PT/TR ⇒ 4/6 = 6/TR ⇒ TR = (6 × 6)/4 = 36/4 = 9 cm."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ015"
+    },
+    {
+      "chapter": "Loci",
+      "subtopic": "Theorems on loci",
+      "type": "MCQ",
+      "prompt": "What is the locus of a point that moves so that it is always equidistant from two intersecting straight lines?",
+      "options": [
+        "A circle passing through the intersection point",
+        "The perpendicular bisector of the segment joining the lines",
+        "A line parallel to both lines",
+        "The pair of angle bisectors of the angles between the lines"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "A point equidistant from two intersecting lines lies on the bisectors of the angles formed between them. The locus is the pair of angle bisectors of the angles between the two lines.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "locus",
+        "angle-bisector",
+        "practice-mcq",
+        "seed:SQ034",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theorems on loci",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A point equidistant from two intersecting lines lies on the bisectors of the angles formed between them. The locus is the pair of angle bisectors of the angles between the two lines."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ034"
+    },
+    {
+      "chapter": "Constructions",
+      "subtopic": "Construction of tangents",
+      "type": "MCQ",
+      "prompt": "A tangent is to be drawn to a circle of radius 5 cm from an external point P located 13 cm from the centre O. What is the length of the tangent from P to the point of contact?",
+      "options": [
+        "12 cm",
+        "8 cm",
+        "18 cm",
+        "√194 cm"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "The tangent is perpendicular to the radius at the point of contact, so length = √(OP² − r²) = √(13² − 5²) = √(169 − 25) = √144 = 12 cm.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "constructions",
+        "tangent",
+        "pythagoras",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Construction of tangents",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "The tangent is perpendicular to the radius at the point of contact, so length = √(OP² − r²) = √(13² − 5²) = √(169 − 25) = √144 = 12 cm."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Angle properties",
+      "type": "MCQ",
+      "prompt": "In a cyclic quadrilateral ABCD, ∠B = 95°. What is the measure of ∠D?",
+      "options": [
+        "265°",
+        "85°",
+        "95°",
+        "105°"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "In a cyclic quadrilateral, opposite angles are supplementary: ∠B + ∠D = 180°. So ∠D = 180° − 95° = 85°.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "cyclic-quadrilateral",
+        "angle-properties",
+        "practice-mcq",
+        "seed:SQ017",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "In a cyclic quadrilateral, opposite angles are supplementary: ∠B + ∠D = 180°. So ∠D = 180° − 95° = 85°."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ017"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Cyclic properties",
+      "type": "MCQ",
+      "prompt": "A chord of length 24 cm is drawn in a circle of radius 13 cm. What is the perpendicular distance of the chord from the centre?",
+      "options": [
+        "7 cm",
+        "10 cm",
+        "5 cm",
+        "12 cm"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "The perpendicular from the centre bisects the chord, giving half-chord = 12 cm. Distance = √(r² − 12²) = √(13² − 12²) = √(169 − 144) = √25 = 5 cm.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "chord",
+        "perpendicular-from-centre",
+        "pythagoras",
+        "practice-mcq",
+        "seed:SQ029",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Cyclic properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "The perpendicular from the centre bisects the chord, giving half-chord = 12 cm. Distance = √(r² − 12²) = √(13² − 12²) = √(169 − 144) = √25 = 5 cm."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ029"
+    },
+    {
+      "chapter": "Circles",
+      "subtopic": "Tangent and secant properties",
+      "type": "MCQ",
+      "prompt": "PT is a tangent to a circle from an external point P, and PAB is a secant such that PA = 3 cm and PB = 12 cm. Find the length of the tangent PT.",
+      "options": [
+        "9 cm",
+        "36 cm",
+        "4 cm",
+        "6 cm"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "By the tangent–secant property, PT² = PA × PB = 3 × 12 = 36. So PT = √36 = 6 cm.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "tangent-secant",
+        "circle",
+        "power-of-a-point",
+        "practice-mcq",
+        "seed:SQ016",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Tangent and secant properties",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By the tangent–secant property, PT² = PA × PB = 3 × 12 = 36. So PT = √36 = 6 cm."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ016"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Surface area",
+      "type": "MCQ",
+      "prompt": "Find the curved surface area of a cylinder of radius 7 cm and height 10 cm. (π = 22/7)",
+      "options": [
+        "440 cm²",
+        "220 cm²",
+        "748 cm²",
+        "154 cm²"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Curved surface area = 2πrh = 2 × (22/7) × 7 × 10 = 2 × 22 × 10 = 440 cm².",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "cylinder",
+        "curved-surface-area",
+        "mensuration",
+        "practice-mcq",
+        "seed:SQ039",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Surface area",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Curved surface area = 2πrh = 2 × (22/7) × 7 × 10 = 2 × 22 × 10 = 440 cm²."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ039"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Surface area",
+      "type": "MCQ",
+      "prompt": "A cone has base radius 6 cm and height 8 cm. Find its total surface area. (π = 3.14)",
+      "options": [
+        "351.68 cm²",
+        "301.44 cm²",
+        "188.4 cm²",
+        "150.72 cm²"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Slant height l = √(r² + h²) = √(36 + 64) = √100 = 10 cm. Total surface area = πr(l + r) = 3.14 × 6 × (10 + 6) = 3.14 × 6 × 16 = 3.14 × 96 = 301.44 cm².",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "cone",
+        "total-surface-area",
+        "slant-height",
+        "practice-mcq",
+        "seed:SQ018",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Surface area",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Slant height l = √(r² + h²) = √(36 + 64) = √100 = 10 cm. Total surface area = πr(l + r) = 3.14 × 6 × (10 + 6) = 3.14 × 6 × 16 = 3.14 × 96 = 301.44 cm²."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ018"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Volume of solids",
+      "type": "MCQ",
+      "prompt": "Find the volume of a sphere of radius 3 cm. (π = 22/7)",
+      "options": [
+        "339.43 cm³",
+        "28.29 cm³",
+        "113.14 cm³",
+        "84.86 cm³"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Volume of sphere = (4/3)πr³ = (4/3) × (22/7) × 3³ = (4/3) × (22/7) × 27 = (4 × 22 × 27)/(3 × 7) = 2376/21 = 113.14 cm³ (approx).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "sphere",
+        "volume",
+        "mensuration",
+        "practice-mcq",
+        "seed:SQ030",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Volume of solids",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Volume of sphere = (4/3)πr³ = (4/3) × (22/7) × 3³ = (4/3) × (22/7) × 27 = (4 × 22 × 27)/(3 × 7) = 2376/21 = 113.14 cm³ (approx)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ030"
+    },
+    {
+      "chapter": "Mensuration",
+      "subtopic": "Volume of solids",
+      "type": "MCQ",
+      "prompt": "A solid metallic cylinder of radius 3 cm and height 5 cm is melted and recast into spheres each of radius 1 cm. How many complete spheres can be made?",
+      "options": [
+        "45",
+        "15",
+        "11",
+        "33"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Volume of cylinder = πr²h = π × 9 × 5 = 45π cm³. Volume of one sphere = (4/3)π(1)³ = (4/3)π cm³. Number = 45π ÷ (4π/3) = 45 × 3/4 = 135/4 = 33.75. Complete spheres = 33.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "HARD",
+      "tags": [
+        "combined-solids",
+        "volume-conversion",
+        "recasting",
+        "practice-mcq",
+        "seed:SQ019",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Volume of solids",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Volume of cylinder = πr²h = π × 9 × 5 = 45π cm³. Volume of one sphere = (4/3)π(1)³ = (4/3)π cm³. Number = 45π ÷ (4π/3) = 45 × 3/4 = 135/4 = 33.75. Complete spheres = 33."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ019"
+    },
+    {
+      "chapter": "Trigonometric Identities",
+      "subtopic": "Proving identities",
+      "type": "MCQ",
+      "prompt": "Simplify: (1 − sin²θ) × sec²θ.",
+      "options": [
+        "1",
+        "sin²θ",
+        "tan²θ",
+        "cos²θ"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "1 − sin²θ = cos²θ. So (cos²θ)(sec²θ) = cos²θ × (1/cos²θ) = 1.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "trigonometric-identities",
+        "simplification",
+        "practice-mcq",
+        "seed:SQ020",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Proving identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "1 − sin²θ = cos²θ. So (cos²θ)(sec²θ) = cos²θ × (1/cos²θ) = 1."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ020"
+    },
+    {
+      "chapter": "Heights and Distances",
+      "subtopic": "Application problems",
+      "type": "MCQ",
+      "prompt": "A pole casts a shadow of length 10√3 m on the ground when the angle of elevation of the sun is 30°. What is the height of the pole?",
+      "options": [
+        "20 m",
+        "10 m",
+        "30 m",
+        "10√3 m"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "tan 30° = height/shadow ⇒ 1/√3 = h/(10√3) ⇒ h = 10√3/√3 = 10 m.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "heights-and-distances",
+        "angle-of-elevation",
+        "trigonometry",
+        "practice-mcq",
+        "seed:SQ021",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Application problems",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "tan 30° = height/shadow ⇒ 1/√3 = h/(10√3) ⇒ h = 10√3/√3 = 10 m."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ021"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the mean of the following distribution:\nClass: 0–10, 10–20, 20–30, 30–40\nFrequency: 3, 5, 8, 4",
+      "options": [
+        "22.25",
+        "20.75",
+        "21.5",
+        "19.5"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Midpoints x: 5, 15, 25, 35; f: 3, 5, 8, 4. Sum of f = 20. Sum of fx = 5*3 + 15*5 + 25*8 + 35*4 = 15 + 75 + 200 + 140 = 430. Mean = 430/20 = 21.5. The correct option is 21.5 (index 1).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "mean",
+        "grouped-data",
+        "statistics",
+        "practice-mcq",
+        "seed:SQ022",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Midpoints x: 5, 15, 25, 35; f: 3, 5, 8, 4. Sum of f = 20. Sum of fx = 5*3 + 15*5 + 25*8 + 35*4 = 15 + 75 + 200 + 140 = 430. Mean = 430/20 = 21.5. The correct option is 21.5 (index 1)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ022"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the median of the following distribution:\nClass: 0–10, 10–20, 20–30, 30–40, 40–50\nFrequency: 4, 6, 10, 7, 3",
+      "options": [
+        "24",
+        "26",
+        "23",
+        "25"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "N = 30, N/2 = 15. Cumulative freq: 4, 10, 20, 27, 30. Median class is 20–30 (cf just before = 10, f = 10, l = 20, h = 10). Median = l + ((N/2 − cf)/f)×h = 20 + ((15 − 10)/10)×10 = 20 + 5 = 25.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "median",
+        "grouped-data",
+        "statistics",
+        "practice-mcq",
+        "seed:SQ023",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "N = 30, N/2 = 15. Cumulative freq: 4, 10, 20, 27, 30. Median class is 20–30 (cf just before = 10, f = 10, l = 20, h = 10). Median = l + ((N/2 − cf)/f)×h = 20 + ((15 − 10)/10)×10 = 20 + 5 = 25."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ023"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Mean, median and mode",
+      "type": "MCQ",
+      "prompt": "Find the mode of the following distribution:\nClass: 0–10, 10–20, 20–30, 30–40, 40–50\nFrequency: 5, 8, 15, 9, 3",
+      "options": [
+        "25.38",
+        "23.33",
+        "24.67",
+        "22.0"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Modal class is 20–30 (highest frequency 15). l = 20, f1 = 15, f0 = 8, f2 = 9, h = 10. Mode = l + ((f1 − f0)/(2f1 − f0 − f2))×h = 20 + ((15 − 8)/(30 − 8 − 9))×10 = 20 + (7/13)×10 = 20 + 5.38 = 25.38 (approx).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "HARD",
+      "tags": [
+        "mode",
+        "grouped-data",
+        "statistics",
+        "practice-mcq",
+        "seed:SQ032",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Mean, median and mode",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Modal class is 20–30 (highest frequency 15). l = 20, f1 = 15, f0 = 8, f2 = 9, h = 10. Mode = l + ((f1 − f0)/(2f1 − f0 − f2))×h = 20 + ((15 − 8)/(30 − 8 − 9))×10 = 20 + (7/13)×10 = 20 + 5.38 = 25.38 (approx)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ032"
+    },
+    {
+      "chapter": "Statistics",
+      "subtopic": "Quartiles",
+      "type": "MCQ",
+      "prompt": "For a distribution of 40 observations, the lower quartile Q1 = 28 and the upper quartile Q3 = 52. What is the inter-quartile range?",
+      "options": [
+        "12",
+        "24",
+        "40",
+        "80"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Inter-quartile range = Q3 − Q1 = 52 − 28 = 24.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "quartiles",
+        "inter-quartile-range",
+        "statistics",
+        "practice-mcq",
+        "seed:SQ024",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Quartiles",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Inter-quartile range = Q3 − Q1 = 52 − 28 = 24."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ024"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Simple events",
+      "type": "MCQ",
+      "prompt": "A die is thrown once. What is the probability of getting a number greater than 4?",
+      "options": [
+        "2/3",
+        "1/6",
+        "1/3",
+        "1/2"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Numbers greater than 4 are 5 and 6, i.e. 2 favourable outcomes out of 6. Probability = 2/6 = 1/3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "single-event",
+        "dice",
+        "practice-mcq",
+        "seed:SQ033",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Simple events",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Numbers greater than 4 are 5 and 6, i.e. 2 favourable outcomes out of 6. Probability = 2/6 = 1/3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ033"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Theoretical probability",
+      "type": "MCQ",
+      "prompt": "A card is drawn at random from a well-shuffled deck of 52 cards. What is the probability that the card is NOT a heart?",
+      "options": [
+        "1/4",
+        "1/2",
+        "12/13",
+        "3/4"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "There are 13 hearts, so P(heart) = 13/52 = 1/4. P(not a heart) = 1 − 1/4 = 3/4.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "complementary-events",
+        "cards",
+        "practice-mcq",
+        "seed:SQ041",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theoretical probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "There are 13 hearts, so P(heart) = 13/52 = 1/4. P(not a heart) = 1 − 1/4 = 3/4."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ041"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Theoretical probability",
+      "type": "MCQ",
+      "prompt": "A bag contains 4 white, 6 black, and 5 red balls. One ball is drawn at random. What is the probability that it is NOT black?",
+      "options": [
+        "3/5",
+        "2/5",
+        "6/15",
+        "9/15"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Total balls = 4 + 6 + 5 = 15. Not black = white + red = 4 + 5 = 9. Probability = 9/15 = 3/5.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "bags",
+        "complementary-events",
+        "practice-mcq",
+        "seed:SQ025",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Theoretical probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Total balls = 4 + 6 + 5 = 15. Not black = white + red = 4 + 5 = 9. Probability = 9/15 = 3/5."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ025"
+    }
+  ],
+  "companionMeta": {
+    "schema_note": "One MCQ per subtopic, mapped to the same taxonomy as the enriched seed set. Each practice MCQ references its parent seed question via the `seedRef` field (and a `seed:<id>` tag).",
+    "difficulty_scale": "1=Easy, 2=Medium, 3=Hard",
+    "icse_subtopics_covered": [
+      "Goods and Services Tax (GST)",
+      "Banking – Recurring Deposit Accounts",
+      "Shares and Dividends",
+      "Linear Inequations",
+      "Quadratic Equations – Factorisation",
+      "Quadratic Equations – Formula and Nature of Roots",
+      "Ratio and Proportion (incl. Componendo–Dividendo)",
+      "Factorisation of Polynomials (Remainder and Factor Theorem)",
+      "Matrices – Types, Operations, Multiplication",
+      "Arithmetic Progression – nth term and Sum",
+      "Geometric Progression – nth term and Sum",
+      "Distance Formula",
+      "Section and Midpoint Formula",
+      "Equation of a Line – slope-intercept and two-point",
+      "Slope – parallel and perpendicular lines",
+      "Reflection – in axes and y=x",
+      "Similarity – criteria and properties",
+      "Loci – theorems and constructions",
+      "Constructions (tangents, similar figures)",
+      "Angle Properties of Circles",
+      "Circles – Chord Properties",
+      "Circles – Tangent and Secant Properties",
+      "Surface Area and Volume – Cylinder",
+      "Surface Area and Volume – Cone",
+      "Surface Area and Volume – Sphere and Hemisphere",
+      "Combined Solids and Conversions",
+      "Trigonometric Identities – Proof and Simplification",
+      "Heights and Distances",
+      "Mean – Direct, Short-cut, Step-deviation",
+      "Median – Grouped Data",
+      "Mode – Grouped Data",
+      "Ogive and Quartiles (Q1, Q3, IQR)",
+      "Classical Probability – Single Event",
+      "Complementary and Exhaustive Events",
+      "Probability – Cards, Dice, Bags"
+    ]
+  }
+}

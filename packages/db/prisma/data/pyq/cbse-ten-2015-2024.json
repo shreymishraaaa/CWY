@@ -1,0 +1,3550 @@
+{
+  "board": "CBSE",
+  "grade": "TEN",
+  "years": [
+    {
+      "year": 2015,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "HCF and LCM relationship",
+          "type": "MCQ",
+          "prompt": "If two positive integers $a$ and $b$ are written as $a = x^3 y^2$ and $b = x y^3$, where $x, y$ are prime numbers, then $\\mathrm{HCF}(a, b)$ is",
+          "options": [
+            "$xy$",
+            "$xy^2$",
+            "$x^3 y^3$",
+            "$x^2 y^2$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "HCF takes the lowest power of each prime. For $x$: $\\min(3,1)=1$. For $y$: $\\min(2,3)=2$. So $\\mathrm{HCF}(a,b)=x^1 y^2 = xy^2$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "hcf",
+            "prime-factorisation"
+          ],
+          "tip": "HCF = product of smallest powers of common primes; LCM = product of largest powers.",
+          "theoryRef": "Fundamental Theorem of Arithmetic",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "List prime powers: $a=x^3y^2$, $b=x^1y^3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Take minimum power of each prime: $x^{\\min(3,1)}y^{\\min(2,3)} = xy^2$."
+            }
+          ],
+          "markingScheme": "1 mark for correct option $xy^2$.",
+          "commonErrors": [
+            "Taking maximum powers (that gives LCM)",
+            "Multiplying the full expressions"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Relationship between zeroes and coefficients",
+          "type": "SHORT_DESC",
+          "prompt": "Find the zeroes of the quadratic polynomial $6x^2 - 3 - 7x$ and verify the relationship between the zeroes and the coefficients.",
+          "answer": "Rewrite as $6x^2 - 7x - 3 = 0$. Factorise: $6x^2 - 9x + 2x - 3 = 3x(2x-3) + 1(2x-3) = (3x+1)(2x-3)$. Zeroes: $x = -\\tfrac{1}{3}$ and $x = \\tfrac{3}{2}$. Sum $= -\\tfrac13 + \\tfrac32 = \\tfrac{-2+9}{6} = \\tfrac{7}{6} = -\\tfrac{b}{a} = \\tfrac{7}{6}$. Product $= -\\tfrac13 \\times \\tfrac32 = -\\tfrac{1}{2} = \\tfrac{c}{a} = \\tfrac{-3}{6} = -\\tfrac12$. Verified.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "zeroes",
+            "verification"
+          ],
+          "tip": "For $ax^2+bx+c$: sum of zeroes $=-b/a$, product $=c/a$.",
+          "theoryRef": "Polynomials: zeroes and coefficients",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Arrange in standard form $6x^2-7x-3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Split middle term $-7x = -9x+2x$ and factorise to $(3x+1)(2x-3)$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Set each factor to zero and verify sum/product against $-b/a$ and $c/a$."
+            }
+          ],
+          "markingScheme": "1 mark factorisation, 1 mark zeroes, 1 mark verification.",
+          "commonErrors": [
+            "Sign error when setting factors to zero",
+            "Forgetting to verify relationship"
+          ]
+        },
+        {
+          "chapter": "Pair of Linear Equations in Two Variables",
+          "subtopic": "Consistency conditions",
+          "type": "MCQ",
+          "prompt": "For what value of $k$ will the pair of equations $kx + 3y = k - 3$ and $12x + ky = k$ have no solution?",
+          "options": [
+            "$k = 6$",
+            "$k = -6$",
+            "$k = \\pm 6$",
+            "$k = 0$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "No solution requires $\\tfrac{a_1}{a_2} = \\tfrac{b_1}{b_2} \\neq \\tfrac{c_1}{c_2}$. So $\\tfrac{k}{12} = \\tfrac{3}{k} \\Rightarrow k^2 = 36 \\Rightarrow k = \\pm 6$. Check the inequality $\\tfrac{k}{12} \\neq \\tfrac{k-3}{k}$. For $k=6$: $\\tfrac{6}{12}=\\tfrac12$ and $\\tfrac{3}{6}=\\tfrac12$ — equal, so that gives infinite solutions (rejected). For $k=-6$: $\\tfrac{-6}{12}=-\\tfrac12$ and $\\tfrac{-9}{-6}=\\tfrac32$ — unequal, valid. Hence $k=-6$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "HARD",
+          "tags": [
+            "no-solution",
+            "ratio-condition"
+          ],
+          "tip": "No solution needs the third ratio to differ; otherwise it is infinitely many solutions.",
+          "theoryRef": "Conditions for consistency of linear pairs",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Apply $a_1/a_2=b_1/b_2$ to get $k=\\pm6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Reject $k=6$ since it makes all three ratios equal (infinite solutions)."
+            }
+          ],
+          "markingScheme": "1 mark for $k=-6$.",
+          "commonErrors": [
+            "Choosing $\\pm6$ without checking the third ratio",
+            "Confusing no-solution with infinite-solution condition"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Nature of roots (discriminant)",
+          "type": "MCQ",
+          "prompt": "The quadratic equation $2x^2 - \\sqrt{5}\\,x + 1 = 0$ has",
+          "options": [
+            "two distinct real roots",
+            "two equal real roots",
+            "no real roots",
+            "more than two real roots"
+          ],
+          "correctOptionIdx": 2,
+          "answer": "Discriminant $D = b^2 - 4ac = (\\sqrt5)^2 - 4(2)(1) = 5 - 8 = -3 < 0$. Since $D<0$, the equation has no real roots.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "discriminant",
+            "nature-of-roots"
+          ],
+          "tip": "$D>0$ distinct, $D=0$ equal, $D<0$ no real roots.",
+          "theoryRef": "Discriminant and nature of roots",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Identify $a=2,b=-\\sqrt5,c=1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Compute $D=5-8=-3<0$, so no real roots."
+            }
+          ],
+          "markingScheme": "1 mark for 'no real roots'.",
+          "commonErrors": [
+            "Forgetting to square $\\sqrt5$ correctly",
+            "Sign error in $-4ac$"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Sum of n terms",
+          "type": "SHORT_DESC",
+          "prompt": "How many terms of the AP $24, 21, 18, \\dots$ must be taken so that their sum is $78$?",
+          "answer": "$a=24$, $d=-3$. $S_n = \\tfrac{n}{2}[2a+(n-1)d] = \\tfrac{n}{2}[48 - 3(n-1)] = \\tfrac{n}{2}[51 - 3n]$. Set $=78$: $n(51-3n)=156 \\Rightarrow 51n - 3n^2 = 156 \\Rightarrow 3n^2 - 51n + 156 = 0 \\Rightarrow n^2 - 17n + 52 = 0 \\Rightarrow (n-4)(n-13)=0$. So $n=4$ or $n=13$. Both are valid (sum reaches 78 at $n=4$ and returns to 78 at $n=13$).",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "sum-of-ap",
+            "quadratic-in-n"
+          ],
+          "tip": "Two answers can occur when later terms are negative and cancel.",
+          "theoryRef": "Sum of n terms of an AP",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Use $S_n=\\tfrac n2[2a+(n-1)d]$ with $a=24,d=-3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Form $n^2-17n+52=0$ and factorise to $(n-4)(n-13)=0$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "State both $n=4$ and $n=13$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark quadratic, 1 mark both values of n.",
+          "commonErrors": [
+            "Discarding one root unnecessarily",
+            "Sign error in $d$"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Basic Proportionality Theorem",
+          "type": "MCQ",
+          "prompt": "In $\\triangle ABC$, $DE \\parallel BC$ with $D$ on $AB$ and $E$ on $AC$. If $AD = 4$ cm, $DB = 6$ cm and $AE = 5$ cm, then $EC$ equals",
+          "options": [
+            "$6$ cm",
+            "$7.5$ cm",
+            "$3.3$ cm",
+            "$8$ cm"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "By BPT, $\\tfrac{AD}{DB} = \\tfrac{AE}{EC}$, so $\\tfrac{4}{6} = \\tfrac{5}{EC} \\Rightarrow EC = \\tfrac{5 \\times 6}{4} = \\tfrac{30}{4} = 7.5$ cm.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "bpt",
+            "thales"
+          ],
+          "tip": "When a line is parallel to one side, it divides the other two sides proportionally.",
+          "theoryRef": "Basic Proportionality (Thales) Theorem",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Write $AD/DB = AE/EC$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Solve $4/6 = 5/EC$ to get $EC = 7.5$."
+            }
+          ],
+          "markingScheme": "1 mark for $7.5$ cm.",
+          "commonErrors": [
+            "Cross-multiplying incorrectly",
+            "Using $AB$ instead of $DB$"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Trigonometric identities",
+          "type": "LONG_DESC",
+          "prompt": "Prove that $\\dfrac{\\sin\\theta - \\cos\\theta + 1}{\\sin\\theta + \\cos\\theta - 1} = \\dfrac{1}{\\sec\\theta - \\tan\\theta}$.",
+          "answer": "Divide numerator and denominator of LHS by $\\cos\\theta$: LHS $= \\dfrac{\\tan\\theta - 1 + \\sec\\theta}{\\tan\\theta + 1 - \\sec\\theta}$. Write as $\\dfrac{(\\tan\\theta + \\sec\\theta) - 1}{(\\tan\\theta - \\sec\\theta) + 1}$. Multiply numerator and denominator by $(\\sec\\theta - \\tan\\theta)$. Note $\\sec^2\\theta - \\tan^2\\theta = 1$, i.e. $(\\sec\\theta+\\tan\\theta)(\\sec\\theta-\\tan\\theta)=1$. Numerator becomes $(\\tan\\theta+\\sec\\theta)(\\sec\\theta-\\tan\\theta) - (\\sec\\theta-\\tan\\theta) = 1 - (\\sec\\theta - \\tan\\theta)$. Denominator becomes $(\\tan\\theta-\\sec\\theta)(\\sec\\theta-\\tan\\theta) + (\\sec\\theta-\\tan\\theta) = -(\\sec\\theta-\\tan\\theta)^2 + (\\sec\\theta-\\tan\\theta) = (\\sec\\theta-\\tan\\theta)[1-(\\sec\\theta-\\tan\\theta)]$. Cancelling $[1-(\\sec\\theta-\\tan\\theta)]$ gives LHS $= \\dfrac{1}{\\sec\\theta - \\tan\\theta} =$ RHS. Hence proved.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "identity-proof",
+            "sec-tan"
+          ],
+          "tip": "Dividing by $\\cos\\theta$ and using $\\sec^2-\\tan^2=1$ is the standard route.",
+          "theoryRef": "Trigonometric identities",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Divide LHS by $\\cos\\theta$ to introduce $\\sec,\\tan$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Use $(\\sec\\theta+\\tan\\theta)(\\sec\\theta-\\tan\\theta)=1$ after multiplying through."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Cancel the common factor to reach RHS."
+            }
+          ],
+          "markingScheme": "1 mark conversion, 2 marks manipulation, 1 mark conclusion.",
+          "commonErrors": [
+            "Not using the identity $\\sec^2-\\tan^2=1$",
+            "Arithmetic sign slips"
+          ]
+        },
+        {
+          "chapter": "Some Applications of Trigonometry",
+          "subtopic": "Heights and distances",
+          "type": "LONG_DESC",
+          "prompt": "The angle of elevation of the top of a tower from a point on the ground, $30$ m away from the foot of the tower, is $30^\\circ$. Find the height of the tower.",
+          "answer": "Let height $= h$. $\\tan 30^\\circ = \\dfrac{h}{30}$. Since $\\tan 30^\\circ = \\tfrac{1}{\\sqrt3}$, we get $h = \\dfrac{30}{\\sqrt3} = \\dfrac{30\\sqrt3}{3} = 10\\sqrt3 \\approx 17.32$ m.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "EASY",
+          "tags": [
+            "angle-of-elevation",
+            "tan-ratio"
+          ],
+          "tip": "Opposite/adjacent gives tan; choose the ratio that uses known sides.",
+          "theoryRef": "Heights and distances",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Set $\\tan30^\\circ = h/30$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Substitute $\\tan30^\\circ=1/\\sqrt3$ and rationalise to $10\\sqrt3$ m."
+            }
+          ],
+          "markingScheme": "1 mark diagram/ratio, 1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Using $\\sin$ or $\\cos$ instead of $\\tan$",
+            "Forgetting to rationalise"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Combination of solids",
+          "type": "SHORT_DESC",
+          "prompt": "A solid is in the shape of a cone mounted on a hemisphere, both having the same radius $7$ cm. If the height of the cone is $24$ cm, find the total surface area of the solid. (Take $\\pi = \\tfrac{22}{7}$.)",
+          "answer": "Slant height $l = \\sqrt{r^2 + h^2} = \\sqrt{49 + 576} = \\sqrt{625} = 25$ cm. TSA $=$ curved surface of cone $+$ curved surface of hemisphere $= \\pi r l + 2\\pi r^2 = \\pi r(l + 2r) = \\tfrac{22}{7}\\times 7 \\times (25 + 14) = 22 \\times 39 = 858\\text{ cm}^2$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "composite-solid",
+            "surface-area"
+          ],
+          "tip": "Only exposed surfaces count: cone CSA + hemisphere CSA (flat face is hidden).",
+          "theoryRef": "Surface area of combined solids",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Find slant height $l=25$ cm."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Add CSA of cone $\\pi rl$ and hemisphere $2\\pi r^2$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Compute $22\\times39=858$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark slant height, 1 mark formula, 1 mark answer.",
+          "commonErrors": [
+            "Including the base of the hemisphere",
+            "Using full sphere area"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Simple events with a die",
+          "type": "MCQ",
+          "prompt": "A die is thrown once. What is the probability of getting a number greater than $4$?",
+          "options": [
+            "$\\tfrac{1}{6}$",
+            "$\\tfrac{1}{3}$",
+            "$\\tfrac{1}{2}$",
+            "$\\tfrac{2}{3}$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "Numbers greater than 4 are $5$ and $6$ — that is $2$ favourable outcomes out of $6$. Probability $= \\tfrac{2}{6} = \\tfrac{1}{3}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "dice",
+            "basic-probability"
+          ],
+          "tip": "Probability = favourable outcomes / total outcomes.",
+          "theoryRef": "Classical probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Favourable: {5,6} = 2 outcomes."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Probability $=2/6=1/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $1/3$.",
+          "commonErrors": [
+            "Counting 4 as 'greater than 4'",
+            "Using total as 5"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2016,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Irrationality proof",
+          "type": "SHORT_DESC",
+          "prompt": "Prove that $\\sqrt{5}$ is irrational.",
+          "answer": "Assume $\\sqrt5$ is rational: $\\sqrt5 = \\tfrac{p}{q}$ with $p,q$ coprime, $q\\neq0$. Then $5q^2 = p^2$, so $5 \\mid p^2 \\Rightarrow 5 \\mid p$. Write $p = 5m$: $5q^2 = 25m^2 \\Rightarrow q^2 = 5m^2 \\Rightarrow 5 \\mid q$. Thus $5$ divides both $p$ and $q$, contradicting that they are coprime. Hence $\\sqrt5$ is irrational.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "irrationality",
+            "proof-by-contradiction"
+          ],
+          "tip": "Use the theorem: if a prime $p$ divides $a^2$ then $p$ divides $a$.",
+          "theoryRef": "Proof of irrationality",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Assume rational and coprime form."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Show 5 divides both p and q, a contradiction."
+            }
+          ],
+          "markingScheme": "1 mark assumption, 1 mark divisibility, 1 mark contradiction.",
+          "commonErrors": [
+            "Not stating coprime assumption",
+            "Skipping that $5\\mid p^2\\Rightarrow 5\\mid p$"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Word problem (numbers)",
+          "type": "LONG_DESC",
+          "prompt": "The sum of the squares of two consecutive positive integers is $365$. Find the integers.",
+          "answer": "Let the integers be $x$ and $x+1$. Then $x^2 + (x+1)^2 = 365 \\Rightarrow 2x^2 + 2x + 1 = 365 \\Rightarrow 2x^2 + 2x - 364 = 0 \\Rightarrow x^2 + x - 182 = 0$. Factorise: $(x+14)(x-13)=0$, so $x = 13$ (rejecting $-14$ as not positive). The integers are $13$ and $14$. Check: $169 + 196 = 365$.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "word-problem",
+            "consecutive-integers"
+          ],
+          "tip": "Represent consecutive integers as $x$ and $x+1$, then form the equation.",
+          "theoryRef": "Quadratic word problems",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Let integers be $x, x+1$ and form $x^2+(x+1)^2=365$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Reduce to $x^2+x-182=0$ and factorise."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Reject negative root; answer 13 and 14."
+            }
+          ],
+          "markingScheme": "1 mark equation, 2 marks solving, 1 mark valid answer.",
+          "commonErrors": [
+            "Keeping the negative root",
+            "Arithmetic in expanding $(x+1)^2$"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "nth term",
+          "type": "MCQ",
+          "prompt": "The $11^{th}$ term of the AP $-3, -\\tfrac{1}{2}, 2, \\dots$ is",
+          "options": [
+            "$22$",
+            "$-22$",
+            "$28$",
+            "$-13$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$a = -3$, $d = -\\tfrac12 - (-3) = \\tfrac52$. $a_{11} = a + 10d = -3 + 10\\times\\tfrac52 = -3 + 25 = 22$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "nth-term",
+            "common-difference"
+          ],
+          "tip": "$a_n = a + (n-1)d$.",
+          "theoryRef": "nth term of an AP",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Find $d=5/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Compute $a_{11}=-3+25=22$."
+            }
+          ],
+          "markingScheme": "1 mark for $22$.",
+          "commonErrors": [
+            "Using $a+11d$ instead of $a+10d$",
+            "Wrong sign for $d$"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Section formula",
+          "type": "SHORT_DESC",
+          "prompt": "Find the ratio in which the point $(-3, k)$ divides the line segment joining $A(-5, -4)$ and $B(-2, 3)$. Also find $k$.",
+          "answer": "Let ratio be $m:1$. Using section formula for x: $-3 = \\dfrac{m(-2) + 1(-5)}{m+1} \\Rightarrow -3(m+1) = -2m - 5 \\Rightarrow -3m - 3 = -2m - 5 \\Rightarrow -m = -2 \\Rightarrow m = 2$. So the ratio is $2:1$. Then $k = \\dfrac{2(3) + 1(-4)}{2+1} = \\dfrac{6 - 4}{3} = \\dfrac{2}{3}$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "section-formula",
+            "ratio"
+          ],
+          "tip": "Assume ratio $m:1$ to reduce unknowns; solve using one coordinate then find the other.",
+          "theoryRef": "Section formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Set ratio $m:1$ and use the x-coordinate equation."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Solve to get $m=2$, ratio $2:1$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Plug into y-coordinate to find $k=2/3$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark ratio, 1 mark $k$.",
+          "commonErrors": [
+            "Swapping coordinates of A and B",
+            "Sign errors"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Similarity and area ratio",
+          "type": "MCQ",
+          "prompt": "The areas of two similar triangles are $81\\text{ cm}^2$ and $49\\text{ cm}^2$. If an altitude of the larger triangle is $4.5$ cm, the corresponding altitude of the smaller triangle is",
+          "options": [
+            "$3.5$ cm",
+            "$2.5$ cm",
+            "$4.0$ cm",
+            "$3.0$ cm"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Ratio of areas $=$ square of ratio of corresponding altitudes. $\\dfrac{81}{49} = \\left(\\dfrac{4.5}{h}\\right)^2 \\Rightarrow \\dfrac{9}{7} = \\dfrac{4.5}{h} \\Rightarrow h = \\dfrac{4.5 \\times 7}{9} = 3.5$ cm.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "similar-triangles",
+            "area-ratio"
+          ],
+          "tip": "Areas scale as the square of corresponding linear measures.",
+          "theoryRef": "Ratio of areas of similar triangles",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Take square root: $9/7$ is the linear ratio."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Solve $4.5/h=9/7$ to get $h=3.5$."
+            }
+          ],
+          "markingScheme": "1 mark for $3.5$ cm.",
+          "commonErrors": [
+            "Forgetting to take the square root",
+            "Inverting the ratio"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent length",
+          "type": "SHORT_DESC",
+          "prompt": "A tangent $PQ$ at a point $P$ of a circle of radius $5$ cm meets a line through the centre $O$ at a point $Q$ so that $OQ = 13$ cm. Find the length $PQ$.",
+          "answer": "The tangent is perpendicular to the radius at the point of contact, so $\\triangle OPQ$ is right-angled at $P$. By Pythagoras, $PQ^2 = OQ^2 - OP^2 = 13^2 - 5^2 = 169 - 25 = 144$, so $PQ = 12$ cm.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "tangent",
+            "pythagoras"
+          ],
+          "tip": "Radius is perpendicular to the tangent at the point of contact.",
+          "theoryRef": "Tangent to a circle",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Right angle at P, apply Pythagoras."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$PQ=\\sqrt{169-25}=12$ cm."
+            }
+          ],
+          "markingScheme": "1 mark right-angle reasoning, 1 mark answer.",
+          "commonErrors": [
+            "Adding instead of subtracting squares",
+            "Taking OQ as a leg"
+          ]
+        },
+        {
+          "chapter": "Areas Related to Circles",
+          "subtopic": "Area of sector",
+          "type": "MCQ",
+          "prompt": "The area of a sector of a circle of radius $14$ cm with a central angle of $90^\\circ$ is (Take $\\pi = \\tfrac{22}{7}$)",
+          "options": [
+            "$154\\text{ cm}^2$",
+            "$77\\text{ cm}^2$",
+            "$308\\text{ cm}^2$",
+            "$44\\text{ cm}^2$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Area $= \\dfrac{\\theta}{360^\\circ}\\pi r^2 = \\dfrac{90}{360}\\times\\dfrac{22}{7}\\times14\\times14 = \\dfrac14 \\times 22 \\times 28 = \\dfrac14 \\times 616 = 154\\text{ cm}^2$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "sector-area",
+            "quarter-circle"
+          ],
+          "tip": "Sector area $=\\frac{\\theta}{360}\\pi r^2$.",
+          "theoryRef": "Area of a sector",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Fraction of circle $=90/360=1/4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Full area $\\pi r^2=616$; quarter $=154$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark for $154$ cm$^2$.",
+          "commonErrors": [
+            "Using diameter as radius",
+            "Forgetting the $\\theta/360$ fraction"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mean by direct method",
+          "type": "SHORT_DESC",
+          "prompt": "Find the mean of the following distribution: class intervals $0\\text{–}10, 10\\text{–}20, 20\\text{–}30, 30\\text{–}40, 40\\text{–}50$ with frequencies $5, 8, 15, 16, 6$ respectively.",
+          "answer": "Midpoints: $5, 15, 25, 35, 45$. $f_i x_i = 25, 120, 375, 560, 270$; $\\sum f_i x_i = 1350$. $\\sum f_i = 5+8+15+16+6 = 50$. Mean $= \\dfrac{1350}{50} = 27$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "mean",
+            "grouped-data"
+          ],
+          "tip": "Direct method: mean $=\\frac{\\sum f_i x_i}{\\sum f_i}$ using class midpoints.",
+          "theoryRef": "Mean of grouped data",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Find midpoints of each class."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Compute $\\sum f_ix_i=1350$ and $\\sum f_i=50$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Mean $=1350/50=27$."
+            }
+          ],
+          "markingScheme": "1 mark midpoints, 1 mark sums, 1 mark mean.",
+          "commonErrors": [
+            "Wrong midpoints",
+            "Adding frequencies incorrectly"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Volume of frustum",
+          "type": "LONG_DESC",
+          "prompt": "A container, open at the top, is in the form of a frustum of a cone of height $16$ cm with radii of its lower and upper ends $8$ cm and $20$ cm respectively. Find the volume of the container. (Take $\\pi = 3.14$.)",
+          "answer": "Volume of frustum $= \\dfrac{1}{3}\\pi h (r_1^2 + r_2^2 + r_1 r_2)$ with $h=16$, $r_1=20$, $r_2=8$. $r_1^2 + r_2^2 + r_1 r_2 = 400 + 64 + 160 = 624$. Volume $= \\dfrac13 \\times 3.14 \\times 16 \\times 624 = \\dfrac{3.14 \\times 16 \\times 624}{3} = \\dfrac{31349.76}{3} = 10449.92\\text{ cm}^3$.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "frustum",
+            "volume"
+          ],
+          "tip": "Frustum volume uses $r_1^2+r_2^2+r_1r_2$, not the difference of cones unless you reconstruct.",
+          "theoryRef": "Volume of a frustum",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Compute $r_1^2+r_2^2+r_1r_2=624$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Multiply by $\\tfrac13\\pi h$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Result $\\approx 10449.92$ cm$^3$."
+            }
+          ],
+          "markingScheme": "1 mark formula, 2 marks substitution, 1 mark answer.",
+          "commonErrors": [
+            "Mixing up which radius is larger",
+            "Dropping the $1/3$ factor"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Cards",
+          "type": "MCQ",
+          "prompt": "One card is drawn at random from a well-shuffled deck of $52$ cards. The probability that the card is a face card (Jack, Queen or King) is",
+          "options": [
+            "$\\tfrac{3}{13}$",
+            "$\\tfrac{1}{13}$",
+            "$\\tfrac{4}{13}$",
+            "$\\tfrac{1}{4}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "There are $3$ face cards per suit $\\times 4$ suits $= 12$ face cards. Probability $= \\dfrac{12}{52} = \\dfrac{3}{13}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "cards",
+            "face-cards"
+          ],
+          "tip": "12 face cards in a standard deck.",
+          "theoryRef": "Probability with cards",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Count 12 face cards."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$12/52=3/13$."
+            }
+          ],
+          "markingScheme": "1 mark for $3/13$.",
+          "commonErrors": [
+            "Counting aces as face cards",
+            "Using 16 instead of 12"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2017,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Terminating decimals",
+          "type": "MCQ",
+          "prompt": "Which of the following rational numbers has a terminating decimal expansion?",
+          "options": [
+            "$\\tfrac{17}{30}$",
+            "$\\tfrac{29}{343}$",
+            "$\\tfrac{13}{125}$",
+            "$\\dfrac{7}{15}$"
+          ],
+          "correctOptionIdx": 2,
+          "answer": "A fraction in lowest terms has a terminating decimal iff its denominator is of the form $2^m5^n$. Here $13/125 = 13/5^3$ terminates. The others do not: $17/30$ has a factor 3, $29/343=29/7^3$, and $7/15$ has a factor 3. Hence the answer is $13/125$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "terminating-decimal",
+            "prime-factors"
+          ],
+          "tip": "Reduce to lowest terms first, then check the denominator's prime factors.",
+          "theoryRef": "Terminating vs non-terminating decimals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Reduce each fraction and factor the denominator."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$13/125=13/5^3$ — only 5s, so it terminates."
+            }
+          ],
+          "markingScheme": "1 mark for $13/125$.",
+          "commonErrors": [
+            "Not reducing $6/15$ first",
+            "Thinking any odd denominator is non-terminating"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Forming a polynomial from zeroes",
+          "type": "MCQ",
+          "prompt": "A quadratic polynomial whose sum and product of zeroes are $-3$ and $2$ respectively is",
+          "options": [
+            "$x^2 - 3x + 2$",
+            "$x^2 + 3x + 2$",
+            "$x^2 + 3x - 2$",
+            "$x^2 - 3x - 2$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "A quadratic with given sum $S$ and product $P$ is $x^2 - Sx + P$. Here $S=-3$, $P=2$, giving $x^2 - (-3)x + 2 = x^2 + 3x + 2$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "construct-polynomial",
+            "sum-product"
+          ],
+          "tip": "Polynomial $= x^2 - (\\text{sum})x + (\\text{product})$.",
+          "theoryRef": "Forming polynomials from zeroes",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Use $x^2-Sx+P$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Substitute $S=-3,P=2$ to get $x^2+3x+2$."
+            }
+          ],
+          "markingScheme": "1 mark for $x^2+3x+2$.",
+          "commonErrors": [
+            "Forgetting the minus sign before sum",
+            "Swapping sum and product"
+          ]
+        },
+        {
+          "chapter": "Pair of Linear Equations in Two Variables",
+          "subtopic": "Word problem (ages)",
+          "type": "LONG_DESC",
+          "prompt": "Five years ago, A was thrice as old as B. Ten years later, A will be twice as old as B. Find the present ages of A and B.",
+          "answer": "Let present ages be $a$ and $b$. Five years ago: $a-5 = 3(b-5) \\Rightarrow a = 3b - 10$. Ten years later: $a+10 = 2(b+10) \\Rightarrow a = 2b + 10$. Equate: $3b - 10 = 2b + 10 \\Rightarrow b = 20$. Then $a = 2(20)+10 = 50$. So A is $50$ years and B is $20$ years. Check: 5 years ago $45 = 3\\times15$; 10 years later $60 = 2\\times30$.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "age-problem",
+            "linear-equations"
+          ],
+          "tip": "Translate each time-statement into an equation, then solve simultaneously.",
+          "theoryRef": "Applications of linear equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Form $a=3b-10$ from the past condition."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Form $a=2b+10$ from the future condition."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Solve to get $b=20$, $a=50$."
+            }
+          ],
+          "markingScheme": "2 marks equations, 1 mark solving, 1 mark answer with check.",
+          "commonErrors": [
+            "Misplacing +5/-5 and +10",
+            "Algebra errors in elimination"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Equal roots condition",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $k$ for which the quadratic equation $(k-12)x^2 + 2(k-12)x + 2 = 0$ has equal roots ($k \\neq 12$).",
+          "answer": "For equal roots, $D = 0$: $[2(k-12)]^2 - 4(k-12)(2) = 0 \\Rightarrow 4(k-12)^2 - 8(k-12) = 0 \\Rightarrow 4(k-12)[(k-12) - 2] = 0$. Since $k\\neq12$, we need $(k-12) - 2 = 0 \\Rightarrow k = 14$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "equal-roots",
+            "discriminant-zero"
+          ],
+          "tip": "Equal roots $\\Leftrightarrow D=0$; factor out the common term and use the stated restriction.",
+          "theoryRef": "Discriminant condition for equal roots",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Set $D=0$ and expand."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Factor out $4(k-12)$ and use $k\\neq12$ to get $k=14$."
+            }
+          ],
+          "markingScheme": "1 mark $D=0$, 1 mark factoring, 1 mark $k=14$.",
+          "commonErrors": [
+            "Accepting $k=12$",
+            "Sign mistakes in $-4ac$"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Middle-term / sum",
+          "type": "MCQ",
+          "prompt": "If the sum of the first $n$ terms of an AP is $3n^2 + 2n$, then its $n^{th}$ term is",
+          "options": [
+            "$6n - 1$",
+            "$6n + 2$",
+            "$3n - 1$",
+            "$6n - 2$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$a_n = S_n - S_{n-1} = (3n^2 + 2n) - [3(n-1)^2 + 2(n-1)] = 3n^2 + 2n - [3n^2 - 6n + 3 + 2n - 2] = 3n^2 + 2n - 3n^2 + 4n - 1 = 6n - 1$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "sn-to-an",
+            "nth-term"
+          ],
+          "tip": "$a_n = S_n - S_{n-1}$.",
+          "theoryRef": "Relation between Sn and an",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Compute $S_{n-1}=3(n-1)^2+2(n-1)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Subtract to get $a_n=6n-1$."
+            }
+          ],
+          "markingScheme": "1 mark for $6n-1$.",
+          "commonErrors": [
+            "Expanding $(n-1)^2$ wrongly",
+            "Forgetting the $2(n-1)$ term"
+          ]
+        },
+        {
+          "chapter": "Some Applications of Trigonometry",
+          "subtopic": "Two angles of elevation",
+          "type": "LONG_DESC",
+          "prompt": "The angles of depression of the top and bottom of an $8$ m tall building from the top of a multi-storeyed building are $30^\\circ$ and $45^\\circ$ respectively. Find the height of the multi-storeyed building.",
+          "answer": "Let the multi-storeyed building have height $h$ and horizontal distance $x$ to the smaller building. From the bottom, angle $45^\\circ$: $\\tan45^\\circ = \\dfrac{h}{x} \\Rightarrow x = h$. From the top of the $8$ m building, angle $30^\\circ$ gives a height difference $h-8$: $\\tan30^\\circ = \\dfrac{h-8}{x} \\Rightarrow \\dfrac{1}{\\sqrt3} = \\dfrac{h-8}{h}$. So $h = \\sqrt3(h-8) \\Rightarrow h = \\sqrt3 h - 8\\sqrt3 \\Rightarrow h(\\sqrt3 - 1) = 8\\sqrt3 \\Rightarrow h = \\dfrac{8\\sqrt3}{\\sqrt3 - 1}$. Rationalise: $h = \\dfrac{8\\sqrt3(\\sqrt3+1)}{(\\sqrt3)^2 - 1} = \\dfrac{8(3 + \\sqrt3)}{2} = 4(3+\\sqrt3) = 12 + 4\\sqrt3 \\approx 18.93$ m.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "angle-of-depression",
+            "two-triangles"
+          ],
+          "tip": "The horizontal distance is common to both right triangles; use it to eliminate $x$.",
+          "theoryRef": "Heights and distances",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "From the $45^\\circ$ angle, $x=h$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "From the $30^\\circ$ angle, $1/\\sqrt3=(h-8)/h$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Solve and rationalise to $h=12+4\\sqrt3$ m."
+            }
+          ],
+          "markingScheme": "1 mark each triangle, 1 mark elimination, 1 mark answer.",
+          "commonErrors": [
+            "Using $h$ instead of $h-8$ for the top",
+            "Rationalisation errors"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Distance formula",
+          "type": "MCQ",
+          "prompt": "The distance between the points $(a, b)$ and $(-a, -b)$ is",
+          "options": [
+            "$2\\sqrt{a^2 + b^2}$",
+            "$\\sqrt{a^2 + b^2}$",
+            "$2(a + b)$",
+            "$0$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Distance $= \\sqrt{(a-(-a))^2 + (b-(-b))^2} = \\sqrt{(2a)^2 + (2b)^2} = \\sqrt{4a^2 + 4b^2} = 2\\sqrt{a^2 + b^2}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "distance-formula"
+          ],
+          "tip": "$d=\\sqrt{(x_2-x_1)^2+(y_2-y_1)^2}$.",
+          "theoryRef": "Distance formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Differences are $2a$ and $2b$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\sqrt{4a^2+4b^2}=2\\sqrt{a^2+b^2}$."
+            }
+          ],
+          "markingScheme": "1 mark for $2\\sqrt{a^2+b^2}$.",
+          "commonErrors": [
+            "Treating $a-(-a)$ as $0$",
+            "Forgetting to factor the 4"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangents from external point",
+          "type": "SHORT_DESC",
+          "prompt": "Prove that the lengths of tangents drawn from an external point to a circle are equal.",
+          "answer": "Let $P$ be external and $PA$, $PB$ tangents touching at $A$, $B$ to a circle with centre $O$. Join $OA$, $OB$, $OP$. Since a tangent is perpendicular to the radius, $\\angle OAP = \\angle OBP = 90^\\circ$. In right triangles $OAP$ and $OBP$: $OA = OB$ (radii), $OP = OP$ (common). By RHS congruence, $\\triangle OAP \\cong \\triangle OBP$, hence $PA = PB$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "tangent-equal",
+            "rhs-congruence"
+          ],
+          "tip": "Use RHS congruence with the right angles between radius and tangent.",
+          "theoryRef": "Equal tangents theorem",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Note right angles at points of contact."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Show triangles congruent by RHS (radius equal, hypotenuse common)."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Conclude $PA=PB$."
+            }
+          ],
+          "markingScheme": "1 mark construction, 1 mark congruence, 1 mark conclusion.",
+          "commonErrors": [
+            "Citing wrong congruence rule",
+            "Not stating the right angle"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Conversion of solids",
+          "type": "LONG_DESC",
+          "prompt": "A metallic sphere of radius $4.2$ cm is melted and recast into the shape of a cylinder of radius $6$ cm. Find the height of the cylinder. (Take $\\pi=\\tfrac{22}{7}$.)",
+          "answer": "Volume is conserved: $\\dfrac{4}{3}\\pi r_s^3 = \\pi r_c^2 h$. So $h = \\dfrac{4 r_s^3}{3 r_c^2} = \\dfrac{4 \\times (4.2)^3}{3 \\times 36}$. $(4.2)^3 = 74.088$. $h = \\dfrac{4 \\times 74.088}{108} = \\dfrac{296.352}{108} = 2.744$ cm.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "recasting",
+            "volume-conservation"
+          ],
+          "tip": "When melting and recasting, total volume stays the same; $\\pi$ cancels.",
+          "theoryRef": "Volume conservation in recasting",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Equate sphere and cylinder volumes."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Cancel $\\pi$; solve $h=\\tfrac{4r_s^3}{3r_c^2}$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Compute $h=2.744$ cm."
+            }
+          ],
+          "markingScheme": "1 mark equation, 1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Keeping $\\pi$ and mis-dividing",
+            "Cubing $4.2$ incorrectly"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mode",
+          "type": "SHORT_DESC",
+          "prompt": "Find the mode of the data: classes $0\\text{–}20, 20\\text{–}40, 40\\text{–}60, 60\\text{–}80, 80\\text{–}100$ with frequencies $10, 35, 52, 61, 38$.",
+          "answer": "Modal class is the one with the highest frequency: $60\\text{–}80$ ($f_1=61$). Here $l=60$, $f_0=52$ (preceding), $f_2=38$ (succeeding), $h=20$. Mode $= l + \\dfrac{f_1 - f_0}{2f_1 - f_0 - f_2}\\times h = 60 + \\dfrac{61 - 52}{122 - 52 - 38}\\times20 = 60 + \\dfrac{9}{32}\\times20 = 60 + 5.625 = 65.625$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "mode",
+            "grouped-data"
+          ],
+          "tip": "Identify the modal class first, then apply the mode formula carefully.",
+          "theoryRef": "Mode of grouped data",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Modal class 60–80 (freq 61)."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Apply mode formula with $f_0=52,f_2=38$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Mode $=65.625$."
+            }
+          ],
+          "markingScheme": "1 mark modal class, 1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Swapping $f_0$ and $f_2$",
+            "Wrong denominator $2f_1-f_0-f_2$"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2018,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "HCF by Euclid's algorithm",
+          "type": "SHORT_DESC",
+          "prompt": "Use Euclid's division algorithm to find the HCF of $135$ and $225$.",
+          "answer": "Apply $a = bq + r$. $225 = 135\\times1 + 90$. $135 = 90\\times1 + 45$. $90 = 45\\times2 + 0$. The remainder is $0$, so the HCF is the last non-zero divisor: $45$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "euclid-algorithm",
+            "hcf"
+          ],
+          "tip": "Repeatedly divide; the last non-zero remainder's divisor is the HCF.",
+          "theoryRef": "Euclid's division lemma",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$225=135\\times1+90$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$135=90\\times1+45$, then $90=45\\times2+0$, HCF $=45$."
+            }
+          ],
+          "markingScheme": "1 mark steps, 1 mark HCF.",
+          "commonErrors": [
+            "Stopping at a non-zero remainder",
+            "Arithmetic in division"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Division algorithm",
+          "type": "MCQ",
+          "prompt": "On dividing $x^3 - 3x^2 + x + 2$ by a polynomial $g(x)$, the quotient and remainder are $(x - 2)$ and $(-2x + 4)$ respectively. Then $g(x)$ is",
+          "options": [
+            "$x^2 - x + 1$",
+            "$x^2 + x + 1$",
+            "$x^2 - x - 1$",
+            "$x^2 - 1$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Dividend $=$ divisor $\\times$ quotient $+$ remainder, so $g(x) = \\dfrac{\\text{dividend} - \\text{remainder}}{\\text{quotient}} = \\dfrac{(x^3 - 3x^2 + x + 2) - (-2x + 4)}{x - 2} = \\dfrac{x^3 - 3x^2 + 3x - 2}{x - 2}$. Dividing gives $x^2 - x + 1$ (since $(x-2)(x^2-x+1) = x^3 - x^2 + x - 2x^2 + 2x - 2 = x^3 - 3x^2 + 3x - 2$). So $g(x) = x^2 - x + 1$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "division-algorithm",
+            "polynomial-division"
+          ],
+          "tip": "$g(x) = (p(x) - r(x))/q(x)$.",
+          "theoryRef": "Division algorithm for polynomials",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Subtract remainder from dividend."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Divide by quotient $(x-2)$ to get $x^2-x+1$."
+            }
+          ],
+          "markingScheme": "1 mark for $x^2-x+1$.",
+          "commonErrors": [
+            "Subtracting in wrong direction",
+            "Polynomial division slip"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Word problem (speed)",
+          "type": "LONG_DESC",
+          "prompt": "A train travels $360$ km at a uniform speed. If the speed had been $5$ km/h more, it would have taken $1$ hour less for the same journey. Find the speed of the train.",
+          "answer": "Let speed $= x$ km/h. Time $= \\tfrac{360}{x}$. With speed $x+5$: $\\tfrac{360}{x} - \\tfrac{360}{x+5} = 1$. So $360\\left(\\tfrac{(x+5) - x}{x(x+5)}\\right) = 1 \\Rightarrow \\tfrac{360 \\times 5}{x^2 + 5x} = 1 \\Rightarrow 1800 = x^2 + 5x \\Rightarrow x^2 + 5x - 1800 = 0$. Factorise: $(x + 45)(x - 40) = 0$, so $x = 40$ (rejecting $-45$). The speed is $40$ km/h.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "speed-time",
+            "quadratic-word-problem"
+          ],
+          "tip": "Use time = distance/speed and form an equation from the time difference.",
+          "theoryRef": "Quadratic word problems",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Express both times and set the difference to 1."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Simplify to $x^2+5x-1800=0$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Factorise and reject negative root: $x=40$."
+            }
+          ],
+          "markingScheme": "1 mark equation, 2 marks solving, 1 mark valid answer.",
+          "commonErrors": [
+            "Reversing the time subtraction",
+            "Keeping the negative speed"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Application / sum",
+          "type": "SHORT_DESC",
+          "prompt": "Find the sum of the first $15$ multiples of $8$.",
+          "answer": "The multiples are $8, 16, 24, \\dots$ — an AP with $a=8$, $d=8$, $n=15$. $S_{15} = \\dfrac{n}{2}[2a + (n-1)d] = \\dfrac{15}{2}[16 + 14\\times8] = \\dfrac{15}{2}[16 + 112] = \\dfrac{15}{2}\\times128 = 15\\times64 = 960$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "sum-of-ap",
+            "multiples"
+          ],
+          "tip": "Multiples of $k$ form an AP with first term $k$ and common difference $k$.",
+          "theoryRef": "Sum of n terms",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$a=8,d=8,n=15$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$S_{15}=\\tfrac{15}{2}\\times128=960$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": [
+            "Using $n=15$ wrong in $(n-1)$",
+            "Arithmetic"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Pythagoras applications",
+          "type": "MCQ",
+          "prompt": "In an equilateral triangle of side $2a$, the length of one of its altitudes is",
+          "options": [
+            "$a\\sqrt{3}$",
+            "$2a\\sqrt{3}$",
+            "$\\tfrac{a\\sqrt3}{2}$",
+            "$a\\sqrt{2}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The altitude bisects the base. Using Pythagoras: altitude $= \\sqrt{(2a)^2 - a^2} = \\sqrt{4a^2 - a^2} = \\sqrt{3a^2} = a\\sqrt3$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "equilateral-triangle",
+            "altitude"
+          ],
+          "tip": "Altitude of an equilateral triangle of side $s$ is $\\tfrac{\\sqrt3}{2}s$.",
+          "theoryRef": "Pythagoras theorem",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Half base $=a$, hypotenuse $=2a$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Altitude $=\\sqrt{4a^2-a^2}=a\\sqrt3$."
+            }
+          ],
+          "markingScheme": "1 mark for $a\\sqrt3$.",
+          "commonErrors": [
+            "Using full base instead of half",
+            "Forgetting the square root"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Specific angle evaluation",
+          "type": "MCQ",
+          "prompt": "The value of $\\dfrac{\\tan 30^\\circ}{\\cot 60^\\circ}$ is",
+          "options": [
+            "$1$",
+            "$\\tfrac{1}{\\sqrt3}$",
+            "$\\sqrt3$",
+            "$\\tfrac{1}{3}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\tan30^\\circ = \\tfrac{1}{\\sqrt3}$ and $\\cot60^\\circ = \\tfrac{1}{\\tan60^\\circ} = \\tfrac{1}{\\sqrt3}$. So the ratio $= \\dfrac{1/\\sqrt3}{1/\\sqrt3} = 1$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "standard-angles",
+            "tan-cot"
+          ],
+          "tip": "$\\cot60^\\circ = \\tan30^\\circ$ since $\\cot\\theta=\\tan(90-\\theta)$.",
+          "theoryRef": "Trigonometric ratios of standard angles",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Both equal $1/\\sqrt3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Ratio $=1$."
+            }
+          ],
+          "markingScheme": "1 mark for $1$.",
+          "commonErrors": [
+            "Confusing cot60 with tan60",
+            "Value lookup errors"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Area of triangle",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the triangle whose vertices are $A(2, 3)$, $B(-1, 0)$ and $C(2, -4)$.",
+          "answer": "Area $= \\tfrac12\\,|x_1(y_2 - y_3) + x_2(y_3 - y_1) + x_3(y_1 - y_2)|$. $= \\tfrac12\\,|2(0 - (-4)) + (-1)((-4) - 3) + 2(3 - 0)| = \\tfrac12\\,|2(4) + (-1)(-7) + 2(3)| = \\tfrac12\\,|8 + 7 + 6| = \\tfrac12\\times21 = 10.5$ square units.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "area-of-triangle",
+            "coordinate"
+          ],
+          "tip": "Use the determinant-style formula and take the absolute value.",
+          "theoryRef": "Area of a triangle (coordinates)",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Plug coordinates into the area formula."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac12|8+7+6|=10.5$ sq units."
+            }
+          ],
+          "markingScheme": "1 mark formula, 1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Sign errors in $y_j-y_k$",
+            "Forgetting absolute value"
+          ]
+        },
+        {
+          "chapter": "Areas Related to Circles",
+          "subtopic": "Segment area",
+          "type": "LONG_DESC",
+          "prompt": "Find the area of the minor segment of a circle of radius $14$ cm when its central angle is $90^\\circ$. (Use $\\pi = \\tfrac{22}{7}$.)",
+          "answer": "Area of sector $= \\dfrac{90}{360}\\pi r^2 = \\dfrac14\\times\\dfrac{22}{7}\\times196 = \\dfrac14\\times616 = 154\\text{ cm}^2$. Area of triangle $OAB$ (right isosceles) $= \\tfrac12 r^2 = \\tfrac12\\times196 = 98\\text{ cm}^2$. Area of minor segment $=$ sector $-$ triangle $= 154 - 98 = 56\\text{ cm}^2$.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "segment-area",
+            "sector-minus-triangle"
+          ],
+          "tip": "Segment area = sector area - triangle area; for $90^\\circ$ the triangle is $\\tfrac12 r^2$.",
+          "theoryRef": "Areas of segments",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Sector area $=154$ cm$^2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Triangle area $=\\tfrac12 r^2=98$ cm$^2$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Segment $=154-98=56$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark sector, 1 mark triangle, 1 mark subtraction, 1 mark answer.",
+          "commonErrors": [
+            "Using $\\tfrac12 r^2\\sin\\theta$ wrongly",
+            "Subtracting in wrong order"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Median",
+          "type": "LONG_DESC",
+          "prompt": "Find the median of the distribution: classes $0\\text{–}10, 10\\text{–}20, 20\\text{–}30, 30\\text{–}40, 40\\text{–}50$ with frequencies $5, 8, 20, 15, 7$.",
+          "answer": "$N = 5+8+20+15+7 = 55$, so $N/2 = 27.5$. Cumulative frequencies: $5, 13, 33, 48, 55$. The median class is $20\\text{–}30$ (cf just exceeds 27.5). Here $l=20$, $cf=13$ (before), $f=20$, $h=10$. Median $= l + \\dfrac{N/2 - cf}{f}\\times h = 20 + \\dfrac{27.5 - 13}{20}\\times10 = 20 + \\dfrac{14.5}{20}\\times10 = 20 + 7.25 = 27.25$.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "median",
+            "cumulative-frequency"
+          ],
+          "tip": "Locate the class where cumulative frequency first crosses $N/2$.",
+          "theoryRef": "Median of grouped data",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$N/2=27.5$; build cumulative frequencies."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Median class 20–30 with cf=13, f=20."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Median $=20+7.25=27.25$."
+            }
+          ],
+          "markingScheme": "1 mark cf, 1 mark median class, 1 mark formula, 1 mark answer.",
+          "commonErrors": [
+            "Using wrong cf (of median class instead of preceding)",
+            "Arithmetic"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Complementary events",
+          "type": "MCQ",
+          "prompt": "If $P(E) = 0.05$, then the probability of 'not E' is",
+          "options": [
+            "$0.95$",
+            "$0.05$",
+            "$0.5$",
+            "$1.05$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$P(\\text{not } E) = 1 - P(E) = 1 - 0.05 = 0.95$.",
+          "marks": 1,
+          "seconds": 30,
+          "difficulty": "EASY",
+          "tags": [
+            "complement",
+            "probability"
+          ],
+          "tip": "$P(E) + P(\\bar E) = 1$.",
+          "theoryRef": "Complementary events",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$1-0.05=0.95$."
+            }
+          ],
+          "markingScheme": "1 mark for $0.95$.",
+          "commonErrors": [
+            "Reporting $0.05$",
+            "Adding instead of subtracting"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2019,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "LCM via HCF",
+          "type": "MCQ",
+          "prompt": "If $\\mathrm{HCF}(336, 54) = 6$, then $\\mathrm{LCM}(336, 54)$ is",
+          "options": [
+            "$3024$",
+            "$2024$",
+            "$1512$",
+            "$6048$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Using $\\mathrm{HCF}\\times\\mathrm{LCM} = \\text{product}$: $\\mathrm{LCM} = \\dfrac{336\\times54}{6} = \\dfrac{18144}{6} = 3024$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "hcf-lcm-product"
+          ],
+          "tip": "$\\mathrm{HCF}\\times\\mathrm{LCM} = a\\times b$.",
+          "theoryRef": "HCF–LCM relationship",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Product $=336\\times54=18144$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "LCM $=18144/6=3024$."
+            }
+          ],
+          "markingScheme": "1 mark for $3024$.",
+          "commonErrors": [
+            "Multiplying by HCF instead of dividing",
+            "Arithmetic"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Finding a zero given another",
+          "type": "SHORT_DESC",
+          "prompt": "If one zero of the polynomial $p(x) = 2x^2 + 3x + k$ is $\\tfrac{1}{2}$, find the value of $k$ and the other zero.",
+          "answer": "Since $\\tfrac12$ is a zero, $p(\\tfrac12)=0$: $2(\\tfrac14) + 3(\\tfrac12) + k = 0 \\Rightarrow \\tfrac12 + \\tfrac32 + k = 0 \\Rightarrow 2 + k = 0 \\Rightarrow k = -2$. Product of zeroes $= \\tfrac{c}{a} = \\tfrac{-2}{2} = -1$. With one zero $\\tfrac12$, other $= \\dfrac{-1}{1/2} = -2$. So $k=-2$, other zero $=-2$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "zero-substitution",
+            "product-of-zeroes"
+          ],
+          "tip": "Substitute the known zero to find $k$, then use product of zeroes for the other.",
+          "theoryRef": "Zeroes and coefficients",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Substitute $x=\\tfrac12$ to find $k=-2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Product $=c/a=-1$; other zero $=-2$."
+            }
+          ],
+          "markingScheme": "1 mark $k$, 1 mark product, 1 mark other zero.",
+          "commonErrors": [
+            "Forgetting $2(\\tfrac12)^2=\\tfrac12$",
+            "Misusing product formula"
+          ]
+        },
+        {
+          "chapter": "Pair of Linear Equations in Two Variables",
+          "subtopic": "Graphical / algebraic solution",
+          "type": "LONG_DESC",
+          "prompt": "Solve for $x$ and $y$: $2x + 3y = 11$ and $2x - 4y = -24$.",
+          "answer": "Subtract the second from the first: $(2x+3y) - (2x-4y) = 11 - (-24) \\Rightarrow 7y = 35 \\Rightarrow y = 5$. Substitute into $2x + 3(5) = 11 \\Rightarrow 2x = 11 - 15 = -4 \\Rightarrow x = -2$. So $x = -2$, $y = 5$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "EASY",
+          "tags": [
+            "elimination",
+            "simultaneous-equations"
+          ],
+          "tip": "Eliminate the variable with matching coefficients (here $2x$).",
+          "theoryRef": "Elimination method",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Subtract equations to remove $x$: $7y=35$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$y=5$, then $x=-2$."
+            }
+          ],
+          "markingScheme": "1 mark elimination, 1 mark $y$, 1 mark $x$.",
+          "commonErrors": [
+            "Sign error subtracting $-24$",
+            "Substituting back incorrectly"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Given terms find AP",
+          "type": "MCQ",
+          "prompt": "Which term of the AP $3, 8, 13, 18, \\dots$ is $78$?",
+          "options": [
+            "$16^{th}$",
+            "$15^{th}$",
+            "$14^{th}$",
+            "$17^{th}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$a=3$, $d=5$. $a_n = 3 + (n-1)5 = 78 \\Rightarrow (n-1)5 = 75 \\Rightarrow n-1 = 15 \\Rightarrow n = 16$. So it is the $16^{th}$ term.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "nth-term",
+            "find-n"
+          ],
+          "tip": "Solve $a + (n-1)d = $ target for $n$.",
+          "theoryRef": "nth term of an AP",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$3+(n-1)5=78$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$n=16$."
+            }
+          ],
+          "markingScheme": "1 mark for $16^{th}$.",
+          "commonErrors": [
+            "Off-by-one with $(n-1)$",
+            "Wrong $d$"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Similarity criteria",
+          "type": "MCQ",
+          "prompt": "If in two triangles $\\triangle ABC$ and $\\triangle PQR$, $\\dfrac{AB}{QR} = \\dfrac{BC}{PR} = \\dfrac{CA}{PQ}$, then",
+          "options": [
+            "$\\triangle PQR \\sim \\triangle CAB$",
+            "$\\triangle PQR \\sim \\triangle ABC$",
+            "$\\triangle CBA \\sim \\triangle PQR$",
+            "$\\triangle BCA \\sim \\triangle PQR$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Match corresponding sides: $AB \\leftrightarrow QR$, $BC \\leftrightarrow PR$, $CA \\leftrightarrow PQ$. So the vertices correspond as $A\\leftrightarrow Q$, $B\\leftrightarrow R$, $C\\leftrightarrow P$, i.e. $\\triangle ABC \\sim \\triangle QRP$, equivalently $\\triangle PQR \\sim \\triangle CAB$. Hence option (a).",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "sss-similarity",
+            "correspondence"
+          ],
+          "tip": "The order of letters must follow the order of proportional sides.",
+          "theoryRef": "SSS similarity criterion",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Map sides to vertices: $A\\to Q, B\\to R, C\\to P$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Rewrite correspondence as $\\triangle PQR\\sim\\triangle CAB$."
+            }
+          ],
+          "markingScheme": "1 mark for the correct correspondence.",
+          "commonErrors": [
+            "Writing vertices in the wrong order",
+            "Ignoring which side maps to which"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Evaluating an expression",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\dfrac{\\sin^2 30^\\circ + \\cos^2 45^\\circ}{\\tan^2 60^\\circ}$.",
+          "answer": "$\\sin30^\\circ = \\tfrac12 \\Rightarrow \\sin^2 30^\\circ = \\tfrac14$. $\\cos45^\\circ = \\tfrac{1}{\\sqrt2} \\Rightarrow \\cos^2 45^\\circ = \\tfrac12$. $\\tan60^\\circ = \\sqrt3 \\Rightarrow \\tan^2 60^\\circ = 3$. Numerator $= \\tfrac14 + \\tfrac12 = \\tfrac34$. So the value $= \\dfrac{3/4}{3} = \\dfrac{1}{4}$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "standard-angles",
+            "evaluate"
+          ],
+          "tip": "Substitute exact values then simplify.",
+          "theoryRef": "Trig ratios of standard angles",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Numerator $=1/4+1/2=3/4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Divide by $3$ to get $1/4$."
+            }
+          ],
+          "markingScheme": "1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Forgetting to square the ratios",
+            "Value lookup mistakes"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Angle between tangents",
+          "type": "SHORT_DESC",
+          "prompt": "Two tangents $TP$ and $TQ$ are drawn to a circle with centre $O$ from an external point $T$. If $\\angle PTQ = 70^\\circ$, find $\\angle POQ$.",
+          "answer": "$OPTQ$ is a quadrilateral with $\\angle OPT = \\angle OQT = 90^\\circ$ (radius $\\perp$ tangent). Sum of angles $= 360^\\circ$, so $\\angle POQ = 360^\\circ - 90^\\circ - 90^\\circ - 70^\\circ = 110^\\circ$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "tangents",
+            "quadrilateral-angles"
+          ],
+          "tip": "$\\angle POQ$ and $\\angle PTQ$ are supplementary.",
+          "theoryRef": "Tangents and central angle",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Two right angles at the contact points."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\angle POQ=360-90-90-70=110^\\circ$."
+            }
+          ],
+          "markingScheme": "1 mark reasoning, 1 mark answer.",
+          "commonErrors": [
+            "Forgetting the two right angles",
+            "Using triangle instead of quadrilateral"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Volume of composite solid",
+          "type": "LONG_DESC",
+          "prompt": "A vessel is in the form of a hollow hemisphere mounted by a hollow cylinder. The diameter of the hemisphere is $14$ cm and the total height of the vessel is $13$ cm. Find the inner volume of the vessel. (Use $\\pi=\\tfrac{22}{7}$.)",
+          "answer": "Radius $r = 7$ cm. Height of cylinder $= 13 - 7 = 6$ cm. Volume $=$ cylinder $+$ hemisphere $= \\pi r^2 h + \\tfrac23\\pi r^3 = \\pi r^2(h + \\tfrac23 r) = \\tfrac{22}{7}\\times49\\times(6 + \\tfrac{14}{3}) = 22\\times7\\times\\tfrac{18 + 14}{3} = 154\\times\\tfrac{32}{3} = \\tfrac{4928}{3} = 1642.67\\text{ cm}^3$.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "composite-volume",
+            "hemisphere-cylinder"
+          ],
+          "tip": "Cylinder height = total height - radius (since the hemisphere adds one radius).",
+          "theoryRef": "Volume of combined solids",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$r=7$, cylinder height $=6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Add cylinder $\\pi r^2 h$ and hemisphere $\\tfrac23\\pi r^3$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Total $\\approx 1642.67$ cm$^3$."
+            }
+          ],
+          "markingScheme": "1 mark dimensions, 1 mark each volume, 1 mark total.",
+          "commonErrors": [
+            "Using full sphere volume",
+            "Wrong cylinder height"
+          ]
+        },
+        {
+          "chapter": "Areas Related to Circles",
+          "subtopic": "Length of arc / perimeter",
+          "type": "MCQ",
+          "prompt": "The length of an arc of a circle of radius $21$ cm subtending an angle of $60^\\circ$ at the centre is (Use $\\pi=\\tfrac{22}{7}$)",
+          "options": [
+            "$22$ cm",
+            "$11$ cm",
+            "$44$ cm",
+            "$33$ cm"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Arc length $= \\dfrac{\\theta}{360}\\times2\\pi r = \\dfrac{60}{360}\\times2\\times\\dfrac{22}{7}\\times21 = \\dfrac16\\times2\\times22\\times3 = \\dfrac16\\times132 = 22$ cm.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "arc-length"
+          ],
+          "tip": "Arc $= \\frac{\\theta}{360}\\times$ circumference.",
+          "theoryRef": "Length of an arc",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Circumference fraction $=60/360=1/6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac16\\times132=22$ cm."
+            }
+          ],
+          "markingScheme": "1 mark for $22$ cm.",
+          "commonErrors": [
+            "Using $\\pi r^2$ (area)",
+            "Wrong fraction"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Two-event counting",
+          "type": "SHORT_DESC",
+          "prompt": "A bag contains $5$ red balls and some blue balls. If the probability of drawing a blue ball is double that of a red ball, find the number of blue balls.",
+          "answer": "Let blue balls $= x$. Total $= 5 + x$. $P(\\text{red}) = \\tfrac{5}{5+x}$, $P(\\text{blue}) = \\tfrac{x}{5+x}$. Given $P(\\text{blue}) = 2\\,P(\\text{red})$: $\\tfrac{x}{5+x} = 2\\cdot\\tfrac{5}{5+x} \\Rightarrow x = 10$. There are $10$ blue balls.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "probability-equation",
+            "balls"
+          ],
+          "tip": "Set up the probability ratio; the common denominator cancels.",
+          "theoryRef": "Probability with unknown count",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Write both probabilities over $5+x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$x=2\\times5=10$."
+            }
+          ],
+          "markingScheme": "1 mark equation, 1 mark answer.",
+          "commonErrors": [
+            "Doubling red count instead of probability",
+            "Including wrong total"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2020,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Prime factorisation LCM",
+          "type": "MCQ",
+          "prompt": "The LCM of $96$ and $404$ is",
+          "options": [
+            "$9696$",
+            "$404$",
+            "$96$",
+            "$1212$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$96 = 2^5\\times3$, $404 = 2^2\\times101$. $\\mathrm{HCF} = 2^2 = 4$. $\\mathrm{LCM} = \\dfrac{96\\times404}{4} = \\dfrac{38784}{4} = 9696$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "lcm",
+            "prime-factorisation"
+          ],
+          "tip": "Find HCF first, then LCM = product/HCF.",
+          "theoryRef": "HCF–LCM relationship",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "HCF $=4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "LCM $=96\\times404/4=9696$."
+            }
+          ],
+          "markingScheme": "1 mark for $9696$.",
+          "commonErrors": [
+            "Wrong HCF",
+            "Arithmetic in product"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Graph interpretation",
+          "type": "MCQ",
+          "prompt": "The number of zeroes of a polynomial $y = p(x)$ equals",
+          "options": [
+            "the number of points where the graph meets the x-axis",
+            "the number of points where the graph meets the y-axis",
+            "the degree always",
+            "the number of turning points"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The zeroes of $p(x)$ are the x-values where $p(x)=0$, i.e. where the graph crosses or touches the x-axis. So the number of zeroes equals the number of x-axis intersection points.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "graph-of-polynomial",
+            "zeroes"
+          ],
+          "tip": "Zeroes are x-intercepts of the graph.",
+          "theoryRef": "Geometrical meaning of zeroes",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$p(x)=0$ at x-axis crossings."
+            }
+          ],
+          "markingScheme": "1 mark for the x-axis option.",
+          "commonErrors": [
+            "Confusing with y-axis",
+            "Assuming it always equals the degree"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Solving by formula",
+          "type": "SHORT_DESC",
+          "prompt": "Solve the quadratic equation $x^2 - 7x + 10 = 0$ by the quadratic formula.",
+          "answer": "Here $a=1, b=-7, c=10$. $D = 49 - 40 = 9$, $\\sqrt D = 3$. $x = \\dfrac{7 \\pm 3}{2}$, giving $x = 5$ or $x = 2$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "quadratic-formula",
+            "roots"
+          ],
+          "tip": "$x = \\frac{-b\\pm\\sqrt D}{2a}$.",
+          "theoryRef": "Quadratic formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$D=9$, $\\sqrt D=3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$x=(7\\pm3)/2 = 5,2$."
+            }
+          ],
+          "markingScheme": "1 mark discriminant, 1 mark roots.",
+          "commonErrors": [
+            "Sign error on $-b$",
+            "Arithmetic in $D$"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "First negative term",
+          "type": "SHORT_DESC",
+          "prompt": "Which term of the AP $121, 117, 113, \\dots$ is the first negative term?",
+          "answer": "$a=121$, $d=-4$. $a_n = 121 + (n-1)(-4) = 125 - 4n < 0 \\Rightarrow 4n > 125 \\Rightarrow n > 31.25$. The smallest integer is $n = 32$. So the $32^{nd}$ term is the first negative term. (Check: $a_{32} = 125 - 128 = -3 < 0$, $a_{31} = 125 - 124 = 1 > 0$.)",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "first-negative-term",
+            "inequality"
+          ],
+          "tip": "Set $a_n < 0$ and solve the inequality for the smallest integer $n$.",
+          "theoryRef": "nth term and inequalities",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$a_n=125-4n<0 \\Rightarrow n>31.25$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Smallest integer $n=32$; verify sign change."
+            }
+          ],
+          "markingScheme": "1 mark expression, 1 mark inequality, 1 mark $n=32$.",
+          "commonErrors": [
+            "Rounding down to 31",
+            "Wrong sign for $d$"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Midpoint and collinearity",
+          "type": "MCQ",
+          "prompt": "If the point $P(x, y)$ is the midpoint of the segment joining $A(2, -4)$ and $B(6, 8)$, then $(x, y)$ is",
+          "options": [
+            "$(4, 2)$",
+            "$(2, 4)$",
+            "$(4, -2)$",
+            "$(8, 4)$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Midpoint $= \\left(\\dfrac{2+6}{2}, \\dfrac{-4+8}{2}\\right) = (4, 2)$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "midpoint"
+          ],
+          "tip": "Average the coordinates.",
+          "theoryRef": "Midpoint formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$x=(2+6)/2=4$, $y=(-4+8)/2=2$."
+            }
+          ],
+          "markingScheme": "1 mark for $(4,2)$.",
+          "commonErrors": [
+            "Subtracting instead of averaging",
+            "Sign error in $y$"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Pythagoras theorem proof application",
+          "type": "LONG_DESC",
+          "prompt": "In a right triangle, prove that the square of the hypotenuse is equal to the sum of the squares of the other two sides (state and use the figure with the altitude to the hypotenuse).",
+          "answer": "Let $\\triangle ABC$ be right-angled at $B$, and let $BD \\perp AC$. Then $\\triangle ADB \\sim \\triangle ABC$ (AA), giving $\\dfrac{AD}{AB} = \\dfrac{AB}{AC} \\Rightarrow AB^2 = AD\\cdot AC$. Similarly $\\triangle BDC \\sim \\triangle ABC$ gives $BC^2 = CD\\cdot AC$. Adding: $AB^2 + BC^2 = (AD + CD)\\cdot AC = AC\\cdot AC = AC^2$. Hence $AC^2 = AB^2 + BC^2$, i.e. hypotenuse$^2 = $ sum of squares of the other two sides.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "pythagoras-proof",
+            "similarity"
+          ],
+          "tip": "Drop the altitude to the hypotenuse to create two triangles similar to the whole.",
+          "theoryRef": "Pythagoras theorem (similarity proof)",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\triangle ADB\\sim\\triangle ABC$ gives $AB^2=AD\\cdot AC$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\triangle BDC\\sim\\triangle ABC$ gives $BC^2=CD\\cdot AC$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Add and use $AD+CD=AC$."
+            }
+          ],
+          "markingScheme": "1 mark each similarity, 1 mark addition, 1 mark conclusion.",
+          "commonErrors": [
+            "Wrong similar-triangle correspondence",
+            "Not adding $AD+CD=AC$"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Identity application",
+          "type": "MCQ",
+          "prompt": "If $\\sin\\theta + \\cos\\theta = \\sqrt2$, then $\\tan\\theta + \\cot\\theta$ equals",
+          "options": [
+            "$2$",
+            "$1$",
+            "$\\sqrt2$",
+            "$\\tfrac12$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Squaring: $\\sin^2\\theta + \\cos^2\\theta + 2\\sin\\theta\\cos\\theta = 2 \\Rightarrow 1 + 2\\sin\\theta\\cos\\theta = 2 \\Rightarrow \\sin\\theta\\cos\\theta = \\tfrac12$. Now $\\tan\\theta + \\cot\\theta = \\dfrac{\\sin\\theta}{\\cos\\theta} + \\dfrac{\\cos\\theta}{\\sin\\theta} = \\dfrac{\\sin^2\\theta + \\cos^2\\theta}{\\sin\\theta\\cos\\theta} = \\dfrac{1}{1/2} = 2$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "HARD",
+          "tags": [
+            "identity",
+            "tan-cot"
+          ],
+          "tip": "Square the given relation to find $\\sin\\theta\\cos\\theta$.",
+          "theoryRef": "Trigonometric identities",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Squaring gives $\\sin\\theta\\cos\\theta=1/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tan\\theta+\\cot\\theta=1/(\\sin\\theta\\cos\\theta)=2$."
+            }
+          ],
+          "markingScheme": "1 mark for $2$.",
+          "commonErrors": [
+            "Forgetting the cross term when squaring",
+            "Not recognising $\\tan+\\cot=1/(\\sin\\cos)$"
+          ]
+        },
+        {
+          "chapter": "Some Applications of Trigonometry",
+          "subtopic": "Single-angle problem",
+          "type": "SHORT_DESC",
+          "prompt": "A ladder $15$ m long just reaches the top of a vertical wall. If the ladder makes an angle of $60^\\circ$ with the wall, find the height of the wall.",
+          "answer": "The angle with the wall is $60^\\circ$, so the angle with the ground is $30^\\circ$. Height (along the wall) is adjacent to the $60^\\circ$ angle measured from the top, so use $\\cos60^\\circ = \\dfrac{\\text{height}}{15}$. Thus height $= 15\\cos60^\\circ = 15\\times\\tfrac12 = 7.5$ m.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "ladder-problem",
+            "angle-with-wall"
+          ],
+          "tip": "The angle is measured from the wall, so the wall side is adjacent — use cosine.",
+          "theoryRef": "Heights and distances",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Angle with wall $60^\\circ$; height adjacent to it."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Height $=15\\cos60^\\circ=7.5$ m."
+            }
+          ],
+          "markingScheme": "1 mark ratio choice, 1 mark answer.",
+          "commonErrors": [
+            "Using $\\sin60^\\circ$ (gives angle with ground)",
+            "Misreading which angle is given"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Surface area of cuboid/cube",
+          "type": "MCQ",
+          "prompt": "Two cubes each of edge $4$ cm are joined end to end. The surface area of the resulting cuboid is",
+          "options": [
+            "$160\\text{ cm}^2$",
+            "$192\\text{ cm}^2$",
+            "$128\\text{ cm}^2$",
+            "$96\\text{ cm}^2$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Resulting cuboid dimensions: $l=8$, $b=4$, $h=4$. Surface area $= 2(lb + bh + hl) = 2(8\\times4 + 4\\times4 + 4\\times8) = 2(32 + 16 + 32) = 2\\times80 = 160\\text{ cm}^2$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "cuboid-surface-area",
+            "joined-cubes"
+          ],
+          "tip": "Joining hides two faces; compute the cuboid's full surface area directly.",
+          "theoryRef": "Surface area of a cuboid",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Cuboid is $8\\times4\\times4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$2(32+16+32)=160$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark for $160$ cm$^2$.",
+          "commonErrors": [
+            "Adding two cube surface areas ($2\\times96=192$)",
+            "Wrong cuboid length"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Empirical relationship",
+          "type": "MCQ",
+          "prompt": "If the mean and median of a distribution are $30$ and $32$ respectively, the mode (using the empirical formula) is approximately",
+          "options": [
+            "$36$",
+            "$34$",
+            "$28$",
+            "$30$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Empirical relation: Mode $= 3\\,\\text{Median} - 2\\,\\text{Mean} = 3(32) - 2(30) = 96 - 60 = 36$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "empirical-relation",
+            "mode"
+          ],
+          "tip": "Mode $= 3$Median $- 2$Mean.",
+          "theoryRef": "Empirical relationship",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$3\\times32-2\\times30=36$."
+            }
+          ],
+          "markingScheme": "1 mark for $36$.",
+          "commonErrors": [
+            "Swapping mean and median",
+            "Misremembering the formula"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2021,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Properties of HCF/LCM",
+          "type": "MCQ",
+          "prompt": "If $p$ and $q$ are two coprime numbers, then $\\mathrm{HCF}(p, q)$ and $\\mathrm{LCM}(p, q)$ are respectively",
+          "options": [
+            "$1$ and $pq$",
+            "$pq$ and $1$",
+            "$p$ and $q$",
+            "$1$ and $1$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Coprime numbers share no common prime factor, so $\\mathrm{HCF}=1$. Then $\\mathrm{LCM} = \\dfrac{pq}{\\mathrm{HCF}} = pq$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "coprime",
+            "hcf-lcm"
+          ],
+          "tip": "Coprime means HCF = 1, hence LCM = product.",
+          "theoryRef": "Coprime numbers",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "HCF of coprimes is 1."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "LCM $=pq/1=pq$."
+            }
+          ],
+          "markingScheme": "1 mark for '1 and pq'.",
+          "commonErrors": [
+            "Swapping HCF and LCM",
+            "Thinking HCF could be $p$"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Cubic with given zeroes relation",
+          "type": "SHORT_DESC",
+          "prompt": "Find a quadratic polynomial whose zeroes are $2 + \\sqrt3$ and $2 - \\sqrt3$.",
+          "answer": "Sum of zeroes $= (2+\\sqrt3)+(2-\\sqrt3) = 4$. Product $= (2+\\sqrt3)(2-\\sqrt3) = 4 - 3 = 1$. Polynomial $= x^2 - (\\text{sum})x + \\text{product} = x^2 - 4x + 1$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "construct-polynomial",
+            "conjugate-roots"
+          ],
+          "tip": "Conjugate surds give rational sum and product.",
+          "theoryRef": "Forming polynomials",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Sum $=4$, product $=1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Polynomial $x^2-4x+1$."
+            }
+          ],
+          "markingScheme": "1 mark sum/product, 1 mark polynomial.",
+          "commonErrors": [
+            "Mistake in $(a+b)(a-b)$",
+            "Sign of sum term"
+          ]
+        },
+        {
+          "chapter": "Pair of Linear Equations in Two Variables",
+          "subtopic": "Cross multiplication / substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Solve: $\\dfrac{2}{x} + \\dfrac{3}{y} = 13$ and $\\dfrac{5}{x} - \\dfrac{4}{y} = -2$.",
+          "answer": "Let $u = \\tfrac1x$, $v = \\tfrac1y$: $2u + 3v = 13$ and $5u - 4v = -2$. Multiply first by 4 and second by 3: $8u + 12v = 52$, $15u - 12v = -6$. Add: $23u = 46 \\Rightarrow u = 2 \\Rightarrow x = \\tfrac12$. Then $2(2) + 3v = 13 \\Rightarrow 3v = 9 \\Rightarrow v = 3 \\Rightarrow y = \\tfrac13$. So $x = \\tfrac12$, $y = \\tfrac13$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "substitution-variable",
+            "reducible-equations"
+          ],
+          "tip": "Substitute $u=1/x$, $v=1/y$ to linearise.",
+          "theoryRef": "Equations reducible to linear form",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Let $u=1/x$, $v=1/y$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Eliminate $v$ to get $u=2$, then $v=3$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$x=1/2$, $y=1/3$."
+            }
+          ],
+          "markingScheme": "1 mark substitution, 1 mark solving, 1 mark final.",
+          "commonErrors": [
+            "Forgetting to invert back to x,y",
+            "Sign error adding equations"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Completing the square",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $2x^2 - 5x + 3 = 0$ by the method of completing the square.",
+          "answer": "Divide by 2: $x^2 - \\tfrac52 x + \\tfrac32 = 0 \\Rightarrow x^2 - \\tfrac52 x = -\\tfrac32$. Add $\\left(\\tfrac54\\right)^2 = \\tfrac{25}{16}$: $\\left(x - \\tfrac54\\right)^2 = -\\tfrac32 + \\tfrac{25}{16} = \\tfrac{-24 + 25}{16} = \\tfrac{1}{16}$. So $x - \\tfrac54 = \\pm\\tfrac14$, giving $x = \\tfrac54 + \\tfrac14 = \\tfrac32$ or $x = \\tfrac54 - \\tfrac14 = 1$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "completing-square",
+            "roots"
+          ],
+          "tip": "Make the leading coefficient 1, then add the square of half the linear coefficient.",
+          "theoryRef": "Completing the square",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Normalise: $x^2-\\tfrac52x=-\\tfrac32$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Add $25/16$ to complete the square."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$x=3/2$ or $x=1$."
+            }
+          ],
+          "markingScheme": "1 mark normalising, 1 mark completing square, 1 mark roots.",
+          "commonErrors": [
+            "Forgetting to halve the coefficient",
+            "Arithmetic with fractions"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Given Sn find terms",
+          "type": "MCQ",
+          "prompt": "If the sum of first $n$ natural numbers is $\\dfrac{n(n+1)}{2}$, then the sum of the first $20$ natural numbers is",
+          "options": [
+            "$210$",
+            "$200$",
+            "$190$",
+            "$420$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$S_{20} = \\dfrac{20\\times21}{2} = \\dfrac{420}{2} = 210$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "sum-natural-numbers"
+          ],
+          "tip": "Direct substitution into $n(n+1)/2$.",
+          "theoryRef": "Sum of natural numbers",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$20\\times21/2=210$."
+            }
+          ],
+          "markingScheme": "1 mark for $210$.",
+          "commonErrors": [
+            "Using $n^2$",
+            "Arithmetic"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Mid-segment / proportion",
+          "type": "MCQ",
+          "prompt": "In $\\triangle ABC$, $D$ and $E$ are points on $AB$ and $AC$ such that $DE \\parallel BC$. If $\\dfrac{AD}{DB} = \\dfrac{3}{4}$ and $AC = 14$ cm, then $AE$ is",
+          "options": [
+            "$6$ cm",
+            "$8$ cm",
+            "$7$ cm",
+            "$5$ cm"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "By BPT $\\dfrac{AD}{DB} = \\dfrac{AE}{EC} = \\dfrac34$. So $AE:EC = 3:4$ and $AE = \\dfrac{3}{7}\\times AC = \\dfrac{3}{7}\\times14 = 6$ cm.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "bpt",
+            "ratio-division"
+          ],
+          "tip": "If $AE:EC = 3:4$, then $AE = \\frac{3}{3+4}AC$.",
+          "theoryRef": "Basic Proportionality Theorem",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$AE:EC=3:4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$AE=\\tfrac37\\times14=6$ cm."
+            }
+          ],
+          "markingScheme": "1 mark for $6$ cm.",
+          "commonErrors": [
+            "Using $AE=\\frac34\\times14$",
+            "Wrong total ratio parts"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent and chord",
+          "type": "SHORT_DESC",
+          "prompt": "Two concentric circles have radii $5$ cm and $3$ cm. Find the length of the chord of the larger circle which touches the smaller circle.",
+          "answer": "The chord of the larger circle is tangent to the smaller circle, so the perpendicular from the centre to the chord equals the smaller radius $3$ cm and bisects the chord. Half-chord $= \\sqrt{5^2 - 3^2} = \\sqrt{25 - 9} = \\sqrt{16} = 4$ cm. Full chord $= 2\\times4 = 8$ cm.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "concentric-circles",
+            "chord-tangent"
+          ],
+          "tip": "The radius to the point of tangency is perpendicular and bisects the chord.",
+          "theoryRef": "Chord and tangent properties",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Perpendicular distance to chord $=3$ (inner radius)."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Half-chord $=\\sqrt{25-9}=4$; chord $=8$ cm."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark Pythagoras, 1 mark chord.",
+          "commonErrors": [
+            "Forgetting to double the half-chord",
+            "Using wrong radius as perpendicular"
+          ]
+        },
+        {
+          "chapter": "Areas Related to Circles",
+          "subtopic": "Combined regions",
+          "type": "SHORT_DESC",
+          "prompt": "A wire is bent in the form of a circle of radius $28$ cm. It is re-bent into a square. Find the side of the square. (Use $\\pi=\\tfrac{22}{7}$.)",
+          "answer": "Length of wire $=$ circumference $= 2\\pi r = 2\\times\\tfrac{22}{7}\\times28 = 176$ cm. This is the perimeter of the square, so side $= \\dfrac{176}{4} = 44$ cm.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "perimeter-conservation",
+            "circle-to-square"
+          ],
+          "tip": "The wire length is conserved: circumference = square perimeter.",
+          "theoryRef": "Perimeter equivalence",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Circumference $=176$ cm."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Side $=176/4=44$ cm."
+            }
+          ],
+          "markingScheme": "1 mark circumference, 1 mark side.",
+          "commonErrors": [
+            "Using area instead of circumference",
+            "Dividing by wrong number"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Assumed mean method",
+          "type": "LONG_DESC",
+          "prompt": "Using the assumed-mean method, find the mean of: classes $10\\text{–}25, 25\\text{–}40, 40\\text{–}55, 55\\text{–}70, 70\\text{–}85, 85\\text{–}100$ with frequencies $2, 3, 7, 6, 6, 6$.",
+          "answer": "Midpoints $x_i$: $17.5, 32.5, 47.5, 62.5, 77.5, 92.5$. Take assumed mean $a = 47.5$, with $h=15$, $d_i = \\tfrac{x_i - a}{h} = -2, -1, 0, 1, 2, 3$. $f_i d_i = -4, -3, 0, 6, 12, 18$; $\\sum f_i d_i = 29$. $\\sum f_i = 2+3+7+6+6+6 = 30$. Mean $= a + h\\cdot\\dfrac{\\sum f_i d_i}{\\sum f_i} = 47.5 + 15\\times\\dfrac{29}{30} = 47.5 + 14.5 = 62$.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "assumed-mean",
+            "step-deviation"
+          ],
+          "tip": "Choose a convenient $a$ at a midpoint; step-deviations simplify arithmetic.",
+          "theoryRef": "Step-deviation method",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Midpoints and $d_i=(x_i-a)/h$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\sum f_id_i=29$, $\\sum f_i=30$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Mean $=47.5+15\\times29/30=62$."
+            }
+          ],
+          "markingScheme": "1 mark midpoints, 1 mark deviations, 1 mark sums, 1 mark mean.",
+          "commonErrors": [
+            "Wrong assumed mean handling",
+            "Dropping the factor $h$"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Geometric / number probability",
+          "type": "MCQ",
+          "prompt": "A number is chosen at random from $1$ to $25$. The probability that it is a multiple of $5$ is",
+          "options": [
+            "$\\tfrac{1}{5}$",
+            "$\\tfrac{1}{25}$",
+            "$\\tfrac{5}{24}$",
+            "$\\tfrac{2}{5}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Multiples of 5 from 1 to 25: $5, 10, 15, 20, 25$ — that's $5$ numbers out of $25$. Probability $= \\tfrac{5}{25} = \\tfrac{1}{5}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "number-probability",
+            "multiples"
+          ],
+          "tip": "Count favourable multiples, divide by total numbers.",
+          "theoryRef": "Classical probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "5 multiples of 5 in [1,25]."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$5/25=1/5$."
+            }
+          ],
+          "markingScheme": "1 mark for $1/5$.",
+          "commonErrors": [
+            "Missing 25 as a multiple",
+            "Using 24 as total"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Smallest number divisible",
+          "type": "SHORT_DESC",
+          "prompt": "Find the smallest number which when divided by $35$, $56$ and $91$ leaves a remainder of $7$ in each case.",
+          "answer": "Required number $= \\mathrm{LCM}(35, 56, 91) + 7$. $35 = 5\\times7$, $56 = 2^3\\times7$, $91 = 7\\times13$. $\\mathrm{LCM} = 2^3\\times5\\times7\\times13 = 8\\times5\\times7\\times13 = 3640$. So the number $= 3640 + 7 = 3647$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "lcm-application",
+            "remainder"
+          ],
+          "tip": "Smallest number with the same remainder $r$ for each divisor is LCM + $r$.",
+          "theoryRef": "LCM applications",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "LCM(35,56,91)=3640."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Add remainder 7: 3647."
+            }
+          ],
+          "markingScheme": "1 mark factorisation, 1 mark LCM, 1 mark +7.",
+          "commonErrors": [
+            "Forgetting to add the remainder",
+            "LCM arithmetic"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Sum and product evaluation",
+          "type": "MCQ",
+          "prompt": "If $\\alpha$ and $\\beta$ are the zeroes of $x^2 - 6x + 8$, then $\\dfrac{1}{\\alpha} + \\dfrac{1}{\\beta}$ equals",
+          "options": [
+            "$\\tfrac{3}{4}$",
+            "$\\tfrac{4}{3}$",
+            "$\\tfrac{1}{4}$",
+            "$6$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Sum $\\alpha+\\beta = 6$, product $\\alpha\\beta = 8$. $\\dfrac{1}{\\alpha} + \\dfrac{1}{\\beta} = \\dfrac{\\alpha + \\beta}{\\alpha\\beta} = \\dfrac{6}{8} = \\dfrac{3}{4}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "symmetric-functions",
+            "zeroes"
+          ],
+          "tip": "$\\frac1\\alpha+\\frac1\\beta=\\frac{\\alpha+\\beta}{\\alpha\\beta}$.",
+          "theoryRef": "Symmetric functions of zeroes",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Sum $=6$, product $=8$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$6/8=3/4$."
+            }
+          ],
+          "markingScheme": "1 mark for $3/4$.",
+          "commonErrors": [
+            "Inverting the fraction",
+            "Sign of sum"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Nature of roots with parameter",
+          "type": "MCQ",
+          "prompt": "The values of $k$ for which the equation $2x^2 + kx + 3 = 0$ has two real equal roots are",
+          "options": [
+            "$\\pm 2\\sqrt6$",
+            "$\\pm \\sqrt6$",
+            "$\\pm 6$",
+            "$\\pm 2\\sqrt3$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Equal roots need $D = 0$: $k^2 - 4(2)(3) = 0 \\Rightarrow k^2 = 24 \\Rightarrow k = \\pm\\sqrt{24} = \\pm2\\sqrt6$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "equal-roots",
+            "discriminant"
+          ],
+          "tip": "Set discriminant to zero and solve for the parameter.",
+          "theoryRef": "Discriminant = 0",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$k^2-24=0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$k=\\pm2\\sqrt6$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\pm2\\sqrt6$.",
+          "commonErrors": [
+            "Forgetting the $\\pm$",
+            "Not simplifying $\\sqrt{24}$"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Two-condition problem",
+          "type": "LONG_DESC",
+          "prompt": "The $17^{th}$ term of an AP exceeds its $10^{th}$ term by $7$. Find the common difference.",
+          "answer": "$a_{17} - a_{10} = [a + 16d] - [a + 9d] = 7d$. Given this equals $7$: $7d = 7 \\Rightarrow d = 1$. The common difference is $1$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "term-difference",
+            "common-difference"
+          ],
+          "tip": "$a_m - a_n = (m-n)d$.",
+          "theoryRef": "nth term difference",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$a_{17}-a_{10}=7d$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$7d=7 \\Rightarrow d=1$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark $d=1$.",
+          "commonErrors": [
+            "Using $(17-10)=6$",
+            "Forgetting $a$ cancels"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Collinearity",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $k$ for which the points $A(2, 3)$, $B(4, k)$ and $C(6, -3)$ are collinear.",
+          "answer": "Collinear points have zero area: $x_1(y_2 - y_3) + x_2(y_3 - y_1) + x_3(y_1 - y_2) = 0$. $2(k - (-3)) + 4((-3) - 3) + 6(3 - k) = 0 \\Rightarrow 2(k+3) + 4(-6) + 6(3 - k) = 0 \\Rightarrow 2k + 6 - 24 + 18 - 6k = 0 \\Rightarrow -4k + 0 = 0 \\Rightarrow k = 0$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "collinearity",
+            "area-zero"
+          ],
+          "tip": "Three points are collinear when the area of the triangle they form is zero.",
+          "theoryRef": "Collinearity condition",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Set the area expression to 0."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Simplify to $-4k=0 \\Rightarrow k=0$."
+            }
+          ],
+          "markingScheme": "1 mark condition, 1 mark substitution, 1 mark $k=0$.",
+          "commonErrors": [
+            "Sign errors",
+            "Forgetting one term"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Complementary angles",
+          "type": "MCQ",
+          "prompt": "If $\\sin(A + B) = 1$ and $\\cos(A - B) = 1$, where $0 \\le A + B \\le 90^\\circ$ and $A \\ge B$, then $A$ and $B$ are",
+          "options": [
+            "$A = 45^\\circ, B = 45^\\circ$",
+            "$A = 60^\\circ, B = 30^\\circ$",
+            "$A = 30^\\circ, B = 60^\\circ$",
+            "$A = 90^\\circ, B = 0^\\circ$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\sin(A+B)=1 \\Rightarrow A+B = 90^\\circ$. $\\cos(A-B)=1 \\Rightarrow A-B = 0^\\circ$, so $A = B$. From $A+B=90^\\circ$ and $A=B$: $2A = 90^\\circ \\Rightarrow A = 45^\\circ$, $B = 45^\\circ$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "standard-angles",
+            "simultaneous-trig"
+          ],
+          "tip": "$\\sin\\theta=1$ at $90^\\circ$; $\\cos\\theta=1$ at $0^\\circ$.",
+          "theoryRef": "Trig equations with standard values",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$A+B=90^\\circ$, $A-B=0^\\circ$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$A=B=45^\\circ$."
+            }
+          ],
+          "markingScheme": "1 mark for $A=B=45^\\circ$.",
+          "commonErrors": [
+            "Confusing where sin/cos equal 1",
+            "Solving simultaneous eqs wrongly"
+          ]
+        },
+        {
+          "chapter": "Some Applications of Trigonometry",
+          "subtopic": "Distance between objects",
+          "type": "LONG_DESC",
+          "prompt": "From the top of a $7$ m high building, the angle of elevation of the top of a cable tower is $60^\\circ$ and the angle of depression of its foot is $45^\\circ$. Determine the height of the tower. (Use $\\sqrt3 = 1.73$.)",
+          "answer": "Let horizontal distance between building and tower $= x$. Angle of depression of foot is $45^\\circ$: $\\tan45^\\circ = \\dfrac{7}{x} \\Rightarrow x = 7$ m. Let the tower top be $h$ above the building's top. Angle of elevation $60^\\circ$: $\\tan60^\\circ = \\dfrac{h}{x} \\Rightarrow \\sqrt3 = \\dfrac{h}{7} \\Rightarrow h = 7\\sqrt3$. Total tower height $= 7 + 7\\sqrt3 = 7(1 + \\sqrt3) = 7(1 + 1.73) = 7\\times2.73 = 19.11$ m.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "elevation-depression",
+            "two-parts"
+          ],
+          "tip": "Depression of foot gives the horizontal distance; elevation gives the part above.",
+          "theoryRef": "Heights and distances",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "From $45^\\circ$: $x=7$ m."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "From $60^\\circ$: $h=7\\sqrt3$ above building."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Tower height $=7+7\\sqrt3\\approx19.11$ m."
+            }
+          ],
+          "markingScheme": "1 mark each triangle, 1 mark sum, 1 mark numeric answer.",
+          "commonErrors": [
+            "Forgetting to add building height",
+            "Using wrong angle for each part"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent quadrilateral",
+          "type": "SHORT_DESC",
+          "prompt": "Prove that the parallelogram circumscribing a circle is a rhombus.",
+          "answer": "Let $ABCD$ be a parallelogram circumscribing a circle, with the circle touching $AB$, $BC$, $CD$, $DA$ at $P$, $Q$, $R$, $S$. By equal tangents from a point: $AP = AS$, $BP = BQ$, $CR = CQ$, $DR = DS$. Adding, $AP + BP + CR + DR = AS + BQ + CQ + DS$, i.e. $AB + CD = AD + BC$. In a parallelogram $AB = CD$ and $AD = BC$, so $2AB = 2BC \\Rightarrow AB = BC$. Hence all sides are equal and $ABCD$ is a rhombus.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "tangent-equal",
+            "rhombus-proof"
+          ],
+          "tip": "Use equal tangents and the parallelogram side equalities together.",
+          "theoryRef": "Tangents to a circumscribed quadrilateral",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Equal tangents give $AB+CD=AD+BC$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Use $AB=CD$, $AD=BC$ to get $AB=BC$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "All sides equal: rhombus."
+            }
+          ],
+          "markingScheme": "1 mark equal tangents, 1 mark sum relation, 1 mark conclusion.",
+          "commonErrors": [
+            "Not pairing tangents correctly",
+            "Skipping parallelogram property"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Cone volume",
+          "type": "MCQ",
+          "prompt": "The volume of a right circular cone of radius $7$ cm and height $12$ cm is (Use $\\pi=\\tfrac{22}{7}$)",
+          "options": [
+            "$616\\text{ cm}^3$",
+            "$308\\text{ cm}^3$",
+            "$1232\\text{ cm}^3$",
+            "$462\\text{ cm}^3$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Volume $= \\tfrac13\\pi r^2 h = \\tfrac13\\times\\tfrac{22}{7}\\times49\\times12 = \\tfrac13\\times22\\times7\\times12 = \\tfrac13\\times1848 = 616\\text{ cm}^3$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "cone-volume"
+          ],
+          "tip": "Cone volume $= \\tfrac13\\pi r^2 h$.",
+          "theoryRef": "Volume of a cone",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\tfrac13\\times\\tfrac{22}{7}\\times49\\times12$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$=616$ cm$^3$."
+            }
+          ],
+          "markingScheme": "1 mark for $616$ cm$^3$.",
+          "commonErrors": [
+            "Forgetting $1/3$ (gives 1848)",
+            "Squaring wrong dimension"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Cards / removal",
+          "type": "SHORT_DESC",
+          "prompt": "From a pack of $52$ cards, all the kings, queens and jacks are removed. One card is drawn from the remaining cards. Find the probability that it is a black card.",
+          "answer": "Removed cards $= 12$ (3 face cards $\\times$ 4 suits). Remaining $= 52 - 12 = 40$. Black cards remaining: originally $26$ black, of which $6$ (kings/queens/jacks of clubs and spades) are removed, leaving $26 - 6 = 20$. Probability $= \\dfrac{20}{40} = \\dfrac{1}{2}$.",
+          "marks": 2,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "cards",
+            "removal-probability"
+          ],
+          "tip": "Track both the new total and the new favourable count after removal.",
+          "theoryRef": "Probability with reduced sample space",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Remaining cards $=40$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Black remaining $=20$; probability $=1/2$."
+            }
+          ],
+          "markingScheme": "1 mark counts, 1 mark probability.",
+          "commonErrors": [
+            "Forgetting to remove black face cards",
+            "Using 52 as total"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "Assertion-style fact",
+          "type": "MCQ",
+          "prompt": "The exponent of $2$ in the prime factorisation of $144$ is",
+          "options": [
+            "$4$",
+            "$2$",
+            "$3$",
+            "$5$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$144 = 16\\times9 = 2^4\\times3^2$. The exponent of $2$ is $4$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "prime-factorisation",
+            "exponent"
+          ],
+          "tip": "Factor fully into primes and read off the power.",
+          "theoryRef": "Fundamental Theorem of Arithmetic",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$144=2^4\\times3^2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Exponent of 2 is 4."
+            }
+          ],
+          "markingScheme": "1 mark for $4$.",
+          "commonErrors": [
+            "Counting wrong power",
+            "Including 3s"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Zeroes from factorisation",
+          "type": "SHORT_DESC",
+          "prompt": "Find the zeroes of the quadratic polynomial $\\sqrt3 x^2 - 8x + 4\\sqrt3$.",
+          "answer": "Split the middle term: $\\sqrt3 x^2 - 6x - 2x + 4\\sqrt3 = \\sqrt3 x(x - 2\\sqrt3) - 2(x - 2\\sqrt3) = (\\sqrt3 x - 2)(x - 2\\sqrt3)$. (Check the split: $-6x - 2x = -8x$ and $(-6x)(-2x)/... $; product of roots of split should give $\\sqrt3\\cdot4\\sqrt3 = 12$ and $(-6)(-2)=12$, consistent.) Zeroes: $\\sqrt3 x - 2 = 0 \\Rightarrow x = \\dfrac{2}{\\sqrt3} = \\dfrac{2\\sqrt3}{3}$ and $x = 2\\sqrt3$.",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": [
+            "factorisation",
+            "surd-coefficients"
+          ],
+          "tip": "For $ac = \\sqrt3\\times4\\sqrt3 = 12$, split $-8$ as $-6$ and $-2$.",
+          "theoryRef": "Splitting the middle term",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$ac=12$; split $-8x=-6x-2x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Factor to $(\\sqrt3x-2)(x-2\\sqrt3)$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Zeroes $2/\\sqrt3$ and $2\\sqrt3$."
+            }
+          ],
+          "markingScheme": "1 mark split, 1 mark factors, 1 mark zeroes.",
+          "commonErrors": [
+            "Wrong product $ac$",
+            "Not rationalising the answer"
+          ]
+        },
+        {
+          "chapter": "Pair of Linear Equations in Two Variables",
+          "subtopic": "Word problem (fractions)",
+          "type": "LONG_DESC",
+          "prompt": "A fraction becomes $\\tfrac{9}{11}$ if $2$ is added to both the numerator and the denominator. If $3$ is added to both, it becomes $\\tfrac{5}{6}$. Find the fraction.",
+          "answer": "Let the fraction be $\\tfrac{x}{y}$. $\\dfrac{x+2}{y+2} = \\dfrac{9}{11} \\Rightarrow 11(x+2) = 9(y+2) \\Rightarrow 11x - 9y = -4$. $\\dfrac{x+3}{y+3} = \\dfrac{5}{6} \\Rightarrow 6(x+3) = 5(y+3) \\Rightarrow 6x - 5y = -3$. Solve: from the equations, multiply first by 5 and second by 9: $55x - 45y = -20$, $54x - 45y = -27$. Subtract: $x = 7$. Then $6(7) - 5y = -3 \\Rightarrow 42 + 3 = 5y \\Rightarrow y = 9$. The fraction is $\\tfrac{7}{9}$.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "fraction-word-problem",
+            "simultaneous"
+          ],
+          "tip": "Cross-multiply each condition into a linear equation, then solve.",
+          "theoryRef": "Applications of linear equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Form $11x-9y=-4$ and $6x-5y=-3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Eliminate $y$ to get $x=7$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$y=9$; fraction $7/9$."
+            }
+          ],
+          "markingScheme": "2 marks equations, 1 mark solving, 1 mark answer.",
+          "commonErrors": [
+            "Cross-multiplication sign errors",
+            "Elimination arithmetic"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Real-life sum",
+          "type": "SHORT_DESC",
+          "prompt": "A man saves Rs $200$ in the first month and increases his savings by Rs $25$ every month. In how many months will his total savings be Rs $8750$?",
+          "answer": "Weekly savings form an AP with a = 200, d = 25. $S_n=\\tfrac n2[2(200)+(n-1)25]=\\tfrac n2[375+25n]$. Set $S_n=8750$: $375n+25n^2=17500\\Rightarrow n^2+15n-700=0\\Rightarrow (n+35)(n-20)=0\\Rightarrow n=20$. So it takes 20 weeks. (Check: $S_{20}=\\tfrac{20}{2}[375+500]=8750$.)",
+          "marks": 3,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "sum-of-ap",
+            "savings-problem"
+          ],
+          "tip": "Translate 'savings increase by a fixed amount' into an AP and use $S_n$.",
+          "theoryRef": "Sum of n terms (application)",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$S_n=\\tfrac n2[375+25n]=4250$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$n^2+15n-340=0$, factor $(n+34)(n-20)$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$n=20$ months."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark quadratic, 1 mark answer.",
+          "commonErrors": [
+            "Keeping negative root",
+            "Wrong simplification of $S_n$"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Similar triangle sides",
+          "type": "MCQ",
+          "prompt": "If $\\triangle ABC \\sim \\triangle DEF$ such that $AB = 6$ cm, $DE = 8$ cm and the perimeter of $\\triangle ABC$ is $24$ cm, then the perimeter of $\\triangle DEF$ is",
+          "options": [
+            "$32$ cm",
+            "$28$ cm",
+            "$18$ cm",
+            "$36$ cm"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Ratio of perimeters equals ratio of corresponding sides: $\\dfrac{\\text{perim }ABC}{\\text{perim }DEF} = \\dfrac{AB}{DE} = \\dfrac{6}{8} = \\dfrac34$. So $\\dfrac{24}{\\text{perim }DEF} = \\dfrac34 \\Rightarrow \\text{perim }DEF = \\dfrac{24\\times4}{3} = 32$ cm.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "similar-triangles",
+            "perimeter-ratio"
+          ],
+          "tip": "Perimeters of similar triangles are in the same ratio as corresponding sides.",
+          "theoryRef": "Similarity ratios",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Side ratio $6:8=3:4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Perimeter DEF $=24\\times4/3=32$ cm."
+            }
+          ],
+          "markingScheme": "1 mark for $32$ cm.",
+          "commonErrors": [
+            "Inverting the ratio",
+            "Using area ratio"
+          ]
+        },
+        {
+          "chapter": "Introduction to Trigonometry",
+          "subtopic": "Proving an identity",
+          "type": "LONG_DESC",
+          "prompt": "Prove that $(\\mathrm{cosec}\\,\\theta - \\sin\\theta)(\\sec\\theta - \\cos\\theta) = \\dfrac{1}{\\tan\\theta + \\cot\\theta}$.",
+          "answer": "LHS $= \\left(\\dfrac{1}{\\sin\\theta} - \\sin\\theta\\right)\\left(\\dfrac{1}{\\cos\\theta} - \\cos\\theta\\right) = \\dfrac{1 - \\sin^2\\theta}{\\sin\\theta}\\cdot\\dfrac{1 - \\cos^2\\theta}{\\cos\\theta} = \\dfrac{\\cos^2\\theta}{\\sin\\theta}\\cdot\\dfrac{\\sin^2\\theta}{\\cos\\theta} = \\sin\\theta\\cos\\theta$. RHS $= \\dfrac{1}{\\tan\\theta + \\cot\\theta} = \\dfrac{1}{\\frac{\\sin\\theta}{\\cos\\theta} + \\frac{\\cos\\theta}{\\sin\\theta}} = \\dfrac{1}{\\frac{\\sin^2\\theta + \\cos^2\\theta}{\\sin\\theta\\cos\\theta}} = \\dfrac{\\sin\\theta\\cos\\theta}{1} = \\sin\\theta\\cos\\theta$. LHS $=$ RHS, hence proved.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "identity-proof",
+            "simplification"
+          ],
+          "tip": "Convert everything to sin and cos and use $1-\\sin^2=\\cos^2$.",
+          "theoryRef": "Trigonometric identities",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "LHS simplifies to $\\sin\\theta\\cos\\theta$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "RHS also simplifies to $\\sin\\theta\\cos\\theta$."
+            }
+          ],
+          "markingScheme": "2 marks LHS, 2 marks RHS and conclusion.",
+          "commonErrors": [
+            "Errors with $1-\\sin^2$ / $1-\\cos^2$",
+            "Mishandling the compound fraction"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Point dividing in ratio",
+          "type": "MCQ",
+          "prompt": "The coordinates of the point which divides the line segment joining $(4, -3)$ and $(8, 5)$ in the ratio $3 : 1$ internally are",
+          "options": [
+            "$(7, 3)$",
+            "$(6, 1)$",
+            "$(5, -1)$",
+            "$(7, 1)$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$x = \\dfrac{3(8) + 1(4)}{3+1} = \\dfrac{28}{4} = 7$. $y = \\dfrac{3(5) + 1(-3)}{4} = \\dfrac{12}{4} = 3$. The point is $(7, 3)$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "section-formula",
+            "internal-division"
+          ],
+          "tip": "Use $\\left(\\frac{mx_2+nx_1}{m+n}, \\frac{my_2+ny_1}{m+n}\\right)$.",
+          "theoryRef": "Section formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$x=(24+4)/4=7$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$y=(15-3)/4=3$."
+            }
+          ],
+          "markingScheme": "1 mark for $(7,3)$.",
+          "commonErrors": [
+            "Swapping the ratio order",
+            "Sign error in $y$"
+          ]
+        },
+        {
+          "chapter": "Surface Areas and Volumes",
+          "subtopic": "Capacity of vessel",
+          "type": "LONG_DESC",
+          "prompt": "A cylindrical vessel of radius $7$ cm and height $20$ cm is full of water. A solid cone of radius $7$ cm and height $9$ cm is immersed completely in it. Find the volume of water that overflows. (Use $\\pi=\\tfrac{22}{7}$.)",
+          "answer": "Water that overflows equals the volume of the cone (it is fully submerged). Cone volume $= \\tfrac13\\pi r^2 h = \\tfrac13\\times\\tfrac{22}{7}\\times49\\times9 = \\tfrac13\\times22\\times7\\times9 = \\tfrac13\\times1386 = 462\\text{ cm}^3$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "displacement",
+            "cone-volume"
+          ],
+          "tip": "A fully submerged solid displaces water equal to its own volume.",
+          "theoryRef": "Volume displacement",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Overflow = cone volume."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac13\\pi r^2h=462$ cm$^3$."
+            }
+          ],
+          "markingScheme": "1 mark concept, 1 mark substitution, 1 mark answer.",
+          "commonErrors": [
+            "Using cylinder volume",
+            "Forgetting $1/3$"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Missing frequency",
+          "type": "LONG_DESC",
+          "prompt": "If the mean of the following distribution is $18$, find the missing frequency $f$: classes $11\\text{–}13, 13\\text{–}15, 15\\text{–}17, 17\\text{–}19, 19\\text{–}21, 21\\text{–}23, 23\\text{–}25$ with frequencies $3, 6, 9, 13, f, 5, 4$.",
+          "answer": "Midpoints: $12, 14, 16, 18, 20, 22, 24$. $\\sum f_i = 3+6+9+13+f+5+4 = 40 + f$. $\\sum f_i x_i = 36 + 84 + 144 + 234 + 20f + 110 + 96 = 704 + 20f$. Mean $= \\dfrac{704 + 20f}{40 + f} = 18 \\Rightarrow 704 + 20f = 720 + 18f \\Rightarrow 2f = 16 \\Rightarrow f = 8$.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "missing-frequency",
+            "mean"
+          ],
+          "tip": "Set up the mean equation with $f$ and solve linearly.",
+          "theoryRef": "Mean of grouped data",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sum f_ix_i=704+20f$, $\\sum f_i=40+f$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac{704+20f}{40+f}=18$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$2f=16 \\Rightarrow f=8$."
+            }
+          ],
+          "markingScheme": "1 mark midpoints, 1 mark sums, 1 mark equation, 1 mark $f$.",
+          "commonErrors": [
+            "Arithmetic in $\\sum f_ix_i$",
+            "Cross-multiplication slip"
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Coins",
+          "type": "MCQ",
+          "prompt": "Two coins are tossed simultaneously. The probability of getting at least one head is",
+          "options": [
+            "$\\tfrac{3}{4}$",
+            "$\\tfrac{1}{4}$",
+            "$\\tfrac{1}{2}$",
+            "$1$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Sample space: HH, HT, TH, TT (4 outcomes). At least one head excludes TT, so $3$ favourable. Probability $= \\tfrac{3}{4}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "coins",
+            "at-least-one"
+          ],
+          "tip": "'At least one' = 1 - P(none).",
+          "theoryRef": "Probability with coins",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "P(no head)=P(TT)=1/4."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "P(at least one)=1-1/4=3/4."
+            }
+          ],
+          "markingScheme": "1 mark for $3/4$.",
+          "commonErrors": [
+            "Counting only HH",
+            "Wrong sample space size"
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "questions": [
+        {
+          "chapter": "Real Numbers",
+          "subtopic": "HCF/LCM word problem",
+          "type": "SHORT_DESC",
+          "prompt": "Three bells ring at intervals of $9$, $12$ and $15$ minutes. If they ring together at $8{:}00$ a.m., at what time will they next ring together?",
+          "answer": "Time interval $= \\mathrm{LCM}(9, 12, 15)$. $9 = 3^2$, $12 = 2^2\\times3$, $15 = 3\\times5$. $\\mathrm{LCM} = 2^2\\times3^2\\times5 = 180$ minutes $= 3$ hours. So they ring together next at $8{:}00 + 3\\text{ h} = 11{:}00$ a.m.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "lcm-application",
+            "time-problem"
+          ],
+          "tip": "Events recurring together happen at the LCM of their periods.",
+          "theoryRef": "LCM applications",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "LCM(9,12,15)=180 min."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "180 min = 3 h, so 11:00 a.m."
+            }
+          ],
+          "markingScheme": "1 mark factorisation, 1 mark LCM, 1 mark time.",
+          "commonErrors": [
+            "Using HCF",
+            "Minutes-to-hours conversion"
+          ]
+        },
+        {
+          "chapter": "Polynomials",
+          "subtopic": "Number and nature of zeroes",
+          "type": "MCQ",
+          "prompt": "If the zeroes of the quadratic polynomial $x^2 + (a+1)x + b$ are $2$ and $-3$, then",
+          "options": [
+            "$a = 0, b = -6$",
+            "$a = -2, b = 6$",
+            "$a = 2, b = -6$",
+            "$a = 0, b = 6$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Sum of zeroes $= 2 + (-3) = -1 = -(a+1) \\Rightarrow a + 1 = 1 \\Rightarrow a = 0$. Product $= 2\\times(-3) = -6 = b$. So $a = 0$, $b = -6$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "zeroes",
+            "find-coefficients"
+          ],
+          "tip": "Sum $=-(a+1)$, product $=b$.",
+          "theoryRef": "Zeroes and coefficients",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Sum $=-1=-(a+1)\\Rightarrow a=0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Product $=-6=b$."
+            }
+          ],
+          "markingScheme": "1 mark for $a=0,b=-6$.",
+          "commonErrors": [
+            "Sign of sum relation",
+            "Product sign error"
+          ]
+        },
+        {
+          "chapter": "Quadratic Equations",
+          "subtopic": "Word problem (area)",
+          "type": "LONG_DESC",
+          "prompt": "The area of a rectangular plot is $528\\text{ m}^2$. The length of the plot (in metres) is one more than twice its breadth. Find the length and breadth of the plot.",
+          "answer": "Let breadth $= x$. Length $= 2x + 1$. Area: $x(2x + 1) = 528 \\Rightarrow 2x^2 + x - 528 = 0$. Using the quadratic formula: $D = 1 + 4\\times2\\times528 = 1 + 4224 = 4225$, $\\sqrt D = 65$. $x = \\dfrac{-1 \\pm 65}{4}$. Taking the positive root: $x = \\dfrac{64}{4} = 16$. So breadth $= 16$ m, length $= 2(16)+1 = 33$ m. Check: $16\\times33 = 528$.",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "area-word-problem",
+            "quadratic"
+          ],
+          "tip": "Express length in terms of breadth, form the area equation, solve.",
+          "theoryRef": "Quadratic word problems",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$x(2x+1)=528 \\Rightarrow 2x^2+x-528=0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$D=4225$, $\\sqrt D=65$, $x=16$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Breadth 16 m, length 33 m."
+            }
+          ],
+          "markingScheme": "1 mark equation, 2 marks solving, 1 mark answer with check.",
+          "commonErrors": [
+            "Keeping the negative root",
+            "Mislabelling length/breadth"
+          ]
+        },
+        {
+          "chapter": "Arithmetic Progressions",
+          "subtopic": "Sum given first and last term",
+          "type": "MCQ",
+          "prompt": "The sum of the first $10$ terms of an AP whose first term is $5$ and last term is $50$ is",
+          "options": [
+            "$275$",
+            "$250$",
+            "$300$",
+            "$225$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$S_n = \\dfrac{n}{2}(a + l) = \\dfrac{10}{2}(5 + 50) = 5\\times55 = 275$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "sum-first-last"
+          ],
+          "tip": "$S_n = \\frac{n}{2}(a+l)$ when first and last terms are known.",
+          "theoryRef": "Sum of an AP",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$S_{10}=\\tfrac{10}{2}(5+50)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$=5\\times55=275$."
+            }
+          ],
+          "markingScheme": "1 mark for $275$.",
+          "commonErrors": [
+            "Using wrong sum formula",
+            "Arithmetic"
+          ]
+        },
+        {
+          "chapter": "Triangles",
+          "subtopic": "Areas of similar triangles theorem",
+          "type": "SHORT_DESC",
+          "prompt": "The ratio of the corresponding sides of two similar triangles is $2 : 3$. If the area of the smaller triangle is $48\\text{ cm}^2$, find the area of the larger triangle.",
+          "answer": "Ratio of areas $=$ square of ratio of sides $= \\left(\\dfrac{2}{3}\\right)^2 = \\dfrac49$. So $\\dfrac{48}{\\text{larger}} = \\dfrac49 \\Rightarrow \\text{larger} = \\dfrac{48\\times9}{4} = 108\\text{ cm}^2$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "area-ratio",
+            "similar-triangles"
+          ],
+          "tip": "Area ratio = (side ratio)$^2$.",
+          "theoryRef": "Ratio of areas of similar triangles",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Area ratio $=4/9$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Larger $=48\\times9/4=108$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark ratio, 1 mark area.",
+          "commonErrors": [
+            "Forgetting to square the ratio",
+            "Inverting the ratio"
+          ]
+        },
+        {
+          "chapter": "Coordinate Geometry",
+          "subtopic": "Distance / type of triangle",
+          "type": "SHORT_DESC",
+          "prompt": "Show that the points $A(1, 7)$, $B(4, 2)$, $C(-1, -1)$ and $D(-4, 4)$ are the vertices of a square.",
+          "answer": "Compute sides: $AB = \\sqrt{(4-1)^2 + (2-7)^2} = \\sqrt{9+25} = \\sqrt{34}$. $BC = \\sqrt{(-1-4)^2 + (-1-2)^2} = \\sqrt{25+9} = \\sqrt{34}$. $CD = \\sqrt{(-4+1)^2 + (4+1)^2} = \\sqrt{9+25} = \\sqrt{34}$. $DA = \\sqrt{(1+4)^2 + (7-4)^2} = \\sqrt{25+9} = \\sqrt{34}$. All four sides equal. Diagonals: $AC = \\sqrt{(1+1)^2 + (7+1)^2} = \\sqrt{4+64} = \\sqrt{68}$. $BD = \\sqrt{(4+4)^2 + (2-4)^2} = \\sqrt{64+4} = \\sqrt{68}$. Diagonals equal too. Equal sides and equal diagonals $\\Rightarrow$ square.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "distance-formula",
+            "square-proof"
+          ],
+          "tip": "A square has all sides equal AND equal diagonals (equal sides alone gives a rhombus).",
+          "theoryRef": "Distance formula and quadrilateral classification",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "All four sides $=\\sqrt{34}$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Both diagonals $=\\sqrt{68}$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Equal sides + equal diagonals = square."
+            }
+          ],
+          "markingScheme": "2 marks sides, 1 mark diagonals, 1 mark conclusion.",
+          "commonErrors": [
+            "Concluding square from sides only",
+            "Distance computation errors"
+          ]
+        },
+        {
+          "chapter": "Some Applications of Trigonometry",
+          "subtopic": "Moving object",
+          "type": "LONG_DESC",
+          "prompt": "The angle of elevation of the top of a tower from a point on the ground is $30^\\circ$. On walking $20$ m towards the tower, the angle of elevation becomes $60^\\circ$. Find the height of the tower.",
+          "answer": "Let height $= h$ and the nearer point be at distance $x$ from the foot. From the near point: $\\tan60^\\circ = \\dfrac hx \\Rightarrow \\sqrt3 = \\dfrac hx \\Rightarrow x = \\dfrac{h}{\\sqrt3}$. From the far point ($x+20$): $\\tan30^\\circ = \\dfrac{h}{x+20} \\Rightarrow \\dfrac{1}{\\sqrt3} = \\dfrac{h}{x+20} \\Rightarrow x + 20 = h\\sqrt3$. Substitute $x = \\dfrac{h}{\\sqrt3}$: $\\dfrac{h}{\\sqrt3} + 20 = h\\sqrt3 \\Rightarrow 20 = h\\sqrt3 - \\dfrac{h}{\\sqrt3} = \\dfrac{3h - h}{\\sqrt3} = \\dfrac{2h}{\\sqrt3}$. So $h = \\dfrac{20\\sqrt3}{2} = 10\\sqrt3 \\approx 17.32$ m.",
+          "marks": 4,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "elevation",
+            "two-positions"
+          ],
+          "tip": "Set up two equations from the two positions and eliminate the unknown distance.",
+          "theoryRef": "Heights and distances",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "From $60^\\circ$: $x=h/\\sqrt3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "From $30^\\circ$: $x+20=h\\sqrt3$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Solve: $h=10\\sqrt3$ m."
+            }
+          ],
+          "markingScheme": "1 mark each equation, 1 mark elimination, 1 mark answer.",
+          "commonErrors": [
+            "Mixing up near/far angles",
+            "Sign error eliminating $x$"
+          ]
+        },
+        {
+          "chapter": "Circles",
+          "subtopic": "Tangent length from distance",
+          "type": "MCQ",
+          "prompt": "The length of a tangent drawn from a point at distance $10$ cm from the centre of a circle of radius $6$ cm is",
+          "options": [
+            "$8$ cm",
+            "$4$ cm",
+            "$\\sqrt{136}$ cm",
+            "$16$ cm"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Tangent length $= \\sqrt{d^2 - r^2} = \\sqrt{10^2 - 6^2} = \\sqrt{100 - 36} = \\sqrt{64} = 8$ cm.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "tangent-length",
+            "pythagoras"
+          ],
+          "tip": "Tangent length $= \\sqrt{(\\text{distance})^2 - (\\text{radius})^2}$.",
+          "theoryRef": "Tangent from external point",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sqrt{100-36}=\\sqrt{64}$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$=8$ cm."
+            }
+          ],
+          "markingScheme": "1 mark for $8$ cm.",
+          "commonErrors": [
+            "Adding squares",
+            "Mixing up radius and distance"
+          ]
+        },
+        {
+          "chapter": "Areas Related to Circles",
+          "subtopic": "Area between concentric circles",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the ring (annulus) between two concentric circles of radii $14$ cm and $7$ cm. (Use $\\pi = \\tfrac{22}{7}$.)",
+          "answer": "Area $= \\pi(R^2 - r^2) = \\tfrac{22}{7}(14^2 - 7^2) = \\tfrac{22}{7}(196 - 49) = \\tfrac{22}{7}\\times147 = 22\\times21 = 462\\text{ cm}^2$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "annulus",
+            "area-difference"
+          ],
+          "tip": "Annulus area $= \\pi(R^2 - r^2)$.",
+          "theoryRef": "Area between circles",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$R^2-r^2=147$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac{22}{7}\\times147=462$ cm$^2$."
+            }
+          ],
+          "markingScheme": "1 mark difference, 1 mark area.",
+          "commonErrors": [
+            "Subtracting radii then squaring",
+            "Using circumference"
+          ]
+        },
+        {
+          "chapter": "Statistics",
+          "subtopic": "Mean by step deviation",
+          "type": "MCQ",
+          "prompt": "For a grouped frequency distribution, if $\\sum f_i u_i = 12$, $\\sum f_i = 40$, assumed mean $a = 25$ and class width $h = 10$ (where $u_i = \\tfrac{x_i - a}{h}$), then the mean is",
+          "options": [
+            "$28$",
+            "$25$",
+            "$27$",
+            "$30$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Mean $= a + h\\cdot\\dfrac{\\sum f_i u_i}{\\sum f_i} = 25 + 10\\times\\dfrac{12}{40} = 25 + 10\\times0.3 = 25 + 3 = 28$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "step-deviation",
+            "mean"
+          ],
+          "tip": "Mean $= a + h\\cdot\\frac{\\sum f_iu_i}{\\sum f_i}$.",
+          "theoryRef": "Step-deviation method",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sum f_iu_i/\\sum f_i=12/40=0.3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$25+10\\times0.3=28$."
+            }
+          ],
+          "markingScheme": "1 mark for $28$.",
+          "commonErrors": [
+            "Dropping the factor $h$",
+            "Adding without multiplying by $h$"
+          ]
+        }
+      ]
+    }
+  ]
+}

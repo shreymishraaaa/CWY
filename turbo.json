@@ -1,20 +1,47 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".env"],
+  "globalEnv": [
+    "NODE_ENV",
+    "API_PORT",
+    "WEB_PORT",
+    "WEB_ORIGIN",
+    "LOG_LEVEL",
+    "DATABASE_URL",
+    "DIRECT_URL",
+    "REDIS_URL",
+    "BETTER_AUTH_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_TRUSTED_ORIGINS",
+    "AWS_REGION",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "S3_BUCKET",
+    "S3_PRESIGN_TTL_SECONDS",
+    "GEMINI_API_KEY",
+    "RESEND_API_KEY",
+    "EMAIL_FROM",
+    "VITE_API_URL"
+  ],
   "tasks": {
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "dependsOn": ["^build"]
     },
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
       "outputs": []
     },
     "lint": {
-      "dependsOn": ["^lint"],
       "outputs": []
     }
   }

@@ -1,0 +1,4196 @@
+{
+  "board": "ICSE",
+  "grade": "TWELVE",
+  "subject": "Mathematics",
+  "questions": [
+    {
+      "chapter": "Determinants",
+      "subtopic": "Properties of Determinants",
+      "type": "MCQ",
+      "prompt": "Using properties of determinants, prove that:\n|a+b+2c  a  b|\n|c  b+c+2a  b| = 2(a+b+c)³\n|c  a  c+a+2b|",
+      "options": [
+        "(a + b + c)³",
+        "2(a + b + c)²",
+        "(a + b + c)²",
+        "2(a + b + c)³"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Apply C₁→C₁+C₂+C₃: first column becomes 2(a+b+c) for all rows.\nFactor out 2(a+b+c). Remaining 3×3 has first column all 1s.\nApply R₂→R₂−R₁, R₃→R₃−R₁ to get zeros below R₁ in col 1.\nExpand along C₁; remaining 2×2 evaluates to (a+b+c)².\nProduct = 2(a+b+c) × (a+b+c)² = 2(a+b+c)³. ✓",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "matrices-and-determinants",
+        "properties-of-determinants",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties of Determinants",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Apply C₁→C₁+C₂+C₃: first column becomes 2(a+b+c) for all rows.\nFactor out 2(a+b+c). Remaining 3×3 has first column all 1s.\nApply R₂→R₂−R₁, R₃→R₃−R₁ to get zeros below R₁ in col 1.\nExpand along C₁; remaining 2×2 evaluates to (a+b+c)².\nProduct = 2(a+b+c) × (a+b+c)² = 2(a+b+c)³. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct C₁ operation. A1: factor 2(a+b+c) out. M1: row operations to get upper triangular. A1: 2×2 determinant = (a+b+c)². A1+E1: final result and valid conclusion.",
+      "commonErrors": [
+        "skips intermediate steps (examiner expects each row/col op stated)",
+        "wrong sign in row operation",
+        "expands determinant before applying properties"
+      ],
+      "sourceId": "SQ051"
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Solving Linear Equations",
+      "type": "MCQ",
+      "prompt": "Using the matrix method, solve: 2x − y + z = 3, x + 3y − 2z = 11, 3x − 2y + 4z = 1.",
+      "options": [
+        "x = 1, y = 3, z = 2",
+        "x = 2, y = 3, z = 1",
+        "x = 1, y = 2, z = 3",
+        "x = 3, y = 1, z = 2"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "A = [[2,−1,1],[1,3,−2],[3,−2,4]], B = [[3],[11],[1]].\nFind A⁻¹ using cofactors.\n|A| = 2(12−4)+1(4+6)+1(−2−9) = 2(8)+10−11 = 16+10−11 = 15.\nCofactor matrix and adjoint computed; A⁻¹ = (1/15)·adj(A).\nX = A⁻¹B → x=1, y=3, z=2.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "matrices-and-determinants",
+        "solution-of-system-of-equations",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Solving Linear Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A = [[2,−1,1],[1,3,−2],[3,−2,4]], B = [[3],[11],[1]].\nFind A⁻¹ using cofactors.\n|A| = 2(12−4)+1(4+6)+1(−2−9) = 2(8)+10−11 = 16+10−11 = 15.\nCofactor matrix and adjoint computed; A⁻¹ = (1/15)·adj(A).\nX = A⁻¹B → x=1, y=3, z=2."
+        }
+      ],
+      "markingScheme": "M1: correct matrix form. A1: |A|=15. M1: at least 4 correct cofactors. A1: correct A⁻¹. A1: x=1,y=3,z=2.",
+      "commonErrors": [
+        "sign error in cofactors",
+        "forgets to divide by |A|",
+        "transposes cofactor matrix incorrectly"
+      ],
+      "sourceId": "SQ052"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Chain Rule",
+      "type": "MCQ",
+      "prompt": "If x = a(cosθ + θsinθ) and y = a(sinθ − θcosθ), find d²y/dx².",
+      "options": [
+        "tan θ",
+        "sec³θ / (aθ)",
+        "sec²θ / (aθ)",
+        "(aθ)·sec³θ"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "dx/dθ = a(−sinθ + sinθ + θcosθ) = aθcosθ.\ndy/dθ = a(cosθ − cosθ + θsinθ) = aθsinθ.\ndy/dx = (aθsinθ)/(aθcosθ) = tanθ.\nd/dθ(tanθ) = sec²θ.\nd²y/dx² = (d/dθ)(dy/dx) ÷ (dx/dθ) = sec²θ/(aθcosθ) = sec³θ/(aθ).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "implicit-and-parametric-differentiation",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Chain Rule",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dx/dθ = a(−sinθ + sinθ + θcosθ) = aθcosθ.\ndy/dθ = a(cosθ − cosθ + θsinθ) = aθsinθ.\ndy/dx = (aθsinθ)/(aθcosθ) = tanθ.\nd/dθ(tanθ) = sec²θ.\nd²y/dx² = (d/dθ)(dy/dx) ÷ (dx/dθ) = sec²θ/(aθcosθ) = sec³θ/(aθ)."
+        }
+      ],
+      "markingScheme": "M1: correct dx/dθ. M1: correct dy/dθ. A1: dy/dx=tanθ. M1: chain rule for d²y/dx². A1: d²y/dx²=sec³θ/(aθ).",
+      "commonErrors": [
+        "doesn't apply product rule in dx/dθ",
+        "uses d²y/dx²=(d²y/dθ²)/(d²x/dθ²)",
+        "forgets to divide by dx/dθ in second derivative"
+      ],
+      "sourceId": "SQ053"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Logarithmic Differentiation",
+      "type": "MCQ",
+      "prompt": "Differentiate y = xˢⁱⁿˣ with respect to x.",
+      "options": [
+        "x^{sin x}·(sin x / x)",
+        "sin x·x^{sin x − 1}",
+        "x^{sin x}[cos x·ln x + sin x / x]",
+        "x^{sin x}[cos x·ln x − sin x / x]"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Take ln: ln y = sinx · ln x.\nDifferentiate both sides: (1/y)(dy/dx) = cosx·lnx + sinx·(1/x).\ndy/dx = y[cosx·lnx + sinx/x] = xˢⁱⁿˣ[cosx·lnx + sinx/x].",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "logarithmic-differentiation",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Logarithmic Differentiation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Take ln: ln y = sinx · ln x.\nDifferentiate both sides: (1/y)(dy/dx) = cosx·lnx + sinx·(1/x).\ndy/dx = y[cosx·lnx + sinx/x] = xˢⁱⁿˣ[cosx·lnx + sinx/x]."
+        }
+      ],
+      "markingScheme": "M1: taking logarithm. A1: correct differentiation of RHS (product rule). A1: multiply by y. A1: final answer in correct form.",
+      "commonErrors": [
+        "differentiates xˢⁱⁿˣ as sinx·x^(sinx−1)",
+        "forgets product rule on sinx·lnx",
+        "doesn't substitute back y"
+      ],
+      "sourceId": "SQ054"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Maxima and Minima",
+      "type": "MCQ",
+      "prompt": "Show that the right circular cylinder of given surface area and maximum volume is such that its height equals the diameter of its base.",
+      "options": [
+        "h = r",
+        "h = r/2",
+        "h = 3r",
+        "h = 2r (height = diameter)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Let r = radius, h = height. Surface area S = 2πrh + 2πr² (fixed).\nh = (S−2πr²)/(2πr).\nVolume V = πr²h = πr²(S−2πr²)/(2πr) = r(S−2πr²)/2 = Sr/2 − πr³.\ndV/dr = S/2 − 3πr².\nSet to 0: r² = S/(6π). Also S = 2πr(h+r) → h+r = S/(2πr) = 3r → h = 2r. ✓\nd²V/dr² = −6πr < 0 → maximum. Height = 2r = diameter.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-application-of-derivatives",
+        "maxima-and-minima",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Maxima and Minima",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let r = radius, h = height. Surface area S = 2πrh + 2πr² (fixed).\nh = (S−2πr²)/(2πr).\nVolume V = πr²h = πr²(S−2πr²)/(2πr) = r(S−2πr²)/2 = Sr/2 − πr³.\ndV/dr = S/2 − 3πr².\nSet to 0: r² = S/(6π). Also S = 2πr(h+r) → h+r = S/(2πr) = 3r → h = 2r. ✓\nd²V/dr² = −6πr < 0 → maximum. Height = 2r = diameter."
+        }
+      ],
+      "markingScheme": "M1: correct expression for h from S. M1: correct V in terms of r. A1: dV/dr=S/2−3πr². A1: r²=S/6π. A1: h=2r. E1: correct conclusion with second derivative test.",
+      "commonErrors": [
+        "doesn't eliminate h using S",
+        "skips second derivative test",
+        "concludes h=r (half the diameter)"
+      ],
+      "sourceId": "SQ055"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Parts",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫x²eˣdx",
+      "options": [
+        "e^x(x² − 2x + 2) + C",
+        "e^x(x² + 2x + 2) + C",
+        "e^x(x² − 2x − 2) + C",
+        "x²e^x − 2xe^x + C"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Apply IBP twice.\n∫x²eˣdx = x²eˣ − ∫2xeˣdx.\n∫2xeˣdx = 2[xeˣ − eˣ] = 2eˣ(x−1).\nFinal: x²eˣ − 2eˣ(x−1) + C = eˣ(x²−2x+2) + C.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "integration-by-parts",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Parts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Apply IBP twice.\n∫x²eˣdx = x²eˣ − ∫2xeˣdx.\n∫2xeˣdx = 2[xeˣ − eˣ] = 2eˣ(x−1).\nFinal: x²eˣ − 2eˣ(x−1) + C = eˣ(x²−2x+2) + C."
+        }
+      ],
+      "markingScheme": "M1: first IBP application. A1: x²eˣ − ∫2xeˣdx. M1: second IBP application on ∫xeˣdx. A1: 2eˣ(x−1). A1: final eˣ(x²−2x+2)+C. B1: constant C.",
+      "commonErrors": [
+        "applies IBP only once",
+        "wrong choice of u and dv",
+        "sign error in second integration"
+      ],
+      "sourceId": "SQ056"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Definite Integrals",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫₀^π x·sinx/(1+cos²x) dx",
+      "options": [
+        "π/4",
+        "π²/4",
+        "π²/2",
+        "π²"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Use property ∫₀^a f(x)dx = ∫₀^a f(a−x)dx.\nLet I = ∫₀^π x·sinx/(1+cos²x)dx and I' = ∫₀^π (π−x)sinx/(1+cos²x)dx.\n2I = π∫₀^π sinx/(1+cos²x)dx.\nLet t = cosx, dt = −sinx dx. Limits: 1 to −1.\n2I = π∫₋₁^1 dt/(1+t²) = π[arctan t]₋₁^1 = π(π/4−(−π/4)) = π²/2.\nI = π²/4.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "definite-integrals",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Definite Integrals",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Use property ∫₀^a f(x)dx = ∫₀^a f(a−x)dx.\nLet I = ∫₀^π x·sinx/(1+cos²x)dx and I' = ∫₀^π (π−x)sinx/(1+cos²x)dx.\n2I = π∫₀^π sinx/(1+cos²x)dx.\nLet t = cosx, dt = −sinx dx. Limits: 1 to −1.\n2I = π∫₋₁^1 dt/(1+t²) = π[arctan t]₋₁^1 = π(π/4−(−π/4)) = π²/2.\nI = π²/4."
+        }
+      ],
+      "markingScheme": "M1: correct application of symmetry property. A1: 2I = π∫sinx/(1+cos²x)dx. M1: substitution t=cosx. A1: integral = π/2. A1: I = π²/4.",
+      "commonErrors": [
+        "doesn't use the symmetry property",
+        "wrong limits after substitution",
+        "sign error in substitution"
+      ],
+      "sourceId": "SQ057"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Linear Differential Equations",
+      "type": "MCQ",
+      "prompt": "Solve: (1+x²)dy/dx + 2xy = 4x²",
+      "options": [
+        "y = (4x³/3 + C)(1 + x²)",
+        "y = (2x² + C)/(1 + x²)",
+        "y = (4x³/3 + C)/(1 + x²)",
+        "y = 4x³/3 + C"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Rewrite: dy/dx + 2x/(1+x²)·y = 4x²/(1+x²).\nIF = e^(∫2x/(1+x²)dx) = e^(ln(1+x²)) = 1+x².\nMultiply: d/dx[y(1+x²)] = 4x².\nIntegrate: y(1+x²) = 4x³/3 + C.\ny = (4x³/3 + C)/(1+x²).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "differential-equations",
+        "linear-differential-equations",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Linear Differential Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Rewrite: dy/dx + 2x/(1+x²)·y = 4x²/(1+x²).\nIF = e^(∫2x/(1+x²)dx) = e^(ln(1+x²)) = 1+x².\nMultiply: d/dx[y(1+x²)] = 4x².\nIntegrate: y(1+x²) = 4x³/3 + C.\ny = (4x³/3 + C)/(1+x²)."
+        }
+      ],
+      "markingScheme": "M1: correct standard form. A1: IF = 1+x². M1: multiply and recognise d/dx[y·IF]. A1: integrate RHS correctly. A1: general solution.",
+      "commonErrors": [
+        "wrong integrating factor (uses e^(2x))",
+        "doesn't multiply RHS by IF",
+        "forgets constant of integration"
+      ],
+      "sourceId": "SQ058"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Homogeneous Equations",
+      "type": "MCQ",
+      "prompt": "Solve: x·dy/dx − y = √(x²+y²)",
+      "options": [
+        "y + √(x² + y²) = Ax",
+        "√(x² + y²) = Ax²",
+        "y² = Ax",
+        "y + √(x² + y²) = Ax²"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Rewrite: dy/dx = [y + √(x²+y²)]/x = y/x + √(1+(y/x)²).\nHomogeneous: put y = vx, dy/dx = v + x·dv/dx.\nv + x·dv/dx = v + √(1+v²) → x·dv/dx = √(1+v²).\nSeparate: dv/√(1+v²) = dx/x → sinh⁻¹(v) = ln|x| + C.\nln|v + √(1+v²)| = ln|x| + C → v + √(1+v²) = Ax.\ny/x + √(1+y²/x²) = A → y + √(x²+y²) = Ax².",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "differential-equations",
+        "homogeneous-differential-equations",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Homogeneous Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Rewrite: dy/dx = [y + √(x²+y²)]/x = y/x + √(1+(y/x)²).\nHomogeneous: put y = vx, dy/dx = v + x·dv/dx.\nv + x·dv/dx = v + √(1+v²) → x·dv/dx = √(1+v²).\nSeparate: dv/√(1+v²) = dx/x → sinh⁻¹(v) = ln|x| + C.\nln|v + √(1+v²)| = ln|x| + C → v + √(1+v²) = Ax.\ny/x + √(1+y²/x²) = A → y + √(x²+y²) = Ax²."
+        }
+      ],
+      "markingScheme": "M1: homogeneous substitution y=vx. A1: reduced ODE x·dv/dx=√(1+v²). M1: correct separation of variables. A1: integral of 1/√(1+v²). A1: back-substitute v=y/x. A1: general solution y+√(x²+y²)=Ax².",
+      "commonErrors": [
+        "doesn't recognise homogeneous form",
+        "uses substitution v=x/y",
+        "error in integral of 1/√(1+v²)"
+      ],
+      "sourceId": "SQ059"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Vector (Cross) Product",
+      "type": "MCQ",
+      "prompt": "Find the area of the triangle with vertices A(1,1,1), B(2,3,4), C(3,5,6) using vectors. Hence comment on whether A, B, C are collinear.",
+      "options": [
+        "√5 / 2 (not collinear)",
+        "√5 (not collinear)",
+        "0 (collinear)",
+        "√5 / 2 (collinear)"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "AB = B−A = (1,2,3). AC = C−A = (2,4,5).\nAB × AC = |i  j  k|\n            |1  2  3|\n            |2  4  5|\n= i(10−12)−j(5−6)+k(4−4) = (−2,1,0).\n|AB × AC| = √(4+1+0) = √5.\nArea = √5/2.\nSince area ≠ 0, the three points are NOT collinear.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "vectors",
+        "cross-product",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Vector (Cross) Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "AB = B−A = (1,2,3). AC = C−A = (2,4,5).\nAB × AC = |i  j  k|\n            |1  2  3|\n            |2  4  5|\n= i(10−12)−j(5−6)+k(4−4) = (−2,1,0).\n|AB × AC| = √(4+1+0) = √5.\nArea = √5/2.\nSince area ≠ 0, the three points are NOT collinear."
+        }
+      ],
+      "markingScheme": "M1: correct AB and AC vectors. M1: correct cross product setup. A1: AB×AC = (−2,1,0). A1: magnitude = √5. A1: area = √5/2. E1: correct collinearity conclusion.",
+      "commonErrors": [
+        "uses position vectors instead of displacement vectors",
+        "wrong i-j-k determinant expansion",
+        "area = |AB×AC| without dividing by 2"
+      ],
+      "sourceId": "SQ060"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Equation of a Plane",
+      "type": "MCQ",
+      "prompt": "Find the equation of the plane through points A(2,1,0), B(4,1,1) and C(5,0,1).",
+      "options": [
+        "2x + y − z = 3",
+        "x + y − 2z = 3",
+        "x + y − 2z = 0",
+        "x − y + 2z = 3"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "AB = (2,0,1). AC = (3,−1,1).\nNormal n = AB × AC = |i j k; 2 0 1; 3 −1 1| = i(0+1)−j(2−3)+k(−2−0) = (1,1,−2).\nPlane: 1(x−2)+1(y−1)−2(z−0)=0 → x+y−2z=3.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "three-dimensional-geometry",
+        "equation-of-a-plane",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a Plane",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "AB = (2,0,1). AC = (3,−1,1).\nNormal n = AB × AC = |i j k; 2 0 1; 3 −1 1| = i(0+1)−j(2−3)+k(−2−0) = (1,1,−2).\nPlane: 1(x−2)+1(y−1)−2(z−0)=0 → x+y−2z=3."
+        }
+      ],
+      "markingScheme": "M1: vectors AB and AC. M1: correct cross product. A1: n=(1,1,−2). M1: plane equation using point-normal form. A1: x+y−2z=3.",
+      "commonErrors": [
+        "uses position vectors A,B,C instead of AB,AC",
+        "wrong sign in cross product",
+        "wrong point substituted in plane equation"
+      ],
+      "sourceId": "SQ061"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Bayes' Theorem",
+      "type": "MCQ",
+      "prompt": "A factory has two machines A and B. Machine A produces 60% of items, Machine B produces 40%. Machine A has a defect rate of 2%, Machine B has a defect rate of 3%. An item is selected at random and found defective. Find the probability that it was produced by Machine B.",
+      "options": [
+        "0.012",
+        "0.6",
+        "0.5",
+        "0.4"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "P(A)=0.6, P(B)=0.4. P(D|A)=0.02, P(D|B)=0.03.\nP(D) = P(D|A)P(A)+P(D|B)P(B) = 0.012+0.012 = 0.024.\nP(B|D) = P(D|B)P(B)/P(D) = 0.012/0.024 = 0.5.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "probability",
+        "total-probability-theorem-and-bayes-theo",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Bayes' Theorem",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(A)=0.6, P(B)=0.4. P(D|A)=0.02, P(D|B)=0.03.\nP(D) = P(D|A)P(A)+P(D|B)P(B) = 0.012+0.012 = 0.024.\nP(B|D) = P(D|B)P(B)/P(D) = 0.012/0.024 = 0.5."
+        }
+      ],
+      "markingScheme": "M1: correct total probability formula. A1: P(D)=0.024. M1: Bayes' formula. A1: P(B|D)=0.5.",
+      "commonErrors": [
+        "adds P(A)+P(B) as denominator without weighting",
+        "confuses P(D|B) with P(B|D)",
+        "arithmetic error in P(D)"
+      ],
+      "sourceId": "SQ062"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Binomial Distribution",
+      "type": "MCQ",
+      "prompt": "A fair coin is tossed 10 times. Find the probability of getting (i) exactly 6 heads, (ii) at least 8 heads.",
+      "options": [
+        "105/512 and 7/64",
+        "1/2 and 7/128",
+        "105/512 and 11/128",
+        "105/512 and 7/128"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "n=10, p=1/2, q=1/2.\n(i) P(X=6) = C(10,6)(1/2)¹⁰ = 210/1024 = 105/512.\n(ii) P(X≥8) = P(8)+P(9)+P(10) = [C(10,8)+C(10,9)+C(10,10)]/1024 = (45+10+1)/1024 = 56/1024 = 7/128.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "probability",
+        "binomial-distribution",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Binomial Distribution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "n=10, p=1/2, q=1/2.\n(i) P(X=6) = C(10,6)(1/2)¹⁰ = 210/1024 = 105/512.\n(ii) P(X≥8) = P(8)+P(9)+P(10) = [C(10,8)+C(10,9)+C(10,10)]/1024 = (45+10+1)/1024 = 56/1024 = 7/128."
+        }
+      ],
+      "markingScheme": "B1: n=10, p=1/2. A1: P(X=6)=105/512. M1: sum P(8)+P(9)+P(10). A1: numerator=56. A1: P(X≥8)=7/128.",
+      "commonErrors": [
+        "uses wrong nCr values",
+        "computes P(X>8) instead of P(X≥8)",
+        "doesn't simplify fraction"
+      ],
+      "sourceId": "SQ063"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Tangents and Normals",
+      "type": "MCQ",
+      "prompt": "Find the equation of the tangent and normal to the curve y = x³ − 3x + 2 at the point (1, 0).",
+      "options": [
+        "Tangent: y = 0, Normal: x = 1",
+        "Tangent: x = 1, Normal: y = 0",
+        "Tangent: y = x, Normal: y = −x",
+        "Tangent: y = 0, Normal: y = 1"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "dy/dx = 3x²−3. At x=1: slope of tangent m = 3−3 = 0.\nTangent: y−0 = 0(x−1) → y = 0.\nNormal is perpendicular to tangent; since tangent is horizontal, normal is vertical: x = 1.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-application-of-derivatives",
+        "tangents-and-normals",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Tangents and Normals",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dy/dx = 3x²−3. At x=1: slope of tangent m = 3−3 = 0.\nTangent: y−0 = 0(x−1) → y = 0.\nNormal is perpendicular to tangent; since tangent is horizontal, normal is vertical: x = 1."
+        }
+      ],
+      "markingScheme": "M1: correct derivative. A1: m=0 at x=1. A1: tangent y=0. A1: normal x=1 (vertical line).",
+      "commonErrors": [
+        "gives normal slope as −1/0 and stops",
+        "says normal is y=0 (same as tangent)",
+        "wrong derivative"
+      ],
+      "sourceId": "SQ064"
+    },
+    {
+      "chapter": "Applications of Integrals",
+      "subtopic": "Area Between Two Curves",
+      "type": "MCQ",
+      "prompt": "Find the area of the region bounded by y = x² and y = x.",
+      "options": [
+        "5/6",
+        "1/6",
+        "1/3",
+        "1/2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Intersection: x²=x → x=0 or x=1.\nArea = ∫₀¹(x−x²)dx = [x²/2 − x³/3]₀¹ = 1/2−1/3 = 1/6 sq. units.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-applications-of-integrals",
+        "area-between-two-curves",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Area Between Two Curves",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Intersection: x²=x → x=0 or x=1.\nArea = ∫₀¹(x−x²)dx = [x²/2 − x³/3]₀¹ = 1/2−1/3 = 1/6 sq. units."
+        }
+      ],
+      "markingScheme": "M1: correct intersection points. M1: integrand (x−x²) — upper minus lower. A1: correct antiderivative. A1: area=1/6.",
+      "commonErrors": [
+        "integrates x²−x (reversed order)",
+        "wrong intersection points",
+        "arithmetic error in definite integration"
+      ],
+      "sourceId": "SQ065"
+    },
+    {
+      "chapter": "Linear Programming",
+      "subtopic": "Graphical Method",
+      "type": "MCQ",
+      "prompt": "Maximize Z = 3x + 5y subject to: x + 2y ≤ 12, 2x + y ≤ 10, x ≥ 0, y ≥ 0.",
+      "options": [
+        "Z ≈ 24.67 at (8/3, 10/3)",
+        "Z = 0 at (0, 0)",
+        "Z = 30 at (0, 6)",
+        "Z = 15 at (5, 0)"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Corner points of feasible region:\n(0,0): Z=0.\n(5,0): Z=15.\n(8/3, 10/3): intersection of x+2y=12 and 2x+y=10 → x=8/3, y=10/3. Z=8+50/3=74/3≈24.67.\n(0,6): Z=30.\nMax Z=30 at (0,6).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "linear-programming",
+        "graphical-solution",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Graphical Method",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Corner points of feasible region:\n(0,0): Z=0.\n(5,0): Z=15.\n(8/3, 10/3): intersection of x+2y=12 and 2x+y=10 → x=8/3, y=10/3. Z=8+50/3=74/3≈24.67.\n(0,6): Z=30.\nMax Z=30 at (0,6)."
+        }
+      ],
+      "markingScheme": "M1: correct boundary lines and feasible region. A1: all four corner points found. A1: Z values computed at each. A1: max Z=30 at (0,6).",
+      "commonErrors": [
+        "misses the interior intersection point",
+        "evaluates Z at only two corners",
+        "doesn't verify all corner points"
+      ],
+      "sourceId": "SQ066"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "Composition of Functions",
+      "type": "MCQ",
+      "prompt": "Let f: R→R be defined by f(x) = 2x+3. Find f⁻¹ and verify that f∘f⁻¹ = I.",
+      "options": [
+        "(x + 3)/2",
+        "2x − 3",
+        "(3 − x)/2",
+        "(x − 3)/2"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Let y = 2x+3 → x = (y−3)/2. So f⁻¹(x) = (x−3)/2.\nVerify: f(f⁻¹(x)) = f((x−3)/2) = 2·(x−3)/2+3 = x−3+3 = x. ✓\nAlso: f⁻¹(f(x)) = f⁻¹(2x+3) = (2x+3−3)/2 = x. ✓",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "relations-and-functions",
+        "composition-and-inverse-of-functions",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Composition of Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let y = 2x+3 → x = (y−3)/2. So f⁻¹(x) = (x−3)/2.\nVerify: f(f⁻¹(x)) = f((x−3)/2) = 2·(x−3)/2+3 = x−3+3 = x. ✓\nAlso: f⁻¹(f(x)) = f⁻¹(2x+3) = (2x+3−3)/2 = x. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct method for inverse. A1: f⁻¹(x)=(x−3)/2. A1: correct f∘f⁻¹(x)=x. A1: correct f⁻¹∘f(x)=x. E1: valid conclusion I=identity.",
+      "commonErrors": [
+        "doesn't verify both compositions",
+        "swaps x and y incorrectly",
+        "concludes f⁻¹=f"
+      ],
+      "sourceId": "SQ067"
+    },
+    {
+      "chapter": "Inverse Trigonometric Functions",
+      "subtopic": "Properties and Identities",
+      "type": "MCQ",
+      "prompt": "Solve: tan⁻¹(x+1) + tan⁻¹(x−1) = tan⁻¹(8/31)",
+      "options": [
+        "x = 1/4",
+        "x = −8",
+        "x = 1/4 or x = −8",
+        "x = 4"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Using tan⁻¹A + tan⁻¹B = tan⁻¹[(A+B)/(1−AB)] when AB<1.\nA=x+1, B=x−1. A+B=2x, AB=x²−1.\ntan⁻¹[2x/(1−(x²−1))] = tan⁻¹(8/31) → 2x/(2−x²) = 8/31.\n62x = 16−8x² → 8x²+62x−16=0 → 4x²+31x−8=0.\n(4x−1)(x+8)=0 → x=1/4 or x=−8.\nCheck: x=−8 gives AB=63>1, so reject. x=1/4.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "inverse-trigonometric-functions",
+        "simplification-and-equation-solving",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties and Identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Using tan⁻¹A + tan⁻¹B = tan⁻¹[(A+B)/(1−AB)] when AB<1.\nA=x+1, B=x−1. A+B=2x, AB=x²−1.\ntan⁻¹[2x/(1−(x²−1))] = tan⁻¹(8/31) → 2x/(2−x²) = 8/31.\n62x = 16−8x² → 8x²+62x−16=0 → 4x²+31x−8=0.\n(4x−1)(x+8)=0 → x=1/4 or x=−8.\nCheck: x=−8 gives AB=63>1, so reject. x=1/4."
+        }
+      ],
+      "markingScheme": "M1: correct addition formula. A1: correct equation 2x/(2−x²)=8/31. M1: cross-multiply and simplify. A1: quadratic 4x²+31x−8=0. A1: x=1/4 (reject x=−8 with justification).",
+      "commonErrors": [
+        "doesn't check AB<1 condition",
+        "keeps both roots without verification",
+        "wrong addition formula"
+      ],
+      "sourceId": "SQ068"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "If y = Ae^(2x) + Be^(−3x), show that d²y/dx² + dy/dx − 6y = 0.",
+      "options": [
+        "It is non-zero",
+        "It equals 0 for all x",
+        "It equals 6y",
+        "It equals e^{2x}"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "dy/dx = 2Ae^(2x) − 3Be^(−3x).\nd²y/dx² = 4Ae^(2x) + 9Be^(−3x).\nd²y/dx² + dy/dx − 6y = (4A+2A−6A)e^(2x) + (9B−3B−6B)e^(−3x) = 0·e^(2x) + 0·e^(−3x) = 0. ✓",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "second-order-derivatives",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dy/dx = 2Ae^(2x) − 3Be^(−3x).\nd²y/dx² = 4Ae^(2x) + 9Be^(−3x).\nd²y/dx² + dy/dx − 6y = (4A+2A−6A)e^(2x) + (9B−3B−6B)e^(−3x) = 0·e^(2x) + 0·e^(−3x) = 0. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct first derivative. A1: correct second derivative. M1: correct substitution into ODE. A1: coefficients of e^(2x) and e^(−3x) both = 0. E1: valid conclusion.",
+      "commonErrors": [
+        "wrong sign in second derivative of e^(−3x)",
+        "substitutes incorrectly",
+        "doesn't collect like terms"
+      ],
+      "sourceId": "SQ069"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Scalar Triple Product",
+      "type": "MCQ",
+      "prompt": "Show that the vectors a = 2î − ĵ + k̂, b = î + 2ĵ − 3k̂, c = 3î − 4ĵ + 5k̂ are coplanar.",
+      "options": [
+        "Coplanar ([a b c] = 1)",
+        "Collinear",
+        "Coplanar ([a b c] = 0)",
+        "Not coplanar ([a b c] = 1)"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Compute scalar triple product [a b c] = a·(b×c).\nb×c = |î ĵ k̂; 1 2 −3; 3 −4 5| = î(10−12)−ĵ(5+9)+k̂(−4−6) = (−2,−14,−10).\na·(b×c) = 2(−2)+(−1)(−14)+1(−10) = −4+14−10 = 0.\nSince [a b c] = 0, the vectors are coplanar. ✓",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "vectors",
+        "scalar-triple-product-and-coplanarity",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Scalar Triple Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Compute scalar triple product [a b c] = a·(b×c).\nb×c = |î ĵ k̂; 1 2 −3; 3 −4 5| = î(10−12)−ĵ(5+9)+k̂(−4−6) = (−2,−14,−10).\na·(b×c) = 2(−2)+(−1)(−14)+1(−10) = −4+14−10 = 0.\nSince [a b c] = 0, the vectors are coplanar. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct b×c computation. A1: b×c=(−2,−14,−10). M1: correct dot product a·(b×c). A1: result=0. E1: correct coplanarity conclusion.",
+      "commonErrors": [
+        "uses determinant row of a,b,c but wrong cofactors",
+        "concludes NOT coplanar when result=0",
+        "computes a×b instead of b×c"
+      ],
+      "sourceId": "SQ070"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Angle and Distance",
+      "type": "MCQ",
+      "prompt": "Find the shortest distance between the lines:\nr = (î+2ĵ+3k̂) + λ(2î+3ĵ+4k̂) and r = (2î+4ĵ+5k̂) + μ(4î+6ĵ+8k̂)",
+      "options": [
+        "√29 / √5",
+        "5/29",
+        "√5",
+        "√5 / √29"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Direction vectors: d₁=(2,3,4), d₂=(4,6,8)=2d₁. Lines are parallel.\nShortest distance = |d₁×(a₂−a₁)|/|d₁|.\na₂−a₁ = (1,2,2).\nd₁×(1,2,2) = |î ĵ k̂; 2 3 4; 1 2 2| = î(6−8)−ĵ(4−4)+k̂(4−3) = (−2,0,1).\n|cross| = √5. |d₁| = √29.\nSD = √5/√29 = √(5/29).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "three-dimensional-geometry",
+        "angle-between-lines",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle and Distance",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Direction vectors: d₁=(2,3,4), d₂=(4,6,8)=2d₁. Lines are parallel.\nShortest distance = |d₁×(a₂−a₁)|/|d₁|.\na₂−a₁ = (1,2,2).\nd₁×(1,2,2) = |î ĵ k̂; 2 3 4; 1 2 2| = î(6−8)−ĵ(4−4)+k̂(4−3) = (−2,0,1).\n|cross| = √5. |d₁| = √29.\nSD = √5/√29 = √(5/29)."
+        }
+      ],
+      "markingScheme": "M1: identify parallel lines. M1: correct formula for parallel lines. A1: a₂−a₁=(1,2,2). A1: cross product=(−2,0,1). A1: SD=√(5/29).",
+      "commonErrors": [
+        "uses skew-line formula instead of parallel-line formula",
+        "wrong a₂−a₁",
+        "|d₁| computed incorrectly"
+      ],
+      "sourceId": "SQ071"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Partial Fractions",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫(x+1)/[(x+2)(x²+1)] dx",
+      "options": [
+        "(1/10)ln(x²+1) − (1/5)ln|x+2| + (6/5)tan⁻¹x + C",
+        "(1/5)ln(x²+1) − (1/5)ln|x+2| + (6/5)tan⁻¹x + C",
+        "−(1/5)ln|x+2| + (6/5)tan⁻¹x + C",
+        "(1/10)ln(x²+1) + (1/5)ln|x+2| − (6/5)tan⁻¹x + C"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Partial fractions: (x+1)/[(x+2)(x²+1)] = A/(x+2) + (Bx+C)/(x²+1).\nx+1 = A(x²+1)+(Bx+C)(x+2).\nx=−2: −1 = 5A → A=−1/5.\nCompare x² coeff: 0=A+B → B=1/5.\nCompare constant: 1=A+2C → C=6/5.\n∫= −(1/5)ln|x+2| + (1/5)·(1/2)ln(x²+1) + (6/5)tan⁻¹(x) + C\n= (1/10)ln(x²+1) − (1/5)ln|x+2| + (6/5)tan⁻¹x + C.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "integration-using-partial-fractions",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Partial Fractions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Partial fractions: (x+1)/[(x+2)(x²+1)] = A/(x+2) + (Bx+C)/(x²+1).\nx+1 = A(x²+1)+(Bx+C)(x+2).\nx=−2: −1 = 5A → A=−1/5.\nCompare x² coeff: 0=A+B → B=1/5.\nCompare constant: 1=A+2C → C=6/5.\n∫= −(1/5)ln|x+2| + (1/5)·(1/2)ln(x²+1) + (6/5)tan⁻¹(x) + C\n= (1/10)ln(x²+1) − (1/5)ln|x+2| + (6/5)tan⁻¹x + C."
+        }
+      ],
+      "markingScheme": "M1: correct partial fraction setup. A1: A=−1/5. A1: B=1/5, C=6/5. M1: integrate each part correctly. A1: final answer with all three terms.",
+      "commonErrors": [
+        "omits (Bx+C) form for irreducible quadratic",
+        "wrong integration of (Bx+C)/(x²+1)",
+        "omits +C"
+      ],
+      "sourceId": "SQ072"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Increasing and Decreasing Functions",
+      "type": "MCQ",
+      "prompt": "Find the intervals on which f(x) = x³ − 12x + 5 is (i) increasing, (ii) decreasing.",
+      "options": [
+        "Increasing on (−∞,2); decreasing on (2,∞)",
+        "Increasing on (−∞,−2)∪(2,∞); decreasing on (−2,2)",
+        "Increasing on (−2,2); decreasing elsewhere",
+        "Increasing on (0,∞); decreasing on (−∞,0)"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "f'(x) = 3x² − 12 = 3(x²−4) = 3(x−2)(x+2).\nf'(x) > 0 when x < −2 or x > 2 → increasing on (−∞,−2) ∪ (2,∞).\nf'(x) < 0 when −2 < x < 2 → decreasing on (−2, 2).",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-application-of-derivatives",
+        "increasing-and-decreasing-functions",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Increasing and Decreasing Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f'(x) = 3x² − 12 = 3(x²−4) = 3(x−2)(x+2).\nf'(x) > 0 when x < −2 or x > 2 → increasing on (−∞,−2) ∪ (2,∞).\nf'(x) < 0 when −2 < x < 2 → decreasing on (−2, 2)."
+        }
+      ],
+      "markingScheme": "M1: correct derivative. A1: critical points x=±2. A1: increasing intervals. A1: decreasing interval.",
+      "commonErrors": [
+        "wrong sign analysis (reverses intervals)",
+        "omits critical points",
+        "uses f(x) instead of f'(x)"
+      ],
+      "sourceId": "SQ073"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "One-One and Onto Functions",
+      "type": "MCQ",
+      "prompt": "Show that f: R→R defined by f(x) = 2x − 5 is both one-one and onto.",
+      "options": [
+        "Onto but not one-one",
+        "Neither one-one nor onto",
+        "Bijective (one-one and onto)",
+        "One-one but not onto"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "One-one: f(x₁)=f(x₂) → 2x₁−5=2x₂−5 → x₁=x₂. ✓\nOnto: For any y∈R, x = (y+5)/2 ∈ R and f(x)=y. So every y has a preimage. ✓\nHence f is bijective.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "relations-and-functions",
+        "types-of-functions",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "One-One and Onto Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "One-one: f(x₁)=f(x₂) → 2x₁−5=2x₂−5 → x₁=x₂. ✓\nOnto: For any y∈R, x = (y+5)/2 ∈ R and f(x)=y. So every y has a preimage. ✓\nHence f is bijective."
+        }
+      ],
+      "markingScheme": "M1: one-one proof (assume f(x₁)=f(x₂)). A1: x₁=x₂. M1: onto proof (find preimage). A1: x=(y+5)/2∈R. E1: bijective conclusion.",
+      "commonErrors": [
+        "uses graphical argument instead of algebraic",
+        "doesn't show preimage is in R",
+        "confuses domain and codomain"
+      ],
+      "sourceId": "SQ074"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Substitution",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫ sin²x / (1+cosx) dx",
+      "options": [
+        "x + sin x + C",
+        "−sin x + C",
+        "x − cos x + C",
+        "x − sin x + C"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "sin²x = 1−cos²x = (1−cosx)(1+cosx).\nSo sin²x/(1+cosx) = (1−cosx)(1+cosx)/(1+cosx) = 1−cosx.\n∫(1−cosx)dx = x − sinx + C.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "standard-integrals-and-integration-by-su",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Substitution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "sin²x = 1−cos²x = (1−cosx)(1+cosx).\nSo sin²x/(1+cosx) = (1−cosx)(1+cosx)/(1+cosx) = 1−cosx.\n∫(1−cosx)dx = x − sinx + C."
+        }
+      ],
+      "markingScheme": "M1: correct factoring of sin²x. A1: simplification to 1−cosx. A1: correct integration. B1: +C.",
+      "commonErrors": [
+        "uses sin²x = (1−cos2x)/2 (valid but longer)",
+        "doesn't simplify before integrating",
+        "omits +C"
+      ],
+      "sourceId": "SQ075"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Variable Separable Method",
+      "type": "MCQ",
+      "prompt": "Solve: dy/dx = (1+y²)/(1+x²), given y=1 when x=0.",
+      "options": [
+        "tan⁻¹y = tan⁻¹x + π/4",
+        "tan⁻¹y = tan⁻¹x − π/4",
+        "tan⁻¹y = tan⁻¹x",
+        "y = x + π/4"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Separate: dy/(1+y²) = dx/(1+x²).\nIntegrate: tan⁻¹y = tan⁻¹x + C.\nAt x=0, y=1: tan⁻¹(1)=0+C → C=π/4.\nSolution: tan⁻¹y = tan⁻¹x + π/4.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "differential-equations",
+        "variable-separable-method",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Variable Separable Method",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Separate: dy/(1+y²) = dx/(1+x²).\nIntegrate: tan⁻¹y = tan⁻¹x + C.\nAt x=0, y=1: tan⁻¹(1)=0+C → C=π/4.\nSolution: tan⁻¹y = tan⁻¹x + π/4."
+        }
+      ],
+      "markingScheme": "M1: correct separation. A1: tan⁻¹y = tan⁻¹x + C. A1: C=π/4 using initial condition. A1: final particular solution.",
+      "commonErrors": [
+        "doesn't apply initial condition",
+        "forgets constant of integration then fails",
+        "wrong integral of 1/(1+x²)"
+      ],
+      "sourceId": "SQ076"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Random Variables",
+      "type": "MCQ",
+      "prompt": "A random variable X has the following distribution:\nX:   0  1  2  3\nP:  k  2k  2k  k\nFind k, E(X), and Var(X).",
+      "options": [
+        "k = 1/6, E(X) = 9, Var(X) = 11/12",
+        "k = 1/6, E(X) = 3/2, Var(X) = 11/12",
+        "k = 1/6, E(X) = 3/2, Var(X) = 19/6",
+        "k = 1/4, E(X) = 3/2, Var(X) = 11/12"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Σp=1: k+2k+2k+k=6k=1 → k=1/6.\nE(X)=0·k+1·2k+2·2k+3·k=0+2k+4k+3k=9k=9/6=3/2.\nE(X²)=0+2k+8k+9k=19k=19/6.\nVar(X)=E(X²)−[E(X)]²=19/6−9/4=38/12−27/12=11/12.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "probability",
+        "random-variable-and-probability-distribu",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Random Variables",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Σp=1: k+2k+2k+k=6k=1 → k=1/6.\nE(X)=0·k+1·2k+2·2k+3·k=0+2k+4k+3k=9k=9/6=3/2.\nE(X²)=0+2k+8k+9k=19k=19/6.\nVar(X)=E(X²)−[E(X)]²=19/6−9/4=38/12−27/12=11/12."
+        }
+      ],
+      "markingScheme": "B1: correct k=1/6. A1: E(X)=3/2. M1: correct E(X²) formula. A1: Var(X)=11/12.",
+      "commonErrors": [
+        "doesn't find E(X²) for variance",
+        "uses Var=E(X)−μ instead of E(X²)−μ²",
+        "arithmetic error in k"
+      ],
+      "sourceId": "SQ077"
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Adjoint and Inverse",
+      "type": "MCQ",
+      "prompt": "Find the inverse of A = [[1, 2, 3], [0, 1, 4], [5, 6, 0]].",
+      "options": [
+        "[[24, −18, −5], [−20, 15, 4], [5, −4, −1]]",
+        "Inverse does not exist (|A| = 0)",
+        "[[−24, 18, 5], [20, −15, −4], [−5, 4, 1]]",
+        "[[−24, 20, −5], [18, −15, 4], [5, −4, 1]]"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "|A| = 1(0−24)−2(0−20)+3(0−5) = −24+40−15 = 1.\nCofactors: C₁₁=−24, C₁₂=20, C₁₃=−5, C₂₁=18, C₂₂=−15, C₂₃=4, C₃₁=5, C₃₂=−4, C₃₃=1.\nadj(A) = Cᵀ = [[−24,18,5],[20,−15,−4],[−5,4,1]].\nA⁻¹ = adj(A)/|A| = adj(A) (since |A|=1).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "matrices-and-determinants",
+        "adjoint",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Adjoint and Inverse",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "|A| = 1(0−24)−2(0−20)+3(0−5) = −24+40−15 = 1.\nCofactors: C₁₁=−24, C₁₂=20, C₁₃=−5, C₂₁=18, C₂₂=−15, C₂₃=4, C₃₁=5, C₃₂=−4, C₃₃=1.\nadj(A) = Cᵀ = [[−24,18,5],[20,−15,−4],[−5,4,1]].\nA⁻¹ = adj(A)/|A| = adj(A) (since |A|=1)."
+        }
+      ],
+      "markingScheme": "M1: correct |A| expansion. A1: |A|=1. M1: at least 6 correct cofactors. A1: correct adj(A). A1: A⁻¹ = adj(A).",
+      "commonErrors": [
+        "wrong cofactor signs (position parity errors)",
+        "transposes incorrectly",
+        "divides by wrong determinant"
+      ],
+      "sourceId": "SQ078"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Chain Rule",
+      "type": "MCQ",
+      "prompt": "Differentiate: f(x) = (x² + 1)⁵ · sin(3x)",
+      "options": [
+        "(x²+1)⁴[10x·sin 3x + (x²+1)cos 3x]",
+        "5(x²+1)⁴·sin 3x + 3cos 3x",
+        "3(x²+1)⁵cos 3x",
+        "(x²+1)⁴[10x·sin 3x + 3(x²+1)cos 3x]"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "f'(x) = 5(x²+1)⁴·2x·sin(3x) + (x²+1)⁵·3cos(3x)\n= (x²+1)⁴[10x·sin(3x) + 3(x²+1)cos(3x)].",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "chain-rule",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Chain Rule",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f'(x) = 5(x²+1)⁴·2x·sin(3x) + (x²+1)⁵·3cos(3x)\n= (x²+1)⁴[10x·sin(3x) + 3(x²+1)cos(3x)]."
+        }
+      ],
+      "markingScheme": "M1: product rule applied. A1: chain rule on (x²+1)⁵ → 5(x²+1)⁴·2x. A1: derivative of sin(3x) = 3cos(3x). A1: factored final form.",
+      "commonErrors": [
+        "chain rule: forgets inner derivative 2x",
+        "chain rule: forgets factor 3 for sin(3x)",
+        "doesn't apply product rule (differentiates each factor in isolation)"
+      ],
+      "sourceId": "SQ079"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Scalar (Dot) Product",
+      "type": "MCQ",
+      "prompt": "Find the angle between vectors a = 2î − ĵ + 2k̂ and b = 3î + 4ĵ − 4k̂. Also find the projection of a on b.",
+      "options": [
+        "Projection = −6/√41",
+        "Projection = 6/√41",
+        "Projection = −2",
+        "Projection = −2/√41"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "|a| = √(4+1+4) = 3. |b| = √(9+16+16) = √41.\na·b = 6−4−8 = −6.\ncosθ = −6/(3√41) = −2/√41. θ = cos⁻¹(−2/√41).\nProjection of a on b = a·b/|b| = −6/√41.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "vectors",
+        "dot-product",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Scalar (Dot) Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "|a| = √(4+1+4) = 3. |b| = √(9+16+16) = √41.\na·b = 6−4−8 = −6.\ncosθ = −6/(3√41) = −2/√41. θ = cos⁻¹(−2/√41).\nProjection of a on b = a·b/|b| = −6/√41."
+        }
+      ],
+      "markingScheme": "B1: correct magnitudes. A1: a·b=−6. A1: cosθ=−2/√41. A1: projection=−6/√41 (negative indicates obtuse angle).",
+      "commonErrors": [
+        "uses |a||b| wrong",
+        "projection = a·b (forgets to divide by |b|)",
+        "wrong dot product arithmetic"
+      ],
+      "sourceId": "SQ080"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Direction Cosines and Ratios",
+      "type": "MCQ",
+      "prompt": "Find the direction cosines of the line joining P(2, −1, 3) and Q(−1, 2, −2).",
+      "options": [
+        "(−3/√43, 3/√43, 5/√43)",
+        "(−3/√43, 3/√43, −5/√43)",
+        "(−3, 3, −5)",
+        "(3/√43, −3/√43, 5/√43)"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Direction ratios: (−1−2, 2−(−1), −2−3) = (−3, 3, −5).\nMagnitude = √(9+9+25) = √43.\nDCs: l=−3/√43, m=3/√43, n=−5/√43.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "three-dimensional-geometry",
+        "direction-cosines-and-ratios",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Direction Cosines and Ratios",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Direction ratios: (−1−2, 2−(−1), −2−3) = (−3, 3, −5).\nMagnitude = √(9+9+25) = √43.\nDCs: l=−3/√43, m=3/√43, n=−5/√43."
+        }
+      ],
+      "markingScheme": "M1: correct direction ratios. A1: magnitude √43. A1: all three direction cosines correct.",
+      "commonErrors": [
+        "uses P−Q instead of Q−P (valid, just sign change — accept both)",
+        "doesn't divide by magnitude",
+        "computes DRs as coordinates of P or Q"
+      ],
+      "sourceId": "SQ081"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Random Variables",
+      "type": "MCQ",
+      "prompt": "For a binomial distribution with n=10 and p=0.4, find the mean, variance, and P(X=4).",
+      "options": [
+        "Mean = 6, Var = 2.4, P(X=4) ≈ 0.251",
+        "Mean = 4, Var = 2.4, P(X=4) ≈ 0.115",
+        "Mean = 4, Var = 2.4, P(X=4) ≈ 0.251",
+        "Mean = 4, Var = 4, P(X=4) ≈ 0.251"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Mean = np = 10×0.4 = 4.\nVariance = npq = 10×0.4×0.6 = 2.4.\nP(X=4) = C(10,4)(0.4)⁴(0.6)⁶ = 210×0.0256×0.046656 ≈ 0.2508.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "probability",
+        "mean-and-variance-of-a-distribution",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Random Variables",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Mean = np = 10×0.4 = 4.\nVariance = npq = 10×0.4×0.6 = 2.4.\nP(X=4) = C(10,4)(0.4)⁴(0.6)⁶ = 210×0.0256×0.046656 ≈ 0.2508."
+        }
+      ],
+      "markingScheme": "B1: mean=4. B1: variance=2.4. M1: correct binomial formula. A1: C(10,4)=210. A1: P(X=4)≈0.2508.",
+      "commonErrors": [
+        "uses np² for variance",
+        "wrong q = 1−p",
+        "C(10,4) computed wrongly"
+      ],
+      "sourceId": "SQ082"
+    },
+    {
+      "chapter": "Applications of Integrals",
+      "subtopic": "Area Under Curves",
+      "type": "MCQ",
+      "prompt": "Find the area bounded by the parabola y = x² − 4 and the x-axis.",
+      "options": [
+        "16/3",
+        "8/3",
+        "64/3",
+        "32/3"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Roots: x²=4 → x=±2.\nArea = ∫₋₂²|x²−4|dx = 2∫₀²(4−x²)dx (since x²−4≤0 in [−2,2]).\n= 2[4x−x³/3]₀² = 2[8−8/3] = 2×16/3 = 32/3 sq. units.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-applications-of-integrals",
+        "area-under-a-curve",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Area Under Curves",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Roots: x²=4 → x=±2.\nArea = ∫₋₂²|x²−4|dx = 2∫₀²(4−x²)dx (since x²−4≤0 in [−2,2]).\n= 2[4x−x³/3]₀² = 2[8−8/3] = 2×16/3 = 32/3 sq. units."
+        }
+      ],
+      "markingScheme": "M1: correct roots ±2. M1: integral of (4−x²) (using absolute value). A1: antiderivative. A1: area = 32/3.",
+      "commonErrors": [
+        "integrates x²−4 without modulus (gets 0 or negative)",
+        "wrong limits",
+        "factor of 2 omitted"
+      ],
+      "sourceId": "SQ083"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "Types of Relations",
+      "type": "MCQ",
+      "prompt": "A binary operation * is defined on Q by a*b = a + b + 2ab. Check if * is commutative and associative. Find the identity element.",
+      "options": [
+        "Commutative, associative; identity = 0",
+        "Commutative, associative; identity = 1",
+        "Commutative only; identity = 0",
+        "Neither; no identity exists"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Commutative: a*b = a+b+2ab = b+a+2ba = b*a. ✓\nAssociative: (a*b)*c = (a+b+2ab)*c = (a+b+2ab)+c+2(a+b+2ab)c = a+b+c+2ab+2ac+2bc+4abc.\na*(b*c) = a+(b+c+2bc)+2a(b+c+2bc) = a+b+c+2bc+2ab+2ac+4abc. Both equal. ✓\nIdentity: a*e=a → a+e+2ae=a → e(1+2a)=0 → e=0 (for all a≠−1/2). Identity = 0.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "relations-and-functions",
+        "binary-operations",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Types of Relations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Commutative: a*b = a+b+2ab = b+a+2ba = b*a. ✓\nAssociative: (a*b)*c = (a+b+2ab)*c = (a+b+2ab)+c+2(a+b+2ab)c = a+b+c+2ab+2ac+2bc+4abc.\na*(b*c) = a+(b+c+2bc)+2a(b+c+2bc) = a+b+c+2bc+2ab+2ac+4abc. Both equal. ✓\nIdentity: a*e=a → a+e+2ae=a → e(1+2a)=0 → e=0 (for all a≠−1/2). Identity = 0."
+        }
+      ],
+      "markingScheme": "M1: commutative check. E1: correct conclusion. M1: associative expansion. E1: both sides equal. M1: identity equation. A1: e=0.",
+      "commonErrors": [
+        "only checks one direction for commutative",
+        "skips one side of associativity",
+        "wrong identity element"
+      ],
+      "sourceId": "SQ084"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Continuity of Functions",
+      "type": "MCQ",
+      "prompt": "Find the value of k such that f(x) = {kx+1, x≤5; 3x−5, x>5} is continuous at x=5.",
+      "options": [
+        "9",
+        "9/5",
+        "5/9",
+        "2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "LHL = lim(x→5⁻) kx+1 = 5k+1.\nRHL = lim(x→5⁺) 3x−5 = 10.\nFor continuity: 5k+1=10 → k=9/5.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "continuity-at-a-point-and-on-an-interval",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Continuity of Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "LHL = lim(x→5⁻) kx+1 = 5k+1.\nRHL = lim(x→5⁺) 3x−5 = 10.\nFor continuity: 5k+1=10 → k=9/5."
+        }
+      ],
+      "markingScheme": "M1: LHL = 5k+1. A1: RHL = 10. A1: k = 9/5.",
+      "commonErrors": [
+        "evaluates at wrong point",
+        "sets 5k+1 = f(5) = 5k+1 trivially (tautology)",
+        "arithmetic error"
+      ],
+      "sourceId": "SQ085"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Rate of Change",
+      "type": "MCQ",
+      "prompt": "The area of a circle is increasing at the rate of 6 cm²/s. Find the rate of increase of the radius when the radius is 3 cm.",
+      "options": [
+        "π cm/s",
+        "1/(2π) cm/s",
+        "1/π cm/s",
+        "1/(6π) cm/s"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "A = πr². dA/dt = 2πr·dr/dt.\n6 = 2π(3)·dr/dt → dr/dt = 6/(6π) = 1/π cm/s.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-application-of-derivatives",
+        "rate-of-change-of-quantities",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Rate of Change",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A = πr². dA/dt = 2πr·dr/dt.\n6 = 2π(3)·dr/dt → dr/dt = 6/(6π) = 1/π cm/s."
+        }
+      ],
+      "markingScheme": "M1: dA/dt = 2πr·dr/dt. A1: substitute dA/dt=6, r=3. A1: dr/dt = 1/π.",
+      "commonErrors": [
+        "uses A=πd²/4",
+        "doesn't apply chain rule",
+        "substitutes r before differentiating"
+      ],
+      "sourceId": "SQ086"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Substitution",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫ 1/√(7 − 6x − x²) dx",
+      "options": [
+        "sin⁻¹((x − 3)/4) + C",
+        "ln|x + 3 + √(16−(x+3)²)| + C",
+        "(1/4)sin⁻¹((x + 3)/4) + C",
+        "sin⁻¹((x + 3)/4) + C"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Complete the square: 7−6x−x² = 7−(x²+6x) = 7+9−(x+3)² = 16−(x+3)².\n∫dx/√(16−(x+3)²) = sin⁻¹((x+3)/4) + C.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "integration-of-special-forms",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Substitution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Complete the square: 7−6x−x² = 7−(x²+6x) = 7+9−(x+3)² = 16−(x+3)².\n∫dx/√(16−(x+3)²) = sin⁻¹((x+3)/4) + C."
+        }
+      ],
+      "markingScheme": "M1: complete the square. A1: 16−(x+3)². M1: standard form ∫dx/√(a²−u²) = sin⁻¹(u/a). A1: sin⁻¹((x+3)/4) + C.",
+      "commonErrors": [
+        "wrong completing the square",
+        "uses cosh⁻¹ form",
+        "forgets +C"
+      ],
+      "sourceId": "SQ087"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Order and Degree",
+      "type": "MCQ",
+      "prompt": "Form the differential equation representing y = Acos(3x) + Bsin(3x), where A and B are arbitrary constants.",
+      "options": [
+        "d²y/dx² + 9y = 0",
+        "d²y/dx² − 9y = 0",
+        "d²y/dx² + 3y = 0",
+        "dy/dx + 9y = 0"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "y = Acos3x + Bsin3x.\ndy/dx = −3Asin3x + 3Bcos3x.\nd²y/dx² = −9Acos3x − 9Bsin3x = −9y.\nHence d²y/dx² + 9y = 0.",
+      "marks": 2,
+      "seconds": 120,
+      "difficulty": "EASY",
+      "tags": [
+        "differential-equations",
+        "order",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Order and Degree",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "y = Acos3x + Bsin3x.\ndy/dx = −3Asin3x + 3Bcos3x.\nd²y/dx² = −9Acos3x − 9Bsin3x = −9y.\nHence d²y/dx² + 9y = 0."
+        }
+      ],
+      "markingScheme": "M1: differentiate twice. A1: d²y/dx² = −9y. A1: ODE d²y/dx²+9y=0.",
+      "commonErrors": [
+        "differentiates only once (order 1 ODE)",
+        "wrong sign",
+        "doesn't recognise −9y pattern"
+      ],
+      "sourceId": "SQ088"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Types of Vectors",
+      "type": "MCQ",
+      "prompt": "If a = 3î − ĵ + 2k̂ and b = î + 2ĵ − k̂, find |a − 2b| and a unit vector in the direction of a − 2b.",
+      "options": [
+        "42",
+        "√42",
+        "√26",
+        "√14"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "a − 2b = (3−2)î + (−1−4)ĵ + (2+2)k̂ = î − 5ĵ + 4k̂.\n|a−2b| = √(1+25+16) = √42.\nUnit vector = (î − 5ĵ + 4k̂)/√42.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "EASY",
+      "tags": [
+        "vectors",
+        "algebra-of-vectors",
+        "easy",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Types of Vectors",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a − 2b = (3−2)î + (−1−4)ĵ + (2+2)k̂ = î − 5ĵ + 4k̂.\n|a−2b| = √(1+25+16) = √42.\nUnit vector = (î − 5ĵ + 4k̂)/√42."
+        }
+      ],
+      "markingScheme": "M1: correct a−2b. A1: î−5ĵ+4k̂. A1: magnitude=√42. A1: unit vector.",
+      "commonErrors": [
+        "computes a−b instead of a−2b",
+        "wrong magnitude formula",
+        "doesn't divide by magnitude for unit vector"
+      ],
+      "sourceId": "SQ089"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Angle and Distance",
+      "type": "MCQ",
+      "prompt": "Find the distance of the point (1, 2, 3) from the plane 2x − 3y + 4z = 5.",
+      "options": [
+        "29/3",
+        "√29/3",
+        "3/√29",
+        "3/29"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Distance = |2(1)−3(2)+4(3)−5|/√(4+9+16) = |2−6+12−5|/√29 = |3|/√29 = 3/√29 = 3√29/29.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "three-dimensional-geometry",
+        "distance-of-a-point-from-a-plane",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle and Distance",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Distance = |2(1)−3(2)+4(3)−5|/√(4+9+16) = |2−6+12−5|/√29 = |3|/√29 = 3/√29 = 3√29/29."
+        }
+      ],
+      "markingScheme": "M1: correct distance formula. A1: numerator=|3|=3. A1: denominator=√29. A1: distance=3/√29.",
+      "commonErrors": [
+        "doesn't take absolute value",
+        "wrong denominator (adds coefficients instead of Pythagoras)",
+        "wrong sign in numerator"
+      ],
+      "sourceId": "SQ090"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Conditional Probability",
+      "type": "MCQ",
+      "prompt": "A box contains 3 red and 5 black balls. Two balls are drawn without replacement. Find the probability that both are red.",
+      "options": [
+        "9/64",
+        "3/8",
+        "1/28",
+        "3/28"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "P(R₁) = 3/8. P(R₂|R₁) = 2/7.\nP(both red) = 3/8 × 2/7 = 6/56 = 3/28.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "conditional-probability-and-multiplicati",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Conditional Probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(R₁) = 3/8. P(R₂|R₁) = 2/7.\nP(both red) = 3/8 × 2/7 = 6/56 = 3/28."
+        }
+      ],
+      "markingScheme": "M1: correct P(R₁). A1: P(R₂|R₁)=2/7. A1: product rule applied. A1: 3/28.",
+      "commonErrors": [
+        "uses 3/8 × 3/8 (with replacement)",
+        "wrong denominator in second draw",
+        "doesn't simplify"
+      ],
+      "sourceId": "SQ091"
+    },
+    {
+      "chapter": "Linear Programming",
+      "subtopic": "Formulation of LPP",
+      "type": "MCQ",
+      "prompt": "A diet must supply at least 20 units of vitamin A and 10 units of vitamin B. Food I provides 2 units of A and 1 unit of B per serving, costing ₹3. Food II provides 4 units of A and 1 unit of B, costing ₹2. Minimize cost.",
+      "options": [
+        "Z = 10 at (0, 5)",
+        "Z = 20 at (0, 10)",
+        "Z = 30 at (10, 0)",
+        "Z = 0 at (0, 0)"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Let x = servings of Food I, y = servings of Food II.\nMinimize Z = 3x + 2y.\nSubject to: 2x+4y≥20, x+y≥10, x,y≥0.\nCorner points: (0,10): Z=20. (10,0): Z=30. Intersection 2x+4y=20, x+y=10 → x=10, y=0. Corner (0,5) from 2x+4y=20 at x=0: y=5, Z=10.\nMin Z=10 at (0,5).",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "linear-programming",
+        "applied-lpp-problems",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Formulation of LPP",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let x = servings of Food I, y = servings of Food II.\nMinimize Z = 3x + 2y.\nSubject to: 2x+4y≥20, x+y≥10, x,y≥0.\nCorner points: (0,10): Z=20. (10,0): Z=30. Intersection 2x+4y=20, x+y=10 → x=10, y=0. Corner (0,5) from 2x+4y=20 at x=0: y=5, Z=10.\nMin Z=10 at (0,5)."
+        }
+      ],
+      "markingScheme": "M1: correct formulation of objective and constraints. A1: correct feasible region. A1: all corner points evaluated. A1: min Z=10 at (0,5).",
+      "commonErrors": [
+        "minimizes when should maximize",
+        "misidentifies corner points",
+        "wrong constraint inequalities"
+      ],
+      "sourceId": "SQ092"
+    },
+    {
+      "chapter": "Inverse Trigonometric Functions",
+      "subtopic": "Properties and Identities",
+      "type": "MCQ",
+      "prompt": "Prove: sin⁻¹(4/5) + sin⁻¹(5/13) + sin⁻¹(16/65) = π/2",
+      "options": [
+        "Sum = π/4",
+        "Sum = π/2",
+        "Sum = π",
+        "Sum = π/3"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Let α=sin⁻¹(4/5), β=sin⁻¹(5/13).\nsinα=4/5, cosα=3/5. sinβ=5/13, cosβ=12/13.\nsin(α+β)=sinα·cosβ+cosα·sinβ = 48/65+15/65 = 63/65.\ncos(α+β)=16/65.\nSo α+β = sin⁻¹(63/65) = cos⁻¹(16/65).\nsin⁻¹(16/65) = π/2−cos⁻¹(16/65) = π/2−(α+β).\nHence α+β+sin⁻¹(16/65) = π/2. ✓",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "inverse-trigonometric-functions",
+        "properties-and-identities-of-inverse-tri",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties and Identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let α=sin⁻¹(4/5), β=sin⁻¹(5/13).\nsinα=4/5, cosα=3/5. sinβ=5/13, cosβ=12/13.\nsin(α+β)=sinα·cosβ+cosα·sinβ = 48/65+15/65 = 63/65.\ncos(α+β)=16/65.\nSo α+β = sin⁻¹(63/65) = cos⁻¹(16/65).\nsin⁻¹(16/65) = π/2−cos⁻¹(16/65) = π/2−(α+β).\nHence α+β+sin⁻¹(16/65) = π/2. ✓"
+        }
+      ],
+      "markingScheme": "M1: correct sin and cos of α and β. A1: sin(α+β)=63/65. A1: cos(α+β)=16/65. M1: use sin⁻¹(16/65)=π/2−cos⁻¹(16/65). E1: valid conclusion.",
+      "commonErrors": [
+        "wrong cos value (forgets Pythagoras)",
+        "expansion of sin(α+β) has sign error",
+        "doesn't connect cos⁻¹ with π/2−"
+      ],
+      "sourceId": "SQ093"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "Verify Rolle's theorem for f(x) = x² − 4x + 3 on [1, 3].",
+      "options": [
+        "c = 3",
+        "c = 0",
+        "c = 2",
+        "c = 1"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "f(1) = 1−4+3=0. f(3)=9−12+3=0. f(1)=f(3) ✓\nf is continuous on [1,3] and differentiable on (1,3) ✓\nf'(x)=2x−4=0 → x=2 ∈ (1,3) ✓\nRolle's theorem is verified; c=2.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "mean-value-theorems",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f(1) = 1−4+3=0. f(3)=9−12+3=0. f(1)=f(3) ✓\nf is continuous on [1,3] and differentiable on (1,3) ✓\nf'(x)=2x−4=0 → x=2 ∈ (1,3) ✓\nRolle's theorem is verified; c=2."
+        }
+      ],
+      "markingScheme": "B1: f(1)=f(3)=0. B1: continuity and differentiability stated. M1: f'(x)=0 solved. A1: c=2∈(1,3). E1: conclusion.",
+      "commonErrors": [
+        "doesn't verify f(a)=f(b)",
+        "finds c outside (1,3)",
+        "doesn't state continuity/differentiability conditions"
+      ],
+      "sourceId": "SQ094"
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Inverse by Elementary Operations",
+      "type": "MCQ",
+      "prompt": "Using elementary row operations, find the inverse of A = [[2, 1], [1, 1]].",
+      "options": [
+        "[[2, −1], [−1, 1]]",
+        "[[1, 1], [−1, 2]]",
+        "[[1, −1], [1, 2]]",
+        "[[1, −1], [−1, 2]]"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Augmented matrix [A|I] = [[2,1|1,0],[1,1|0,1]].\nR₁↔R₂: [[1,1|0,1],[2,1|1,0]].\nR₂→R₂−2R₁: [[1,1|0,1],[0,−1|1,−2]].\nR₂→−R₂: [[1,1|0,1],[0,1|−1,2]].\nR₁→R₁−R₂: [[1,0|1,−1],[0,1|−1,2]].\nA⁻¹ = [[1,−1],[−1,2]].",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "HARD",
+      "tags": [
+        "matrices-and-determinants",
+        "elementary-row-and-column-operations",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Inverse by Elementary Operations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Augmented matrix [A|I] = [[2,1|1,0],[1,1|0,1]].\nR₁↔R₂: [[1,1|0,1],[2,1|1,0]].\nR₂→R₂−2R₁: [[1,1|0,1],[0,−1|1,−2]].\nR₂→−R₂: [[1,1|0,1],[0,1|−1,2]].\nR₁→R₁−R₂: [[1,0|1,−1],[0,1|−1,2]].\nA⁻¹ = [[1,−1],[−1,2]]."
+        }
+      ],
+      "markingScheme": "M1: correct augmented matrix. M1: correct first row operation. A1: intermediate matrix correct. M1: correct second row operation. A1: A⁻¹=[[1,−1],[−1,2]].",
+      "commonErrors": [
+        "applies column operations (must use row only)",
+        "wrong elementary operation order",
+        "identity side not tracked correctly"
+      ],
+      "sourceId": "SQ095"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Rate of Change",
+      "type": "MCQ",
+      "prompt": "Using differentials, find the approximate value of √(25.5).",
+      "options": [
+        "≈ 5.05",
+        "≈ 5.5",
+        "≈ 5.005",
+        "≈ 5.1"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Let y = √x. dy/dx = 1/(2√x).\nAt x=25: dy = (1/10)dx.\nΔx = 0.5. Δy ≈ 0.5/10 = 0.05.\n√(25.5) ≈ √25 + 0.05 = 5.05.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-application-of-derivatives",
+        "errors-and-approximations",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Rate of Change",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let y = √x. dy/dx = 1/(2√x).\nAt x=25: dy = (1/10)dx.\nΔx = 0.5. Δy ≈ 0.5/10 = 0.05.\n√(25.5) ≈ √25 + 0.05 = 5.05."
+        }
+      ],
+      "markingScheme": "M1: correct derivative. A1: dy/dx = 1/10 at x=25. A1: Δy=0.05. A1: result=5.05.",
+      "commonErrors": [
+        "uses x=25.5 instead of x=25",
+        "Δx=25.5 (absolute not increment)",
+        "wrong derivative of √x"
+      ],
+      "sourceId": "SQ096"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Parts",
+      "type": "MCQ",
+      "prompt": "Evaluate: ∫ln(x) dx",
+      "options": [
+        "x·ln x + C",
+        "x(ln x − 1) + C",
+        "x(ln x + 1) + C",
+        "(ln x)²/2 + C"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "∫ln(x)dx = ∫1·ln(x)dx.\nIBP: u=ln(x), dv=dx → du=1/x dx, v=x.\n= x·ln(x) − ∫x·(1/x)dx = x·ln(x) − x + C = x(ln x − 1) + C.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-indefinite-and-definite-integra",
+        "integration-by-parts",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Parts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "∫ln(x)dx = ∫1·ln(x)dx.\nIBP: u=ln(x), dv=dx → du=1/x dx, v=x.\n= x·ln(x) − ∫x·(1/x)dx = x·ln(x) − x + C = x(ln x − 1) + C."
+        }
+      ],
+      "markingScheme": "M1: IBP with u=ln(x). A1: x·ln(x) − ∫x(1/x)dx. A1: x·ln(x) − x + C.",
+      "commonErrors": [
+        "chooses u=1, dv=ln(x) (can't integrate ln directly)",
+        "forgets −∫v·du part",
+        "omits +C"
+      ],
+      "sourceId": "SQ097"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Conditional Probability",
+      "type": "MCQ",
+      "prompt": "Events A and B are independent with P(A)=0.4 and P(B)=0.3. Find P(A∪B), P(A∩B'), and P(A'∩B').",
+      "options": [
+        "0.58, 0.12, 0.42",
+        "0.58, 0.28, 0.30",
+        "0.58, 0.28, 0.42",
+        "0.70, 0.28, 0.42"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "P(A∩B) = 0.4×0.3 = 0.12.\nP(A∪B) = 0.4+0.3−0.12 = 0.58.\nP(A∩B') = P(A)−P(A∩B) = 0.4−0.12 = 0.28.\nP(A'∩B') = 1−P(A∪B) = 1−0.58 = 0.42.",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "independent-events",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Conditional Probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(A∩B) = 0.4×0.3 = 0.12.\nP(A∪B) = 0.4+0.3−0.12 = 0.58.\nP(A∩B') = P(A)−P(A∩B) = 0.4−0.12 = 0.28.\nP(A'∩B') = 1−P(A∪B) = 1−0.58 = 0.42."
+        }
+      ],
+      "markingScheme": "B1: P(A∩B)=0.12. A1: P(A∪B)=0.58. A1: P(A∩B')=0.28. A1: P(A'∩B')=0.42.",
+      "commonErrors": [
+        "uses addition formula without subtracting intersection",
+        "confuses A' and A",
+        "P(A'∩B') = P(A')·P(B') only valid for independent events — must check"
+      ],
+      "sourceId": "SQ098"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "Show that f(x) = |x − 3| is continuous but not differentiable at x = 3.",
+      "options": [
+        "Differentiable everywhere",
+        "Discontinuous at x = 3",
+        "Neither continuous nor differentiable at x = 3",
+        "Continuous everywhere, not differentiable at x = 3"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Continuity: LHL = lim(x→3⁻)(3−x)=0. RHL = lim(x→3⁺)(x−3)=0. f(3)=0. LHL=RHL=f(3) → continuous. ✓\nDifferentiability: LHD = lim(h→0⁻)f(3+h)−f(3))/h = lim(−h/h)=−1. RHD = lim(h/h)=1.\nLHD ≠ RHD → not differentiable at x=3. ✓",
+      "marks": 4,
+      "seconds": 240,
+      "difficulty": "HARD",
+      "tags": [
+        "calculus-continuity-and-differentiabilit",
+        "differentiability-and-relation-to-contin",
+        "hard",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Continuity: LHL = lim(x→3⁻)(3−x)=0. RHL = lim(x→3⁺)(x−3)=0. f(3)=0. LHL=RHL=f(3) → continuous. ✓\nDifferentiability: LHD = lim(h→0⁻)f(3+h)−f(3))/h = lim(−h/h)=−1. RHD = lim(h/h)=1.\nLHD ≠ RHD → not differentiable at x=3. ✓"
+        }
+      ],
+      "markingScheme": "M1: LHL=RHL=f(3)=0. E1: continuous. M1: LHD=−1, RHD=1. E1: not differentiable conclusion.",
+      "commonErrors": [
+        "uses graph only without limits",
+        "LHD/RHD sign error",
+        "confuses continuity with differentiability"
+      ],
+      "sourceId": "SQ099"
+    },
+    {
+      "chapter": "Applications of Integrals",
+      "subtopic": "Area Under Curves",
+      "type": "MCQ",
+      "prompt": "Find the area enclosed between the curve y = sin x and the x-axis from x = 0 to x = 2π.",
+      "options": [
+        "4 sq. units",
+        "0 sq. units",
+        "2 sq. units",
+        "8 sq. units"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "y = sin x is positive on [0, π] and negative on [π, 2π], so the total area is the sum of the two absolute areas.\nArea₁ = ∫₀^π sin x dx = [−cos x]₀^π = (−cosπ) − (−cos 0) = 1 + 1 = 2.\nArea₂ = |∫_π^{2π} sin x dx| = |[−cos x]_π^{2π}| = |(−cos 2π) − (−cosπ)| = |−1 − 1| = 2.\nTotal area = 2 + 2 = 4 sq. units.",
+      "marks": 6,
+      "seconds": 360,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "calculus-applications-of-integrals",
+        "area-under-a-curve",
+        "medium",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Area Under Curves",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "y = sin x is positive on [0, π] and negative on [π, 2π], so the total area is the sum of the two absolute areas.\nArea₁ = ∫₀^π sin x dx = [−cos x]₀^π = (−cosπ) − (−cos 0) = 1 + 1 = 2.\nArea₂ = |∫_π^{2π} sin x dx| = |[−cos x]_π^{2π}| = |(−cos 2π) − (−cosπ)| = |−1 − 1| = 2.\nTotal area = 2 + 2 = 4 sq. units."
+        }
+      ],
+      "markingScheme": "M1: recognise sign change at x=π. M1: split integral at π. A1: first area=2. A1: second area=2. A1: total=4.",
+      "commonErrors": [
+        "integrates without absolute value (gets 0)",
+        "doesn't split at π",
+        "wrong antiderivative of sinx"
+      ],
+      "sourceId": "SQ100"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "Types of Relations",
+      "type": "MCQ",
+      "prompt": "On the set A = {1, 2, 3}, consider R = {(1,1), (2,2), (3,3), (1,2), (2,3)}. Which property does R FAIL to satisfy?",
+      "options": [
+        "Only transitive",
+        "Only symmetric",
+        "Symmetric and transitive both fail",
+        "Reflexive"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Reflexive: (1,1),(2,2),(3,3) present → reflexive holds. Symmetric: (1,2)∈R but (2,1)∉R → symmetric fails. Transitive: (1,2)∈R and (2,3)∈R require (1,3)∈R, but (1,3)∉R → transitive fails. Hence R is reflexive but neither symmetric nor transitive — both symmetry and transitivity fail.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "relations",
+        "symmetric",
+        "transitive",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Types of Relations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Reflexive: (1,1),(2,2),(3,3) present → reflexive holds. Symmetric: (1,2)∈R but (2,1)∉R → symmetric fails. Transitive: (1,2)∈R and (2,3)∈R require (1,3)∈R, but (1,3)∉R → transitive fails. Hence R is reflexive but neither symmetric nor transitive — both symmetry and transitivity fail."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "One-One and Onto Functions",
+      "type": "MCQ",
+      "prompt": "The function f: R → R defined by f(x) = 3 − 4x is:",
+      "options": [
+        "One-one but not onto",
+        "Onto but not one-one",
+        "Neither one-one nor onto",
+        "Bijective (one-one and onto)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "One-one: if 3−4x₁ = 3−4x₂ then x₁ = x₂, so injective. Onto: for any y∈R, solve y = 3−4x ⇒ x = (3−y)/4 ∈ R, so every y is attained → surjective. A linear function with nonzero slope on R is bijective.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "functions",
+        "bijective",
+        "one-one-onto",
+        "practice-mcq",
+        "seed:SQ074",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "One-One and Onto Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "One-one: if 3−4x₁ = 3−4x₂ then x₁ = x₂, so injective. Onto: for any y∈R, solve y = 3−4x ⇒ x = (3−y)/4 ∈ R, so every y is attained → surjective. A linear function with nonzero slope on R is bijective."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ074"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "Composition of Functions",
+      "type": "MCQ",
+      "prompt": "If f(x) = 3x − 2 and g(x) = x², then (g ∘ f)(2) equals:",
+      "options": [
+        "16",
+        "10",
+        "4",
+        "36"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "(g∘f)(2) = g(f(2)). First f(2) = 3(2) − 2 = 4. Then g(4) = 4² = 16. So (g∘f)(2) = 16. (Distractor 10 = f(g(2)) wrong order; 36 = (f∘g)? no.)",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "functions",
+        "composition",
+        "practice-mcq",
+        "seed:SQ067",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Composition of Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(g∘f)(2) = g(f(2)). First f(2) = 3(2) − 2 = 4. Then g(4) = 4² = 16. So (g∘f)(2) = 16. (Distractor 10 = f(g(2)) wrong order; 36 = (f∘g)? no.)"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ067"
+    },
+    {
+      "chapter": "Relations and Functions",
+      "subtopic": "Types of Relations",
+      "type": "MCQ",
+      "prompt": "A binary operation * on the set of real numbers is defined by a * b = a + b − ab. The identity element for * is:",
+      "options": [
+        "Does not exist",
+        "0",
+        "1",
+        "−1"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Identity e satisfies a * e = a for all a: a + e − ae = a ⇒ e − ae = 0 ⇒ e(1 − a) = 0 for all a ⇒ e = 0. Check: a * 0 = a + 0 − 0 = a ✓. Identity element is 0.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "binary-operation",
+        "identity-element",
+        "practice-mcq",
+        "seed:SQ084",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Types of Relations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Identity e satisfies a * e = a for all a: a + e − ae = a ⇒ e − ae = 0 ⇒ e(1 − a) = 0 for all a ⇒ e = 0. Check: a * 0 = a + 0 − 0 = a ✓. Identity element is 0."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ084"
+    },
+    {
+      "chapter": "Inverse Trigonometric Functions",
+      "subtopic": "Principal Value Branch",
+      "type": "MCQ",
+      "prompt": "The principal value of cos⁻¹(−1/2) is:",
+      "options": [
+        "−π/3",
+        "5π/6",
+        "2π/3",
+        "π/3"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Range of cos⁻¹ is [0, π]. We need the angle θ in [0,π] with cosθ = −1/2. That is θ = 2π/3 (since cos 2π/3 = −1/2). Principal value = 2π/3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "inverse-trig",
+        "principal-value",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Principal Value Branch",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Range of cos⁻¹ is [0, π]. We need the angle θ in [0,π] with cosθ = −1/2. That is θ = 2π/3 (since cos 2π/3 = −1/2). Principal value = 2π/3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Inverse Trigonometric Functions",
+      "subtopic": "Properties and Identities",
+      "type": "MCQ",
+      "prompt": "The value of tan⁻¹(1) + tan⁻¹(2) + tan⁻¹(3) is:",
+      "options": [
+        "π/2",
+        "3π/4",
+        "5π/4",
+        "π"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "tan⁻¹2 + tan⁻¹3: since 2·3 = 6 > 1 and both positive, tan⁻¹2 + tan⁻¹3 = π + tan⁻¹((2+3)/(1−6)) = π + tan⁻¹(5/−5) = π + tan⁻¹(−1) = π − π/4 = 3π/4. Adding tan⁻¹1 = π/4: 3π/4 + π/4 = π. Sum = π.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "HARD",
+      "tags": [
+        "inverse-trig",
+        "addition-formula",
+        "practice-mcq",
+        "seed:SQ093",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties and Identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "tan⁻¹2 + tan⁻¹3: since 2·3 = 6 > 1 and both positive, tan⁻¹2 + tan⁻¹3 = π + tan⁻¹((2+3)/(1−6)) = π + tan⁻¹(5/−5) = π + tan⁻¹(−1) = π − π/4 = 3π/4. Adding tan⁻¹1 = π/4: 3π/4 + π/4 = π. Sum = π."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ093"
+    },
+    {
+      "chapter": "Inverse Trigonometric Functions",
+      "subtopic": "Properties and Identities",
+      "type": "MCQ",
+      "prompt": "If tan⁻¹(x) + tan⁻¹(2x) = π/4, then the positive value of x is:",
+      "options": [
+        "(−3 + √17)/4",
+        "1/3",
+        "(3 − √17)/4",
+        "1/2"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "tan⁻¹x + tan⁻¹2x = π/4 ⇒ (x + 2x)/(1 − 2x²) = tan(π/4) = 1 ⇒ 3x = 1 − 2x² ⇒ 2x² + 3x − 1 = 0 ⇒ x = (−3 ± √(9+8))/4 = (−3 ± √17)/4. Positive root: (−3 + √17)/4 ≈ (−3+4.123)/4 ≈ 0.281. Check validity: 1 − 2x² > 0 (since 2x²≈0.158) ✓.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "HARD",
+      "tags": [
+        "inverse-trig",
+        "equation-solving",
+        "practice-mcq",
+        "seed:SQ068",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties and Identities",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "tan⁻¹x + tan⁻¹2x = π/4 ⇒ (x + 2x)/(1 − 2x²) = tan(π/4) = 1 ⇒ 3x = 1 − 2x² ⇒ 2x² + 3x − 1 = 0 ⇒ x = (−3 ± √(9+8))/4 = (−3 ± √17)/4. Positive root: (−3 + √17)/4 ≈ (−3+4.123)/4 ≈ 0.281. Check validity: 1 − 2x² > 0 (since 2x²≈0.158) ✓."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ068"
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Matrix Operations",
+      "type": "MCQ",
+      "prompt": "If A = [[1, 2], [3, 4]] and B = [[2, 0], [1, 3]], then the element in row 1, column 2 of the product AB is:",
+      "options": [
+        "8",
+        "6",
+        "4",
+        "2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "(AB)₁₂ = (row 1 of A)·(column 2 of B) = (1)(0) + (2)(3) = 0 + 6 = 6.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "matrices",
+        "matrix-multiplication",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Matrix Operations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "(AB)₁₂ = (row 1 of A)·(column 2 of B) = (1)(0) + (2)(3) = 0 + 6 = 6."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Transpose and Symmetric Matrices",
+      "type": "MCQ",
+      "prompt": "For any square matrix A, the matrix (A − Aᵀ) is always:",
+      "options": [
+        "A null matrix",
+        "An identity matrix",
+        "Skew-symmetric",
+        "Symmetric"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Let B = A − Aᵀ. Then Bᵀ = (A − Aᵀ)ᵀ = Aᵀ − A = −(A − Aᵀ) = −B. Since Bᵀ = −B, B is skew-symmetric.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "matrices",
+        "skew-symmetric",
+        "transpose",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Transpose and Symmetric Matrices",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let B = A − Aᵀ. Then Bᵀ = (A − Aᵀ)ᵀ = Aᵀ − A = −(A − Aᵀ) = −B. Since Bᵀ = −B, B is skew-symmetric."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Matrices",
+      "subtopic": "Inverse by Elementary Operations",
+      "type": "MCQ",
+      "prompt": "The inverse of the matrix A = [[3, 1], [2, 1]] is:",
+      "options": [
+        "[[1, 1], [2, 3]]",
+        "[[3, −1], [−2, 1]]",
+        "[[−1, 1], [2, −3]]",
+        "[[1, −1], [−2, 3]]"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "det A = 3(1) − 1(2) = 1. A⁻¹ = (1/det)[[d, −b], [−c, a]] = [[1, −1], [−2, 3]]. Check: A·A⁻¹ = [[3−2, −3+3],[2−2, −2+3]] = [[1,0],[0,1]] ✓.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "matrices",
+        "inverse",
+        "2x2-inverse",
+        "practice-mcq",
+        "seed:SQ095",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Inverse by Elementary Operations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "det A = 3(1) − 1(2) = 1. A⁻¹ = (1/det)[[d, −b], [−c, a]] = [[1, −1], [−2, 3]]. Check: A·A⁻¹ = [[3−2, −3+3],[2−2, −2+3]] = [[1,0],[0,1]] ✓."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ095"
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Properties of Determinants",
+      "type": "MCQ",
+      "prompt": "If two rows of a 3×3 determinant are identical, the value of the determinant is:",
+      "options": [
+        "0",
+        "1",
+        "Equal to the product of the diagonal",
+        "Undefined"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "A fundamental property of determinants: if any two rows (or columns) are identical, the determinant equals 0 (interchanging the identical rows leaves it unchanged but should negate it, so it must be 0).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "determinants",
+        "properties",
+        "practice-mcq",
+        "seed:SQ051",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Properties of Determinants",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A fundamental property of determinants: if any two rows (or columns) are identical, the determinant equals 0 (interchanging the identical rows leaves it unchanged but should negate it, so it must be 0)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ051"
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Minors and Cofactors",
+      "type": "MCQ",
+      "prompt": "The value of the determinant |[[2, 0, 1], [3, 1, 2], [1, 0, 4]]| is:",
+      "options": [
+        "−7",
+        "7",
+        "14",
+        "5"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Expand along column 2 (entries 0, 1, 0). Only the (2,2) entry contributes: = +1·|[[2,1],[1,4]]| = 1·(2·4 − 1·1) = 1·(8 − 1) = 7. Value = 7.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "determinants",
+        "expansion",
+        "cofactors",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Minors and Cofactors",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Expand along column 2 (entries 0, 1, 0). Only the (2,2) entry contributes: = +1·|[[2,1],[1,4]]| = 1·(2·4 − 1·1) = 1·(8 − 1) = 7. Value = 7."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Adjoint and Inverse",
+      "type": "MCQ",
+      "prompt": "If A is a 3×3 matrix with |A| = 2, then |adj A| equals:",
+      "options": [
+        "8",
+        "6",
+        "4",
+        "2"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "For an n×n matrix, |adj A| = |A|^(n−1). Here n = 3, so |adj A| = |A|² = 2² = 4.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "determinants",
+        "adjoint",
+        "inverse",
+        "practice-mcq",
+        "seed:SQ078",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Adjoint and Inverse",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "For an n×n matrix, |adj A| = |A|^(n−1). Here n = 3, so |adj A| = |A|² = 2² = 4."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ078"
+    },
+    {
+      "chapter": "Determinants",
+      "subtopic": "Solving Linear Equations",
+      "type": "MCQ",
+      "prompt": "Using the matrix/Cramer method, the solution (x, y) of the system 2x + 3y = 8, x − y = −1 is:",
+      "options": [
+        "(2, 1)",
+        "(−1, 2)",
+        "(1, −2)",
+        "(1, 2)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "D = |[[2,3],[1,−1]]| = −2 − 3 = −5. Dx = |[[8,3],[−1,−1]]| = −8 − (−3) = −5, x = −5/−5 = 1. Dy = |[[2,8],[1,−1]]| = −2 − 8 = −10, y = −10/−5 = 2. Solution (1, 2). Check: 2+6=8 ✓, 1−2=−1 ✓.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "determinants",
+        "linear-system",
+        "cramers-rule",
+        "practice-mcq",
+        "seed:SQ052",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Solving Linear Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "D = |[[2,3],[1,−1]]| = −2 − 3 = −5. Dx = |[[8,3],[−1,−1]]| = −8 − (−3) = −5, x = −5/−5 = 1. Dy = |[[2,8],[1,−1]]| = −2 − 8 = −10, y = −10/−5 = 2. Solution (1, 2). Check: 2+6=8 ✓, 1−2=−1 ✓."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ052"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Continuity of Functions",
+      "type": "MCQ",
+      "prompt": "The value of k for which f(x) = {2x + 3, x ≤ 2; kx − 1, x > 2} is continuous at x = 2 is:",
+      "options": [
+        "4",
+        "3",
+        "2",
+        "5"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Continuity at x=2 requires left limit = right limit = f(2). Left/value: 2(2)+3 = 7. Right: k(2) − 1 = 2k − 1. Set 2k − 1 = 7 ⇒ 2k = 8 ⇒ k = 4.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "continuity",
+        "piecewise",
+        "practice-mcq",
+        "seed:SQ085",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Continuity of Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Continuity at x=2 requires left limit = right limit = f(2). Left/value: 2(2)+3 = 7. Right: k(2) − 1 = 2k − 1. Set 2k − 1 = 7 ⇒ 2k = 8 ⇒ k = 4."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ085"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "The function f(x) = |x + 2| is:",
+      "options": [
+        "Neither continuous nor differentiable at x = −2",
+        "Continuous everywhere but not differentiable at x = −2",
+        "Differentiable everywhere",
+        "Discontinuous at x = −2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Absolute-value functions are continuous everywhere. At the corner x = −2, the left derivative is −1 and the right derivative is +1; since they differ, f is not differentiable at x = −2. Elsewhere it is differentiable.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "differentiability",
+        "continuity",
+        "modulus-function",
+        "practice-mcq",
+        "seed:SQ099",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Absolute-value functions are continuous everywhere. At the corner x = −2, the left derivative is −1 and the right derivative is +1; since they differ, f is not differentiable at x = −2. Elsewhere it is differentiable."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ099"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Chain Rule",
+      "type": "MCQ",
+      "prompt": "If y = (3x² + 1)⁴, then dy/dx is:",
+      "options": [
+        "24x(3x² + 1)⁴",
+        "8x(3x² + 1)³",
+        "24x(3x² + 1)³",
+        "4(3x² + 1)³"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "By the chain rule: dy/dx = 4(3x² + 1)³ · d/dx(3x² + 1) = 4(3x² + 1)³ · 6x = 24x(3x² + 1)³.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "differentiation",
+        "chain-rule",
+        "practice-mcq",
+        "seed:SQ079",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Chain Rule",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By the chain rule: dy/dx = 4(3x² + 1)³ · d/dx(3x² + 1) = 4(3x² + 1)³ · 6x = 24x(3x² + 1)³."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ079"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Chain Rule",
+      "type": "MCQ",
+      "prompt": "If x = t² and y = t³, then dy/dx is:",
+      "options": [
+        "2t/3",
+        "3t²/2",
+        "t/2",
+        "3t/2"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "dx/dt = 2t, dy/dt = 3t². dy/dx = (dy/dt)/(dx/dt) = 3t²/(2t) = 3t/2.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "parametric-differentiation",
+        "practice-mcq",
+        "seed:SQ053",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Chain Rule",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dx/dt = 2t, dy/dt = 3t². dy/dx = (dy/dt)/(dx/dt) = 3t²/(2t) = 3t/2."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ053"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Logarithmic Differentiation",
+      "type": "MCQ",
+      "prompt": "If y = xˣ (x > 0), then dy/dx is:",
+      "options": [
+        "xˣ(1 + ln x)",
+        "x·xˣ⁻¹",
+        "xˣ ln x",
+        "xˣ(1 − ln x)"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Take ln: ln y = x ln x. Differentiate: (1/y) dy/dx = ln x + x·(1/x) = ln x + 1. So dy/dx = y(1 + ln x) = xˣ(1 + ln x).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "logarithmic-differentiation",
+        "practice-mcq",
+        "seed:SQ054",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Logarithmic Differentiation",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Take ln: ln y = x ln x. Differentiate: (1/y) dy/dx = ln x + x·(1/x) = ln x + 1. So dy/dx = y(1 + ln x) = xˣ(1 + ln x)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ054"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "The value of c in [0, 2] given by Rolle's theorem for f(x) = x² − 2x is:",
+      "options": [
+        "1/2",
+        "1",
+        "0",
+        "2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "f(0) = 0, f(2) = 4 − 4 = 0, so f(0) = f(2) and Rolle's theorem applies. f'(x) = 2x − 2; set f'(c) = 0 ⇒ 2c − 2 = 0 ⇒ c = 1, which lies in (0, 2).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "rolles-theorem",
+        "mean-value-theorem",
+        "practice-mcq",
+        "seed:SQ094",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f(0) = 0, f(2) = 4 − 4 = 0, so f(0) = f(2) and Rolle's theorem applies. f'(x) = 2x − 2; set f'(c) = 0 ⇒ 2c − 2 = 0 ⇒ c = 1, which lies in (0, 2)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ094"
+    },
+    {
+      "chapter": "Continuity and Differentiability",
+      "subtopic": "Differentiability",
+      "type": "MCQ",
+      "prompt": "If y = sin(2x), then d²y/dx² is:",
+      "options": [
+        "4 cos(2x)",
+        "−4 cos(2x)",
+        "−4 sin(2x)",
+        "−2 sin(2x)"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "dy/dx = 2cos(2x). d²y/dx² = 2·(−sin(2x))·2 = −4 sin(2x).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "second-derivative",
+        "practice-mcq",
+        "seed:SQ069",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Differentiability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dy/dx = 2cos(2x). d²y/dx² = 2·(−sin(2x))·2 = −4 sin(2x)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ069"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Rate of Change",
+      "type": "MCQ",
+      "prompt": "The radius of a circle increases at 2 cm/s. The rate of increase of its area when the radius is 5 cm is:",
+      "options": [
+        "10π cm²/s",
+        "25π cm²/s",
+        "4π cm²/s",
+        "20π cm²/s"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "A = πr², dA/dt = 2πr·(dr/dt) = 2π(5)(2) = 20π cm²/s.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "rate-of-change",
+        "related-rates",
+        "practice-mcq",
+        "seed:SQ086",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Rate of Change",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A = πr², dA/dt = 2πr·(dr/dt) = 2π(5)(2) = 20π cm²/s."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ086"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Increasing and Decreasing Functions",
+      "type": "MCQ",
+      "prompt": "The function f(x) = x³ − 3x² + 4 is decreasing on the interval:",
+      "options": [
+        "(0, 2)",
+        "(−∞, 0)",
+        "(2, ∞)",
+        "(−2, 0)"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "f'(x) = 3x² − 6x = 3x(x − 2). f'(x) < 0 when 0 < x < 2. So f is decreasing on (0, 2) and increasing outside.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "increasing-decreasing",
+        "monotonicity",
+        "practice-mcq",
+        "seed:SQ073",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Increasing and Decreasing Functions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f'(x) = 3x² − 6x = 3x(x − 2). f'(x) < 0 when 0 < x < 2. So f is decreasing on (0, 2) and increasing outside."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ073"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Tangents and Normals",
+      "type": "MCQ",
+      "prompt": "The slope of the tangent to the curve y = x² − 4x + 3 at the point (3, 0) is:",
+      "options": [
+        "0",
+        "2",
+        "−2",
+        "3"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "dy/dx = 2x − 4. At x = 3: slope = 2(3) − 4 = 2.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "tangent",
+        "slope",
+        "practice-mcq",
+        "seed:SQ064",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Tangents and Normals",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "dy/dx = 2x − 4. At x = 3: slope = 2(3) − 4 = 2."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ064"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Maxima and Minima",
+      "type": "MCQ",
+      "prompt": "The function f(x) = x³ − 6x² + 9x + 2 has a local maximum at:",
+      "options": [
+        "x = 0",
+        "x = 2",
+        "x = 1",
+        "x = 3"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "f'(x) = 3x² − 12x + 9 = 3(x² − 4x + 3) = 3(x − 1)(x − 3). Critical points x = 1, 3. f''(x) = 6x − 12. f''(1) = −6 < 0 → local maximum at x = 1; f''(3) = 6 > 0 → local minimum at x = 3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "maxima-minima",
+        "second-derivative-test",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Maxima and Minima",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "f'(x) = 3x² − 12x + 9 = 3(x² − 4x + 3) = 3(x − 1)(x − 3). Critical points x = 1, 3. f''(x) = 6x − 12. f''(1) = −6 < 0 → local maximum at x = 1; f''(3) = 6 > 0 → local minimum at x = 3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Maxima and Minima",
+      "type": "MCQ",
+      "prompt": "Two positive numbers have a sum of 16. The maximum value of their product is:",
+      "options": [
+        "48",
+        "60",
+        "32",
+        "64"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Let numbers be x and 16 − x. Product P = x(16 − x) = 16x − x². P' = 16 − 2x = 0 ⇒ x = 8. P'' = −2 < 0 → maximum. P = 8·8 = 64.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "optimisation",
+        "maxima-minima",
+        "practice-mcq",
+        "seed:SQ055",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Maxima and Minima",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let numbers be x and 16 − x. Product P = x(16 − x) = 16x − x². P' = 16 − 2x = 0 ⇒ x = 8. P'' = −2 < 0 → maximum. P = 8·8 = 64."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ055"
+    },
+    {
+      "chapter": "Applications of Derivatives",
+      "subtopic": "Rate of Change",
+      "type": "MCQ",
+      "prompt": "Using differentials, the approximate value of √(36.6) is:",
+      "options": [
+        "6.05",
+        "6.1",
+        "6.5",
+        "6.005"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Let y = √x, x = 36, Δx = 0.6. dy = (1/(2√x))Δx = (1/12)(0.6) = 0.05. √(36.6) ≈ √36 + 0.05 = 6 + 0.05 = 6.05.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "approximation",
+        "differentials",
+        "practice-mcq",
+        "seed:SQ096",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Rate of Change",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let y = √x, x = 36, Δx = 0.6. dy = (1/(2√x))Δx = (1/12)(0.6) = 0.05. √(36.6) ≈ √36 + 0.05 = 6 + 0.05 = 6.05."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ096"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Substitution",
+      "type": "MCQ",
+      "prompt": "∫ 2x·e^(x²) dx equals:",
+      "options": [
+        "e^(2x) + C",
+        "e^(x²) + C",
+        "2e^(x²) + C",
+        "x²e^(x²) + C"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Let u = x², du = 2x dx. Integral = ∫ eᵘ du = eᵘ + C = e^(x²) + C.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "integration",
+        "substitution",
+        "practice-mcq",
+        "seed:SQ075",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Substitution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Let u = x², du = 2x dx. Integral = ∫ eᵘ du = eᵘ + C = e^(x²) + C."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ075"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Parts",
+      "type": "MCQ",
+      "prompt": "∫ x·cos x dx equals:",
+      "options": [
+        "−x sin x + cos x + C",
+        "x cos x + sin x + C",
+        "x sin x + cos x + C",
+        "x sin x − cos x + C"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "By parts, u = x, dv = cos x dx ⇒ du = dx, v = sin x. ∫x cos x dx = x sin x − ∫ sin x dx = x sin x − (−cos x) = x sin x + cos x + C.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "integration",
+        "by-parts",
+        "practice-mcq",
+        "seed:SQ056",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Parts",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "By parts, u = x, dv = cos x dx ⇒ du = dx, v = sin x. ∫x cos x dx = x sin x − ∫ sin x dx = x sin x − (−cos x) = x sin x + cos x + C."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ056"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Partial Fractions",
+      "type": "MCQ",
+      "prompt": "∫ 1/[(x − 1)(x + 1)] dx equals:",
+      "options": [
+        "ln |(x − 1)(x + 1)| + C",
+        "(1/2) ln |(x + 1)/(x − 1)| + C",
+        "ln |(x − 1)/(x + 1)| + C",
+        "(1/2) ln |(x − 1)/(x + 1)| + C"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "1/[(x−1)(x+1)] = (1/2)[1/(x−1) − 1/(x+1)]. Integrate: (1/2)[ln|x−1| − ln|x+1|] + C = (1/2) ln|(x−1)/(x+1)| + C.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "integration",
+        "partial-fractions",
+        "practice-mcq",
+        "seed:SQ072",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Partial Fractions",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "1/[(x−1)(x+1)] = (1/2)[1/(x−1) − 1/(x+1)]. Integrate: (1/2)[ln|x−1| − ln|x+1|] + C = (1/2) ln|(x−1)/(x+1)| + C."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ072"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Integration by Substitution",
+      "type": "MCQ",
+      "prompt": "∫ 1/(x² + 9) dx equals:",
+      "options": [
+        "(1/3) tan⁻¹(x/3) + C",
+        "(1/9) tan⁻¹(x/3) + C",
+        "3 tan⁻¹(x/3) + C",
+        "tan⁻¹(x/3) + C"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Standard form ∫ dx/(x² + a²) = (1/a) tan⁻¹(x/a) + C with a = 3. So result = (1/3) tan⁻¹(x/3) + C.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "integration",
+        "standard-forms",
+        "arctan",
+        "practice-mcq",
+        "seed:SQ087",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Integration by Substitution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Standard form ∫ dx/(x² + a²) = (1/a) tan⁻¹(x/a) + C with a = 3. So result = (1/3) tan⁻¹(x/3) + C."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ087"
+    },
+    {
+      "chapter": "Integrals",
+      "subtopic": "Definite Integrals",
+      "type": "MCQ",
+      "prompt": "The value of ∫₀^(π/2) cos x dx is:",
+      "options": [
+        "π/2",
+        "1",
+        "0",
+        "−1"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "∫ cos x dx = sin x. Evaluate: sin(π/2) − sin(0) = 1 − 0 = 1.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "definite-integral",
+        "fundamental-theorem",
+        "practice-mcq",
+        "seed:SQ057",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Definite Integrals",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "∫ cos x dx = sin x. Evaluate: sin(π/2) − sin(0) = 1 − 0 = 1."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ057"
+    },
+    {
+      "chapter": "Applications of Integrals",
+      "subtopic": "Area Under Curves",
+      "type": "MCQ",
+      "prompt": "The area bounded by the curve y = x², the x-axis, and the lines x = 0 and x = 3 is:",
+      "options": [
+        "3 sq units",
+        "18 sq units",
+        "9 sq units",
+        "27 sq units"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Area = ∫₀³ x² dx = [x³/3]₀³ = 27/3 = 9 square units.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "area-under-curve",
+        "definite-integral",
+        "practice-mcq",
+        "seed:SQ083",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Area Under Curves",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Area = ∫₀³ x² dx = [x³/3]₀³ = 27/3 = 9 square units."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ083"
+    },
+    {
+      "chapter": "Applications of Integrals",
+      "subtopic": "Area Between Two Curves",
+      "type": "MCQ",
+      "prompt": "The area of the region bounded by y = x and y = x² (between their points of intersection) is:",
+      "options": [
+        "1/3 sq units",
+        "1/2 sq units",
+        "1 sq unit",
+        "1/6 sq units"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Intersections: x = x² ⇒ x = 0, 1. On (0,1), x ≥ x². Area = ∫₀¹ (x − x²) dx = [x²/2 − x³/3]₀¹ = 1/2 − 1/3 = 1/6 square units.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "area-between-curves",
+        "practice-mcq",
+        "seed:SQ065",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Area Between Two Curves",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Intersections: x = x² ⇒ x = 0, 1. On (0,1), x ≥ x². Area = ∫₀¹ (x − x²) dx = [x²/2 − x³/3]₀¹ = 1/2 − 1/3 = 1/6 square units."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ065"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Order and Degree",
+      "type": "MCQ",
+      "prompt": "The order and degree of the differential equation (d²y/dx²)³ + (dy/dx)² + y = 0 are respectively:",
+      "options": [
+        "2 and 3",
+        "3 and 2",
+        "2 and 2",
+        "3 and 3"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Order = highest derivative present = d²y/dx² → order 2. Degree = power of the highest-order derivative (equation is polynomial in derivatives) = 3. So order 2, degree 3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "differential-equations",
+        "order-degree",
+        "practice-mcq",
+        "seed:SQ088",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Order and Degree",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Order = highest derivative present = d²y/dx² → order 2. Degree = power of the highest-order derivative (equation is polynomial in derivatives) = 3. So order 2, degree 3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ088"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Variable Separable Method",
+      "type": "MCQ",
+      "prompt": "The general solution of dy/dx = y/x (x > 0) is:",
+      "options": [
+        "y² = Cx",
+        "y = Cx",
+        "y = C/x",
+        "y = x + C"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Separate: dy/y = dx/x ⇒ ln|y| = ln|x| + ln C ⇒ y = Cx.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "differential-equations",
+        "variable-separable",
+        "practice-mcq",
+        "seed:SQ076",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Variable Separable Method",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Separate: dy/y = dx/x ⇒ ln|y| = ln|x| + ln C ⇒ y = Cx."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ076"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Homogeneous Equations",
+      "type": "MCQ",
+      "prompt": "Which substitution is used to solve the homogeneous differential equation dy/dx = (x + y)/x?",
+      "options": [
+        "y = v/x",
+        "x + y = v",
+        "y = vx",
+        "x = vy then separate in x only"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "A homogeneous equation dy/dx = F(y/x) is solved by the substitution y = vx, giving dy/dx = v + x(dv/dx). (Here dy/dx = 1 + y/x = 1 + v, leading to x dv/dx = 1, i.e. v = ln x + C, y = x ln x + Cx.)",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "differential-equations",
+        "homogeneous",
+        "substitution",
+        "practice-mcq",
+        "seed:SQ059",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Homogeneous Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "A homogeneous equation dy/dx = F(y/x) is solved by the substitution y = vx, giving dy/dx = v + x(dv/dx). (Here dy/dx = 1 + y/x = 1 + v, leading to x dv/dx = 1, i.e. v = ln x + C, y = x ln x + Cx.)"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ059"
+    },
+    {
+      "chapter": "Differential Equations",
+      "subtopic": "Linear Differential Equations",
+      "type": "MCQ",
+      "prompt": "The integrating factor of the differential equation dy/dx + 2y = e^x is:",
+      "options": [
+        "e^(x)",
+        "e^(−2x)",
+        "2x",
+        "e^(2x)"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "For dy/dx + Py = Q, integrating factor = e^(∫P dx). Here P = 2, so IF = e^(∫2 dx) = e^(2x).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "differential-equations",
+        "linear",
+        "integrating-factor",
+        "practice-mcq",
+        "seed:SQ058",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Linear Differential Equations",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "For dy/dx + Py = Q, integrating factor = e^(∫P dx). Here P = 2, so IF = e^(∫2 dx) = e^(2x)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ058"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Types of Vectors",
+      "type": "MCQ",
+      "prompt": "A unit vector in the direction of a = 2î − 3ĵ + 6k̂ is:",
+      "options": [
+        "(2î − 3ĵ + 6k̂)/7",
+        "(2î − 3ĵ + 6k̂)/√11",
+        "(2î − 3ĵ + 6k̂)/49",
+        "(2î − 3ĵ + 6k̂)/11"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "|a| = √(2² + (−3)² + 6²) = √(4 + 9 + 36) = √49 = 7. Unit vector = a/|a| = (2î − 3ĵ + 6k̂)/7.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "vectors",
+        "unit-vector",
+        "magnitude",
+        "practice-mcq",
+        "seed:SQ089",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Types of Vectors",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "|a| = √(2² + (−3)² + 6²) = √(4 + 9 + 36) = √49 = 7. Unit vector = a/|a| = (2î − 3ĵ + 6k̂)/7."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ089"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Scalar (Dot) Product",
+      "type": "MCQ",
+      "prompt": "If a = î + 2ĵ + 2k̂ and b = 2î + ĵ − 2k̂, then a · b equals:",
+      "options": [
+        "8",
+        "0",
+        "2",
+        "−2"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "a · b = (1)(2) + (2)(1) + (2)(−2) = 2 + 2 − 4 = 0. (So the vectors are perpendicular.)",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "vectors",
+        "dot-product",
+        "practice-mcq",
+        "seed:SQ080",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Scalar (Dot) Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a · b = (1)(2) + (2)(1) + (2)(−2) = 2 + 2 − 4 = 0. (So the vectors are perpendicular.)"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ080"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Vector (Cross) Product",
+      "type": "MCQ",
+      "prompt": "If a = î + ĵ and b = ĵ + k̂, then |a × b| equals:",
+      "options": [
+        "1",
+        "2",
+        "√3",
+        "√2"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "a × b = |i j k; 1 1 0; 0 1 1| = i(1·1 − 0·1) − j(1·1 − 0·0) + k(1·1 − 1·0) = i(1) − j(1) + k(1) = î − ĵ + k̂. |a × b| = √(1+1+1) = √3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "vectors",
+        "cross-product",
+        "practice-mcq",
+        "seed:SQ060",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Vector (Cross) Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "a × b = |i j k; 1 1 0; 0 1 1| = i(1·1 − 0·1) − j(1·1 − 0·0) + k(1·1 − 1·0) = i(1) − j(1) + k(1) = î − ĵ + k̂. |a × b| = √(1+1+1) = √3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ060"
+    },
+    {
+      "chapter": "Vectors",
+      "subtopic": "Scalar Triple Product",
+      "type": "MCQ",
+      "prompt": "The scalar triple product [a b c] for a = î, b = ĵ, c = k̂ is:",
+      "options": [
+        "0",
+        "3",
+        "−1",
+        "1"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "[a b c] = a · (b × c). b × c = ĵ × k̂ = î. Then î · î = 1. (It is the determinant of the identity matrix = 1.)",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "vectors",
+        "scalar-triple-product",
+        "practice-mcq",
+        "seed:SQ070",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Scalar Triple Product",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "[a b c] = a · (b × c). b × c = ĵ × k̂ = î. Then î · î = 1. (It is the determinant of the identity matrix = 1.)"
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ070"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Direction Cosines and Ratios",
+      "type": "MCQ",
+      "prompt": "The direction cosines of a line with direction ratios 1, 2, 2 are:",
+      "options": [
+        "1/3, 2/3, 2/3",
+        "1, 2, 2",
+        "1/9, 2/9, 2/9",
+        "1/√5, 2/√5, 2/√5"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Magnitude of (1,2,2) = √(1+4+4) = √9 = 3. Direction cosines = (1/3, 2/3, 2/3). Check sum of squares: 1/9 + 4/9 + 4/9 = 1 ✓.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "3d-geometry",
+        "direction-cosines",
+        "practice-mcq",
+        "seed:SQ081",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Direction Cosines and Ratios",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Magnitude of (1,2,2) = √(1+4+4) = √9 = 3. Direction cosines = (1/3, 2/3, 2/3). Check sum of squares: 1/9 + 4/9 + 4/9 = 1 ✓."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ081"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Equation of a Line",
+      "type": "MCQ",
+      "prompt": "The Cartesian equation of the line through the point (1, −2, 3) with direction ratios 2, 3, −1 is:",
+      "options": [
+        "(x − 1)/1 = (y + 2)/(−2) = (z − 3)/3",
+        "(x − 1)/2 = (y + 2)/3 = (z − 3)/(−1)",
+        "(x + 1)/2 = (y − 2)/3 = (z + 3)/(−1)",
+        "(x − 2)/1 = (y − 3)/(−2) = (z + 1)/3"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Line through (x₁,y₁,z₁) with direction ratios (a,b,c): (x−x₁)/a = (y−y₁)/b = (z−z₁)/c. With point (1,−2,3) and ratios (2,3,−1): (x−1)/2 = (y+2)/3 = (z−3)/(−1).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "3d-geometry",
+        "line-equation",
+        "cartesian-form",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a Line",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Line through (x₁,y₁,z₁) with direction ratios (a,b,c): (x−x₁)/a = (y−y₁)/b = (z−z₁)/c. With point (1,−2,3) and ratios (2,3,−1): (x−1)/2 = (y+2)/3 = (z−3)/(−1)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Equation of a Plane",
+      "type": "MCQ",
+      "prompt": "The equation of the plane passing through (1, 0, 0), (0, 2, 0) and (0, 0, 3) is:",
+      "options": [
+        "2x + 3y + 6z = 6",
+        "3x + 2y + z = 6",
+        "6x + 3y + 2z = 6",
+        "x + y + z = 6"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Intercept form: x/1 + y/2 + z/3 = 1. Multiply by 6: 6x + 3y + 2z = 6. Check (0,2,0): 0+6+0 = 6 ✓; (0,0,3): 0+0+6 = 6 ✓.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "3d-geometry",
+        "plane",
+        "intercept-form",
+        "practice-mcq",
+        "seed:SQ061",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Equation of a Plane",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Intercept form: x/1 + y/2 + z/3 = 1. Multiply by 6: 6x + 3y + 2z = 6. Check (0,2,0): 0+6+0 = 6 ✓; (0,0,3): 0+0+6 = 6 ✓."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ061"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Angle and Distance",
+      "type": "MCQ",
+      "prompt": "The angle between two lines with direction ratios (1, 1, 0) and (1, 0, 1) is:",
+      "options": [
+        "90°",
+        "45°",
+        "30°",
+        "60°"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "cos θ = (1·1 + 1·0 + 0·1)/(√2 · √2) = 1/2. θ = cos⁻¹(1/2) = 60°.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "3d-geometry",
+        "angle-between-lines",
+        "practice-mcq",
+        "seed:SQ071",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle and Distance",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "cos θ = (1·1 + 1·0 + 0·1)/(√2 · √2) = 1/2. θ = cos⁻¹(1/2) = 60°."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ071"
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Angle and Distance",
+      "type": "MCQ",
+      "prompt": "The angle between the line with direction ratios (0, 0, 1) and the plane x + y = 4 is:",
+      "options": [
+        "0°",
+        "90°",
+        "45°",
+        "30°"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Plane x + y = 4 has normal (1,1,0). Line direction (0,0,1). sin θ = |line·normal|/(|line||normal|) = |0+0+0|/(1·√2) = 0 ⇒ θ = 0°. The line is parallel to the plane (perpendicular to the normal), so the angle between line and plane is 0°.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "3d-geometry",
+        "line-plane-angle",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle and Distance",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Plane x + y = 4 has normal (1,1,0). Line direction (0,0,1). sin θ = |line·normal|/(|line||normal|) = |0+0+0|/(1·√2) = 0 ⇒ θ = 0°. The line is parallel to the plane (perpendicular to the normal), so the angle between line and plane is 0°."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Three Dimensional Geometry",
+      "subtopic": "Angle and Distance",
+      "type": "MCQ",
+      "prompt": "The distance of the point (2, 1, −1) from the plane 2x − y + 2z + 3 = 0 is:",
+      "options": [
+        "1",
+        "4/3",
+        "2/3",
+        "4"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Distance = |2(2) − 1 + 2(−1) + 3|/√(2² + (−1)² + 2²) = |4 − 1 − 2 + 3|/√9 = |4|/3 = 4/3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "3d-geometry",
+        "point-plane-distance",
+        "practice-mcq",
+        "seed:SQ090",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Angle and Distance",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Distance = |2(2) − 1 + 2(−1) + 3|/√(2² + (−1)² + 2²) = |4 − 1 − 2 + 3|/√9 = |4|/3 = 4/3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ090"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Conditional Probability",
+      "type": "MCQ",
+      "prompt": "A bag has 4 white and 6 black balls. Two balls are drawn one after another without replacement. The probability that both are black is:",
+      "options": [
+        "2/5",
+        "1/2",
+        "1/3",
+        "9/25"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "P(1st black) = 6/10. P(2nd black | 1st black) = 5/9. P(both black) = (6/10)(5/9) = 30/90 = 1/3.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "conditional",
+        "without-replacement",
+        "practice-mcq",
+        "seed:SQ091",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Conditional Probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(1st black) = 6/10. P(2nd black | 1st black) = 5/9. P(both black) = (6/10)(5/9) = 30/90 = 1/3."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ091"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Conditional Probability",
+      "type": "MCQ",
+      "prompt": "If A and B are independent events with P(A) = 0.5 and P(B) = 0.6, then P(A ∪ B) is:",
+      "options": [
+        "1.1",
+        "0.3",
+        "0.7",
+        "0.8"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "Independent ⇒ P(A∩B) = P(A)P(B) = 0.5×0.6 = 0.3. P(A∪B) = P(A) + P(B) − P(A∩B) = 0.5 + 0.6 − 0.3 = 0.8.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "independent-events",
+        "union",
+        "practice-mcq",
+        "seed:SQ098",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Conditional Probability",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Independent ⇒ P(A∩B) = P(A)P(B) = 0.5×0.6 = 0.3. P(A∪B) = P(A) + P(B) − P(A∩B) = 0.5 + 0.6 − 0.3 = 0.8."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ098"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Bayes' Theorem",
+      "type": "MCQ",
+      "prompt": "Bag I has 3 red and 2 black balls; Bag II has 1 red and 4 black balls. A bag is chosen at random and a ball drawn is found to be red. The probability it came from Bag I is:",
+      "options": [
+        "3/4",
+        "1/4",
+        "3/5",
+        "1/2"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "P(Bag I) = P(Bag II) = 1/2. P(red|I) = 3/5, P(red|II) = 1/5. By Bayes: P(I|red) = (½·3/5)/(½·3/5 + ½·1/5) = (3/10)/(3/10 + 1/10) = (3/10)/(4/10) = 3/4.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "HARD",
+      "tags": [
+        "probability",
+        "bayes-theorem",
+        "practice-mcq",
+        "seed:SQ062",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Bayes' Theorem",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(Bag I) = P(Bag II) = 1/2. P(red|I) = 3/5, P(red|II) = 1/5. By Bayes: P(I|red) = (½·3/5)/(½·3/5 + ½·1/5) = (3/10)/(3/10 + 1/10) = (3/10)/(4/10) = 3/4."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ062"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Random Variables",
+      "type": "MCQ",
+      "prompt": "A random variable X has distribution P(X=0)=k, P(X=1)=2k, P(X=2)=3k, P(X=3)=4k. The value of k is:",
+      "options": [
+        "1/3",
+        "1/10",
+        "1/4",
+        "1/6"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Total probability = 1: k + 2k + 3k + 4k = 10k = 1 ⇒ k = 1/10.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "random-variable",
+        "distribution",
+        "practice-mcq",
+        "seed:SQ077",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Random Variables",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Total probability = 1: k + 2k + 3k + 4k = 10k = 1 ⇒ k = 1/10."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ077"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Random Variables",
+      "type": "MCQ",
+      "prompt": "For a binomial distribution with n = 8 and p = 1/2, the variance is:",
+      "options": [
+        "8",
+        "1",
+        "2",
+        "4"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Variance = npq = 8 × (1/2) × (1/2) = 8 × 1/4 = 2.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "probability",
+        "binomial",
+        "variance",
+        "practice-mcq",
+        "seed:SQ082",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Random Variables",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Variance = npq = 8 × (1/2) × (1/2) = 8 × 1/4 = 2."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ082"
+    },
+    {
+      "chapter": "Probability",
+      "subtopic": "Binomial Distribution",
+      "type": "MCQ",
+      "prompt": "A fair coin is tossed 4 times. The probability of getting exactly 2 heads is:",
+      "options": [
+        "1/4",
+        "1/2",
+        "1/16",
+        "3/8"
+      ],
+      "correctOptionIdx": 3,
+      "answer": "P(X=2) = C(4,2)(1/2)²(1/2)² = 6 × (1/16) = 6/16 = 3/8.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "probability",
+        "binomial-distribution",
+        "practice-mcq",
+        "seed:SQ063",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Binomial Distribution",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "P(X=2) = C(4,2)(1/2)²(1/2)² = 6 × (1/16) = 6/16 = 3/8."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ063"
+    },
+    {
+      "chapter": "Linear Programming",
+      "subtopic": "Formulation of LPP",
+      "type": "MCQ",
+      "prompt": "A company makes x tables and y chairs. Each table needs 3 hours and each chair 2 hours of labour, with at most 60 labour-hours available. Which constraint correctly represents this?",
+      "options": [
+        "3x + 2y ≤ 60",
+        "2x + 3y ≤ 60",
+        "3x + 2y ≥ 60",
+        "3x + 2y = 60"
+      ],
+      "correctOptionIdx": 0,
+      "answer": "Tables use 3 hours each (3x), chairs use 2 hours each (2y). Total labour cannot exceed 60 hours, giving 3x + 2y ≤ 60.",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "EASY",
+      "tags": [
+        "lpp",
+        "formulation",
+        "constraints",
+        "practice-mcq",
+        "seed:none",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Formulation of LPP",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Tables use 3 hours each (3x), chairs use 2 hours each (2y). Total labour cannot exceed 60 hours, giving 3x + 2y ≤ 60."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": null
+    },
+    {
+      "chapter": "Linear Programming",
+      "subtopic": "Formulation of LPP",
+      "type": "MCQ",
+      "prompt": "Minimize C = 2x + 3y subject to x + y ≥ 10, x ≥ 0, y ≥ 0. The minimum value of C is:",
+      "options": [
+        "10",
+        "20",
+        "30",
+        "25"
+      ],
+      "correctOptionIdx": 1,
+      "answer": "Feasible region is x + y ≥ 10 in the first quadrant. Cost C = 2x + 3y is minimized by using the cheaper variable x as much as possible. Corner points of the boundary x+y=10: (10,0) gives C = 20; (0,10) gives C = 30. Minimum C = 20 at (10, 0).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "lpp",
+        "minimization",
+        "corner-point",
+        "practice-mcq",
+        "seed:SQ092",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Formulation of LPP",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Feasible region is x + y ≥ 10 in the first quadrant. Cost C = 2x + 3y is minimized by using the cheaper variable x as much as possible. Corner points of the boundary x+y=10: (10,0) gives C = 20; (0,10) gives C = 30. Minimum C = 20 at (10, 0)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ092"
+    },
+    {
+      "chapter": "Linear Programming",
+      "subtopic": "Graphical Method",
+      "type": "MCQ",
+      "prompt": "Maximize Z = 4x + 3y subject to x + y ≤ 6, x ≥ 0, y ≥ 0. The maximum value of Z is:",
+      "options": [
+        "21",
+        "6",
+        "24",
+        "18"
+      ],
+      "correctOptionIdx": 2,
+      "answer": "Corner points of feasible region: (0,0)→0, (6,0)→4(6)=24, (0,6)→3(6)=18. Maximum Z = 24 at (6, 0).",
+      "marks": 1,
+      "seconds": 60,
+      "difficulty": "MEDIUM",
+      "tags": [
+        "lpp",
+        "maximization",
+        "corner-point",
+        "practice-mcq",
+        "seed:SQ066",
+        "icse-isc-seed"
+      ],
+      "boardYears": [],
+      "frequency": 1,
+      "tip": null,
+      "theoryRef": "Graphical Method",
+      "workedExamples": [
+        {
+          "step": "Solution",
+          "explanation": "Corner points of feasible region: (0,0)→0, (6,0)→4(6)=24, (0,6)→3(6)=18. Maximum Z = 24 at (6, 0)."
+        }
+      ],
+      "markingScheme": null,
+      "commonErrors": [],
+      "seedRef": "SQ066"
+    }
+  ],
+  "companionMeta": {
+    "schema_note": "One MCQ per subtopic, mapped to the same taxonomy as the enriched seed set. Each practice MCQ references its parent seed question via the `seedRef` field (and a `seed:<id>` tag).",
+    "difficulty_scale": "1=Easy, 2=Medium, 3=Hard",
+    "isc_subtopics_covered": [
+      "Types of Relations (Reflexive, Symmetric, Transitive, Equivalence)",
+      "Types of Functions – Injective, Surjective, Bijective",
+      "Composition and Inverse of Functions",
+      "Binary Operations – Properties",
+      "Principal Values and Domains",
+      "Properties and Identities of Inverse Trig Functions",
+      "Simplification and Equation Solving",
+      "Matrix Types and Algebra of Matrices",
+      "Transpose, Symmetric and Skew-Symmetric Matrices",
+      "Elementary Row and Column Operations",
+      "Properties of Determinants",
+      "Evaluation of Determinants (up to 3×3)",
+      "Adjoint, Inverse of a Matrix",
+      "Solution of System of Equations – Matrix Method",
+      "Continuity at a Point and on an Interval",
+      "Differentiability and Relation to Continuity",
+      "Chain Rule, Product Rule, Quotient Rule",
+      "Implicit and Parametric Differentiation",
+      "Logarithmic Differentiation",
+      "Mean Value Theorems – Rolle's and Lagrange's",
+      "Second Order Derivatives",
+      "Rate of Change of Quantities",
+      "Increasing and Decreasing Functions",
+      "Tangents and Normals",
+      "Maxima and Minima – First and Second Derivative Test",
+      "Maxima and Minima – Applied Optimisation Problems",
+      "Errors and Approximations",
+      "Standard Integrals and Integration by Substitution",
+      "Integration by Parts",
+      "Integration using Partial Fractions",
+      "Integration of Special Forms",
+      "Definite Integrals – Fundamental Theorem and Properties",
+      "Area under a Curve",
+      "Area between Two Curves",
+      "Order, Degree and Formation",
+      "Variable Separable Method",
+      "Homogeneous Differential Equations",
+      "Linear Differential Equations (First Order)",
+      "Algebra of Vectors, Unit Vector, Position Vector",
+      "Dot Product – Angle and Projection",
+      "Cross Product – Area of Triangle and Parallelogram",
+      "Scalar Triple Product and Coplanarity",
+      "Direction Cosines and Ratios",
+      "Equation of a Line – Vector and Cartesian Forms",
+      "Equation of a Plane – Vector and Cartesian Forms",
+      "Angle between Lines, Shortest Distance",
+      "Angle between Line and Plane",
+      "Distance of a Point from a Plane",
+      "Conditional Probability and Multiplication Theorem",
+      "Independent Events",
+      "Total Probability Theorem and Bayes' Theorem",
+      "Random Variable and Probability Distribution",
+      "Mean and Variance of a Distribution",
+      "Binomial Distribution",
+      "Formulation of LPP",
+      "Applied LPP Problems",
+      "Graphical Solution – Corner Point Method"
+    ]
+  }
+}

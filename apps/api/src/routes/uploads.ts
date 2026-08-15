@@ -1,0 +1,114 @@
+import { Router } from 'express';
+import { prisma } from '@cwy/db';
+import {
+  MAX_PDF_BYTES,
+  doubtPresignBody,
+  paperPresignBody,
+  scanPresignBody,
+} from '@cwy/config/contracts';
+import { doubtKey, paperKey, presignPut, scanKey } from '@cwy/utilities';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { rateLimit } from '../middleware/rateLimit';
+import { asyncHandler } from '../lib/asyncHandler';
+import { fail, ok } from '../lib/envelope';
+
+/**
+ * Presigned uploads.
+ *
+ * The client asks for a short-lived PUT URL and uploads straight to S3 — the
+ * bytes never pass through this process. The returned `s3Key` is what the client
+ * then submits with its attempt, doubt or paper.
+ *
+ * The API's job is to validate ownership, content type and size, and to CHOOSE
+ * the object key. It never accepts a key from the client, which is what makes the
+ * `scans/{userId}/…` prefix a real ownership boundary rather than a convention.
+ */
+export const uploadsRouter: Router = Router();
+uploadsRouter.use(requireAuth);
+
+/** POST /api/v1/uploads/presign — a PUT URL for an exam answer scan. */
+uploadsRouter.post(
+  '/presign',
+  rateLimit({ windowMs: 60_000, max: 60, label: 'upload-presign', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = scanPresignBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        'studentPaperId, questionId and a supported contentType are required (JPEG, PNG, WEBP, HEIC).',
+      );
+    }
+    const { studentPaperId, questionId, contentType } = parsed.data;
+
+    // The session must exist, belong to the caller, and still be open. Signing a
+    // URL for a submitted paper would let a student attach work after the fact.
+    const session = await prisma.studentPaper.findUnique({
+      where: { id: studentPaperId },
+      select: { studentId: true, status: true },
+    });
+    if (!session || session.studentId !== req.user!.id) {
+      return fail(res, 404, 'Session not found.');
+    }
+    if (session.status !== 'in_progress') {
+      return fail(res, 409, 'This paper has already been submitted.');
+    }
+
+    const s3Key = scanKey({
+      userId: req.user!.id,
+      studentPaperId,
+      questionId,
+      contentType,
+    });
+    const uploadUrl = await presignPut(s3Key, contentType);
+
+    ok(res, { uploadUrl, s3Key });
+  }),
+);
+
+/** POST /api/v1/uploads/doubt-presign — a PUT URL for a photo-a-doubt image. */
+uploadsRouter.post(
+  '/doubt-presign',
+  rateLimit({ windowMs: 60_000, max: 30, label: 'upload-doubt-presign', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = doubtPresignBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, 'A supported contentType is required (JPEG, PNG, WEBP, HEIC).');
+    }
+
+    const s3Key = doubtKey({ userId: req.user!.id, contentType: parsed.data.contentType });
+    const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
+
+    ok(res, { uploadUrl, s3Key });
+  }),
+);
+
+/**
+ * POST /api/v1/uploads/paper-presign — a PUT URL for a teacher's question paper.
+ *
+ * New in this architecture. The old flow multiparted the PDF through Express (or
+ * base64'd it into a JSON body, because API Gateway mangled multipart), parsed it
+ * in-process, and stored nothing. Now the teacher uploads to S3 and the worker
+ * fetches and parses it, which is what `docs/ARCHITECTURE.md` requires and what
+ * lets `multer` leave the dependency tree.
+ */
+uploadsRouter.post(
+  '/paper-presign',
+  requireRole('TEACHER', 'ADMIN'),
+  rateLimit({ windowMs: 60_000, max: 5, label: 'upload-paper-presign', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = paperPresignBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        `A PDF filename and a size up to ${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB are required.`,
+      );
+    }
+
+    const s3Key = paperKey({ teacherId: req.user!.id });
+    const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
+
+    ok(res, { uploadUrl, s3Key });
+  }),
+);

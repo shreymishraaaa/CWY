@@ -2,5 +2,36 @@
   "name": "@cwy/api",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "seed:users": "tsx src/scripts/seed-users.ts"
+  },
+  "dependencies": {
+    "@cwy/config": "workspace:*",
+    "@cwy/core": "workspace:*",
+    "@cwy/db": "workspace:*",
+    "@cwy/utilities": "workspace:*",
+    "better-auth": "^1.6.28",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "ioredis": "^5.11.1",
+    "resend": "^6.20.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.0",
+    "supertest": "^7.1.4",
+    "@types/supertest": "^7.2.1",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
 }

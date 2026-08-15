@@ -1,0 +1,3350 @@
+{
+  "board": "CBSE",
+  "grade": "TWELVE",
+  "years": [
+    {
+      "year": 2015,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Binary Operations",
+          "type": "MCQ",
+          "prompt": "Let $*$ be a binary operation on the set of natural numbers $\\mathbb{N}$ defined by $a * b = a + b - 2$. Then the value of $5 * 3$ is:",
+          "options": [
+            "6",
+            "10",
+            "8",
+            "15"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Using the definition $a * b = a + b - 2$, we compute $5 * 3 = 5 + 3 - 2 = 6$. Final answer: $6$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "binary-operation",
+            "substitution"
+          ],
+          "tip": "Substitute the values directly into the operation rule; do not assume it is ordinary addition.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions, Binary Operations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Apply the rule: $a*b = a+b-2$ with $a=5, b=3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$5*3 = 5+3-2 = 6$."
+            }
+          ],
+          "markingScheme": "1 mark for the correct value $6$.",
+          "commonErrors": [
+            "Treating $*$ as ordinary addition giving $8$.",
+            "Subtracting $2$ from each operand."
+          ]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Principal Values",
+          "type": "MCQ",
+          "prompt": "The principal value of $\\tan^{-1}\\left(\\tan \\dfrac{3\\pi}{4}\\right)$ is:",
+          "options": [
+            "$\\dfrac{3\\pi}{4}$",
+            "$-\\dfrac{\\pi}{4}$",
+            "$\\dfrac{\\pi}{4}$",
+            "$-\\dfrac{3\\pi}{4}$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "The range of $\\tan^{-1}$ is $\\left(-\\dfrac{\\pi}{2}, \\dfrac{\\pi}{2}\\right)$. Since $\\dfrac{3\\pi}{4}$ is outside this range, write $\\tan\\dfrac{3\\pi}{4} = \\tan\\left(\\pi - \\dfrac{\\pi}{4}\\right) = -\\tan\\dfrac{\\pi}{4} = -1$. Then $\\tan^{-1}(-1) = -\\dfrac{\\pi}{4}$. Final answer: $-\\dfrac{\\pi}{4}$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "inverse-trig",
+            "principal-value"
+          ],
+          "tip": "$\\tan^{-1}(\\tan x) = x$ only when $x \\in (-\\pi/2, \\pi/2)$; otherwise reduce the angle into range.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\dfrac{3\\pi}{4}$ is not in the range of $\\tan^{-1}$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tan\\dfrac{3\\pi}{4} = -1$, so $\\tan^{-1}(-1) = -\\dfrac{\\pi}{4}$."
+            }
+          ],
+          "markingScheme": "1 mark for $-\\pi/4$.",
+          "commonErrors": [
+            "Answering $3\\pi/4$ ignoring range.",
+            "Sign error giving $\\pi/4$."
+          ]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Properties of Determinants",
+          "type": "SHORT_DESC",
+          "prompt": "If $A$ is a square matrix of order $3$ such that $|A| = 4$, find $|2A|$ and $|\\operatorname{adj} A|$.",
+          "answer": "For an $n\\times n$ matrix, $|kA| = k^n |A|$. Here $n=3$, so $|2A| = 2^3 |A| = 8 \\times 4 = 32$. Also $|\\operatorname{adj} A| = |A|^{n-1} = 4^{3-1} = 4^2 = 16$. Final answers: $|2A| = 32$ and $|\\operatorname{adj} A| = 16$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "determinant-properties",
+            "adjoint"
+          ],
+          "tip": "Remember $|kA| = k^n|A|$ and $|\\operatorname{adj}A| = |A|^{n-1}$ for order $n$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants, Properties and Adjoint",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$|2A| = 2^3 \\cdot 4 = 32$ since order is 3."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$|\\operatorname{adj}A| = |A|^{2} = 16$."
+            }
+          ],
+          "markingScheme": "1 mark for $|2A|=32$, 1 mark for $|\\operatorname{adj}A|=16$.",
+          "commonErrors": [
+            "Using $|kA| = k|A|$ giving 8.",
+            "Using $|A|^n$ instead of $|A|^{n-1}$ for adjoint."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiation of Implicit Functions",
+          "type": "SHORT_DESC",
+          "prompt": "If $x^2 + y^2 = a^2$, find $\\dfrac{dy}{dx}$.",
+          "answer": "Differentiate both sides with respect to $x$: $2x + 2y\\dfrac{dy}{dx} = 0$. Solving, $\\dfrac{dy}{dx} = -\\dfrac{x}{y}$. Final answer: $\\dfrac{dy}{dx} = -\\dfrac{x}{y}$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "implicit-differentiation",
+            "chain-rule"
+          ],
+          "tip": "Differentiate term by term, treating $y$ as a function of $x$ and applying the chain rule.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Differentiate: $2x + 2y\\,y' = 0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Solve for $y' = -x/y$."
+            }
+          ],
+          "markingScheme": "1 mark for differentiation, 1 mark for final result.",
+          "commonErrors": [
+            "Forgetting the $dy/dx$ factor on the $y^2$ term.",
+            "Sign error."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Increasing and Decreasing Functions",
+          "type": "SHORT_DESC",
+          "prompt": "Find the interval in which the function $f(x) = x^2 - 4x + 6$ is strictly increasing.",
+          "answer": "$f'(x) = 2x - 4$. Setting $f'(x) > 0$: $2x - 4 > 0 \\Rightarrow x > 2$. So $f$ is strictly increasing on $(2, \\infty)$. (It is strictly decreasing on $(-\\infty, 2)$.) Final answer: $(2, \\infty)$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "monotonicity",
+            "first-derivative"
+          ],
+          "tip": "A function is strictly increasing where $f'(x) > 0$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$f'(x) = 2x-4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f'(x)>0 \\Rightarrow x>2$, so increasing on $(2,\\infty)$."
+            }
+          ],
+          "markingScheme": "1 mark for derivative, 1 mark for interval.",
+          "commonErrors": [
+            "Reporting decreasing interval.",
+            "Including $x=2$ for strict increase."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Integration by Substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\dfrac{2x}{1+x^2}\\,dx$.",
+          "answer": "Let $u = 1 + x^2$, then $du = 2x\\,dx$. The integral becomes $\\displaystyle\\int \\dfrac{du}{u} = \\ln|u| + C = \\ln(1+x^2) + C$. Final answer: $\\ln(1+x^2) + C$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "substitution",
+            "logarithmic-integral"
+          ],
+          "tip": "When the numerator is the derivative of the denominator, the integral is $\\ln|\\text{denominator}|$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Substitution",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Substitute $u=1+x^2$, $du=2x\\,dx$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\int du/u = \\ln(1+x^2)+C$."
+            }
+          ],
+          "markingScheme": "1 mark for substitution, 1 mark for final answer.",
+          "commonErrors": [
+            "Missing constant of integration.",
+            "Forgetting absolute value / that $1+x^2>0$."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Dot Product",
+          "type": "MCQ",
+          "prompt": "If $\\vec{a} = \\hat{i} + 2\\hat{j} + 3\\hat{k}$ and $\\vec{b} = 2\\hat{i} - \\hat{j} + \\hat{k}$, then $\\vec{a}\\cdot\\vec{b}$ equals:",
+          "options": [
+            "3",
+            "5",
+            "$-3$",
+            "7"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\vec{a}\\cdot\\vec{b} = (1)(2) + (2)(-1) + (3)(1) = 2 - 2 + 3 = 3$. Final answer: $3$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "dot-product",
+            "vectors"
+          ],
+          "tip": "Dot product = sum of products of corresponding components.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra, Scalar Product",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Multiply corresponding components: $2, -2, 3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Sum: $2-2+3 = 3$."
+            }
+          ],
+          "markingScheme": "1 mark for correct value.",
+          "commonErrors": [
+            "Sign error on the $j$ term.",
+            "Confusing with cross product."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Direction Cosines",
+          "type": "MCQ",
+          "prompt": "The direction cosines of the line joining the points $(1,0,0)$ and $(0,1,0)$ are:",
+          "options": [
+            "$\\left(\\dfrac{1}{\\sqrt2}, -\\dfrac{1}{\\sqrt2}, 0\\right)$",
+            "$(1,1,0)$",
+            "$\\left(\\dfrac{1}{\\sqrt2}, \\dfrac{1}{\\sqrt2}, 0\\right)$",
+            "$(0,0,1)$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Direction ratios are $(0-1, 1-0, 0-0) = (-1, 1, 0)$. Magnitude $= \\sqrt{1+1+0} = \\sqrt2$. Direction cosines $= \\left(\\dfrac{-1}{\\sqrt2}, \\dfrac{1}{\\sqrt2}, 0\\right)$, which equals $\\left(\\dfrac{1}{\\sqrt2}, -\\dfrac{1}{\\sqrt2}, 0\\right)$ up to overall sign. Option (a) is a valid set of direction cosines. Final answer: $\\left(\\dfrac{1}{\\sqrt2}, -\\dfrac{1}{\\sqrt2}, 0\\right)$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "direction-cosines",
+            "3d-geometry"
+          ],
+          "tip": "Direction cosines = direction ratios divided by their magnitude; the overall sign may be chosen either way.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "DRs = $(-1,1,0)$, magnitude $\\sqrt2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "DCs $= (\\mp1/\\sqrt2, \\pm1/\\sqrt2, 0)$."
+            }
+          ],
+          "markingScheme": "1 mark for correct DCs.",
+          "commonErrors": [
+            "Not normalizing the direction ratios.",
+            "Order of subtraction errors."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Conditional Probability",
+          "type": "SHORT_DESC",
+          "prompt": "A die is thrown. Find the probability of getting an odd number, given that the number obtained is less than $4$.",
+          "answer": "Let $A$ = odd number $= \\{1,3,5\\}$, $B$ = number less than $4 = \\{1,2,3\\}$. Then $A\\cap B = \\{1,3\\}$. $P(B) = 3/6 = 1/2$ and $P(A\\cap B) = 2/6 = 1/3$. So $P(A\\mid B) = \\dfrac{P(A\\cap B)}{P(B)} = \\dfrac{1/3}{1/2} = \\dfrac{2}{3}$. Final answer: $\\dfrac{2}{3}$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "conditional-probability",
+            "sample-space"
+          ],
+          "tip": "Restrict the sample space to the conditioning event $B$, then count favourable outcomes within it.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Conditional Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$B=\\{1,2,3\\}$, favourable odd numbers in $B$ are $\\{1,3\\}$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$P(A|B) = 2/3$."
+            }
+          ],
+          "markingScheme": "1 mark for identifying events, 1 mark for final probability.",
+          "commonErrors": [
+            "Using full sample space of 6.",
+            "Including 5 (not less than 4)."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Order and Degree",
+          "type": "LONG_DESC",
+          "prompt": "Solve the differential equation $\\dfrac{dy}{dx} + y = e^{-x}$ given $y(0) = 0$.",
+          "answer": "This is a linear ODE with $P(x)=1$, $Q(x)=e^{-x}$. Integrating factor $\\mu = e^{\\int 1\\,dx} = e^{x}$. Then $\\dfrac{d}{dx}(y e^{x}) = e^{x}\\cdot e^{-x} = 1$. Integrating: $y e^{x} = x + C$, so $y = (x+C)e^{-x}$. Apply $y(0)=0$: $0 = (0+C)\\cdot1 \\Rightarrow C=0$. Therefore $y = x e^{-x}$. Final answer: $y = x e^{-x}$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "linear-ode",
+            "integrating-factor"
+          ],
+          "tip": "For $y' + Py = Q$, multiply through by $e^{\\int P\\,dx}$ to make the LHS an exact derivative.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations, Linear Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "IF $= e^{x}$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$(ye^x)' = 1 \\Rightarrow ye^x = x + C$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Apply IC: $C=0$, so $y = xe^{-x}$."
+            }
+          ],
+          "markingScheme": "1 mark IF, 2 marks integration, 1 mark applying IC.",
+          "commonErrors": [
+            "Wrong integrating factor.",
+            "Forgetting to apply the initial condition."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2016,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Types of Functions",
+          "type": "MCQ",
+          "prompt": "The function $f: \\mathbb{R} \\to \\mathbb{R}$ given by $f(x) = 3x$ is:",
+          "options": [
+            "one-one and onto",
+            "one-one but not onto",
+            "onto but not one-one",
+            "neither one-one nor onto"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "If $f(x_1)=f(x_2)$ then $3x_1 = 3x_2 \\Rightarrow x_1=x_2$, so $f$ is one-one. For any $y\\in\\mathbb{R}$, $x = y/3$ gives $f(x)=y$, so $f$ is onto. Hence $f$ is a bijection. Final answer: one-one and onto.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "injective",
+            "surjective"
+          ],
+          "tip": "A non-zero linear function on $\\mathbb{R}$ is always a bijection.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Injective: $3x_1=3x_2 \\Rightarrow x_1=x_2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Surjective: $x=y/3$ maps to any $y$."
+            }
+          ],
+          "markingScheme": "1 mark for bijection.",
+          "commonErrors": [
+            "Claiming not onto due to confusion with integer domains."
+          ]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Symmetric and Skew-Symmetric Matrices",
+          "type": "MCQ",
+          "prompt": "If $A$ is a skew-symmetric matrix, then its diagonal elements are all:",
+          "options": [
+            "zero",
+            "equal to 1",
+            "equal to the trace",
+            "non-zero"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "For a skew-symmetric matrix, $a_{ij} = -a_{ji}$. For diagonal entries $i=j$, $a_{ii} = -a_{ii} \\Rightarrow 2a_{ii}=0 \\Rightarrow a_{ii}=0$. Final answer: zero.",
+          "marks": 1,
+          "seconds": 50,
+          "difficulty": "EASY",
+          "tags": [
+            "skew-symmetric",
+            "matrix-properties"
+          ],
+          "tip": "Skew-symmetric means $A^T = -A$, forcing all diagonal entries to be $0$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$a_{ii} = -a_{ii}$ from definition."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Hence $a_{ii}=0$."
+            }
+          ],
+          "markingScheme": "1 mark for zero.",
+          "commonErrors": [
+            "Confusing with symmetric matrices."
+          ]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Simplification",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $\\sin^{-1}\\left(\\dfrac{1}{2}\\right) + \\cos^{-1}\\left(\\dfrac{1}{2}\\right)$.",
+          "answer": "For any $x\\in[-1,1]$, $\\sin^{-1}x + \\cos^{-1}x = \\dfrac{\\pi}{2}$. With $x=1/2$ this still holds, so the value is $\\dfrac{\\pi}{2}$. (Check: $\\sin^{-1}(1/2)=\\pi/6$, $\\cos^{-1}(1/2)=\\pi/3$, sum $=\\pi/2$.) Final answer: $\\dfrac{\\pi}{2}$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "inverse-trig",
+            "identity"
+          ],
+          "tip": "$\\sin^{-1}x + \\cos^{-1}x = \\pi/2$ for all valid $x$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sin^{-1}(1/2)=\\pi/6$, $\\cos^{-1}(1/2)=\\pi/3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Sum $= \\pi/2$."
+            }
+          ],
+          "markingScheme": "2 marks for correct value with reasoning.",
+          "commonErrors": [
+            "Adding to get $\\pi$.",
+            "Using degree-radian mix-ups."
+          ]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Area of Triangle",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the triangle with vertices $(1,0)$, $(6,0)$ and $(4,3)$ using determinants.",
+          "answer": "Area $= \\dfrac{1}{2}\\left|\\,x_1(y_2-y_3) + x_2(y_3-y_1) + x_3(y_1-y_2)\\,\\right|$. Substituting: $\\dfrac12|1(0-3) + 6(3-0) + 4(0-0)| = \\dfrac12|{-3} + 18 + 0| = \\dfrac12(15) = 7.5$. Final answer: $\\dfrac{15}{2}$ square units.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "determinant",
+            "area-triangle"
+          ],
+          "tip": "Use the determinant formula and take the absolute value; area is always non-negative.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants, Area of Triangle",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Apply the formula with the three vertices."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Compute $\\tfrac12|15| = 7.5$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark final area.",
+          "commonErrors": [
+            "Forgetting the factor $1/2$.",
+            "Omitting absolute value."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Maxima and Minima",
+          "type": "LONG_DESC",
+          "prompt": "Find the local maximum and local minimum values of $f(x) = x^3 - 6x^2 + 9x + 15$.",
+          "answer": "$f'(x) = 3x^2 - 12x + 9 = 3(x^2 - 4x + 3) = 3(x-1)(x-3)$. Critical points: $x=1, x=3$. $f''(x) = 6x - 12$. At $x=1$: $f''(1) = -6 < 0$, local maximum; $f(1) = 1 - 6 + 9 + 15 = 19$. At $x=3$: $f''(3) = 6 > 0$, local minimum; $f(3) = 27 - 54 + 27 + 15 = 15$. Final answer: local maximum value $19$ at $x=1$, local minimum value $15$ at $x=3$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "maxima-minima",
+            "second-derivative-test"
+          ],
+          "tip": "Find critical points from $f'=0$, then classify with the sign of $f''$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$f'(x)=3(x-1)(x-3)$, critical points $1,3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f''(1)<0$ max $=19$; $f''(3)>0$ min $=15$."
+            }
+          ],
+          "markingScheme": "1 mark $f'$, 1 mark critical points, 1 mark classification, 1 mark values.",
+          "commonErrors": [
+            "Mislabeling max/min.",
+            "Arithmetic error in $f(1),f(3)$."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite Integrals",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^{\\pi/2} \\cos x\\,dx$.",
+          "answer": "$\\displaystyle\\int_0^{\\pi/2}\\cos x\\,dx = [\\sin x]_0^{\\pi/2} = \\sin\\dfrac{\\pi}{2} - \\sin 0 = 1 - 0 = 1$. Final answer: $1$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "definite-integral",
+            "trigonometric"
+          ],
+          "tip": "The antiderivative of $\\cos x$ is $\\sin x$; evaluate at the limits.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Definite Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Antiderivative $\\sin x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\sin(\\pi/2)-\\sin 0 = 1$."
+            }
+          ],
+          "markingScheme": "1 mark antiderivative, 1 mark evaluation.",
+          "commonErrors": [
+            "Using $-\\sin x$.",
+            "Limit substitution errors."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Unit Vectors",
+          "type": "SHORT_DESC",
+          "prompt": "Find a unit vector in the direction of $\\vec{a} = 2\\hat{i} - 3\\hat{j} + 6\\hat{k}$.",
+          "answer": "$|\\vec a| = \\sqrt{2^2 + (-3)^2 + 6^2} = \\sqrt{4+9+36} = \\sqrt{49} = 7$. The unit vector is $\\hat a = \\dfrac{1}{7}(2\\hat i - 3\\hat j + 6\\hat k) = \\dfrac{2}{7}\\hat i - \\dfrac{3}{7}\\hat j + \\dfrac{6}{7}\\hat k$. Final answer: $\\dfrac{1}{7}(2\\hat i - 3\\hat j + 6\\hat k)$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "unit-vector",
+            "magnitude"
+          ],
+          "tip": "Divide the vector by its magnitude to get the unit vector.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$|\\vec a| = 7$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Divide each component by 7."
+            }
+          ],
+          "markingScheme": "1 mark magnitude, 1 mark unit vector.",
+          "commonErrors": [
+            "Arithmetic in magnitude.",
+            "Forgetting to divide all components."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Angle Between Lines",
+          "type": "MCQ",
+          "prompt": "The angle between two lines with direction ratios $(1,1,2)$ and $(\\sqrt3 - 1, -\\sqrt3 - 1, 4)$ is:",
+          "options": [
+            "$\\dfrac{\\pi}{6}$",
+            "$\\dfrac{\\pi}{3}$",
+            "$\\dfrac{\\pi}{4}$",
+            "$\\dfrac{\\pi}{2}$"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "$\\cos\\theta = \\dfrac{|a_1a_2 + b_1b_2 + c_1c_2|}{\\sqrt{a_1^2+b_1^2+c_1^2}\\sqrt{a_2^2+b_2^2+c_2^2}}$. Numerator $= |1(\\sqrt3-1) + 1(-\\sqrt3-1) + 2(4)| = |\\sqrt3 - 1 - \\sqrt3 - 1 + 8| = |6| = 6$. First magnitude $= \\sqrt{1+1+4} = \\sqrt6$. Second magnitude $= \\sqrt{(\\sqrt3-1)^2 + (\\sqrt3+1)^2 + 16} = \\sqrt{(4-2\\sqrt3)+(4+2\\sqrt3)+16} = \\sqrt{24} = 2\\sqrt6$. So $\\cos\\theta = \\dfrac{6}{\\sqrt6\\cdot 2\\sqrt6} = \\dfrac{6}{12} = \\dfrac12$, giving $\\theta = \\dfrac{\\pi}{3}$. Final answer: $\\dfrac{\\pi}{3}$.",
+          "marks": 1,
+          "seconds": 120,
+          "difficulty": "HARD",
+          "tags": [
+            "angle-between-lines",
+            "direction-ratios"
+          ],
+          "tip": "Use $\\cos\\theta = |\\vec d_1\\cdot\\vec d_2| / (|\\vec d_1||\\vec d_2|)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Dot product $=6$, magnitudes $\\sqrt6$ and $2\\sqrt6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\cos\\theta = 1/2 \\Rightarrow \\theta = \\pi/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\pi/3$.",
+          "commonErrors": [
+            "Errors expanding $(\\sqrt3\\pm1)^2$.",
+            "Forgetting absolute value."
+          ]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Corner Point Method",
+          "type": "LONG_DESC",
+          "prompt": "Maximize $Z = 3x + 4y$ subject to $x + y \\le 4$, $x \\ge 0$, $y \\ge 0$.",
+          "answer": "The feasible region is the triangle with corner points $(0,0)$, $(4,0)$, $(0,4)$. Evaluate $Z$: at $(0,0)$, $Z=0$; at $(4,0)$, $Z=12$; at $(0,4)$, $Z=16$. The maximum is $16$ at $(0,4)$. Final answer: maximum $Z = 16$ at $(x,y)=(0,4)$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "LPP",
+            "corner-point-method"
+          ],
+          "tip": "Evaluate the objective at every corner; the optimum occurs at a vertex.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 12 Linear Programming",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Corners: $(0,0),(4,0),(0,4)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$Z$ values $0,12,16$; max $16$ at $(0,4)$."
+            }
+          ],
+          "markingScheme": "1 mark region, 2 marks corner evaluation, 1 mark conclusion.",
+          "commonErrors": [
+            "Missing a corner point.",
+            "Arithmetic in $Z$."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Independent Events",
+          "type": "SHORT_DESC",
+          "prompt": "If $P(A) = 0.3$, $P(B) = 0.6$ and $A$, $B$ are independent, find $P(A \\cup B)$.",
+          "answer": "For independent events, $P(A\\cap B) = P(A)P(B) = 0.3 \\times 0.6 = 0.18$. Then $P(A\\cup B) = P(A) + P(B) - P(A\\cap B) = 0.3 + 0.6 - 0.18 = 0.72$. Final answer: $0.72$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "independence",
+            "addition-rule"
+          ],
+          "tip": "For independent events, multiply for the intersection, then use the addition rule.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$P(A\\cap B)=0.18$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$P(A\\cup B)=0.72$."
+            }
+          ],
+          "markingScheme": "1 mark intersection, 1 mark union.",
+          "commonErrors": [
+            "Treating events as mutually exclusive.",
+            "Forgetting to subtract the intersection."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2017,
+      "questions": [
+        {
+          "chapter": "Matrices",
+          "subtopic": "Matrix Multiplication",
+          "type": "MCQ",
+          "prompt": "If $A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$, then the element in the first row, first column of $A^2$ is:",
+          "options": [
+            "7",
+            "10",
+            "1",
+            "5"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$A^2 = A\\cdot A$. The $(1,1)$ entry $= (1)(1) + (2)(3) = 1 + 6 = 7$. Final answer: $7$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "matrix-multiplication",
+            "matrix-square"
+          ],
+          "tip": "The $(1,1)$ entry of $A^2$ is row 1 of $A$ dotted with column 1 of $A$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Row 1 $=(1,2)$, Column 1 $=(1,3)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$1\\cdot1 + 2\\cdot3 = 7$."
+            }
+          ],
+          "markingScheme": "1 mark for 7.",
+          "commonErrors": [
+            "Squaring entries individually giving 1."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Logarithmic Differentiation",
+          "type": "SHORT_DESC",
+          "prompt": "Differentiate $y = x^x$ with respect to $x$.",
+          "answer": "Take logarithm: $\\ln y = x\\ln x$. Differentiate: $\\dfrac{1}{y}\\dfrac{dy}{dx} = \\ln x + x\\cdot\\dfrac1x = \\ln x + 1$. So $\\dfrac{dy}{dx} = y(\\ln x + 1) = x^x(\\ln x + 1)$. Final answer: $\\dfrac{dy}{dx} = x^x(1 + \\ln x)$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "logarithmic-differentiation",
+            "power-function"
+          ],
+          "tip": "When both base and exponent vary, take logarithms before differentiating.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\ln y = x\\ln x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$y'/y = \\ln x + 1$, so $y' = x^x(1+\\ln x)$."
+            }
+          ],
+          "markingScheme": "1 mark log step, 1 mark final derivative.",
+          "commonErrors": [
+            "Treating as power rule $x\\cdot x^{x-1}$.",
+            "Forgetting product rule on $x\\ln x$."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Rate of Change",
+          "type": "SHORT_DESC",
+          "prompt": "The radius of a circle is increasing at the rate of $0.7$ cm/s. Find the rate of increase of its area when the radius is $5$ cm.",
+          "answer": "Area $A = \\pi r^2$, so $\\dfrac{dA}{dt} = 2\\pi r\\dfrac{dr}{dt}$. Substituting $r=5$, $\\dfrac{dr}{dt}=0.7$: $\\dfrac{dA}{dt} = 2\\pi(5)(0.7) = 7\\pi$ cm$^2$/s. Final answer: $7\\pi$ cm$^2$/s.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "related-rates",
+            "differentiation"
+          ],
+          "tip": "Differentiate the area formula with respect to time, then substitute the given values.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives, Rate of Change",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$dA/dt = 2\\pi r\\, dr/dt$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 2\\pi(5)(0.7) = 7\\pi$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": [
+            "Using $A = 2\\pi r$.",
+            "Not substituting $r=5$."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Integration by Parts",
+          "type": "LONG_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int x\\,e^{x}\\,dx$.",
+          "answer": "Use integration by parts with $u=x$, $dv = e^x dx$, so $du = dx$, $v = e^x$. Then $\\int x e^x dx = x e^x - \\int e^x dx = x e^x - e^x + C = e^x(x-1) + C$. Final answer: $e^x(x-1) + C$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "integration-by-parts",
+            "ILATE"
+          ],
+          "tip": "Choose $u$ by the ILATE rule (algebraic before exponential).",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Integration by Parts",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$u=x, dv=e^x dx$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$xe^x - \\int e^x dx = e^x(x-1)+C$."
+            }
+          ],
+          "markingScheme": "1 mark choosing parts, 2 marks integration, 1 mark simplification.",
+          "commonErrors": [
+            "Wrong choice of $u$.",
+            "Missing the constant."
+          ]
+        },
+        {
+          "chapter": "Application of Integrals",
+          "subtopic": "Area Under Curves",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area bounded by the curve $y = x^2$, the $x$-axis, and the lines $x=0$ and $x=2$.",
+          "answer": "Area $= \\displaystyle\\int_0^2 x^2\\,dx = \\left[\\dfrac{x^3}{3}\\right]_0^2 = \\dfrac{8}{3} - 0 = \\dfrac{8}{3}$. Final answer: $\\dfrac{8}{3}$ square units.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "area-under-curve",
+            "definite-integral"
+          ],
+          "tip": "Area under a curve above the $x$-axis is the definite integral of $y$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 8 Application of Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\int_0^2 x^2 dx = [x^3/3]_0^2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 8/3$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark evaluation.",
+          "commonErrors": [
+            "Wrong antiderivative.",
+            "Limit errors."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Variable Separable",
+          "type": "SHORT_DESC",
+          "prompt": "Solve the differential equation $\\dfrac{dy}{dx} = \\dfrac{y}{x}$, $x>0$.",
+          "answer": "Separate variables: $\\dfrac{dy}{y} = \\dfrac{dx}{x}$. Integrate: $\\ln|y| = \\ln|x| + \\ln C$, so $y = Cx$. Final answer: $y = Cx$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "variable-separable",
+            "first-order-ode"
+          ],
+          "tip": "Separate $y$ terms to one side and $x$ terms to the other, then integrate.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$dy/y = dx/x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\ln|y| = \\ln|x| + \\ln C \\Rightarrow y = Cx$."
+            }
+          ],
+          "markingScheme": "1 mark separation, 1 mark solution.",
+          "commonErrors": [
+            "Forgetting the constant.",
+            "Wrong integration of $1/y$."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Cross Product",
+          "type": "MCQ",
+          "prompt": "If $\\vec a = \\hat i + \\hat j + \\hat k$ and $\\vec b = \\hat i$, then $|\\vec a \\times \\vec b|$ equals:",
+          "options": [
+            "$\\sqrt2$",
+            "$1$",
+            "$\\sqrt3$",
+            "$0$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\vec a \\times \\vec b = \\begin{vmatrix} \\hat i & \\hat j & \\hat k \\\\ 1 & 1 & 1 \\\\ 1 & 0 & 0 \\end{vmatrix} = \\hat i(1\\cdot0 - 1\\cdot0) - \\hat j(1\\cdot0 - 1\\cdot1) + \\hat k(1\\cdot0 - 1\\cdot1) = 0\\hat i + \\hat j - \\hat k$. Magnitude $= \\sqrt{0+1+1} = \\sqrt2$. Final answer: $\\sqrt2$.",
+          "marks": 1,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "cross-product",
+            "magnitude"
+          ],
+          "tip": "Compute the cross product via the determinant, then take the magnitude.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra, Vector Product",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\vec a\\times\\vec b = \\hat j - \\hat k$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Magnitude $\\sqrt2$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\sqrt2$.",
+          "commonErrors": [
+            "Sign errors in the determinant expansion."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Distance Between Point and Plane",
+          "type": "SHORT_DESC",
+          "prompt": "Find the distance of the point $(2,3,-1)$ from the plane $2x - 2y + z + 3 = 0$.",
+          "answer": "Distance $= \\dfrac{|2(2) - 2(3) + (-1) + 3|}{\\sqrt{2^2 + (-2)^2 + 1^2}} = \\dfrac{|4 - 6 - 1 + 3|}{\\sqrt{9}} = \\dfrac{|0|}{3} = 0$. The point lies on the plane. Final answer: $0$ (the point lies on the plane).",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "point-plane-distance",
+            "3d-geometry"
+          ],
+          "tip": "Use $d = |ax_0+by_0+cz_0+d|/\\sqrt{a^2+b^2+c^2}$; a zero result means the point is on the plane.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Numerator $|4-6-1+3| = 0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Distance $= 0/3 = 0$."
+            }
+          ],
+          "markingScheme": "1 mark formula, 1 mark result.",
+          "commonErrors": [
+            "Sign errors in substitution.",
+            "Forgetting the constant term $+3$."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Bayes' Theorem",
+          "type": "LONG_DESC",
+          "prompt": "A bag contains $3$ red and $7$ black balls. Two balls are drawn one after the other without replacement. Find the probability that both are red.",
+          "answer": "$P(\\text{first red}) = \\dfrac{3}{10}$. After removing one red, $2$ red remain out of $9$, so $P(\\text{second red}\\mid\\text{first red}) = \\dfrac{2}{9}$. By the multiplication rule, $P(\\text{both red}) = \\dfrac{3}{10}\\times\\dfrac{2}{9} = \\dfrac{6}{90} = \\dfrac{1}{15}$. Final answer: $\\dfrac{1}{15}$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "without-replacement",
+            "multiplication-rule"
+          ],
+          "tip": "Without replacement, update the counts before computing the second probability.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$P(R_1)=3/10$, $P(R_2|R_1)=2/9$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Product $= 1/15$."
+            }
+          ],
+          "markingScheme": "2 marks for each conditional probability, combined for final answer.",
+          "commonErrors": [
+            "Using replacement (denominators 10).",
+            "Not reducing the fraction."
+          ]
+        },
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Equivalence Relations",
+          "type": "MCQ",
+          "prompt": "A relation $R$ on a set $A$ is an equivalence relation if it is:",
+          "options": [
+            "reflexive, symmetric and transitive",
+            "only symmetric",
+            "reflexive and symmetric only",
+            "transitive only"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "By definition, an equivalence relation must be reflexive, symmetric, and transitive simultaneously. Final answer: reflexive, symmetric and transitive.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "equivalence-relation",
+            "definition"
+          ],
+          "tip": "All three properties must hold for an equivalence relation.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Recall the definition."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Requires all three properties."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Choosing only one property."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2018,
+      "questions": [
+        {
+          "chapter": "Determinants",
+          "subtopic": "Value of Determinant",
+          "type": "MCQ",
+          "prompt": "The value of the determinant $\\begin{vmatrix} 2 & 3 \\\\ 4 & 5 \\end{vmatrix}$ is:",
+          "options": [
+            "$-2$",
+            "$2$",
+            "$22$",
+            "$-22$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\begin{vmatrix} 2 & 3 \\\\ 4 & 5 \\end{vmatrix} = (2)(5) - (3)(4) = 10 - 12 = -2$. Final answer: $-2$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "2x2-determinant",
+            "evaluation"
+          ],
+          "tip": "For a $2\\times2$ determinant, compute $ad - bc$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$ad-bc = 10-12$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= -2$."
+            }
+          ],
+          "markingScheme": "1 mark for $-2$.",
+          "commonErrors": [
+            "Computing $ad+bc = 22$.",
+            "Sign error."
+          ]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Properties",
+          "type": "SHORT_DESC",
+          "prompt": "Prove that $\\tan^{-1}(1) + \\tan^{-1}(2) + \\tan^{-1}(3) = \\pi$.",
+          "answer": "Use $\\tan^{-1}x + \\tan^{-1}y = \\pi + \\tan^{-1}\\dfrac{x+y}{1-xy}$ when $xy>1$. First, $\\tan^{-1}2 + \\tan^{-1}3$: here $xy = 6 > 1$, so $= \\pi + \\tan^{-1}\\dfrac{2+3}{1-6} = \\pi + \\tan^{-1}\\dfrac{5}{-5} = \\pi + \\tan^{-1}(-1) = \\pi - \\dfrac{\\pi}{4} = \\dfrac{3\\pi}{4}$. Adding $\\tan^{-1}1 = \\dfrac{\\pi}{4}$: total $= \\dfrac{3\\pi}{4} + \\dfrac{\\pi}{4} = \\pi$. Hence proved. Final answer: $\\pi$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "HARD",
+          "tags": [
+            "inverse-trig",
+            "addition-formula"
+          ],
+          "tip": "When $xy>1$, the addition formula picks up an extra $\\pi$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\tan^{-1}2+\\tan^{-1}3 = 3\\pi/4$ (since $xy>1$)."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Add $\\tan^{-1}1 = \\pi/4$ to get $\\pi$."
+            }
+          ],
+          "markingScheme": "1 mark formula, 1 mark intermediate sum, 1 mark final.",
+          "commonErrors": [
+            "Omitting the $+\\pi$ when $xy>1$, giving a wrong negative result."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Continuity",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $k$ so that $f(x) = \\begin{cases} kx + 1, & x \\le 5 \\\\ 3x - 5, & x > 5 \\end{cases}$ is continuous at $x = 5$.",
+          "answer": "For continuity at $x=5$, left limit $=$ right limit $=$ value. Left/value: $f(5) = 5k + 1$. Right limit: $\\lim_{x\\to5^+}(3x-5) = 15 - 5 = 10$. Setting $5k + 1 = 10$: $5k = 9 \\Rightarrow k = \\dfrac{9}{5}$. Final answer: $k = \\dfrac{9}{5}$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "continuity",
+            "piecewise-function"
+          ],
+          "tip": "Set the left-hand and right-hand pieces equal at the junction point.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "LHL/value $= 5k+1$, RHL $= 10$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$5k+1=10 \\Rightarrow k=9/5$."
+            }
+          ],
+          "markingScheme": "1 mark equating limits, 1 mark value of $k$.",
+          "commonErrors": [
+            "Substituting wrong piece.",
+            "Arithmetic error."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Partial Fractions",
+          "type": "LONG_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\dfrac{1}{x^2 - 1}\\,dx$.",
+          "answer": "Factor: $\\dfrac{1}{(x-1)(x+1)} = \\dfrac{A}{x-1} + \\dfrac{B}{x+1}$. Then $1 = A(x+1) + B(x-1)$. Put $x=1$: $1 = 2A \\Rightarrow A = 1/2$. Put $x=-1$: $1 = -2B \\Rightarrow B = -1/2$. So $\\int = \\dfrac12\\ln|x-1| - \\dfrac12\\ln|x+1| + C = \\dfrac12\\ln\\left|\\dfrac{x-1}{x+1}\\right| + C$. Final answer: $\\dfrac12\\ln\\left|\\dfrac{x-1}{x+1}\\right| + C$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "partial-fractions",
+            "logarithmic-integral"
+          ],
+          "tip": "Decompose into partial fractions, then integrate each term as a log.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Partial Fractions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$A=1/2, B=-1/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Integrate to get $\\tfrac12\\ln|(x-1)/(x+1)|+C$."
+            }
+          ],
+          "markingScheme": "2 marks decomposition, 2 marks integration.",
+          "commonErrors": [
+            "Sign error on $B$.",
+            "Forgetting the $1/2$ factor."
+          ]
+        },
+        {
+          "chapter": "Application of Integrals",
+          "subtopic": "Area Between Curve and Axis",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the region bounded by the curve $y = \\sin x$ and the $x$-axis from $x=0$ to $x=\\pi$.",
+          "answer": "Since $\\sin x \\ge 0$ on $[0,\\pi]$, area $= \\displaystyle\\int_0^\\pi \\sin x\\,dx = [-\\cos x]_0^\\pi = -\\cos\\pi - (-\\cos 0) = -(-1) + 1 = 2$. Final answer: $2$ square units.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "area-under-curve",
+            "trigonometric-integral"
+          ],
+          "tip": "$\\sin x$ is non-negative on $[0,\\pi]$, so just integrate directly.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 8 Application of Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\int_0^\\pi \\sin x\\,dx = [-\\cos x]_0^\\pi$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 1 + 1 = 2$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": [
+            "Sign errors with $-\\cos x$.",
+            "Getting 0."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Homogeneous Equations",
+          "type": "MCQ",
+          "prompt": "The order and degree of the differential equation $\\left(\\dfrac{d^2y}{dx^2}\\right)^3 + \\left(\\dfrac{dy}{dx}\\right)^2 + y = 0$ are respectively:",
+          "options": [
+            "2 and 3",
+            "3 and 2",
+            "2 and 2",
+            "3 and 3"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The highest order derivative is $\\dfrac{d^2y}{dx^2}$, so order $= 2$. The power of this highest-order derivative (equation is polynomial in derivatives) is $3$, so degree $= 3$. Final answer: order $2$, degree $3$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "order-degree",
+            "differential-equation"
+          ],
+          "tip": "Order = highest derivative present; degree = power of that highest derivative when polynomial in derivatives.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Highest derivative $d^2y/dx^2$ gives order 2."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Its power is 3, so degree 3."
+            }
+          ],
+          "markingScheme": "1 mark for order 2, degree 3.",
+          "commonErrors": [
+            "Swapping order and degree."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Projection",
+          "type": "SHORT_DESC",
+          "prompt": "Find the projection of $\\vec a = 2\\hat i + 3\\hat j + 2\\hat k$ on $\\vec b = \\hat i + 2\\hat j + \\hat k$.",
+          "answer": "Projection of $\\vec a$ on $\\vec b = \\dfrac{\\vec a\\cdot\\vec b}{|\\vec b|}$. $\\vec a\\cdot\\vec b = 2(1) + 3(2) + 2(1) = 2 + 6 + 2 = 10$. $|\\vec b| = \\sqrt{1+4+1} = \\sqrt6$. Projection $= \\dfrac{10}{\\sqrt6}$. Final answer: $\\dfrac{10}{\\sqrt6} = \\dfrac{10\\sqrt6}{6} = \\dfrac{5\\sqrt6}{3}$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "projection",
+            "dot-product"
+          ],
+          "tip": "Scalar projection of $\\vec a$ on $\\vec b$ is $(\\vec a\\cdot\\vec b)/|\\vec b|$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\vec a\\cdot\\vec b = 10$, $|\\vec b|=\\sqrt6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Projection $= 10/\\sqrt6$."
+            }
+          ],
+          "markingScheme": "1 mark dot product, 1 mark projection.",
+          "commonErrors": [
+            "Dividing by $|\\vec a|$ instead of $|\\vec b|$."
+          ]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Feasible Region",
+          "type": "MCQ",
+          "prompt": "In a linear programming problem, the optimal value of the objective function is attained at:",
+          "options": [
+            "a corner point of the feasible region",
+            "the centre of the feasible region",
+            "any interior point",
+            "the origin always"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "By the fundamental theorem of LPP, if an optimal solution exists, it occurs at a corner (vertex) point of the feasible region. Final answer: a corner point of the feasible region.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "LPP",
+            "corner-point-theorem"
+          ],
+          "tip": "Optima of a linear objective over a polygon occur at vertices.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 12 Linear Programming",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Recall the corner point theorem."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Optimum at a vertex."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Choosing interior point or origin."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Binomial Distribution",
+          "type": "LONG_DESC",
+          "prompt": "A fair coin is tossed $4$ times. Find the probability of getting exactly $2$ heads.",
+          "answer": "This is binomial with $n=4$, $p = 1/2$. $P(X=2) = \\binom{4}{2}p^2(1-p)^2 = 6 \\times \\left(\\dfrac12\\right)^2 \\times \\left(\\dfrac12\\right)^2 = 6 \\times \\dfrac{1}{16} = \\dfrac{6}{16} = \\dfrac{3}{8}$. Final answer: $\\dfrac{3}{8}$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "binomial-distribution",
+            "combinations"
+          ],
+          "tip": "Use $P(X=r) = \\binom{n}{r}p^r(1-p)^{n-r}$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Bernoulli Trials",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\binom{4}{2}=6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$6\\times(1/2)^4 = 6/16 = 3/8$."
+            }
+          ],
+          "markingScheme": "1 mark identifying binomial, 2 marks formula, 1 mark answer.",
+          "commonErrors": [
+            "Wrong binomial coefficient.",
+            "Using $p\\ne 1/2$."
+          ]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Inverse of a Matrix",
+          "type": "SHORT_DESC",
+          "prompt": "Find the inverse of $A = \\begin{bmatrix} 2 & 1 \\\\ 1 & 1 \\end{bmatrix}$.",
+          "answer": "$|A| = (2)(1) - (1)(1) = 1 \\ne 0$, so $A$ is invertible. $A^{-1} = \\dfrac{1}{|A|}\\operatorname{adj}A = \\dfrac11\\begin{bmatrix} 1 & -1 \\\\ -1 & 2 \\end{bmatrix} = \\begin{bmatrix} 1 & -1 \\\\ -1 & 2 \\end{bmatrix}$. Final answer: $A^{-1} = \\begin{bmatrix} 1 & -1 \\\\ -1 & 2 \\end{bmatrix}$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "matrix-inverse",
+            "adjoint"
+          ],
+          "tip": "For a $2\\times2$ matrix, swap the diagonal entries, negate the off-diagonal, and divide by the determinant.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices, Inverse",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$|A| = 1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "adj swaps/negates; divide by 1."
+            }
+          ],
+          "markingScheme": "1 mark determinant, 1 mark inverse.",
+          "commonErrors": [
+            "Forgetting to swap diagonal entries.",
+            "Sign error."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2019,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Composition of Functions",
+          "type": "MCQ",
+          "prompt": "If $f(x) = 2x + 3$ and $g(x) = x^2$, then $(f \\circ g)(2)$ equals:",
+          "options": [
+            "11",
+            "49",
+            "7",
+            "25"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$(f\\circ g)(2) = f(g(2)) = f(2^2) = f(4) = 2(4) + 3 = 11$. Final answer: $11$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "composition",
+            "function-evaluation"
+          ],
+          "tip": "Apply the inner function $g$ first, then feed the result into $f$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$g(2) = 4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f(4) = 11$."
+            }
+          ],
+          "markingScheme": "1 mark for 11.",
+          "commonErrors": [
+            "Computing $g(f(2))$ giving 49.",
+            "Order reversal."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Second Order Derivatives",
+          "type": "SHORT_DESC",
+          "prompt": "If $y = \\sin x$, prove that $\\dfrac{d^2y}{dx^2} + y = 0$.",
+          "answer": "$\\dfrac{dy}{dx} = \\cos x$, then $\\dfrac{d^2y}{dx^2} = -\\sin x$. So $\\dfrac{d^2y}{dx^2} + y = -\\sin x + \\sin x = 0$. Hence proved. Final answer: $\\dfrac{d^2y}{dx^2} + y = 0$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "second-derivative",
+            "trigonometric"
+          ],
+          "tip": "Differentiate twice; $\\sin x$ satisfies $y'' = -y$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$y' = \\cos x$, $y'' = -\\sin x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$y'' + y = 0$."
+            }
+          ],
+          "markingScheme": "1 mark each derivative, conclusion.",
+          "commonErrors": [
+            "Sign error in the second derivative."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Tangents and Normals",
+          "type": "SHORT_DESC",
+          "prompt": "Find the slope of the tangent to the curve $y = x^3 - 3x + 2$ at the point $(1, 0)$.",
+          "answer": "$\\dfrac{dy}{dx} = 3x^2 - 3$. At $x=1$: slope $= 3(1)^2 - 3 = 3 - 3 = 0$. Final answer: slope $= 0$ (horizontal tangent).",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "tangent-slope",
+            "derivative"
+          ],
+          "tip": "The slope of the tangent equals $dy/dx$ evaluated at the point.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$dy/dx = 3x^2 - 3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "At $x=1$: $0$."
+            }
+          ],
+          "markingScheme": "1 mark derivative, 1 mark slope.",
+          "commonErrors": [
+            "Substituting $y$ instead of $x$.",
+            "Arithmetic error."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite Integral Properties",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_{-1}^{1} x^3\\,dx$.",
+          "answer": "$x^3$ is an odd function, and the interval $[-1,1]$ is symmetric about $0$, so the integral is $0$. (Direct check: $\\left[\\dfrac{x^4}{4}\\right]_{-1}^1 = \\dfrac14 - \\dfrac14 = 0$.) Final answer: $0$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "odd-function",
+            "symmetry"
+          ],
+          "tip": "The integral of an odd function over a symmetric interval is $0$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Properties of Definite Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$x^3$ is odd."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Integral over $[-1,1]$ is 0."
+            }
+          ],
+          "markingScheme": "1 mark recognising odd function, 1 mark answer.",
+          "commonErrors": [
+            "Computing only one limit.",
+            "Treating as even function."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "General Solution",
+          "type": "LONG_DESC",
+          "prompt": "Solve $\\dfrac{dy}{dx} = (1 + x)(1 + y^2)$.",
+          "answer": "Separate variables: $\\dfrac{dy}{1+y^2} = (1+x)\\,dx$. Integrate: $\\tan^{-1}y = x + \\dfrac{x^2}{2} + C$. Final answer: $\\tan^{-1}y = x + \\dfrac{x^2}{2} + C$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "variable-separable",
+            "arctan-integral"
+          ],
+          "tip": "Recognize $\\int dy/(1+y^2) = \\tan^{-1}y$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Separate: $dy/(1+y^2) = (1+x)dx$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Integrate both sides."
+            }
+          ],
+          "markingScheme": "1 mark separation, 2 marks integration, 1 mark constant.",
+          "commonErrors": [
+            "Wrong LHS integral.",
+            "Forgetting the constant."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Coplanar Vectors",
+          "type": "MCQ",
+          "prompt": "If $\\vec a$ and $\\vec b$ are two vectors such that $|\\vec a| = 3$, $|\\vec b| = 4$ and $\\vec a \\cdot \\vec b = 6$, then the angle between them is:",
+          "options": [
+            "$\\dfrac{\\pi}{3}$",
+            "$\\dfrac{\\pi}{6}$",
+            "$\\dfrac{\\pi}{4}$",
+            "$\\dfrac{\\pi}{2}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$\\cos\\theta = \\dfrac{\\vec a\\cdot\\vec b}{|\\vec a||\\vec b|} = \\dfrac{6}{3\\times4} = \\dfrac{6}{12} = \\dfrac12$. So $\\theta = \\cos^{-1}(1/2) = \\dfrac{\\pi}{3}$. Final answer: $\\dfrac{\\pi}{3}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "angle-between-vectors",
+            "dot-product"
+          ],
+          "tip": "$\\cos\\theta = (\\vec a\\cdot\\vec b)/(|\\vec a||\\vec b|)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\cos\\theta = 6/12 = 1/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\theta = \\pi/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\pi/3$.",
+          "commonErrors": [
+            "Forgetting to divide by magnitudes."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Equation of a Line",
+          "type": "SHORT_DESC",
+          "prompt": "Find the vector equation of the line passing through $(1, 2, 3)$ and parallel to the vector $\\hat i - 2\\hat j + 3\\hat k$.",
+          "answer": "The vector equation of a line through point $\\vec a$ parallel to $\\vec b$ is $\\vec r = \\vec a + \\lambda\\vec b$. Here $\\vec a = \\hat i + 2\\hat j + 3\\hat k$ and $\\vec b = \\hat i - 2\\hat j + 3\\hat k$. So $\\vec r = (\\hat i + 2\\hat j + 3\\hat k) + \\lambda(\\hat i - 2\\hat j + 3\\hat k)$. Final answer: $\\vec r = (\\hat i + 2\\hat j + 3\\hat k) + \\lambda(\\hat i - 2\\hat j + 3\\hat k)$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "line-equation",
+            "vector-form"
+          ],
+          "tip": "$\\vec r = \\vec a + \\lambda\\vec b$: position vector plus parameter times direction.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Identify $\\vec a$ and $\\vec b$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Write $\\vec r = \\vec a + \\lambda\\vec b$."
+            }
+          ],
+          "markingScheme": "2 marks for correct vector equation.",
+          "commonErrors": [
+            "Swapping point and direction.",
+            "Sign error in components."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Total Probability",
+          "type": "LONG_DESC",
+          "prompt": "Bag I contains 3 red and 4 black balls; Bag II contains 5 red and 6 black balls. One ball is drawn at random from one of the bags (each bag equally likely). Find the probability that the ball drawn is red.",
+          "answer": "Let $B_1, B_2$ be choosing Bag I, Bag II, each with probability $1/2$. $P(\\text{red}\\mid B_1) = 3/7$, $P(\\text{red}\\mid B_2) = 5/11$. By total probability: $P(\\text{red}) = \\dfrac12\\cdot\\dfrac37 + \\dfrac12\\cdot\\dfrac{5}{11} = \\dfrac{3}{14} + \\dfrac{5}{22}$. Common denominator $154$: $\\dfrac{33}{154} + \\dfrac{35}{154} = \\dfrac{68}{154} = \\dfrac{34}{77}$. Final answer: $\\dfrac{34}{77}$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "total-probability",
+            "law-of-total-probability"
+          ],
+          "tip": "Sum over each bag: $P(\\text{bag})\\times P(\\text{red}\\mid\\text{bag})$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Total Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$P(R|B_1)=3/7$, $P(R|B_2)=5/11$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tfrac12(3/7) + \\tfrac12(5/11) = 34/77$."
+            }
+          ],
+          "markingScheme": "2 marks conditional probabilities, 2 marks total.",
+          "commonErrors": [
+            "Arithmetic with fractions.",
+            "Forgetting the $1/2$ bag factor."
+          ]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Solving Linear Equations",
+          "type": "MCQ",
+          "prompt": "The system $x + y = 2$, $2x + 2y = 5$ has:",
+          "options": [
+            "no solution",
+            "unique solution",
+            "infinitely many solutions",
+            "exactly two solutions"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Coefficient determinant $\\begin{vmatrix} 1 & 1 \\\\ 2 & 2 \\end{vmatrix} = 2 - 2 = 0$, so it is not a unique-solution case. The lines $x+y=2$ and $x+y=2.5$ (dividing the second by 2) are parallel and distinct, so the system is inconsistent. Final answer: no solution.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "consistency",
+            "determinant"
+          ],
+          "tip": "If the determinant is 0 and equations are inconsistent (parallel lines), there is no solution.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants, Consistency",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Determinant is 0."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Lines parallel but distinct: no solution."
+            }
+          ],
+          "markingScheme": "1 mark for no solution.",
+          "commonErrors": [
+            "Claiming infinitely many solutions without checking consistency."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2020,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Domain and Range",
+          "type": "MCQ",
+          "prompt": "The principal value of $\\cos^{-1}\\left(-\\dfrac{1}{2}\\right)$ is:",
+          "options": [
+            "$\\dfrac{2\\pi}{3}$",
+            "$\\dfrac{\\pi}{3}$",
+            "$\\dfrac{4\\pi}{3}$",
+            "$-\\dfrac{\\pi}{3}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The range of $\\cos^{-1}$ is $[0,\\pi]$. We need $\\theta$ with $\\cos\\theta = -1/2$ in $[0,\\pi]$, which is $\\theta = \\pi - \\pi/3 = \\dfrac{2\\pi}{3}$. Final answer: $\\dfrac{2\\pi}{3}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "inverse-trig",
+            "principal-value"
+          ],
+          "tip": "$\\cos^{-1}$ outputs values in $[0,\\pi]$; for negative arguments the angle is obtuse.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\cos\\theta = -1/2$, $\\theta\\in[0,\\pi]$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\theta = 2\\pi/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $2\\pi/3$.",
+          "commonErrors": [
+            "Choosing $4\\pi/3$ (out of range).",
+            "Sign confusion."
+          ]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Order of a Matrix",
+          "type": "MCQ",
+          "prompt": "If a matrix has $12$ elements, which of the following cannot be its order?",
+          "options": [
+            "$5 \\times 2$",
+            "$3 \\times 4$",
+            "$2 \\times 6$",
+            "$1 \\times 12$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The number of elements is the product of rows and columns. $3\\times4=12$, $2\\times6=12$, $1\\times12=12$ are all valid, but $5\\times2 = 10 \\ne 12$. Final answer: $5\\times2$.",
+          "marks": 1,
+          "seconds": 50,
+          "difficulty": "EASY",
+          "tags": [
+            "matrix-order",
+            "factors"
+          ],
+          "tip": "The order $m\\times n$ must satisfy $mn = $ number of elements.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Check products equal 12."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$5\\times2=10$, invalid."
+            }
+          ],
+          "markingScheme": "1 mark for $5\\times2$.",
+          "commonErrors": [
+            "Adding instead of multiplying dimensions."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Chain Rule",
+          "type": "SHORT_DESC",
+          "prompt": "Find $\\dfrac{dy}{dx}$ if $y = \\sin(x^2)$.",
+          "answer": "By the chain rule, $\\dfrac{dy}{dx} = \\cos(x^2)\\cdot\\dfrac{d}{dx}(x^2) = \\cos(x^2)\\cdot 2x = 2x\\cos(x^2)$. Final answer: $2x\\cos(x^2)$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "chain-rule",
+            "composite-function"
+          ],
+          "tip": "Differentiate the outer function, then multiply by the derivative of the inner function.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Outer derivative $\\cos(x^2)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Multiply by $2x$."
+            }
+          ],
+          "markingScheme": "1 mark chain rule, 1 mark final.",
+          "commonErrors": [
+            "Forgetting the inner derivative $2x$."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Maxima and Minima",
+          "type": "LONG_DESC",
+          "prompt": "Find two positive numbers whose sum is $16$ and the sum of whose squares is minimum.",
+          "answer": "Let the numbers be $x$ and $16 - x$. Minimize $S = x^2 + (16-x)^2$. $\\dfrac{dS}{dx} = 2x + 2(16-x)(-1) = 2x - 2(16-x) = 4x - 32$. Set to zero: $4x = 32 \\Rightarrow x = 8$. $\\dfrac{d^2S}{dx^2} = 4 > 0$, confirming a minimum. So both numbers are $8$ and $8$. Minimum sum of squares $= 64 + 64 = 128$. Final answer: the numbers are $8$ and $8$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "optimization",
+            "second-derivative-test"
+          ],
+          "tip": "Express in one variable using the constraint, differentiate, and confirm with the second derivative.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$S = x^2 + (16-x)^2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$S'=4x-32=0 \\Rightarrow x=8$; $S''>0$ minimum."
+            }
+          ],
+          "markingScheme": "1 mark setup, 2 marks differentiation, 1 mark conclusion.",
+          "commonErrors": [
+            "Maximizing instead of minimizing.",
+            "Not using the constraint."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Standard Integrals",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\sec^2 x\\,dx$.",
+          "answer": "The antiderivative of $\\sec^2 x$ is $\\tan x$. So $\\displaystyle\\int \\sec^2 x\\,dx = \\tan x + C$. Final answer: $\\tan x + C$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "standard-integral",
+            "trigonometric"
+          ],
+          "tip": "Recall that $\\dfrac{d}{dx}\\tan x = \\sec^2 x$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Standard Forms",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Recognize standard form."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= \\tan x + C$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\tan x + C$.",
+          "commonErrors": [
+            "Confusing with $\\sec x\\tan x$.",
+            "Missing constant."
+          ]
+        },
+        {
+          "chapter": "Application of Integrals",
+          "subtopic": "Area of Circle",
+          "type": "LONG_DESC",
+          "prompt": "Find the area enclosed by the circle $x^2 + y^2 = 4$ using integration.",
+          "answer": "By symmetry, area $= 4\\displaystyle\\int_0^2 \\sqrt{4 - x^2}\\,dx$ (the first-quadrant area times 4). Using $\\int\\sqrt{a^2-x^2}\\,dx = \\dfrac{x}{2}\\sqrt{a^2-x^2} + \\dfrac{a^2}{2}\\sin^{-1}\\dfrac{x}{a}$ with $a=2$: $\\int_0^2 \\sqrt{4-x^2}\\,dx = \\left[\\dfrac{x}{2}\\sqrt{4-x^2} + 2\\sin^{-1}\\dfrac{x}{2}\\right]_0^2 = (0 + 2\\cdot\\dfrac{\\pi}{2}) - 0 = \\pi$. So area $= 4\\pi$. Final answer: $4\\pi$ square units (consistent with $\\pi r^2 = \\pi\\cdot 2^2$).",
+          "marks": 4,
+          "seconds": 300,
+          "difficulty": "HARD",
+          "tags": [
+            "area-circle",
+            "integration"
+          ],
+          "tip": "Use symmetry (4 times the first-quadrant area) and the standard integral of $\\sqrt{a^2-x^2}$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 8 Application of Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Area $= 4\\int_0^2\\sqrt{4-x^2}dx$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Integral $=\\pi$, so area $=4\\pi$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 2 marks integration, 1 mark final.",
+          "commonErrors": [
+            "Forgetting the factor 4.",
+            "Wrong standard integral."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Linear Differential Equations",
+          "type": "SHORT_DESC",
+          "prompt": "Find the integrating factor of the differential equation $\\dfrac{dy}{dx} + \\dfrac{y}{x} = x^2$.",
+          "answer": "This is linear with $P(x) = 1/x$. Integrating factor $= e^{\\int P\\,dx} = e^{\\int (1/x)\\,dx} = e^{\\ln x} = x$ (for $x>0$). Final answer: $\\text{IF} = x$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "integrating-factor",
+            "linear-ode"
+          ],
+          "tip": "IF $= e^{\\int P\\,dx}$ where $P$ is the coefficient of $y$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$P = 1/x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "IF $= e^{\\ln x} = x$."
+            }
+          ],
+          "markingScheme": "1 mark identifying $P$, 1 mark IF.",
+          "commonErrors": [
+            "Using $Q$ instead of $P$.",
+            "Wrong integration of $1/x$."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Equation of Plane",
+          "type": "MCQ",
+          "prompt": "The equation of the plane passing through the point $(1, 0, 0)$ with normal vector $\\hat i + \\hat j + \\hat k$ is:",
+          "options": [
+            "$x + y + z = 1$",
+            "$x + y + z = 0$",
+            "$x - y + z = 1$",
+            "$x + y + z = 3$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The plane with normal $(a,b,c)$ through $(x_0,y_0,z_0)$ is $a(x-x_0)+b(y-y_0)+c(z-z_0)=0$. Here $1(x-1) + 1(y-0) + 1(z-0) = 0 \\Rightarrow x + y + z - 1 = 0 \\Rightarrow x + y + z = 1$. Final answer: $x + y + z = 1$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "plane-equation",
+            "normal-vector"
+          ],
+          "tip": "Plug the point into the point-normal form of the plane.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Point-normal: $(x-1)+y+z=0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$x+y+z=1$."
+            }
+          ],
+          "markingScheme": "1 mark for correct equation.",
+          "commonErrors": [
+            "Using the wrong sign for the constant."
+          ]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Formulation",
+          "type": "LONG_DESC",
+          "prompt": "Minimize $Z = 200x + 500y$ subject to $x + 2y \\ge 10$, $3x + 4y \\le 24$, $x \\ge 0$, $y \\ge 0$.",
+          "answer": "Corner points of the feasible region: solve boundaries. (i) $x+2y=10$ and $x=0$ gives $(0,5)$. (ii) $3x+4y=24$ and $x=0$ gives $(0,6)$. (iii) Intersection of $x+2y=10$ and $3x+4y=24$: from first, $x = 10-2y$; substitute: $3(10-2y)+4y=24 \\Rightarrow 30-6y+4y=24 \\Rightarrow -2y=-6 \\Rightarrow y=3, x=4$, point $(4,3)$. Feasible corners: $(0,5)$, $(0,6)$, $(4,3)$. Evaluate $Z$: $(0,5): 2500$; $(0,6): 3000$; $(4,3): 800 + 1500 = 2300$. Minimum is $2300$ at $(4,3)$. Final answer: minimum $Z = 2300$ at $(x,y) = (4,3)$.",
+          "marks": 5,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": [
+            "LPP",
+            "minimization"
+          ],
+          "tip": "Find all corner points (including intersections of constraints), then evaluate the objective at each.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 12 Linear Programming",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Corners $(0,5),(0,6),(4,3)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$Z$ values $2500,3000,2300$; min $2300$ at $(4,3)$."
+            }
+          ],
+          "markingScheme": "2 marks corner points, 2 marks evaluation, 1 mark conclusion.",
+          "commonErrors": [
+            "Missing the intersection point.",
+            "Including infeasible corners."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Random Variable",
+          "type": "SHORT_DESC",
+          "prompt": "A random variable $X$ has the probability distribution $P(X=0)=0.2$, $P(X=1)=0.5$, $P(X=2)=0.3$. Find $E(X)$.",
+          "answer": "$E(X) = \\sum x\\,P(X=x) = 0(0.2) + 1(0.5) + 2(0.3) = 0 + 0.5 + 0.6 = 1.1$. Final answer: $E(X) = 1.1$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "EASY",
+          "tags": [
+            "expectation",
+            "probability-distribution"
+          ],
+          "tip": "$E(X)$ is the sum of each value times its probability.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Mean of Random Variable",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Multiply each value by its probability."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Sum $= 1.1$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark value.",
+          "commonErrors": [
+            "Averaging probabilities instead.",
+            "Arithmetic error."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2021,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Invertible Functions",
+          "type": "MCQ",
+          "prompt": "If $f: \\mathbb{R} \\to \\mathbb{R}$ is defined by $f(x) = 2x - 3$, then $f^{-1}(x)$ is:",
+          "options": [
+            "$\\dfrac{x+3}{2}$",
+            "$\\dfrac{x-3}{2}$",
+            "$2x + 3$",
+            "$\\dfrac{1}{2x-3}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Let $y = 2x - 3$. Solve for $x$: $x = \\dfrac{y+3}{2}$. So $f^{-1}(x) = \\dfrac{x+3}{2}$. Final answer: $\\dfrac{x+3}{2}$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "inverse-function",
+            "linear"
+          ],
+          "tip": "Swap $x$ and $y$, then solve for $y$ to find the inverse.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$y=2x-3 \\Rightarrow x=(y+3)/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f^{-1}(x)=(x+3)/2$."
+            }
+          ],
+          "markingScheme": "1 mark for correct inverse.",
+          "commonErrors": [
+            "Taking reciprocal instead of inverse function.",
+            "Sign error."
+          ]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Cofactors",
+          "type": "MCQ",
+          "prompt": "For the matrix $\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$, the cofactor of the element $a_{21} = 3$ is:",
+          "options": [
+            "$-2$",
+            "$2$",
+            "$3$",
+            "$-3$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Cofactor $C_{21} = (-1)^{2+1}M_{21}$, where the minor $M_{21}$ is obtained by deleting row 2 and column 1, leaving the entry $a_{12}=2$. So $C_{21} = (-1)^3 \\times 2 = -2$. Final answer: $-2$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "cofactor",
+            "minor"
+          ],
+          "tip": "Cofactor $C_{ij} = (-1)^{i+j}M_{ij}$; mind the sign.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants, Minors and Cofactors",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Minor $M_{21} = 2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$C_{21} = (-1)^3\\cdot2 = -2$."
+            }
+          ],
+          "markingScheme": "1 mark for $-2$.",
+          "commonErrors": [
+            "Forgetting the sign factor.",
+            "Wrong minor."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiability",
+          "type": "SHORT_DESC",
+          "prompt": "Check the differentiability of $f(x) = |x|$ at $x = 0$.",
+          "answer": "Left-hand derivative: $\\lim_{h\\to0^-}\\dfrac{|0+h| - 0}{h} = \\lim_{h\\to0^-}\\dfrac{-h}{h} = -1$. Right-hand derivative: $\\lim_{h\\to0^+}\\dfrac{h}{h} = 1$. Since LHD $\\ne$ RHD ($-1 \\ne 1$), $f$ is not differentiable at $x=0$. Final answer: not differentiable at $x=0$.",
+          "marks": 2,
+          "seconds": 120,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "differentiability",
+            "absolute-value"
+          ],
+          "tip": "Differentiability requires equal left- and right-hand derivatives.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "LHD $=-1$, RHD $=1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Unequal, so not differentiable."
+            }
+          ],
+          "markingScheme": "1 mark each one-sided derivative, conclusion.",
+          "commonErrors": [
+            "Claiming differentiable since continuous.",
+            "Sign errors."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite Integral by Substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^1 \\dfrac{1}{1+x^2}\\,dx$.",
+          "answer": "$\\displaystyle\\int_0^1 \\dfrac{dx}{1+x^2} = [\\tan^{-1}x]_0^1 = \\tan^{-1}1 - \\tan^{-1}0 = \\dfrac{\\pi}{4} - 0 = \\dfrac{\\pi}{4}$. Final answer: $\\dfrac{\\pi}{4}$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "arctan-integral",
+            "definite-integral"
+          ],
+          "tip": "Recall $\\int dx/(1+x^2) = \\tan^{-1}x$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Antiderivative $\\tan^{-1}x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\tan^{-1}1 - \\tan^{-1}0 = \\pi/4$."
+            }
+          ],
+          "markingScheme": "1 mark antiderivative, 1 mark evaluation.",
+          "commonErrors": [
+            "Using $\\ln$ instead of $\\tan^{-1}$."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Area of Parallelogram",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the parallelogram whose adjacent sides are $\\vec a = \\hat i + \\hat k$ and $\\vec b = 2\\hat i + \\hat j + \\hat k$.",
+          "answer": "Area $= |\\vec a \\times \\vec b|$. $\\vec a\\times\\vec b = \\begin{vmatrix} \\hat i & \\hat j & \\hat k \\\\ 1 & 0 & 1 \\\\ 2 & 1 & 1 \\end{vmatrix} = \\hat i(0\\cdot1 - 1\\cdot1) - \\hat j(1\\cdot1 - 1\\cdot2) + \\hat k(1\\cdot1 - 0\\cdot2) = -\\hat i + \\hat j + \\hat k$. Magnitude $= \\sqrt{1+1+1} = \\sqrt3$. Final answer: $\\sqrt3$ square units.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "cross-product",
+            "area-parallelogram"
+          ],
+          "tip": "Area of a parallelogram = magnitude of the cross product of its adjacent side vectors.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\vec a\\times\\vec b = -\\hat i + \\hat j + \\hat k$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Magnitude $\\sqrt3$."
+            }
+          ],
+          "markingScheme": "2 marks cross product, 1 mark magnitude.",
+          "commonErrors": [
+            "Sign errors in the determinant.",
+            "Using dot product."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Angle Between Planes",
+          "type": "MCQ",
+          "prompt": "The angle between the planes $x + y + z = 1$ and $x - y + z = 5$ is determined by $\\cos\\theta$ equal to:",
+          "options": [
+            "$\\dfrac{1}{3}$",
+            "$\\dfrac{2}{3}$",
+            "$0$",
+            "$\\dfrac{1}{\\sqrt3}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Normals are $\\vec n_1 = (1,1,1)$ and $\\vec n_2 = (1,-1,1)$. $\\cos\\theta = \\dfrac{|\\vec n_1\\cdot\\vec n_2|}{|\\vec n_1||\\vec n_2|} = \\dfrac{|1 - 1 + 1|}{\\sqrt3\\cdot\\sqrt3} = \\dfrac{1}{3}$. Final answer: $\\dfrac13$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "angle-between-planes",
+            "normal-vectors"
+          ],
+          "tip": "The angle between planes equals the angle between their normal vectors.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\vec n_1\\cdot\\vec n_2 = 1$, magnitudes $\\sqrt3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\cos\\theta = 1/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $1/3$.",
+          "commonErrors": [
+            "Sign error in dot product.",
+            "Using points instead of normals."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Particular Solution",
+          "type": "LONG_DESC",
+          "prompt": "Find the particular solution of $\\dfrac{dy}{dx} = 2x$ given that $y = 3$ when $x = 1$.",
+          "answer": "Integrate: $y = \\displaystyle\\int 2x\\,dx = x^2 + C$. Apply the condition $y(1)=3$: $3 = 1 + C \\Rightarrow C = 2$. So $y = x^2 + 2$. Final answer: $y = x^2 + 2$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": [
+            "particular-solution",
+            "initial-condition"
+          ],
+          "tip": "Integrate to get the general solution, then use the given condition to find the constant.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$y = x^2 + C$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$C=2$, so $y = x^2 + 2$."
+            }
+          ],
+          "markingScheme": "1 mark integration, 1 mark constant, 1 mark final.",
+          "commonErrors": [
+            "Forgetting the constant.",
+            "Arithmetic in finding $C$."
+          ]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Constraints",
+          "type": "MCQ",
+          "prompt": "The maximum of $Z = x + y$ subject to $x + y \\le 1$, $x \\ge 0$, $y \\ge 0$ is:",
+          "options": [
+            "$1$",
+            "$2$",
+            "$0$",
+            "$\\dfrac12$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The constraint $x + y \\le 1$ directly bounds $Z = x + y \\le 1$. The maximum $Z = 1$ is achieved on the line $x+y=1$ (e.g., at $(1,0)$ or $(0,1)$). Final answer: $1$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "LPP",
+            "maximization"
+          ],
+          "tip": "Since the objective equals the binding constraint expression, the max is the bound itself.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 12 Linear Programming",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$Z = x+y \\le 1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Max $Z = 1$ on $x+y=1$."
+            }
+          ],
+          "markingScheme": "1 mark for 1.",
+          "commonErrors": [
+            "Choosing 2 by adding bounds incorrectly."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Bayes' Theorem",
+          "type": "LONG_DESC",
+          "prompt": "In a factory, machine A produces 60% of items and machine B produces 40%. 2% of A's items and 5% of B's items are defective. An item is found defective. Find the probability it was produced by machine B.",
+          "answer": "Let $P(A)=0.6$, $P(B)=0.4$, $P(D\\mid A)=0.02$, $P(D\\mid B)=0.05$. By Bayes' theorem: $P(B\\mid D) = \\dfrac{P(B)P(D\\mid B)}{P(A)P(D\\mid A) + P(B)P(D\\mid B)} = \\dfrac{0.4\\times0.05}{0.6\\times0.02 + 0.4\\times0.05} = \\dfrac{0.02}{0.012 + 0.02} = \\dfrac{0.02}{0.032} = \\dfrac{20}{32} = \\dfrac{5}{8} = 0.625$. Final answer: $\\dfrac{5}{8} = 0.625$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "HARD",
+          "tags": [
+            "bayes-theorem",
+            "defective-items"
+          ],
+          "tip": "Bayes: posterior = (prior x likelihood) / total probability of evidence.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Bayes Theorem",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Total $P(D) = 0.012 + 0.02 = 0.032$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$P(B|D) = 0.02/0.032 = 5/8$."
+            }
+          ],
+          "markingScheme": "2 marks setting up Bayes, 2 marks computing total, 1 mark final.",
+          "commonErrors": [
+            "Computing $P(D|B)$ instead of $P(B|D)$.",
+            "Arithmetic in denominator."
+          ]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Simplification",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $\\cos\\left(\\sin^{-1}\\dfrac{3}{5}\\right)$.",
+          "answer": "Let $\\theta = \\sin^{-1}\\dfrac35$, so $\\sin\\theta = \\dfrac35$ with $\\theta\\in[-\\pi/2,\\pi/2]$ (hence $\\cos\\theta\\ge0$). Then $\\cos\\theta = \\sqrt{1 - \\sin^2\\theta} = \\sqrt{1 - 9/25} = \\sqrt{16/25} = \\dfrac45$. Final answer: $\\dfrac45$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "inverse-trig",
+            "pythagorean-identity"
+          ],
+          "tip": "Set the inverse expression as an angle, then use a right triangle or $\\sin^2+\\cos^2=1$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sin\\theta = 3/5$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\cos\\theta = 4/5$ (positive in principal range)."
+            }
+          ],
+          "markingScheme": "1 mark identity, 1 mark value.",
+          "commonErrors": [
+            "Taking negative cosine.",
+            "Arithmetic in the square root."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "questions": [
+        {
+          "chapter": "Matrices",
+          "subtopic": "Transpose",
+          "type": "MCQ",
+          "prompt": "If $A$ is a $3\\times2$ matrix and $B$ is a $2\\times4$ matrix, then the order of $AB$ is:",
+          "options": [
+            "$3 \\times 4$",
+            "$2 \\times 2$",
+            "$4 \\times 3$",
+            "not defined"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Matrix product $AB$ is defined when columns of $A$ = rows of $B$ (here both 2). The resulting order is (rows of $A$) $\\times$ (columns of $B$) $= 3\\times4$. Final answer: $3\\times4$.",
+          "marks": 1,
+          "seconds": 50,
+          "difficulty": "EASY",
+          "tags": [
+            "matrix-multiplication",
+            "order"
+          ],
+          "tip": "$(m\\times n)(n\\times p) = m\\times p$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Inner dimensions match (2=2)."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Result $3\\times4$."
+            }
+          ],
+          "markingScheme": "1 mark for $3\\times4$.",
+          "commonErrors": [
+            "Swapping to $4\\times3$.",
+            "Claiming undefined."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Parametric Differentiation",
+          "type": "SHORT_DESC",
+          "prompt": "If $x = at^2$ and $y = 2at$, find $\\dfrac{dy}{dx}$.",
+          "answer": "$\\dfrac{dx}{dt} = 2at$ and $\\dfrac{dy}{dt} = 2a$. Then $\\dfrac{dy}{dx} = \\dfrac{dy/dt}{dx/dt} = \\dfrac{2a}{2at} = \\dfrac{1}{t}$. Final answer: $\\dfrac{dy}{dx} = \\dfrac{1}{t}$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "parametric-differentiation",
+            "chain-rule"
+          ],
+          "tip": "For parametric curves, $dy/dx = (dy/dt)/(dx/dt)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$dx/dt = 2at$, $dy/dt = 2a$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Ratio $= 1/t$."
+            }
+          ],
+          "markingScheme": "1 mark each derivative and ratio.",
+          "commonErrors": [
+            "Dividing in wrong order.",
+            "Not cancelling $a$."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Approximation",
+          "type": "SHORT_DESC",
+          "prompt": "Using differentials, find the approximate value of $\\sqrt{36.6}$.",
+          "answer": "Let $f(x) = \\sqrt x$, $x = 36$, $\\Delta x = 0.6$. $f'(x) = \\dfrac{1}{2\\sqrt x}$, so $f'(36) = \\dfrac{1}{12}$. $\\Delta y \\approx f'(x)\\Delta x = \\dfrac{0.6}{12} = 0.05$. So $\\sqrt{36.6} \\approx \\sqrt{36} + 0.05 = 6 + 0.05 = 6.05$. Final answer: $\\approx 6.05$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "differentials",
+            "approximation"
+          ],
+          "tip": "Use $f(x+\\Delta x) \\approx f(x) + f'(x)\\Delta x$ with a convenient base point.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives, Approximations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$f'(36) = 1/12$, $\\Delta x = 0.6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\sqrt{36.6} \\approx 6 + 0.05 = 6.05$."
+            }
+          ],
+          "markingScheme": "1 mark derivative, 1 mark $\\Delta y$, 1 mark final.",
+          "commonErrors": [
+            "Choosing a non-perfect-square base.",
+            "Arithmetic error."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Trigonometric Integrals",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\sin^2 x\\,dx$.",
+          "answer": "Use $\\sin^2 x = \\dfrac{1 - \\cos 2x}{2}$. Then $\\int\\sin^2 x\\,dx = \\dfrac12\\int(1 - \\cos 2x)\\,dx = \\dfrac12\\left(x - \\dfrac{\\sin 2x}{2}\\right) + C = \\dfrac{x}{2} - \\dfrac{\\sin 2x}{4} + C$. Final answer: $\\dfrac{x}{2} - \\dfrac{\\sin 2x}{4} + C$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "trigonometric-integral",
+            "power-reduction"
+          ],
+          "tip": "Use the power-reduction identity $\\sin^2 x = (1-\\cos2x)/2$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sin^2 x = (1-\\cos2x)/2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Integrate to $x/2 - \\sin2x/4 + C$."
+            }
+          ],
+          "markingScheme": "1 mark identity, 1 mark integration, 1 mark simplification.",
+          "commonErrors": [
+            "Forgetting the $1/2$ from the double-angle.",
+            "Missing constant."
+          ]
+        },
+        {
+          "chapter": "Application of Integrals",
+          "subtopic": "Area Between Two Curves",
+          "type": "LONG_DESC",
+          "prompt": "Find the area of the region bounded by the line $y = x$ and the parabola $y = x^2$.",
+          "answer": "Intersection: $x = x^2 \\Rightarrow x(x-1)=0 \\Rightarrow x=0,1$. On $[0,1]$, the line $y=x$ is above the parabola $y=x^2$. Area $= \\displaystyle\\int_0^1 (x - x^2)\\,dx = \\left[\\dfrac{x^2}{2} - \\dfrac{x^3}{3}\\right]_0^1 = \\dfrac12 - \\dfrac13 = \\dfrac{3-2}{6} = \\dfrac16$. Final answer: $\\dfrac16$ square unit.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "area-between-curves",
+            "integration"
+          ],
+          "tip": "Integrate (upper curve - lower curve) between the intersection points.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 8 Application of Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Intersections $x=0,1$; line above parabola."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\int_0^1(x-x^2)dx = 1/6$."
+            }
+          ],
+          "markingScheme": "1 mark intersections, 1 mark integrand, 2 marks integration.",
+          "commonErrors": [
+            "Wrong order (lower minus upper).",
+            "Wrong limits."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Homogeneous Differential Equations",
+          "type": "MCQ",
+          "prompt": "The general solution of $\\dfrac{dy}{dx} = e^{x}$ is:",
+          "options": [
+            "$y = e^x + C$",
+            "$y = e^x$",
+            "$y = xe^x + C$",
+            "$y = \\ln x + C$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Integrate both sides: $y = \\int e^x\\,dx = e^x + C$. Final answer: $y = e^x + C$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "direct-integration",
+            "general-solution"
+          ],
+          "tip": "The integral of $e^x$ is $e^x$ (plus a constant).",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Integrate $e^x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$y = e^x + C$."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Forgetting the constant.",
+            "Choosing $xe^x$."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Scalar Triple Product",
+          "type": "SHORT_DESC",
+          "prompt": "Find the scalar triple product $[\\vec a\\ \\vec b\\ \\vec c]$ where $\\vec a = \\hat i$, $\\vec b = \\hat j$, $\\vec c = \\hat k$.",
+          "answer": "$[\\vec a\\ \\vec b\\ \\vec c] = \\begin{vmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{vmatrix} = 1$. (This is the volume of the unit cube spanned by the standard basis.) Final answer: $1$.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "scalar-triple-product",
+            "determinant"
+          ],
+          "tip": "The scalar triple product is the determinant of the components arranged as rows.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Determinant of identity matrix."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 1$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark value.",
+          "commonErrors": [
+            "Computing 0.",
+            "Confusing with dot products."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Shortest Distance",
+          "type": "MCQ",
+          "prompt": "Two lines are skew if they:",
+          "options": [
+            "are neither parallel nor intersecting",
+            "are parallel",
+            "intersect at one point",
+            "are coincident"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "By definition, skew lines are lines in three-dimensional space that do not intersect and are not parallel. Final answer: neither parallel nor intersecting.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "skew-lines",
+            "definition"
+          ],
+          "tip": "Skew lines live in 3D, never meet, and are not parallel.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Recall the definition of skew lines."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Neither parallel nor intersecting."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Confusing skew with parallel."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Mean and Variance",
+          "type": "LONG_DESC",
+          "prompt": "A random variable $X$ has distribution $P(X=1)=0.3$, $P(X=2)=0.4$, $P(X=3)=0.3$. Find the variance of $X$.",
+          "answer": "$E(X) = 1(0.3) + 2(0.4) + 3(0.3) = 0.3 + 0.8 + 0.9 = 2.0$. $E(X^2) = 1(0.3) + 4(0.4) + 9(0.3) = 0.3 + 1.6 + 2.7 = 4.6$. Variance $= E(X^2) - [E(X)]^2 = 4.6 - 4.0 = 0.6$. Final answer: $\\operatorname{Var}(X) = 0.6$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "variance",
+            "expectation"
+          ],
+          "tip": "Variance $= E(X^2) - [E(X)]^2$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability, Variance",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$E(X)=2$, $E(X^2)=4.6$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Var $= 4.6 - 4 = 0.6$."
+            }
+          ],
+          "markingScheme": "1 mark $E(X)$, 2 marks $E(X^2)$, 1 mark variance.",
+          "commonErrors": [
+            "Using $[E(X^2)]^2$.",
+            "Forgetting to subtract the squared mean."
+          ]
+        },
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Reflexive and Symmetric",
+          "type": "SHORT_DESC",
+          "prompt": "Let $R = \\{(a,b) : a \\le b\\}$ on the set of real numbers. Is $R$ symmetric? Justify.",
+          "answer": "$R$ is symmetric if $(a,b)\\in R \\Rightarrow (b,a)\\in R$, i.e., $a\\le b \\Rightarrow b\\le a$. Counterexample: $(1,2)\\in R$ since $1\\le2$, but $(2,1)\\notin R$ since $2\\not\\le1$. Hence $R$ is not symmetric. Final answer: $R$ is not symmetric.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "symmetry",
+            "relations"
+          ],
+          "tip": "To disprove symmetry, find one pair where the reverse fails.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Test $(1,2)$: $1\\le2$ holds."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$(2,1)$: $2\\le1$ fails, so not symmetric."
+            }
+          ],
+          "markingScheme": "1 mark definition, 1 mark counterexample.",
+          "commonErrors": [
+            "Confusing with reflexive.",
+            "No counterexample given."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "questions": [
+        {
+          "chapter": "Determinants",
+          "subtopic": "Singular Matrices",
+          "type": "MCQ",
+          "prompt": "The value of $x$ for which the matrix $\\begin{bmatrix} x & 2 \\\\ 2 & x \\end{bmatrix}$ is singular is:",
+          "options": [
+            "$\\pm 2$",
+            "$2$ only",
+            "$0$",
+            "$\\pm 4$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "A matrix is singular when its determinant is $0$. $\\begin{vmatrix} x & 2 \\\\ 2 & x \\end{vmatrix} = x^2 - 4 = 0 \\Rightarrow x^2 = 4 \\Rightarrow x = \\pm2$. Final answer: $x = \\pm2$.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "singular-matrix",
+            "determinant"
+          ],
+          "tip": "Set the determinant equal to zero and solve.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 4 Determinants",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$x^2 - 4 = 0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$x = \\pm2$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\pm2$.",
+          "commonErrors": [
+            "Giving only $+2$.",
+            "Computing $x^2 + 4$."
+          ]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Principal Values",
+          "type": "MCQ",
+          "prompt": "The value of $\\sin^{-1}\\left(\\sin\\dfrac{2\\pi}{3}\\right)$ is:",
+          "options": [
+            "$\\dfrac{\\pi}{3}$",
+            "$\\dfrac{2\\pi}{3}$",
+            "$-\\dfrac{\\pi}{3}$",
+            "$\\dfrac{\\pi}{6}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The range of $\\sin^{-1}$ is $[-\\pi/2, \\pi/2]$. Since $2\\pi/3$ is outside, use $\\sin\\dfrac{2\\pi}{3} = \\sin\\left(\\pi - \\dfrac{\\pi}{3}\\right) = \\sin\\dfrac{\\pi}{3}$, and $\\dfrac{\\pi}{3}\\in[-\\pi/2,\\pi/2]$. So $\\sin^{-1}\\left(\\sin\\dfrac{2\\pi}{3}\\right) = \\dfrac{\\pi}{3}$. Final answer: $\\dfrac{\\pi}{3}$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "inverse-trig",
+            "principal-value"
+          ],
+          "tip": "Reduce the angle into $[-\\pi/2,\\pi/2]$ keeping the same sine value.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 2 Inverse Trigonometric Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\sin(2\\pi/3) = \\sin(\\pi/3)$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\pi/3$ is in range, so answer $\\pi/3$."
+            }
+          ],
+          "markingScheme": "1 mark for $\\pi/3$.",
+          "commonErrors": [
+            "Answering $2\\pi/3$ ignoring range."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Rolle's and Mean Value Theorems",
+          "type": "SHORT_DESC",
+          "prompt": "Verify Rolle's theorem for $f(x) = x^2 - 4$ on $[-2, 2]$ and find the value of $c$.",
+          "answer": "$f$ is a polynomial, hence continuous on $[-2,2]$ and differentiable on $(-2,2)$. $f(-2) = 0$ and $f(2) = 0$, so $f(-2)=f(2)$. All hypotheses hold. $f'(x) = 2x$; set $f'(c) = 0 \\Rightarrow 2c = 0 \\Rightarrow c = 0$, which lies in $(-2,2)$. Final answer: Rolle's theorem is verified; $c = 0$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "rolles-theorem",
+            "differentiability"
+          ],
+          "tip": "Check the three hypotheses, then solve $f'(c)=0$ in the open interval.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$f(-2)=f(2)=0$, conditions met."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f'(c)=2c=0 \\Rightarrow c=0$."
+            }
+          ],
+          "markingScheme": "1 mark conditions, 1 mark $f'$, 1 mark $c$.",
+          "commonErrors": [
+            "Not verifying $f(a)=f(b)$.",
+            "$c$ outside interval."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite Integral Properties",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^{\\pi/2} \\dfrac{\\sin x}{\\sin x + \\cos x}\\,dx$.",
+          "answer": "Let $I = \\displaystyle\\int_0^{\\pi/2}\\dfrac{\\sin x}{\\sin x+\\cos x}\\,dx$. Using $\\int_0^a f(x)dx = \\int_0^a f(a-x)dx$ with $a=\\pi/2$: $I = \\int_0^{\\pi/2}\\dfrac{\\cos x}{\\cos x+\\sin x}\\,dx$. Adding: $2I = \\int_0^{\\pi/2}\\dfrac{\\sin x+\\cos x}{\\sin x+\\cos x}\\,dx = \\int_0^{\\pi/2}1\\,dx = \\dfrac{\\pi}{2}$. So $I = \\dfrac{\\pi}{4}$. Final answer: $\\dfrac{\\pi}{4}$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "HARD",
+          "tags": [
+            "king-property",
+            "definite-integral"
+          ],
+          "tip": "Use the king property $\\int_0^a f(x)dx = \\int_0^a f(a-x)dx$ and add the two forms.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals, Properties",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Replace $x \\to \\pi/2 - x$ to get the cosine form."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$2I = \\pi/2 \\Rightarrow I = \\pi/4$."
+            }
+          ],
+          "markingScheme": "1 mark property, 1 mark adding, 1 mark answer.",
+          "commonErrors": [
+            "Trying to integrate directly.",
+            "Algebra errors when adding."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Maxima and Minima",
+          "type": "MCQ",
+          "prompt": "The function $f(x) = x + \\dfrac{1}{x}$ for $x>0$ has a local minimum at:",
+          "options": [
+            "$x = 1$",
+            "$x = -1$",
+            "$x = 0$",
+            "$x = 2$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "$f'(x) = 1 - \\dfrac{1}{x^2}$. Set $f'(x)=0$: $1 = 1/x^2 \\Rightarrow x^2 = 1 \\Rightarrow x = 1$ (since $x>0$). $f''(x) = \\dfrac{2}{x^3}$, and $f''(1) = 2 > 0$, so $x=1$ is a local minimum. Final answer: $x = 1$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "maxima-minima",
+            "second-derivative-test"
+          ],
+          "tip": "Solve $f'(x)=0$ within the domain, then confirm with $f''>0$ for a minimum.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$f'(x) = 1 - 1/x^2 = 0 \\Rightarrow x=1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$f''(1)>0$, local min."
+            }
+          ],
+          "markingScheme": "1 mark for $x=1$.",
+          "commonErrors": [
+            "Choosing $x=-1$ (outside domain $x>0$)."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Linear Differential Equations",
+          "type": "LONG_DESC",
+          "prompt": "Solve the differential equation $x\\dfrac{dy}{dx} + y = x^2$, $x > 0$.",
+          "answer": "Divide by $x$: $\\dfrac{dy}{dx} + \\dfrac{y}{x} = x$. Linear with $P = 1/x$, $Q = x$. IF $= e^{\\int(1/x)dx} = x$. Then $\\dfrac{d}{dx}(xy) = x\\cdot x = x^2$. Integrate: $xy = \\dfrac{x^3}{3} + C$, so $y = \\dfrac{x^2}{3} + \\dfrac{C}{x}$. Final answer: $y = \\dfrac{x^2}{3} + \\dfrac{C}{x}$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "HARD",
+          "tags": [
+            "linear-ode",
+            "integrating-factor"
+          ],
+          "tip": "Rewrite in standard linear form first, then apply the integrating factor.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Standard form, IF $= x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$(xy)' = x^2 \\Rightarrow xy = x^3/3 + C$."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "$y = x^2/3 + C/x$."
+            }
+          ],
+          "markingScheme": "1 mark standard form, 1 mark IF, 2 marks integration, 1 mark final.",
+          "commonErrors": [
+            "Not dividing by $x$ first.",
+            "Forgetting to divide by IF at the end."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Magnitude and Direction",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $\\lambda$ so that the vectors $\\vec a = 2\\hat i + \\lambda\\hat j + \\hat k$ and $\\vec b = \\hat i - 2\\hat j + 3\\hat k$ are perpendicular.",
+          "answer": "Perpendicular vectors have $\\vec a\\cdot\\vec b = 0$. $\\vec a\\cdot\\vec b = 2(1) + \\lambda(-2) + 1(3) = 2 - 2\\lambda + 3 = 5 - 2\\lambda$. Set to $0$: $5 - 2\\lambda = 0 \\Rightarrow \\lambda = \\dfrac{5}{2}$. Final answer: $\\lambda = \\dfrac{5}{2}$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "perpendicular-vectors",
+            "dot-product"
+          ],
+          "tip": "Perpendicularity means dot product equals zero.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\vec a\\cdot\\vec b = 5 - 2\\lambda$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$=0 \\Rightarrow \\lambda = 5/2$."
+            }
+          ],
+          "markingScheme": "1 mark dot product, 1 mark value.",
+          "commonErrors": [
+            "Sign error on the $j$ term.",
+            "Setting cross product to zero instead."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Cartesian Equation of Line",
+          "type": "MCQ",
+          "prompt": "The Cartesian equation of the line through $(2, -1, 4)$ with direction ratios $(1, 2, -1)$ is:",
+          "options": [
+            "$\\dfrac{x-2}{1} = \\dfrac{y+1}{2} = \\dfrac{z-4}{-1}$",
+            "$\\dfrac{x+2}{1} = \\dfrac{y-1}{2} = \\dfrac{z+4}{-1}$",
+            "$\\dfrac{x-1}{2} = \\dfrac{y-2}{-1} = \\dfrac{z+1}{4}$",
+            "$\\dfrac{x-2}{2} = \\dfrac{y+1}{-1} = \\dfrac{z-4}{1}$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "The Cartesian form is $\\dfrac{x-x_0}{a} = \\dfrac{y-y_0}{b} = \\dfrac{z-z_0}{c}$. With $(x_0,y_0,z_0)=(2,-1,4)$ and DRs $(1,2,-1)$: $\\dfrac{x-2}{1} = \\dfrac{y+1}{2} = \\dfrac{z-4}{-1}$. Final answer: option (a).",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "line-equation",
+            "cartesian-form"
+          ],
+          "tip": "Subtract coordinates in numerators, place direction ratios in denominators.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Numerators $x-2, y+1, z-4$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Denominators $1, 2, -1$."
+            }
+          ],
+          "markingScheme": "1 mark for correct equation.",
+          "commonErrors": [
+            "Sign errors with $y+1$.",
+            "Swapping point and direction."
+          ]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Bounded and Unbounded Regions",
+          "type": "MCQ",
+          "prompt": "If the feasible region of an LPP is unbounded, then the maximum of the objective function:",
+          "options": [
+            "may not exist",
+            "always exists",
+            "is always zero",
+            "is always at the origin"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "For an unbounded feasible region, the objective function may increase without limit, so a maximum may not exist (it must be checked using the open half-plane condition). Final answer: may not exist.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "LPP",
+            "unbounded-region"
+          ],
+          "tip": "Unbounded regions require checking whether the objective is bounded above/below.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 12 Linear Programming",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Unbounded region can let $Z\\to\\infty$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Maximum may not exist."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Assuming a maximum always exists."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Conditional Probability",
+          "type": "SHORT_DESC",
+          "prompt": "If $P(A) = 0.5$, $P(B) = 0.4$ and $P(A \\cap B) = 0.2$, find $P(A \\mid B)$.",
+          "answer": "$P(A\\mid B) = \\dfrac{P(A\\cap B)}{P(B)} = \\dfrac{0.2}{0.4} = 0.5$. Final answer: $P(A\\mid B) = 0.5$.",
+          "marks": 2,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": [
+            "conditional-probability",
+            "formula"
+          ],
+          "tip": "$P(A\\mid B) = P(A\\cap B)/P(B)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Apply the formula."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$0.2/0.4 = 0.5$."
+            }
+          ],
+          "markingScheme": "1 mark formula, 1 mark value.",
+          "commonErrors": [
+            "Dividing by $P(A)$ instead of $P(B)$."
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Number of Relations",
+          "type": "MCQ",
+          "prompt": "The number of reflexive relations on a set with $2$ elements is:",
+          "options": [
+            "$4$",
+            "$2$",
+            "$8$",
+            "$16$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "On an $n$-element set, the number of reflexive relations is $2^{n^2 - n}$. For $n=2$: $2^{4-2} = 2^2 = 4$. (The two diagonal pairs must be present; each of the $2$ off-diagonal pairs is free, giving $2^2=4$.) Final answer: $4$.",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "reflexive-relations",
+            "counting"
+          ],
+          "tip": "Diagonal pairs are forced present; the remaining $n^2-n$ pairs are free, giving $2^{n^2-n}$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 1 Relations and Functions",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Forced diagonal pairs; $n^2-n = 2$ free pairs."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$2^2 = 4$."
+            }
+          ],
+          "markingScheme": "1 mark for 4.",
+          "commonErrors": [
+            "Using $2^{n^2} = 16$ (all relations)."
+          ]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Symmetric Matrices",
+          "type": "SHORT_DESC",
+          "prompt": "Express the matrix $A = \\begin{bmatrix} 1 & 2 \\\\ 4 & 3 \\end{bmatrix}$ as the sum of a symmetric and a skew-symmetric matrix.",
+          "answer": "Any square matrix $A = \\dfrac12(A + A^T) + \\dfrac12(A - A^T)$. $A^T = \\begin{bmatrix} 1 & 4 \\\\ 2 & 3 \\end{bmatrix}$. Symmetric part $P = \\dfrac12(A+A^T) = \\dfrac12\\begin{bmatrix} 2 & 6 \\\\ 6 & 6 \\end{bmatrix} = \\begin{bmatrix} 1 & 3 \\\\ 3 & 3 \\end{bmatrix}$. Skew part $Q = \\dfrac12(A-A^T) = \\dfrac12\\begin{bmatrix} 0 & -2 \\\\ 2 & 0 \\end{bmatrix} = \\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$. Check: $P + Q = \\begin{bmatrix} 1 & 2 \\\\ 4 & 3 \\end{bmatrix} = A$. Final answer: $A = \\begin{bmatrix} 1 & 3 \\\\ 3 & 3 \\end{bmatrix} + \\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "symmetric-skew-decomposition",
+            "transpose"
+          ],
+          "tip": "Use $A = \\tfrac12(A+A^T) + \\tfrac12(A-A^T)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 3 Matrices",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Compute $A^T$ and the two halves."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Verify $P+Q = A$."
+            }
+          ],
+          "markingScheme": "1 mark $A^T$, 1 mark symmetric part, 1 mark skew part.",
+          "commonErrors": [
+            "Forgetting the $1/2$ factor.",
+            "Sign error in skew part."
+          ]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiation of Inverse Trig",
+          "type": "SHORT_DESC",
+          "prompt": "Differentiate $y = \\tan^{-1}(x)$ with respect to $x$.",
+          "answer": "The standard derivative is $\\dfrac{d}{dx}\\tan^{-1}x = \\dfrac{1}{1+x^2}$. Final answer: $\\dfrac{dy}{dx} = \\dfrac{1}{1+x^2}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "inverse-trig-derivative",
+            "standard-result"
+          ],
+          "tip": "Memorize $\\frac{d}{dx}\\tan^{-1}x = 1/(1+x^2)$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 5 Continuity and Differentiability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Recall the standard derivative."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 1/(1+x^2)$."
+            }
+          ],
+          "markingScheme": "1 mark for correct derivative.",
+          "commonErrors": [
+            "Confusing with $\\frac{1}{\\sqrt{1-x^2}}$ (that is $\\sin^{-1}$)."
+          ]
+        },
+        {
+          "chapter": "Application of Derivatives",
+          "subtopic": "Maxima and Minima",
+          "type": "LONG_DESC",
+          "prompt": "A wire of length $28$ cm is bent into the shape of a rectangle. Find the dimensions that maximize the area.",
+          "answer": "Perimeter $2(l+b) = 28 \\Rightarrow l + b = 14$, so $b = 14 - l$. Area $A = l(14 - l) = 14l - l^2$. $\\dfrac{dA}{dl} = 14 - 2l = 0 \\Rightarrow l = 7$. $\\dfrac{d^2A}{dl^2} = -2 < 0$, confirming a maximum. Then $b = 14 - 7 = 7$. So it is a square of side $7$ cm with maximum area $49$ cm$^2$. Final answer: $7$ cm $\\times$ $7$ cm (area $49$ cm$^2$).",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "optimization",
+            "geometry"
+          ],
+          "tip": "Express area in one variable using the perimeter constraint, then maximize.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 6 Application of Derivatives",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$A = 14l - l^2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$A'=14-2l=0 \\Rightarrow l=7$; $A''<0$ max."
+            },
+            {
+              "step": "Step 3",
+              "explanation": "Square $7\\times7$, area $49$."
+            }
+          ],
+          "markingScheme": "1 mark constraint, 1 mark area function, 2 marks differentiation, 1 mark conclusion.",
+          "commonErrors": [
+            "Not using the perimeter constraint.",
+            "Stopping before finding both dimensions."
+          ]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int e^{x}(\\sin x + \\cos x)\\,dx$.",
+          "answer": "Recognize the form $\\int e^x(f(x) + f'(x))\\,dx = e^x f(x) + C$ with $f(x) = \\sin x$ (so $f'(x) = \\cos x$). Therefore $\\int e^x(\\sin x + \\cos x)\\,dx = e^x\\sin x + C$. Final answer: $e^x\\sin x + C$.",
+          "marks": 2,
+          "seconds": 90,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "exponential-integral",
+            "special-form"
+          ],
+          "tip": "$\\int e^x[f(x)+f'(x)]dx = e^x f(x) + C$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 7 Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Identify $f = \\sin x$, $f' = \\cos x$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Result $e^x\\sin x + C$."
+            }
+          ],
+          "markingScheme": "1 mark recognizing form, 1 mark answer.",
+          "commonErrors": [
+            "Doing full integration by parts and erring.",
+            "Answering $e^x\\cos x$."
+          ]
+        },
+        {
+          "chapter": "Application of Integrals",
+          "subtopic": "Area Bounded by Lines",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the region bounded by $y = 2x$, the $x$-axis, $x = 0$ and $x = 3$.",
+          "answer": "Area $= \\displaystyle\\int_0^3 2x\\,dx = [x^2]_0^3 = 9 - 0 = 9$. (This is the triangle with base $3$ and height $6$: $\\tfrac12\\cdot3\\cdot6 = 9$.) Final answer: $9$ square units.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "area-under-line",
+            "definite-integral"
+          ],
+          "tip": "Integrate $y$ over the given interval; cross-check with the triangle area formula.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 8 Application of Integrals",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\int_0^3 2x\\,dx = [x^2]_0^3$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$= 9$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": [
+            "Wrong antiderivative.",
+            "Limit error."
+          ]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Order and Degree",
+          "type": "MCQ",
+          "prompt": "The degree of the differential equation $\\sqrt{1 + \\left(\\dfrac{dy}{dx}\\right)^2} = \\dfrac{d^2y}{dx^2}$ is:",
+          "options": [
+            "$1$",
+            "$2$",
+            "$3$",
+            "not defined"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "Squaring both sides: $1+(dy/dx)^2=(d^2y/dx^2)^2$. The highest-order derivative is $d^2y/dx^2$ and, once the equation is polynomial in its derivatives, its highest power is 2. Hence the degree is 2.",
+          "options_note": "ignore",
+          "marks": 1,
+          "seconds": 75,
+          "difficulty": "HARD",
+          "tags": [
+            "order-degree",
+            "rationalization"
+          ],
+          "tip": "Rationalize radicals first; degree is the power of the highest-order derivative.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 9 Differential Equations",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Square both sides to remove the root."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "Highest derivative $d^2y/dx^2$ has power 2; degree 2."
+            }
+          ],
+          "markingScheme": "1 mark for degree 2.",
+          "commonErrors": [
+            "Reading degree off before rationalizing."
+          ]
+        },
+        {
+          "chapter": "Vector Algebra",
+          "subtopic": "Position Vectors",
+          "type": "MCQ",
+          "prompt": "The position vector of the midpoint of the segment joining points with position vectors $\\vec a$ and $\\vec b$ is:",
+          "options": [
+            "$\\dfrac{\\vec a + \\vec b}{2}$",
+            "$\\vec a + \\vec b$",
+            "$\\dfrac{\\vec a - \\vec b}{2}$",
+            "$\\vec b - \\vec a$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "By the section formula (midpoint, ratio $1:1$), the midpoint position vector is $\\dfrac{\\vec a + \\vec b}{2}$. Final answer: $\\dfrac{\\vec a + \\vec b}{2}$.",
+          "marks": 1,
+          "seconds": 45,
+          "difficulty": "EASY",
+          "tags": [
+            "midpoint",
+            "section-formula"
+          ],
+          "tip": "Midpoint = average of the two position vectors.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 10 Vector Algebra, Section Formula",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Apply section formula with $1:1$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$(\\vec a + \\vec b)/2$."
+            }
+          ],
+          "markingScheme": "1 mark for correct option.",
+          "commonErrors": [
+            "Subtracting instead of adding."
+          ]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Distance Between Points",
+          "type": "SHORT_DESC",
+          "prompt": "Find the distance between the points $(1, 2, 3)$ and $(4, 6, 3)$.",
+          "answer": "Distance $= \\sqrt{(4-1)^2 + (6-2)^2 + (3-3)^2} = \\sqrt{9 + 16 + 0} = \\sqrt{25} = 5$. Final answer: $5$ units.",
+          "marks": 2,
+          "seconds": 75,
+          "difficulty": "EASY",
+          "tags": [
+            "distance-formula",
+            "3d-geometry"
+          ],
+          "tip": "Use the 3D distance formula $\\sqrt{\\Delta x^2 + \\Delta y^2 + \\Delta z^2}$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 11 Three Dimensional Geometry",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "Differences $3, 4, 0$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$\\sqrt{9+16+0} = 5$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 1 mark answer.",
+          "commonErrors": [
+            "Forgetting to square differences.",
+            "Arithmetic error."
+          ]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Bernoulli Trials",
+          "type": "LONG_DESC",
+          "prompt": "The probability that a student passes a test is $0.8$. If $3$ students take the test independently, find the probability that exactly $2$ pass.",
+          "answer": "Binomial with $n=3$, $p=0.8$, $q=0.2$. $P(X=2) = \\binom{3}{2}p^2 q = 3\\times(0.8)^2\\times(0.2) = 3\\times0.64\\times0.2 = 3\\times0.128 = 0.384$. Final answer: $0.384$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": [
+            "binomial-distribution",
+            "bernoulli-trials"
+          ],
+          "tip": "$P(X=r) = \\binom{n}{r}p^r q^{n-r}$.",
+          "theoryRef": "NCERT Class 12 Maths, Ch 13 Probability",
+          "workedExamples": [
+            {
+              "step": "Step 1",
+              "explanation": "$\\binom{3}{2}=3$, $p^2=0.64$, $q=0.2$."
+            },
+            {
+              "step": "Step 2",
+              "explanation": "$3\\times0.64\\times0.2 = 0.384$."
+            }
+          ],
+          "markingScheme": "1 mark setup, 2 marks computation, 1 mark answer.",
+          "commonErrors": [
+            "Using $q^2$ instead of $q^1$.",
+            "Wrong binomial coefficient."
+          ]
+        }
+      ]
+    }
+  ]
+}

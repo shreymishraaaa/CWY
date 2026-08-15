@@ -1,1 +1,911 @@
-// TODO: Migrate the existing Prisma schema here.
+// Compete With Yourself (CWY) — core data layer.
+//
+// MVP scope: Grades 10 & 12 only · Boards ICSE & CBSE only.
+// The Grade enum (TEN | TWELVE) IS the database-level enforcement of the
+// "grade must be 10 or 12" rule — Postgres rejects any other value at the
+// column type level.
+//
+// Migrated from the pre-monorepo schema. Two structural changes came with the
+// move off Keycloak, both of which fix defects the old schema documented but
+// could not fix while identity lived in another system:
+//
+//   1. Identity is a real table. Better Auth owns `User`/`Session`/`Account`/
+//      `Verification` here in PostgreSQL. The old `UserProfile` table has been
+//      folded into `User`, so there is exactly one row per person instead of a
+//      provider record plus a shadow profile that could disagree.
+//   2. Student ownership is enforced by foreign keys. Previously every
+//      `studentId` was a bare Keycloak subject with no FK, and the old schema
+//      carried an explicit warning that a provider rebuild would silently
+//      detach every student's entire history — papers, bins, garden, streaks —
+//      with no error anywhere. Those columns now reference `User.id`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Migrations bypass any connection pooler and hit the writer directly.
+  // Locally (no pooler) DIRECT_URL == DATABASE_URL.
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────── Enums ───────────────────────────────
+
+enum BinColor {
+  GREEN
+  PURPLE
+  BLUE
+  ORANGE
+  PINK
+}
+
+enum QuestionType {
+  MCQ
+  SHORT_DESC
+  MEDIUM_DESC
+  LONG_DESC
+  AUDIO
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum AnswerMethod {
+  OPTION
+  SCAN
+  TYPED
+  AUDIO
+}
+
+enum PaperMode {
+  EXAM
+  PRACTICE
+  MINI_TEST
+}
+
+enum TimerMode {
+  ADVISORY
+  ENFORCED
+}
+
+enum PeerStatus {
+  SUGGESTED
+  ACTIVE
+  DONE
+}
+
+// MVP: only these two boards are supported.
+enum Board {
+  ICSE
+  CBSE
+}
+
+// MVP: only Grade 10 and Grade 12 are supported. Enum (not Int) so the
+// database type itself forbids any out-of-scope grade.
+enum Grade {
+  TEN
+  TWELVE
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+// Band level for a (student, topic) within one board+grade combination.
+enum BandLevel {
+  GREEN
+  BLUE
+  ORANGE_PINK
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum NotificationType {
+  DUE_CARDS
+  FORMULA_BRUSHUP
+  PARENT_DIGEST
+}
+
+enum HomeworkStatus {
+  PREVIEW
+  SENT
+  COMPLETED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum JobType {
+  AI_GRADE
+  REPORT_GENERATION
+  CUSTOM_PAPER_EXTRACT
+}
+
+enum JobState {
+  waiting
+  active
+  completed
+  failed
+}
+
+// ─────────────────────── Identity (Better Auth) ───────────────────────
+//
+// Better Auth owns the four tables below. `User` additionally carries the
+// application's own fields, declared to Better Auth as `additionalFields` in
+// apps/api/src/auth.ts — keeping them here rather than in a separate profile
+// table means authorization reads role/board/grade/school from the same row the
+// session already resolves, with no second query and nothing to drift.
+//
+// This also removes a specific old bug: board/grade/school used to be mirrored
+// onto provider token claims, and claims lagged a refresh behind a profile
+// save, which is what made onboarding re-prompt students who had already
+// completed it.
+
+model User {
+  id            String  @id @default(cuid())
+  name          String
+  email         String  @unique
+  emailVerified Boolean @default(false)
+  image         String?
+
+  // ── Application fields ──
+  role Role @default(STUDENT)
+
+  firstName String?
+  lastName  String?
+
+  // Students self-report board/grade/school at onboarding. A teacher's subject
+  // and school are assigned administratively, because a teacher's school
+  // controls who can discover their uploaded content, whereas a student's only
+  // narrows what that student themselves sees.
+  board          Board?
+  grade          Grade?
+  // Slugified for stable comparison — see slugifySchool() in @cwy/config.
+  school         String?
+  // Canonical Subject.name a teacher is bound to. Null for students.
+  teacherSubject String?
+
+  phone       String?
+  parentEmail String?
+
+  // Stamped once the sign-up questionnaire (name, school, board, grade) has
+  // been answered. This is the ONLY thing the router consults to decide whether
+  // to show onboarding, so a later edit in settings can never push a student
+  // back into the questionnaire.
+  onboardedAt DateTime?
+
+  // Better Auth admin plugin.
+  banned     Boolean?
+  banReason  String?
+  banExpires DateTime?
+
+  sessions Session[]
+  accounts Account[]
+
+  // Student-owned data. These relations are the foreign keys the old schema
+  // could not have.
+  studentPapers     StudentPaper[]
+  taskCards         TaskCard[]
+  confidenceBands   ConfidenceBand[]
+  gardenState       GardenState?
+  practiceResults   PracticeResult[]
+  notifications     Notification[]
+  questionReports   QuestionReport[]
+  dailyStudyPlans   DailyStudyPlan[]
+  weeklySheets      WeeklySheet[]
+  studentHomework   Homework[]       @relation("HomeworkStudent")
+  teacherHomework   Homework[]       @relation("HomeworkTeacher")
+  studentPtmReports PTMReport[]      @relation("PTMReportStudent")
+  teacherPtmReports PTMReport[]      @relation("PTMReportTeacher")
+  customPapers      CustomPaper[]
+  jobs              Job[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+  @@index([school])
+  @@index([board, grade])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Better Auth admin plugin (impersonation).
+  impersonatedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id         String @id @default(cuid())
+  accountId  String
+  providerId String
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Hashed credential for the email+password provider.
+  password String?
+
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ─────────────────────────── Curriculum ───────────────────────────
+
+model Subject {
+  id           String @id @default(cuid())
+  name         String
+  languageCode String @default("en")
+  board        Board
+  grade        Grade
+
+  topics Topic[]
+  papers Paper[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // One subject shell per (name, board, grade) combination.
+  @@unique([name, board, grade])
+  @@index([board, grade])
+}
+
+model Topic {
+  id        String @id @default(cuid())
+  subjectId String
+  name      String
+  // Curriculum sequence within the subject (0-based). Powers Scaffold Mode's
+  // "previous chapters" concept — topics with a lower order are candidate
+  // prerequisites for a later one.
+  order     Int    @default(0)
+
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subtopics SubTopic[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subjectId])
+  @@index([subjectId, order])
+}
+
+model SubTopic {
+  id                    String  @id @default(cuid())
+  topicId               String
+  name                  String
+  scaffoldGroundZeroRef String?
+
+  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions      Question[]
+  scaffoldLevels ScaffoldLevel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([topicId])
+}
+
+model Question {
+  id         String       @id @default(cuid())
+  subtopicId String
+  board      Board
+  grade      Grade
+  type       QuestionType
+
+  allocatedSeconds Int
+  maxMarks         Float
+
+  // Classification metadata (safe to expose to clients — never answer-key data).
+  difficulty Difficulty?
+  tags       String[]    @default([])
+
+  // The question prompt shown to students (may contain LaTeX in $…$).
+  prompt String?
+
+  // Answer-key fields. NEVER serialized to the client before submission.
+  // CONTRACT: the MCQ answer key is `correctOptionIdx` ONLY. The `options`
+  // array is display text shipped to the client by design, so authors must keep
+  // it a plain list of option strings and never embed which one is correct.
+  options          Json?
+  correctOptionIdx Int?
+  correctAnswer    String?
+
+  // Learning-support refs, revealed progressively by the attempt ladder.
+  tipsText       String?
+  theoryRef      String?
+  videoRef       String?
+  scaffoldSetRef String?
+  workedExamples Json[]
+  markingScheme  String?
+  commonErrors   Json[]
+
+  boardYears     Int[]
+  frequencyCount Int   @default(0)
+
+  subtopic        SubTopic         @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  taskCards       TaskCard[]
+  questionResults QuestionResult[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subtopicId])
+  @@index([board, grade])
+  // Supports the `board+grade ORDER BY frequencyCount DESC` pick used by
+  // practice, drills, homework generation and scaffold.
+  @@index([board, grade, frequencyCount])
+}
+
+model ScaffoldLevel {
+  id             String   @id @default(cuid())
+  subtopicId     String
+  // Scaffold content is authored per board+grade and only surfaces to the
+  // matching student.
+  board          Board
+  grade          Grade
+  level          Int // 0–3
+  theoryNote     String
+  workedExamples Json[]
+  practiceQIds   String[]
+
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([subtopicId, level, board, grade])
+  @@index([board, grade])
+  @@index([subtopicId])
+}
+
+model Paper {
+  id           String    @id @default(cuid())
+  title        String
+  subjectId    String
+  board        Board
+  grade        Grade
+  questionIds  String[]
+  totalMarks   Float
+  totalSeconds Int
+  timerMode    TimerMode @default(ADVISORY)
+  mode         PaperMode @default(EXAM)
+  topicFilter  String?
+  // Set for past-year board papers (PYQ practice); null for mocks/custom papers.
+  examYear     Int?
+  // Audit stamp: the teacher id for TEACHER_UPLOAD, or a synthetic id for
+  // seeded content. Deliberately not a foreign key — seeded papers must survive
+  // with no corresponding user row.
+  createdBy    String
+  // 'SEED' (seeded mocks/PYQ/mini-tests) | 'TEACHER_UPLOAD' (published CustomPaper).
+  source       String    @default("SEED")
+  // Teacher's school slug, stamped from CustomPaper.school at publish time.
+  // Null for SEED papers (open to every student in the board+grade); callers
+  // must treat null as "unscoped", never as "matches every school".
+  school       String?
+
+  subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  studentPapers StudentPaper[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subjectId])
+  @@index([board, grade])
+  @@index([board, grade, source])
+  // teacherTeachesStudent() runs on every teacher dashboard/report/PTM request;
+  // without this it seq-scans Paper in the hot path.
+  @@index([createdBy, board, grade])
+  @@index([board, grade, source, school])
+}
+
+// ─────────────────────── Attempts & assessment ───────────────────────
+
+model StudentPaper {
+  id          String    @id @default(cuid())
+  studentId   String
+  paperId     String
+  startedAt   DateTime  @default(now())
+  submittedAt DateTime?
+  status      String    @default("in_progress") // in_progress | submitted
+
+  totalTimeOnTask   Int @default(0)
+  hintTimeSeconds   Int @default(0)
+  videoTimeSeconds  Int @default(0)
+  theoryTimeSeconds Int @default(0)
+
+  student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  paper           Paper            @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  attempts        Attempt[]
+  questionResults QuestionResult[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([paperId])
+  // Resume-instead-of-create lookup on every exam start.
+  @@index([studentId, paperId, status])
+  // Teacher paper view orders sessions by start time.
+  @@index([paperId, startedAt])
+}
+
+model Attempt {
+  id              String       @id @default(cuid())
+  studentPaperId  String
+  questionId      String
+  attemptIndex    Int // 1–3
+  submittedAnswer String?
+  answerMethod    AnswerMethod
+  // Null means "pending AI grade" — not "wrong".
+  isCorrect       Boolean?
+  secondsTaken    Int
+  gradedBy        String       @default("auto") // auto | ai | human
+  s3Key           String?
+  partialMarks    Float?
+
+  studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Idempotency: one row per (session, question, attempt#); routes upsert on this.
+  @@unique([studentPaperId, questionId, attemptIndex])
+  @@index([studentPaperId])
+  @@index([questionId])
+}
+
+model QuestionResult {
+  id             String   @id @default(cuid())
+  studentPaperId String
+  questionId     String
+  finalBin       BinColor
+  earnedMarks    Float
+  attemptsUsed   Int
+  overTime       Boolean  @default(false)
+  scaffoldActive Boolean  @default(false)
+
+  studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+  question     Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentPaperId, questionId])
+  @@index([studentPaperId])
+  @@index([questionId])
+  // Bin-filtered aggregates (notification batches, practice, drills, study plan)
+  // filter on finalBin and usually bound by createdAt.
+  @@index([finalBin, createdAt])
+}
+
+// The spaced-repetition queue. One card per (student, question); scheduling is
+// SM-2, implemented once in packages/core/src/sm2.ts.
+model TaskCard {
+  id                    String    @id @default(cuid())
+  studentId             String
+  questionId            String
+  currentBin            BinColor
+  dueDate               DateTime
+  lastReviewedAt        DateTime?
+  easeFactor            Float     @default(2.5)
+  reviewCount           Int       @default(0)
+  movedToGreenByStudent Boolean   @default(false)
+  confirmedGreen        Boolean   @default(false)
+
+  student  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, questionId])
+  @@index([studentId, dueDate])
+  @@index([questionId])
+  // The nightly cross-student sweep filters on dueDate ALONE, which the
+  // ([studentId, dueDate]) index above cannot serve.
+  @@index([dueDate])
+  // Drill/roster bucket queries filter by student + bin.
+  @@index([studentId, currentBin])
+}
+
+model ConfidenceBand {
+  id          String     @id @default(cuid())
+  studentId   String
+  topicId     String
+  board       Board
+  grade       Grade
+  // Null until the student has ≥ 3 papers for this topic.
+  band        BandLevel?
+  papersCount Int        @default(0)
+  computedAt  DateTime   @default(now())
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  updatedAt DateTime @updatedAt
+
+  // A band is unique per (student, topic) WITHIN a board+grade combination.
+  @@unique([studentId, topicId, board, grade])
+  @@index([studentId, board, grade])
+}
+
+// Practice / Scaffold results. Kept SEPARATE from QuestionResult so practice
+// NEVER affects Exam Mode bins.
+model PracticeResult {
+  id         String   @id @default(cuid())
+  studentId  String
+  questionId String
+  sessionId  String // the practice StudentPaper id (or scaffold pseudo-session)
+  board      Board
+  grade      Grade
+  bin        BinColor
+  level      Int? // scaffold level if sourced from a scaffold attempt
+  source     String   @default("practice") // practice | scaffold | task_reattempt
+  createdAt  DateTime @default(now())
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Idempotency: one row per (session, question) — a double-submit or retry
+  // upserts (latest verdict wins) instead of duplicating rows and skewing
+  // mastery dashboards.
+  @@unique([sessionId, questionId])
+  @@index([studentId])
+  @@index([sessionId])
+  // Weekly digest filters practice results by bin within a date window.
+  @@index([bin, createdAt])
+  @@index([studentId, questionId])
+}
+
+// Server-authoritative per-question timing for exam integrity. The attempt route
+// uses (now − lastEventAt) as the honest time-on-question, closing the
+// client-supplied `secondsTaken` under-report ("0-trick").
+model QuestionTiming {
+  studentPaperId String
+  questionId     String
+  startedAt      DateTime @default(now())
+  lastEventAt    DateTime @default(now())
+  attemptsSeen   Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([studentPaperId, questionId])
+  @@index([studentPaperId])
+}
+
+// Exam-integrity signals (tab blur/focus, paste, fullscreen exit, …).
+// Append-only; surfaced to teachers as a soft proctoring indicator.
+model IntegrityEvent {
+  id             String   @id @default(cuid())
+  studentPaperId String
+  questionId     String?
+  type           String // blur | focus | paste | copy | fullscreen_exit | ...
+  meta           Json?
+  at             DateTime @default(now())
+
+  @@index([studentPaperId])
+  @@index([studentPaperId, type])
+}
+
+// ─────────────────────────── Async jobs ───────────────────────────
+
+// Authoritative status for every durable background job.
+//
+// PostgreSQL — not BullMQ introspection — is the system of record here, which
+// is what lets the SSE endpoint and the bounded polling fallback answer from any
+// API instance, and lets status survive Redis eviction. `id` is the BullMQ job
+// id, so it stays a natural key (e.g. `${spId}:${questionId}:${attemptIndex}`)
+// and a replayed job updates its row in place.
+model Job {
+  id    String   @id
+  type  JobType
+  state JobState @default(waiting)
+
+  studentId      String?
+  studentPaperId String?
+  questionId     String?
+
+  result   Json?
+  error    String?
+  attempts Int     @default(0)
+
+  student User? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  completedAt DateTime?
+
+  @@index([studentPaperId])
+  @@index([studentId])
+  @@index([state, createdAt])
+}
+
+// ─────────────────────── Notifications & gamification ───────────────────────
+
+model Notification {
+  id        String             @id @default(cuid())
+  studentId String
+  subjectId String?
+  type      NotificationType
+  title     String
+  body      String
+  deepLink  String
+  // Delivery channels attempted. WhatsApp and FCM were retired with the
+  // migration; the surviving channels are "IN_APP" and "EMAIL".
+  channels  String[]
+  board     Board
+  grade     Grade
+  status    NotificationStatus @default(SENT)
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Idempotency: derived from WHAT the notification is (e.g.
+  // "daily-due:{studentId}:{subjectId}:{istDay}"), never when it was attempted.
+  // Batch jobs insert-claim this key BEFORE dispatching, so a cron re-run or a
+  // worker retry can never message the same student or parent twice.
+  dedupeKey String? @unique
+
+  createdAt DateTime @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+// Daily Garden gamification — one row per student. Tracks the streak loop and
+// daily "watering" XP. Authoritative server-side state; the web client mirrors
+// it locally for synchronous reads.
+model GardenState {
+  studentId     String    @id
+  streak        Int       @default(0)
+  longestStreak Int       @default(0)
+  lastActive    DateTime? // last IST day the garden was watered
+  todayXP       Int       @default(0)
+  activeDays    String[] // recent YYYY-MM-DD day keys (capped)
+
+  // Streak-freeze (retention): a missed IST day is auto-covered by a credit so
+  // a long streak survives an off-day. Credits accrue on 7-day milestones.
+  freezeCredits Int      @default(2)
+  freezeUsedOn  String[] @default([]) // IST day-keys auto-frozen (audit / display)
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Personalized daily study plan — one row per (student, IST day), generated
+// nightly. Ranks today's due spaced-repetition reviews first, then fills the
+// remaining slots with the student's weakest topics.
+model DailyStudyPlan {
+  id              String   @id @default(cuid())
+  studentId       String
+  board           Board
+  grade           Grade
+  dayKey          String // IST calendar day, e.g. "2026-08-14"
+  items           Json[] // [{ type: 'due_review'|'weak_topic', questionId?, topicId?, label, estSeconds }]
+  focusTopics     String[] @default([])
+  estTotalSeconds Int      @default(0)
+  generatedAt     DateTime @default(now())
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Idempotency: one plan per student per IST day — a re-run of the nightly job
+  // (or an on-demand refresh) upserts in place.
+  @@unique([studentId, dayKey])
+  @@index([studentId])
+}
+
+// Weekly cheat / revision / formula sheet — one row per (student, ISO week).
+model WeeklySheet {
+  id          String   @id @default(cuid())
+  studentId   String
+  board       Board
+  grade       Grade
+  weekKey     String // ISO week, e.g. "2026-W33"
+  // [{ subtopicId, subtopicName, formulas: string[], commonErrors: string[], workedExample? }]
+  sections    Json[]
+  generatedAt DateTime @default(now())
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Idempotency: one sheet per student per ISO week.
+  @@unique([studentId, weekKey])
+  @@index([studentId])
+}
+
+// ─────────────────────────── Teacher surfaces ───────────────────────────
+
+// A peer-learning group for one question: one helper (teach) + 1–3 learners
+// (help). Group size never exceeds 4.
+model PeerPair {
+  id             String     @id @default(cuid())
+  paperId        String
+  questionId     String
+  board          Board
+  grade          Grade
+  teachStudentId String
+  // A scalar list cannot carry a foreign key, so the helper ids are validated
+  // in application code rather than by the database.
+  helpStudentIds String[]
+  status         PeerStatus @default(SUGGESTED)
+  createdBy      String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Regeneration replaces the whole SUGGESTED set atomically, so duplicates
+  // cannot survive a retry or a double-click.
+  @@index([paperId])
+  @@index([paperId, status])
+}
+
+model Homework {
+  id              String         @id @default(cuid())
+  studentId       String
+  paperId         String
+  teacherId       String
+  board           Board
+  grade           Grade
+  items           Json[] // [{ type, ref?, subtopicId?, questionId?, estSeconds }]
+  estTotalSeconds Int            @default(0)
+  timeCap         Int
+  flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
+  status          HomeworkStatus @default(PREVIEW)
+
+  student User @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User @relation("HomeworkTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  // Idempotency: one homework per student per source paper — a generate retry
+  // or double-click upserts (replaces the preview) instead of duplicating.
+  @@unique([paperId, studentId])
+  @@index([paperId])
+  @@index([studentId])
+}
+
+// Teacher-only Parent-Teacher-Meeting report. Never exposed to students or
+// parents. Rendered as printable HTML; the headless-Chromium PDF renderer was
+// retired with the migration.
+model PTMReport {
+  id        String   @id @default(cuid())
+  studentId String
+  teacherId String
+  board     Board
+  grade     Grade
+  termStart DateTime
+  termEnd   DateTime
+
+  effortData     Json
+  progressData   Json
+  strengthTopics String[]
+  growthTopics   String[]
+  nextSteps      String[]
+
+  student User @relation("PTMReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User @relation("PTMReportTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  // Idempotency: one report per (student, teacher, term window) — regeneration
+  // upserts in place instead of stacking duplicates.
+  @@unique([studentId, teacherId, termStart, termEnd])
+  @@index([teacherId])
+  @@index([studentId])
+}
+
+// Teacher "custom paper" upload → AI solve. The teacher presigns and uploads a
+// PDF straight to S3; the worker fetches it, extracts the text, and an AI job
+// produces a model answer per question. The teacher reviews, then publishes into
+// a real Paper.
+model CustomPaper {
+  id               String  @id @default(cuid())
+  teacherId        String
+  board            Board
+  grade            Grade
+  title            String
+  fileName         String
+  // processing → worker running · review → awaiting teacher review/publish ·
+  // publishing → publish transaction claimed · published → materialized into a
+  // Paper · failed → see `error`.
+  // ('done' is the legacy pre-review value; treated the same as 'review'.)
+  status           String  @default("processing")
+  // S3 object key of the uploaded PDF.
+  s3Key            String?
+  // Extracted PDF text the AI job solves from. Nulled once solving completes to
+  // keep rows small (the questions and answers live in `items`).
+  rawText          String?
+  // sha256 of the extracted text — survives the rawText null-out above, so a
+  // re-upload of the same PDF is detected without re-running a paid solve.
+  contentHash      String?
+  // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
+  items            Json    @default("[]")
+  error            String?
+  // Subject resolved from the teacher's bound subject at upload.
+  subjectId        String?
+  // Teacher's school, stamped at upload and copied onto the materialized Paper
+  // at publish so student-facing discovery can scope by school without a join.
+  school           String?
+  // Paper id created at publish time; non-null guards double-publish.
+  publishedPaperId String?
+
+  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teacherId, createdAt])
+  @@index([teacherId, contentHash])
+  @@index([board, grade])
+}
+
+// Student-flagged quality reports → teacher/admin moderation queue.
+// One OPEN report per (question, student) is enforced in application code.
+model QuestionReport {
+  id             String       @id @default(cuid())
+  questionId     String
+  studentId      String
+  board          Board
+  grade          Grade
+  reason         String // wrong_answer | typo | unclear | off_syllabus | other
+  note           String?
+  status         ReportStatus @default(OPEN)
+  resolvedBy     String?
+  resolutionNote String?
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
+  @@index([questionId])
+  @@index([studentId])
+}

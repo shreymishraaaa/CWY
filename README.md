@@ -1,31 +1,40 @@
-# CWY New
+# CWY
 
-Turborepo shell for the next CWY architecture. No application code has been migrated yet.
-
-## Structure
+Compete With Yourself — an adaptive assessment and mastery platform for Indian
+school students. **MVP scope: Grades 10 and 12, boards ICSE and CBSE only.**
 
 ```text
 apps/
-  api/
-  worker/
-  web/
+  api/      Express 5 + Better Auth + SSE   :4000
+  worker/   BullMQ consumers                no port
+  web/      React 19 + Vite + Tailwind 4    :3000
 packages/
-  core/src/ai/
-  db/prisma/
-  config/src/contracts/
-  utilities/src/queue/
-  utilities/src/storage/
+  config/     env, constants, contracts
+  db/         Prisma schema + client
+  core/       domain logic + src/ai
+  utilities/  queue + storage adapters
 docs/
-  ARCHITECTURE.md
-  MIGRATION.md
+  ARCHITECTURE.md  SETUP.md  MIGRATION.md  plan.md
+AGENTS.md      conventions and load-bearing rules
+PROGRESS.md    migration status
 ```
 
-Install workspace tooling with `pnpm install`. App commands and Docker runtime stages remain intentionally empty until migration begins.
+## Quick start
 
-Reserved local ports after application code is migrated:
+```bash
+brew install postgresql@16 redis && brew services start postgresql@16 && brew services start redis
+createdb cwy
+cp .env.example .env     # fill in the keys — see docs/SETUP.md
+pnpm install
+pnpm db:deploy && pnpm seed
+pnpm dev
+```
 
-- Web: `3000`
-- API: `4000`
-- Worker: no listening port; it consumes BullMQ jobs from Redis
+Web on `:3000`, API on `:4000`, worker headless. Dev accounts and everything else
+you need are in [docs/SETUP.md](docs/SETUP.md).
 
-At present, `pnpm dev` completes with “no tasks executed” because this repository intentionally contains no runnable application code.
+## Checks
+
+```bash
+pnpm typecheck && pnpm test && pnpm lint
+```

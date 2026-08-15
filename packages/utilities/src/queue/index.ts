@@ -1,1 +1,148 @@
-// TODO: Add BullMQ queue names, job payloads and producer helpers here.
+/**
+ * BullMQ queue handles and producers.
+ *
+ * Queues are created lazily and cached, so importing this module opens no
+ * connection. The old code constructed a `Queue` at module scope in five separate
+ * files, which is what made importing a job module a side effect.
+ *
+ * Producers enqueue; consumers live in `apps/worker`. Nothing is ever processed
+ * inline in a request.
+ *
+ * Every producer here uses a NATURAL KEY as its `jobId`. That is the idempotency
+ * mechanism: re-enqueueing the same logical work reuses the id instead of
+ * creating a second job, and the processors additionally short-circuit on
+ * already-done state, so a replay never double-finalizes or double-pays for an
+ * AI call.
+ */
+
+import { Queue, type JobsOptions } from 'bullmq';
+import {
+  AI_JOB_RETRY,
+  JOB_RETENTION,
+  NOTIFICATION_JOBS,
+  QUEUE_NAMES,
+  STUDY_PLAN_JOB,
+  aiGradeJobSchema,
+  customPaperExtractJobSchema,
+  reportJobSchema,
+  type AiGradeJobData,
+  type CustomPaperExtractJobData,
+  type QueueName,
+  type ReportJobData,
+} from '@cwy/config/contracts';
+import { env, logger } from '@cwy/config';
+import { redisConnectionOptions } from '../redis';
+
+const queues = new Map<QueueName, Queue>();
+
+/** Lazily create (and cache) a queue handle. */
+export function getQueue(name: QueueName): Queue {
+  let queue = queues.get(name);
+  if (!queue) {
+    queue = new Queue(name, {
+      connection: redisConnectionOptions(),
+      defaultJobOptions: JOB_RETENTION,
+    });
+    queues.set(name, queue);
+  }
+  return queue;
+}
+
+/** Close every open queue. For graceful shutdown and test teardown. */
+export async function closeQueues(): Promise<void> {
+  await Promise.allSettled([...queues.values()].map((queue) => queue.close()));
+  queues.clear();
+}
+
+/**
+ * Enqueue an AI grading job for one attempt.
+ *
+ * `jobId` is `${studentPaperId}:${questionId}:${attemptIndex}`. A terminal job
+ * with that id is removed first, so a genuine re-attempt at the same index (a
+ * retry after a failure) can be re-queued while a duplicate submit cannot create
+ * a second in-flight job.
+ */
+export async function enqueueAiGrade(data: AiGradeJobData): Promise<string> {
+  const payload = aiGradeJobSchema.parse(data);
+  const jobId = `${payload.studentPaperId}:${payload.questionId}:${payload.attemptIndex}`;
+  const queue = getQueue(QUEUE_NAMES.AI_GRADE);
+
+  const existing = await queue.getJob(jobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (state === 'completed' || state === 'failed') {
+      await existing.remove();
+    } else {
+      logger.info('AI grade job already in flight; reusing', { jobId, state });
+      return jobId;
+    }
+  }
+
+  await queue.add('grade-attempt', payload, {
+    jobId,
+    ...AI_JOB_RETRY,
+    ...JOB_RETENTION,
+  });
+  return jobId;
+}
+
+/**
+ * Enqueue report generation for a submitted paper.
+ *
+ * `jobId` is the studentPaperId, so a session's report is generated exactly once
+ * no matter how many times submit is retried.
+ */
+export async function enqueueReportGeneration(data: ReportJobData): Promise<string> {
+  const payload = reportJobSchema.parse(data);
+  await getQueue(QUEUE_NAMES.REPORT_GENERATION).add('generate-report', payload, {
+    jobId: payload.studentPaperId,
+    ...JOB_RETENTION,
+  });
+  return payload.studentPaperId;
+}
+
+/** Enqueue PDF extraction and AI solving for an uploaded teacher paper. */
+export async function enqueueCustomPaperExtract(
+  data: CustomPaperExtractJobData,
+): Promise<string> {
+  const payload = customPaperExtractJobSchema.parse(data);
+  await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add('extract-questions', payload, {
+    jobId: payload.customPaperId,
+    ...AI_JOB_RETRY,
+    ...JOB_RETENTION,
+  });
+  return payload.customPaperId;
+}
+
+/**
+ * Register the repeatable cron jobs. Called once at worker boot.
+ *
+ * All schedules run in Asia/Kolkata: these are student-facing nudges, so "18:00"
+ * has to mean 18:00 where the student is.
+ */
+export async function scheduleRepeatableJobs(): Promise<void> {
+  const notifications = getQueue(QUEUE_NAMES.NOTIFICATIONS);
+  const studyPlan = getQueue(QUEUE_NAMES.STUDY_PLAN);
+
+  const cron = (pattern: string): JobsOptions => ({
+    repeat: { pattern, tz: 'Asia/Kolkata' },
+    ...JOB_RETENTION,
+  });
+
+  await notifications.add(NOTIFICATION_JOBS.DAILY_DUE_CARDS, {}, cron(env.NOTIF_CRON));
+  await notifications.add(NOTIFICATION_JOBS.PARENT_DIGEST, {}, cron(env.PARENT_DIGEST_CRON));
+  await notifications.add(NOTIFICATION_JOBS.WEEKLY_SHEET, {}, cron(env.WEEKLY_SHEET_CRON));
+  // Quarterly rather than cron-shaped: the formula brush-up is a "you last
+  // missed this 90 days ago" nudge, not a calendar event.
+  await notifications.add(
+    NOTIFICATION_JOBS.FORMULA_BRUSHUP,
+    {},
+    { repeat: { every: 90 * 86_400_000 }, ...JOB_RETENTION },
+  );
+  await studyPlan.add(STUDY_PLAN_JOB, {}, cron(env.STUDY_PLAN_CRON));
+
+  logger.info('Repeatable jobs registered');
+}
+
+export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB };
+export type { AiGradeJobData, ReportJobData, CustomPaperExtractJobData, QueueName };

@@ -1,0 +1,153 @@
+/* Design-system tokens (fonts, brand colours, bins, type, spacing) must load
+   BEFORE Tailwind so the theme below can consume their CSS variables. */
+@import './tokens.css';
+
+@import 'tailwindcss';
+
+/* ============================================================
+   Tailwind 4 theme.
+   Migrated from the Tailwind 3 `tailwind.config.js`. Same palette, same
+   utility names — Tailwind 4 defines the theme in CSS rather than JS, so
+   `--color-slate-50` here is what generates `bg-slate-50`.
+   ============================================================ */
+@theme {
+  /* Brand type. `font-sans` is the brand face app-wide. */
+  --font-sans:
+    'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-deva: 'Mukta', 'Hanken Grotesk', system-ui, sans-serif;
+
+  /* Re-skin the neutral ramp onto warm paper + forest.
+     ~95% of screens use `slate-*`, so this propagates the brand everywhere
+     without touching a single component. The dark steps map to forest, which is
+     what makes primary buttons and headings brand-green. */
+  --color-slate-50: #f7f6f2; /* paper canvas */
+  --color-slate-100: #f1efe8; /* sunk wells / light sections */
+  --color-slate-200: #e2e0d8; /* hairline borders */
+  --color-slate-300: #cfcdc4; /* strong borders */
+  --color-slate-400: #888780; /* hint text */
+  --color-slate-500: #5f5e5a; /* muted text */
+  --color-slate-600: #4a4a47; /* body text */
+  --color-slate-700: #33322f; /* strong body text */
+  --color-slate-800: #1f3312; /* deepest forest (hover/press) */
+  --color-slate-900: #2e4a1c; /* forest — primary actions */
+  --color-slate-950: #1f3312;
+
+  /* Brand palette, usable directly: bg-forest, text-lime, bg-mint, … */
+  --color-forest: #2e4a1c;
+  --color-forest-700: #365621;
+  --color-forest-900: #1f3312;
+  --color-lime: #c0dd97;
+  --color-lime-soft: #eaf3de;
+  --color-mint: #9fe1cb;
+  --color-mint-border: #0f6e56;
+  --color-mint-text: #04342c;
+  --color-paper: #f7f6f2;
+  --color-paper-sunk: #f1efe8;
+  --color-paper-rule: #eceae2;
+  --color-ink: #2c2c2a;
+  --color-ink-soft: #5f5e5a;
+  --color-ink-faint: #888780;
+  --color-line: #e2e0d8;
+  --color-line-strong: #cfcdc4;
+
+  /* Functional. */
+  --color-danger: #c00000;
+  --color-success: #1d9e75;
+  --color-warning: #ef9f27;
+  --color-info: #185fa5;
+
+  /* The five mastery bins, each a full ramp. The bare name keeps
+     `bg-bin-green` working as the saturated dot tone. */
+  --color-bin-green: var(--bin-green);
+  --color-bin-green-bg: var(--green-bg);
+  --color-bin-green-fill: var(--green-fill);
+  --color-bin-green-border: var(--green-border);
+  --color-bin-green-text: var(--green-text);
+  --color-bin-green-deep: var(--green-deep);
+
+  --color-bin-purple: var(--bin-purple);
+  --color-bin-purple-bg: var(--purple-bg);
+  --color-bin-purple-fill: var(--purple-fill);
+  --color-bin-purple-border: var(--purple-border);
+  --color-bin-purple-text: var(--purple-text);
+  --color-bin-purple-deep: var(--purple-deep);
+
+  --color-bin-blue: var(--bin-blue);
+  --color-bin-blue-bg: var(--blue-bg);
+  --color-bin-blue-fill: var(--blue-fill);
+  --color-bin-blue-border: var(--blue-border);
+  --color-bin-blue-text: var(--blue-text);
+  --color-bin-blue-deep: var(--blue-deep);
+
+  --color-bin-orange: var(--bin-orange);
+  --color-bin-orange-bg: var(--orange-bg);
+  --color-bin-orange-fill: var(--orange-fill);
+  --color-bin-orange-border: var(--orange-border);
+  --color-bin-orange-text: var(--orange-text);
+  --color-bin-orange-deep: var(--orange-deep);
+
+  --color-bin-pink: var(--bin-pink);
+  --color-bin-pink-bg: var(--pink-bg);
+  --color-bin-pink-fill: var(--pink-fill);
+  --color-bin-pink-border: var(--pink-border);
+  --color-bin-pink-text: var(--pink-text);
+  --color-bin-pink-deep: var(--pink-deep);
+
+  /* Brand card radius, as `rounded-card`. */
+  --radius-card: 14px;
+
+  /* Restrained and warm, for floating elements only — resting cards stay flat. */
+  --shadow-pop: 0 8px 24px rgba(31, 51, 18, 0.16);
+
+  --default-transition-duration: 200ms;
+}
+
+:root {
+  /* Legacy five-bin variables, repointed onto the brand ramps. Components and
+     charts that read `--bin-*` (dots, bars, Recharts fills) adopt the palette
+     without being touched. */
+  --bin-green: var(--green-border);
+  --bin-purple: var(--purple-border);
+  --bin-blue: var(--blue-border);
+  --bin-orange: var(--orange-border);
+  --bin-pink: var(--pink-border);
+
+  --bin-green-text: var(--green-text);
+  --bin-purple-text: var(--purple-text);
+  --bin-blue-text: var(--blue-text);
+  --bin-orange-text: var(--orange-text);
+  --bin-pink-text: var(--pink-text);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* A roomier UI across the app. `rem` is root-relative, so this scales Tailwind's
+   rem-based SPACING scale too, not just text — which is exactly the intent, and
+   exactly why removing it silently shrinks every gap in the product. */
+html {
+  font-size: 112.5%; /* ~16px → 18px */
+}
+
+body {
+  margin: 0;
+  background: var(--surface-app); /* warm paper canvas */
+  color: var(--text-body); /* warm ink */
+  font-family: var(--font-body); /* Hanken Grotesk */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Respect reduced-motion: disable non-essential animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

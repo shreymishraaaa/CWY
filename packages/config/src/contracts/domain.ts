@@ -1,0 +1,720 @@
+/**
+ * Shared API DTOs — the single contract between `apps/api` and `apps/web`
+ * (and any future mobile client).
+ *
+ * Ported from the old repo's `web/src/types.ts`, where these lived client-side
+ * only and were kept in sync with the server by hand. One fix applied during
+ * the move: the old file declared `PaperSummary` twice (once for the exam
+ * picker, once for the progress dashboard) and relied on TypeScript's
+ * declaration merging to silently union them. They are now `PaperSummary` and
+ * `ProgressPaperSummary`.
+ */
+
+import type { Board, Grade, BinColor } from '../constants';
+
+export type { Board, Grade, BinColor };
+
+export type QuestionType = 'MCQ' | 'SHORT_DESC' | 'MEDIUM_DESC' | 'LONG_DESC' | 'AUDIO';
+export type AnswerMethod = 'OPTION' | 'SCAN' | 'TYPED' | 'AUDIO';
+export type PaperMode = 'EXAM' | 'PRACTICE' | 'MINI_TEST';
+export type TimerMode = 'ADVISORY' | 'ENFORCED';
+export type BandLevel = 'GREEN' | 'BLUE' | 'ORANGE_PINK';
+
+/** Envelope used by every API response. */
+export interface ApiEnvelope<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface Question {
+  id: string;
+  subtopicId: string;
+  board: Board;
+  grade: Grade;
+  type: QuestionType;
+  allocatedSeconds: number;
+  maxMarks: number;
+  /** Question prompt (may contain LaTeX wrapped in $…$). */
+  text: string;
+  /** MCQ options. The correct index is NEVER sent to the client. */
+  options?: string[];
+  tipsText?: string | null;
+  theoryRef?: string | null;
+  videoRef?: string | null;
+  /** Denormalised labels for the picker tooltip. */
+  topicName?: string;
+  subtopicName?: string;
+}
+
+export interface Attempt {
+  id: string;
+  studentPaperId: string;
+  questionId: string;
+  attemptIndex: number;
+  submittedAnswer?: string | null;
+  answerMethod: AnswerMethod;
+  isCorrect?: boolean | null;
+  secondsTaken: number;
+  partialMarks?: number | null;
+}
+
+export interface QuestionResult {
+  studentPaperId: string;
+  questionId: string;
+  finalBin: BinColor;
+  earnedMarks: number;
+  attemptsUsed: number;
+  overTime: boolean;
+  scaffoldActive?: boolean;
+}
+
+export interface Paper {
+  id: string;
+  title: string;
+  subjectId: string;
+  board: Board;
+  grade: Grade;
+  questionIds: string[];
+  totalMarks: number;
+  totalSeconds: number;
+  timerMode: TimerMode;
+  mode: PaperMode;
+}
+
+export type WorkedExample = { step?: string; explanation?: string } & Record<string, unknown>;
+
+/** Support tier unlocked by a wrong attempt. */
+export type SupportTier = 'HINTS' | 'CONTENT';
+
+/**
+ * Progressive learning support, revealed only as the attempt ladder unlocks it.
+ * Arrives inline on a wrong-attempt response and is re-fetchable on reload via
+ * `GET /student-papers/:spId/support/:questionId`. `content` carries only the
+ * fields the unlocked tier is allowed to show.
+ */
+export interface SupportPayload {
+  tier: SupportTier;
+  content: {
+    tipsText?: string | null;
+    theoryRef?: string | null;
+    videoRef?: string | null;
+    workedExamples?: WorkedExample[];
+  };
+}
+
+/**
+ * Result of an async AI grading job. Mirrors the synchronous attempt-response
+ * shape so the client applies both the same way.
+ */
+export type AiGradeJobResult =
+  | {
+      finalized: true;
+      attemptIndex: number;
+      isCorrect: boolean;
+      finalBin: BinColor;
+      earnedMarks: number;
+      attemptsUsed: number;
+      overTime: boolean;
+      scaffoldActive: boolean;
+    }
+  | {
+      finalized: false;
+      manualReview: true;
+      attemptIndex: number;
+      isCorrect: null;
+      confidence: number;
+      errorFlags: string[];
+    }
+  | {
+      finalized: false;
+      manualReview: false;
+      attemptIndex: number;
+      isCorrect: false;
+      nextState: string;
+      nextAttemptIndex: number;
+      support: SupportPayload | null;
+    };
+
+/**
+ * Async job state, read by the bounded polling fallback.
+ *
+ * Backed by the `Job` table in PostgreSQL rather than by BullMQ introspection,
+ * so status survives Redis eviction and is readable from any API instance.
+ */
+export interface JobStatus {
+  jobId: string;
+  state: 'waiting' | 'active' | 'completed' | 'failed';
+  result?: AiGradeJobResult | null;
+}
+
+/** Server-sent event names on `GET /events/student-papers/:spId`. */
+export type ExamEventName = 'question-graded' | 'report-ready';
+
+export interface QuestionGradedEvent {
+  questionId: string;
+  finalBin: BinColor;
+  earnedMarks: number;
+  attemptsUsed: number;
+  overTime: boolean;
+  scaffoldActive?: boolean;
+  attempt?: Attempt;
+}
+
+export interface ReportReadyEvent {
+  studentPaperId: string;
+}
+
+// ─────────────────────────── Dashboard ───────────────────────────
+
+export interface SubjectDTO {
+  id: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  languageCode?: string;
+}
+
+/** Paper summary for the Exam-Mode picker (`GET /papers`). */
+export interface PaperSummary {
+  id: string;
+  title: string;
+  examYear: number | null;
+  mode: PaperMode;
+  totalMarks: number;
+  totalSeconds: number;
+  questionCount: number;
+}
+
+/** Enriched task card returned by the dashboard API (post-exam context). */
+export interface TaskCardDTO {
+  id: string;
+  questionId: string;
+  currentBin: BinColor;
+  dueDate: string;
+  lastReviewedAt?: string | null;
+  easeFactor: number;
+  reviewCount: number;
+  movedToGreenByStudent: boolean;
+  confirmedGreen: boolean;
+  subjectId: string;
+  topicId: string;
+  topicName: string;
+  subtopicId: string;
+  subtopicName: string;
+  questionText: string;
+  questionType?: QuestionType;
+  /** MCQ choice text only (no answer key) — powers the one-click reattempt. */
+  options?: string[] | null;
+  correctAnswer?: string | null;
+  submittedAnswer?: string | null;
+  earnedMarks: number;
+  maxMarks: number;
+  tipsText?: string | null;
+  videoRef?: string | null;
+  theoryRef?: string | null;
+  scaffoldSetRef?: string | null;
+}
+
+export interface ConfidenceBandDTO {
+  topicId: string;
+  band: BandLevel | null;
+  computedAt: string;
+  papersCount?: number;
+}
+
+export interface TimelinePaper {
+  studentPaperId: string;
+  date: string;
+  counts: Record<BinColor, number>;
+  band: BandLevel;
+}
+
+export interface TimelineTopic {
+  topicId: string;
+  topicName: string;
+  papers: TimelinePaper[];
+}
+
+export interface EffortStats {
+  totalHours: number;
+  avgSessionMin: number;
+  daysPerWeek: number;
+}
+
+// ─────────────────────────── Reports ───────────────────────────
+
+export interface ReportHeader {
+  studentPaperId: string;
+  board: Board;
+  grade: Grade;
+  paperTitle: string;
+}
+
+export type BandGroupKey = 'greenPurple' | 'blue' | 'orangePink';
+
+export interface MarksBreakdownReport {
+  header: ReportHeader;
+  totalEarned: number;
+  totalPossible: number;
+  percentage: number;
+  bandSummary: Record<BandGroupKey, { earned: number; possible: number; count: number }>;
+  lostMarksBreakdown: {
+    byBand: Record<BandGroupKey, number>;
+    topLostTopics: { topicId: string; name: string; lost: number }[];
+  };
+  improvementNote: string;
+}
+
+export interface QuestionWiseRow {
+  questionId: string;
+  topicName: string;
+  subtopicName: string;
+  qNumber: number;
+  type: QuestionType;
+  allocatedSeconds: number;
+  secondsTaken: number;
+  overTime: boolean;
+  marksEarned: number;
+  maxMarks: number;
+  finalBin: BinColor;
+}
+
+export interface QuestionWiseReport {
+  header: ReportHeader;
+  rows: QuestionWiseRow[];
+}
+
+export interface TopicWiseTopic {
+  topicId: string;
+  topicName: string;
+  dominantBin: BinColor;
+  totalEarned: number;
+  totalPossible: number;
+  questions: {
+    questionId: string;
+    subtopicName: string;
+    finalBin: BinColor;
+    marksEarned: number;
+    maxMarks: number;
+  }[];
+}
+
+export interface TopicWiseReport {
+  header: ReportHeader;
+  topics: TopicWiseTopic[];
+  strongestTopic: { topicId: string; topicName: string } | null;
+  watchTopics: { topicId: string; topicName: string }[];
+  weakestTopics: { topicId: string; topicName: string }[];
+}
+
+export interface TimeAnalysisReport {
+  header: ReportHeader;
+  answeringSeconds: number;
+  hintSeconds: number;
+  videoSeconds: number;
+  theorySeconds: number;
+  perQuestion: {
+    questionId: string;
+    qNumber: number;
+    allocatedSeconds: number;
+    secondsTaken: number;
+    overTime: boolean;
+  }[];
+}
+
+/** One past paper on the You-vs-Past-You progress dashboard. */
+export interface ProgressPaperSummary {
+  paperId: string;
+  studentPaperId: string;
+  date: string;
+  percentage: number;
+  binCounts: Record<BinColor, number>;
+}
+
+export interface ConfidenceBandTrend {
+  topicId: string;
+  topicName: string;
+  points: { studentPaperId: string; date: string; band: BandLevel }[];
+}
+
+export interface ProgressDashboard {
+  eligible: boolean;
+  papers: ProgressPaperSummary[];
+  confidenceBands: ConfidenceBandTrend[];
+  effortMetrics: EffortStats;
+}
+
+/** Teacher-published papers on the student dashboard (`GET /papers?source=teacher`). */
+export interface TeacherPaperSummaryDTO {
+  id: string;
+  title: string;
+  mode: PaperMode;
+  totalMarks: number;
+  totalSeconds: number;
+  questionCount: number;
+  createdAt: string;
+  subjectName: string;
+  attempt: { studentPaperId: string; status: 'in_progress' | 'submitted' } | null;
+}
+
+// ─────────────────────────── Teacher ───────────────────────────
+
+export interface TeacherRosterStudent {
+  studentId: string;
+  studentName: string;
+  bucketCounts: Record<BinColor, number>;
+}
+
+export interface TeacherRosterBucketItem {
+  studentId: string;
+  studentName: string;
+  questionId: string;
+  questionText: string;
+  topicName: string;
+  subtopicName: string;
+}
+
+export interface TeacherRosterResponse {
+  bucketCounts: Record<BinColor, number>;
+  students: TeacherRosterStudent[];
+  byBucket: Record<BinColor, TeacherRosterBucketItem[]>;
+}
+
+export interface TeacherPaperListItem {
+  id: string;
+  title: string;
+  board: Board;
+  grade: Grade;
+  mode: PaperMode;
+  totalMarks: number;
+}
+
+/**
+ * Teacher custom-paper upload (PDF → AI extract+solve → review → publish).
+ * `done` is the legacy pre-review status; the UI treats it like `review`.
+ */
+export type CustomPaperStatus =
+  | 'processing'
+  | 'review'
+  | 'done'
+  | 'publishing'
+  | 'published'
+  | 'failed';
+
+export interface CustomPaperItem {
+  index: number;
+  question: string;
+  answer: string;
+  marks?: number | null;
+  /** AI hint shown after a wrong first attempt (never the answer). */
+  hint?: string;
+  /** 2–4 word concept label; becomes the subtopic (sack chip) at publish. */
+  concept?: string;
+  /** MCQ choices + 0-based correct index (a validated pair, or absent). */
+  options?: string[] | null;
+  correctOptionIdx?: number | null;
+}
+
+export interface CustomPaperListItem {
+  id: string;
+  title: string;
+  fileName: string;
+  board: Board;
+  grade: Grade;
+  status: CustomPaperStatus;
+  publishedPaperId?: string | null;
+  createdAt: string;
+}
+
+export interface CustomPaperDetail extends CustomPaperListItem {
+  error?: string | null;
+  items: CustomPaperItem[];
+}
+
+/** Per-student, question-wise marks for one paper. */
+export interface PaperStudentsMatrix {
+  paperId: string;
+  paperTitle: string;
+  questions: { questionId: string; number: number; maxMarks: number }[];
+  rows: {
+    studentId: string;
+    studentName: string;
+    status: 'in_progress' | 'submitted';
+    /** Aligned to `questions` order; null = not attempted / not finalized yet. */
+    marks: ({ questionId: string; earnedMarks: number; finalBin: BinColor } | null)[];
+    total: number;
+    totalMax: number;
+  }[];
+}
+
+export interface QuestionStat {
+  questionId: string;
+  subtopicId: string;
+  subtopicName: string;
+  binCounts: Record<BinColor, number>;
+  overThreshold: boolean;
+  commonErrors: { description: string; frequency: number }[];
+}
+
+export interface RecommendedAction {
+  type: 'RETEACH' | 'PEER_PAIR' | 'MINI_TEST';
+  questionId: string;
+  reason: string;
+}
+
+export interface TeacherOverview {
+  header: {
+    paperId: string;
+    paperTitle: string;
+    board: Board;
+    grade: Grade;
+    markingSchemeTerm: string;
+  };
+  totalStudents: number;
+  classStats: { avgScore: number; avgPercentage: number; topBinCounts: Record<BinColor, number> };
+  questionStats: QuestionStat[];
+  recommendedActions: RecommendedAction[];
+  computedAt: string;
+}
+
+export interface PeerMember {
+  id: string;
+  name: string;
+}
+
+export interface PeerPairRow {
+  id: string;
+  questionId: string;
+  status: 'SUGGESTED' | 'ACTIVE' | 'DONE';
+  teach: PeerMember;
+  help: PeerMember[];
+}
+
+export type HomeworkItemType = 'SPEED_DRILL' | 'PRACTICE' | 'VIDEO' | 'SCAFFOLD' | 'PEER_PAIR';
+
+export interface HomeworkItem {
+  type: HomeworkItemType;
+  subtopicId?: string;
+  questionId?: string;
+  ref?: string;
+  estSeconds: number;
+}
+
+export interface HomeworkPreview {
+  homeworkId: string;
+  studentId: string;
+  items: HomeworkItem[];
+  estTotalSeconds: number;
+  flags: string[];
+}
+
+export type Band = 'ORANGE_PINK' | 'BLUE' | 'GREEN';
+
+export interface PTMTopicProgress {
+  topicId: string;
+  topicName: string;
+  startBand: Band;
+  endBand: Band;
+  papersCount: number;
+}
+
+export interface PTMReportDTO {
+  id?: string;
+  studentId: string;
+  studentName: string;
+  teacherId: string;
+  board: Board;
+  grade: Grade;
+  termStart: string;
+  termEnd: string;
+  effortData: { totalHours: number; avgSessionMin: number; daysPerWeek: number };
+  progressData: PTMTopicProgress[];
+  strengthTopics: { topicId: string; name: string }[];
+  growthTopics: { topicId: string; name: string }[];
+  nextSteps: string[];
+}
+
+// ─────────────────────── Practice & Scaffold ───────────────────────
+
+export interface PracticeTopic {
+  topicId: string;
+  name: string;
+  subjectId: string;
+  frequencyCount: number;
+  confidenceBand: BandLevel | null;
+}
+
+/** `GET /subtopics` — includes board-frequency weightage for the Home page. */
+export interface SubTopicWithWeightage {
+  id: string;
+  topicId: string;
+  name: string;
+  scaffoldGroundZeroRef: string | null;
+  /** Summed question `frequencyCount` — how often this has appeared in past board papers. */
+  frequencyCount: number;
+}
+
+export interface FormulaItem {
+  subtopicId: string;
+  subtopicName: string;
+  theoryRef: string | null;
+  lastFailedAt: string;
+}
+
+export interface CommonErrorGroup {
+  subtopicId: string;
+  subtopicName: string;
+  errors: { description: string; frequency: number }[];
+}
+
+export interface PracticeSessionResponse {
+  session: { id: string; paperId: string; studentId: string };
+  topic: { id: string; name: string; subjectId: string };
+  questions: Question[];
+}
+
+export interface PracticeAttemptResult {
+  isCorrect: boolean;
+  bin: BinColor;
+  /** Hint/re-teach material revealed ONLY after a wrong attempt. */
+  support?: { tipsText?: string; theoryRef?: string; videoRef?: string } | null;
+}
+
+/** One topic in the proactive Scaffold Mode picker. */
+export interface ScaffoldTopic {
+  topicId: string;
+  name: string;
+  order: number;
+  /** True when this topic precedes the deep-linked `fromTopicId`, same subject. */
+  isPrerequisite: boolean;
+  confidenceBand: BandLevel | null;
+  subtopics: { subtopicId: string; name: string }[];
+}
+
+export interface ScaffoldLevelSummary {
+  id: string;
+  level: number;
+  theoryNote: string;
+  board: Board;
+  grade: Grade;
+}
+
+export interface ScaffoldLevelDetail {
+  level: number;
+  theoryNote: string;
+  workedExamples: WorkedExample[];
+  practiceQuestions: Question[];
+  sidebranchQuestions: Question[];
+}
+
+export interface ScaffoldAttemptResult {
+  isCorrect: boolean;
+  nextAction: 'advance' | 'sidebranch' | 'reattempt_original';
+}
+
+// ─────────────────────────── Analytics ───────────────────────────
+
+export interface SubjectMastery {
+  subjectId: string;
+  subjectName: string;
+  attempts: number;
+  /** % of attempts resolved Green/Purple — the "above the Blue line" signal. */
+  masteryPct: number;
+}
+
+export interface TopicMastery {
+  topicId: string;
+  topicName: string;
+  subjectId: string;
+  subjectName: string;
+  attempts: number;
+  masteryPct: number;
+}
+
+export interface AnalyticsCommonError {
+  description: string;
+  subtopicName: string;
+  frequency: number;
+}
+
+export interface AnalyticsSummary {
+  totalAttempts: number;
+  subjectBreakdown: SubjectMastery[];
+  topicBreakdown: TopicMastery[];
+  commonErrors: AnalyticsCommonError[];
+}
+
+export interface StudyPlanItem {
+  type: 'due_review' | 'weak_topic';
+  questionId?: string;
+  topicId?: string;
+  label: string;
+  estSeconds: number;
+}
+
+export interface DailyStudyPlanDTO {
+  id: string;
+  studentId: string;
+  dayKey: string;
+  items: StudyPlanItem[];
+  focusTopics: string[];
+  estTotalSeconds: number;
+  generatedAt: string;
+}
+
+export interface WeeklySheetSection {
+  subtopicId: string;
+  subtopicName: string;
+  formulas: string[];
+  commonErrors: string[];
+  workedExample?: string;
+}
+
+export interface WeeklySheetDTO {
+  id: string;
+  studentId: string;
+  weekKey: string;
+  sections: WeeklySheetSection[];
+  generatedAt: string;
+}
+
+// ─────────────────────────── Profile & auth ───────────────────────────
+
+export interface UserProfileDTO {
+  id: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  board: Board | null;
+  grade: Grade | null;
+  school: string | null;
+  phone: string | null;
+  parentEmail: string | null;
+  onboardedAt: string | null;
+  onboardingComplete: boolean;
+}
+
+export interface AccountDTO {
+  id: string;
+  role: 'STUDENT' | 'TEACHER' | 'ADMIN';
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
+  board: Board | null;
+  grade: Grade | null;
+  school: string | null;
+  /** Canonical `Subject.name` a teacher is bound to; null for students. */
+  subject: string | null;
+}
+
+export interface GardenStateDTO {
+  streak: number;
+  longestStreak: number;
+  lastActive: string | null;
+  todayXP: number;
+  activeDays: string[];
+  freezeCredits: number;
+  dailyGoal: number;
+  goalMet: boolean;
+}

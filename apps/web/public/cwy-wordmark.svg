@@ -1,0 +1,11 @@
+<svg width="220" height="48" viewBox="0 0 220 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CWY — Compete With Yourself">
+  
+  <circle cx="10" cy="38" r="5" fill="#D4537E"></circle>
+  <circle cx="10" cy="24" r="5" fill="#BA7517"></circle>
+  <circle cx="24" cy="24" r="5" fill="#185FA5"></circle>
+  <circle cx="24" cy="10" r="5" fill="#534AB7"></circle>
+  <circle cx="38" cy="10" r="5" fill="#639922"></circle>
+  
+  <text x="58" y="26" font-family="&#39;Hanken Grotesk&#39;, system-ui, sans-serif" font-size="22" font-weight="700" fill="#2E4A1C" letter-spacing="0.5">CWY</text>
+  <text x="58" y="40" font-family="&#39;Hanken Grotesk&#39;, system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#5F5E5A" letter-spacing="0.3">COMPETE WITH YOURSELF</text>
+</svg>

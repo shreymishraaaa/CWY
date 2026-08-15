@@ -1,0 +1,213 @@
+/**
+ * Redis caches for computed reports.
+ *
+ * Every read and write is wrapped: a cache is an optimisation, so a Redis outage
+ * must degrade to recomputing rather than failing the request.
+ */
+
+import { logger } from '@cwy/config';
+import { getRedis } from './redis';
+
+const REPORT_TTL_SECONDS = 60 * 60;
+/** Shorter, because a teacher overview changes every time a student submits. */
+const TEACHER_OVERVIEW_TTL_SECONDS = 5 * 60;
+
+export type ReportType =
+  | 'marks-breakdown'
+  | 'question-wise'
+  | 'topic-wise'
+  | 'time-analysis'
+  | 'progress-dashboard';
+
+function reportKey(scopeId: string, type: ReportType): string {
+  return `report:${scopeId}:${type}`;
+}
+
+export function teacherOverviewKey(paperId: string): string {
+  return `teacher-overview:${paperId}`;
+}
+
+/** Generic get-or-compute with a TTL. */
+async function getOrSet<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
+  const redis = getRedis();
+  try {
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as T;
+  } catch (err) {
+    logger.warn('Cache read failed; recomputing', { key, err: (err as Error).message });
+  }
+
+  const fresh = await compute();
+  try {
+    await redis.set(key, JSON.stringify(fresh), 'EX', ttlSeconds);
+  } catch (err) {
+    logger.warn('Cache write failed', { key, err: (err as Error).message });
+  }
+  return fresh;
+}
+
+/** Get a cached report, or compute and cache it. */
+export async function getOrSetReport<T>(
+  scopeId: string,
+  type: ReportType,
+  compute: () => Promise<T>,
+): Promise<T> {
+  return getOrSet(reportKey(scopeId, type), REPORT_TTL_SECONDS, compute);
+}
+
+export async function getOrSetTeacherOverview<T>(
+  paperId: string,
+  compute: () => Promise<T>,
+): Promise<T> {
+  return getOrSet(teacherOverviewKey(paperId), TEACHER_OVERVIEW_TTL_SECONDS, compute);
+}
+
+/** Invalidate the teacher overview — call when a new student submits the paper. */
+export async function invalidateTeacherOverview(paperId: string): Promise<void> {
+  try {
+    await getRedis().del(teacherOverviewKey(paperId));
+  } catch (err) {
+    logger.warn('Teacher overview invalidation failed', {
+      paperId,
+      err: (err as Error).message,
+    });
+  }
+}
+
+// ─────────────────────── Single-flight dedupe ───────────────────────
+//
+// Used by the interactive doubt endpoint: an identical question already in flight
+// must not trigger a second paid model call, and a recent answer is replayed
+// instead of recomputed.
+
+export const IN_FLIGHT_TTL_SECONDS = 60;
+export const RESULT_TTL_SECONDS = 600;
+
+/** Claim an in-flight slot. False means an identical request is already running. */
+export async function claimInFlight(key: string): Promise<boolean> {
+  try {
+    const claimed = await getRedis().set(key, '1', 'EX', IN_FLIGHT_TTL_SECONDS, 'NX');
+    return claimed === 'OK';
+  } catch (err) {
+    // Fail open: better to risk a duplicate call than to refuse a student help.
+    logger.warn('In-flight claim failed; proceeding', { key, err: (err as Error).message });
+    return true;
+  }
+}
+
+export async function releaseInFlight(key: string): Promise<void> {
+  try {
+    await getRedis().del(key);
+  } catch {
+    // The TTL will clear it.
+  }
+}
+
+export async function getCachedResult<T>(key: string): Promise<T | null> {
+  try {
+    const cached = await getRedis().get(key);
+    return cached ? (JSON.parse(cached) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedResult(key: string, value: unknown): Promise<void> {
+  try {
+    await getRedis().set(key, JSON.stringify(value), 'EX', RESULT_TTL_SECONDS);
+  } catch {
+    // Non-fatal.
+  }
+}
+
+// ─────────────────────── Fixed-window rate limiting ───────────────────────
+
+/**
+ * INCR the window counter, stamping the TTL only when this call created the key.
+ * Atomic, so there is no INCR-then-EXPIRE race that could leave an immortal
+ * counter. Returns `[count, remaining-ttl-ms]`.
+ */
+const WINDOW_SCRIPT = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+return {current, redis.call('PTTL', KEYS[1])}
+`;
+
+export interface RateLimitVerdict {
+  allowed: boolean;
+  count: number;
+  resetSeconds: number;
+}
+
+/**
+ * Consume one unit from a fixed window.
+ *
+ * Redis-backed so the limit holds across ALL API instances — an in-memory
+ * counter multiplies the effective limit by the instance count and resets on
+ * every deploy. **Fails open** if Redis is unreachable: serving traffic beats
+ * rate-limiting it.
+ */
+export async function consumeRateLimit({
+  scope,
+  bucket,
+  windowMs,
+  max,
+}: {
+  scope: string;
+  bucket: string;
+  windowMs: number;
+  max: number;
+}): Promise<RateLimitVerdict> {
+  try {
+    const [count, ttl] = (await getRedis().eval(
+      WINDOW_SCRIPT,
+      1,
+      `rl:${scope}:${bucket}`,
+      String(windowMs),
+    )) as [number, number];
+    const ttlMs = ttl > 0 ? ttl : windowMs;
+    return { allowed: count <= max, count, resetSeconds: Math.ceil(ttlMs / 1000) };
+  } catch (err) {
+    logger.warn('Rate limiter unavailable; failing open', {
+      scope,
+      err: (err as Error).message,
+    });
+    return { allowed: true, count: 0, resetSeconds: Math.ceil(windowMs / 1000) };
+  }
+}
+
+/**
+ * Per-day counter for the tutor caps. Separate from the window limiter because
+ * the key must survive to the end of the IST day rather than a rolling window.
+ */
+export async function consumeDailyQuota({
+  scope,
+  userId,
+  dayKey,
+  max,
+}: {
+  scope: string;
+  userId: string;
+  dayKey: string;
+  max: number;
+}): Promise<boolean> {
+  try {
+    const key = `quota:${scope}:${userId}:${dayKey}`;
+    const [count] = (await getRedis().eval(
+      WINDOW_SCRIPT,
+      1,
+      key,
+      // Two days, so the key outlives the IST day it belongs to under any clock skew.
+      String(2 * 86_400_000),
+    )) as [number, number];
+    return count <= max;
+  } catch (err) {
+    logger.warn('Daily quota check unavailable; allowing', {
+      scope,
+      err: (err as Error).message,
+    });
+    return true;
+  }
+}

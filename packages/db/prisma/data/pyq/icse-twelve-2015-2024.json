@@ -1,0 +1,2103 @@
+{
+  "board": "ICSE",
+  "grade": "TWELVE",
+  "years": [
+    {
+      "year": 2015,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Principal value",
+          "type": "SHORT_DESC",
+          "prompt": "Find the principal value of $\\tan^{-1}(\\sqrt{3}) - \\cot^{-1}(-\\sqrt{3})$.",
+          "answer": "$\\tan^{-1}(\\sqrt{3}) = \\frac{\\pi}{3}$. For $\\cot^{-1}$, the principal range is $(0,\\pi)$, so $\\cot^{-1}(-\\sqrt{3}) = \\pi - \\cot^{-1}(\\sqrt{3}) = \\pi - \\frac{\\pi}{6} = \\frac{5\\pi}{6}$. Therefore the expression $= \\frac{\\pi}{3} - \\frac{5\\pi}{6} = \\frac{2\\pi - 5\\pi}{6} = -\\frac{\\pi}{2}$. Final answer: $-\\frac{\\pi}{2}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["principal-value", "inverse-trig"],
+          "tip": "Remember $\\cot^{-1}$ has range $(0,\\pi)$, so for negative arguments use $\\pi - \\cot^{-1}|x|$.",
+          "theoryRef": "Inverse Trigonometric Functions — principal value branches",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Evaluate $\\tan^{-1}(\\sqrt{3}) = \\pi/3$."},
+            {"step": "Step 2", "explanation": "Evaluate $\\cot^{-1}(-\\sqrt{3}) = \\pi - \\pi/6 = 5\\pi/6$."},
+            {"step": "Step 3", "explanation": "Subtract: $\\pi/3 - 5\\pi/6 = -\\pi/2$."}
+          ],
+          "markingScheme": "1 mark each correct principal value; 1 mark for final answer.",
+          "commonErrors": ["Using range $(-\\pi/2,\\pi/2)$ for cot inverse", "Sign errors with negative argument"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Matrix multiplication and equations",
+          "type": "SHORT_DESC",
+          "prompt": "If $A = \\begin{bmatrix} 2 & 3 \\\\ 1 & 2 \\end{bmatrix}$, find $A^2 - 4A$.",
+          "answer": "$A^2 = \\begin{bmatrix} 2 & 3 \\\\ 1 & 2 \\end{bmatrix}\\begin{bmatrix} 2 & 3 \\\\ 1 & 2 \\end{bmatrix} = \\begin{bmatrix} 4+3 & 6+6 \\\\ 2+2 & 3+4 \\end{bmatrix} = \\begin{bmatrix} 7 & 12 \\\\ 4 & 7 \\end{bmatrix}$. Then $4A = \\begin{bmatrix} 8 & 12 \\\\ 4 & 8 \\end{bmatrix}$. So $A^2 - 4A = \\begin{bmatrix} 7-8 & 12-12 \\\\ 4-4 & 7-8 \\end{bmatrix} = \\begin{bmatrix} -1 & 0 \\\\ 0 & -1 \\end{bmatrix} = -I$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["matrix-multiplication", "polynomial-in-matrix"],
+          "tip": "Compute $A^2$ entry-by-entry, then subtract scalar multiple element-wise.",
+          "theoryRef": "Matrices — matrix multiplication, scalar multiple",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Multiply $A$ by itself to get $A^2$."},
+            {"step": "Step 2", "explanation": "Compute $4A$."},
+            {"step": "Step 3", "explanation": "Subtract element-wise to get $-I$."}
+          ],
+          "markingScheme": "2 marks for $A^2$; 1 mark for final difference.",
+          "commonErrors": ["Doing $A^2$ as element-wise square", "Arithmetic slips in row-column products"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Solving systems by matrix inverse",
+          "type": "LONG_DESC",
+          "prompt": "Using matrices, solve the system: $x + 2y + z = 7$, $x + 3z = 11$, $2x - 3y = 1$.",
+          "answer": "Write $A=\\begin{bmatrix}1&2&1\\\\1&0&3\\\\2&-3&0\\end{bmatrix}$. $\\det A = 1(0\\cdot0-3(-3)) - 2(1\\cdot0-3\\cdot2) + 1(1(-3)-0\\cdot2) = 1(9) - 2(-6) + 1(-3) = 9+12-3 = 18 \\neq 0$. Cofactors give adj and $A^{-1}$, but solving directly: from eqn2, $x = 11-3z$. Sub into eqn3: $2(11-3z)-3y=1 \\Rightarrow 22-6z-3y=1 \\Rightarrow 3y+6z=21 \\Rightarrow y+2z=7$. Sub $x=11-3z$, into eqn1: $(11-3z)+2y+z=7 \\Rightarrow 2y-2z=-4 \\Rightarrow y-z=-2$. From $y+2z=7$ and $y-z=-2$: subtract $\\Rightarrow 3z=9 \\Rightarrow z=3$; then $y=1$; $x=11-9=2$. Final: $x=2,\\ y=1,\\ z=3$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["system-of-equations", "matrix-method"],
+          "tip": "Confirm $\\det A \\neq 0$ for a unique solution before inverting.",
+          "theoryRef": "Determinants — solution of linear equations by matrix method",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Form coefficient matrix and compute $\\det A = 18$."},
+            {"step": "Step 2", "explanation": "Find $X = A^{-1}B$ (or solve by elimination)."},
+            {"step": "Step 3", "explanation": "Obtain $x=2,y=1,z=3$ and verify in all equations."}
+          ],
+          "markingScheme": "1 mark determinant; 2 marks adjoint/inverse or elimination; 2 marks solution + check.",
+          "commonErrors": ["Sign mistakes in cofactor expansion", "Not verifying solution"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiation of implicit functions",
+          "type": "SHORT_DESC",
+          "prompt": "If $x^y = e^{x-y}$, find $\\frac{dy}{dx}$.",
+          "answer": "Take logs: $y\\ln x = x - y$. Differentiate: $y\\cdot\\frac{1}{x} + \\ln x\\cdot\\frac{dy}{dx} = 1 - \\frac{dy}{dx}$. So $\\frac{dy}{dx}(\\ln x + 1) = 1 - \\frac{y}{x}$, giving $\\frac{dy}{dx} = \\frac{1 - y/x}{1+\\ln x} = \\frac{x-y}{x(1+\\ln x)}$. Final: $\\dfrac{dy}{dx} = \\dfrac{x-y}{x(1+\\ln x)}$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["implicit-differentiation", "logarithmic-differentiation"],
+          "tip": "Take natural log of both sides before differentiating powers with variable exponent.",
+          "theoryRef": "Continuity and Differentiability — logarithmic differentiation",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Take ln: $y\\ln x = x-y$."},
+            {"step": "Step 2", "explanation": "Differentiate both sides w.r.t. $x$."},
+            {"step": "Step 3", "explanation": "Collect $dy/dx$ terms and simplify."}
+          ],
+          "markingScheme": "1 mark log; 2 marks differentiation; 1 mark simplification.",
+          "commonErrors": ["Forgetting product rule on $y\\ln x$", "Not isolating $dy/dx$"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Integration by partial fractions",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\frac{2x}{(x^2+1)(x^2+3)}\\,dx$.",
+          "answer": "Let $t = x^2$, $dt = 2x\\,dx$. Integral $= \\int \\frac{dt}{(t+1)(t+3)}$. Partial fractions: $\\frac{1}{(t+1)(t+3)} = \\frac{1/2}{t+1} - \\frac{1/2}{t+3}$. Integrating: $\\frac{1}{2}\\ln|t+1| - \\frac{1}{2}\\ln|t+3| + C = \\frac{1}{2}\\ln\\left|\\frac{x^2+1}{x^2+3}\\right| + C$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["substitution", "partial-fractions"],
+          "tip": "Spot $2x\\,dx$ as the differential of $x^2$ to reduce to a rational function in $t$.",
+          "theoryRef": "Integrals — partial fractions and substitution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute $t=x^2$."},
+            {"step": "Step 2", "explanation": "Decompose into partial fractions."},
+            {"step": "Step 3", "explanation": "Integrate and back-substitute."}
+          ],
+          "markingScheme": "1 mark substitution; 2 marks partial fractions; 1 mark final.",
+          "commonErrors": ["Wrong constants in decomposition", "Forgetting to back-substitute"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Maxima and minima",
+          "type": "LONG_DESC",
+          "prompt": "Show that a closed right circular cylinder of given total surface area $S$ and maximum volume has its height equal to its diameter.",
+          "answer": "Let radius $r$, height $h$. $S = 2\\pi r^2 + 2\\pi r h \\Rightarrow h = \\frac{S - 2\\pi r^2}{2\\pi r}$. Volume $V = \\pi r^2 h = \\pi r^2\\cdot\\frac{S-2\\pi r^2}{2\\pi r} = \\frac{r(S-2\\pi r^2)}{2} = \\frac{Sr}{2} - \\pi r^3$. $\\frac{dV}{dr} = \\frac{S}{2} - 3\\pi r^2 = 0 \\Rightarrow r^2 = \\frac{S}{6\\pi}$. $\\frac{d^2V}{dr^2} = -6\\pi r < 0$, so maximum. Then $S = 6\\pi r^2$, and $h = \\frac{6\\pi r^2 - 2\\pi r^2}{2\\pi r} = \\frac{4\\pi r^2}{2\\pi r} = 2r = $ diameter. Hence $h = 2r$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": ["optimization", "second-derivative-test"],
+          "tip": "Express $h$ from the constraint, write $V$ in one variable, then maximize.",
+          "theoryRef": "Applications of Derivatives — maxima and minima",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Use surface area to express $h$ in terms of $r$."},
+            {"step": "Step 2", "explanation": "Write $V(r)$ and set $V'(r)=0$."},
+            {"step": "Step 3", "explanation": "Second derivative confirms max; show $h=2r$."}
+          ],
+          "markingScheme": "2 marks setting up $V(r)$; 2 marks critical point; 2 marks proving $h=2r$ with max test.",
+          "commonErrors": ["Not eliminating $h$", "Skipping second-derivative test"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Bayes' theorem",
+          "type": "LONG_DESC",
+          "prompt": "Bag A contains 3 red and 4 black balls; bag B contains 5 red and 6 black balls. One ball is drawn at random from one of the bags and is found to be red. Find the probability that it was drawn from bag B.",
+          "answer": "$P(A)=P(B)=\\frac12$. $P(R|A)=\\frac{3}{7}$, $P(R|B)=\\frac{5}{11}$. By Bayes: $P(B|R) = \\frac{P(B)P(R|B)}{P(A)P(R|A)+P(B)P(R|B)} = \\frac{\\frac12\\cdot\\frac{5}{11}}{\\frac12\\cdot\\frac{3}{7}+\\frac12\\cdot\\frac{5}{11}} = \\frac{5/11}{3/7+5/11} = \\frac{5/11}{(33+35)/77} = \\frac{5/11}{68/77} = \\frac{5}{11}\\cdot\\frac{77}{68} = \\frac{35}{68}$. Final: $\\frac{35}{68}$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["bayes-theorem", "conditional-probability"],
+          "tip": "Identify priors and likelihoods carefully before applying Bayes' formula.",
+          "theoryRef": "Probability — Bayes' theorem",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set priors $P(A)=P(B)=1/2$."},
+            {"step": "Step 2", "explanation": "Compute $P(R|A)=3/7$, $P(R|B)=5/11$."},
+            {"step": "Step 3", "explanation": "Apply Bayes to get $35/68$."}
+          ],
+          "markingScheme": "2 marks for likelihoods; 3 marks for correct Bayes computation.",
+          "commonErrors": ["Confusing $P(B|R)$ with $P(R|B)$", "Arithmetic on fractions"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Angle between lines",
+          "type": "SHORT_DESC",
+          "prompt": "Find the angle between the lines with direction ratios $(1,1,2)$ and $(\\sqrt{3}-1, -\\sqrt{3}-1, 4)$.",
+          "answer": "$\\cos\\theta = \\frac{(1)(\\sqrt3-1)+(1)(-\\sqrt3-1)+(2)(4)}{\\sqrt{1+1+4}\\,\\sqrt{(\\sqrt3-1)^2+(\\sqrt3+1)^2+16}}$. Numerator $= \\sqrt3-1-\\sqrt3-1+8 = 6$. $(\\sqrt3-1)^2+(\\sqrt3+1)^2 = (4-2\\sqrt3)+(4+2\\sqrt3)=8$; plus 16 $=24$. Denominator $=\\sqrt6\\cdot\\sqrt{24}=\\sqrt{144}=12$. So $\\cos\\theta = \\frac{6}{12}=\\frac12 \\Rightarrow \\theta = \\frac{\\pi}{3}=60^\\circ$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": ["direction-ratios", "angle-between-lines"],
+          "tip": "Use $\\cos\\theta = \\frac{|a_1a_2+b_1b_2+c_1c_2|}{\\sqrt{\\sum a_1^2}\\sqrt{\\sum a_2^2}}$.",
+          "theoryRef": "Three Dimensional Geometry — angle between two lines",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Dot product of direction ratios = 6."},
+            {"step": "Step 2", "explanation": "Magnitudes give $\\sqrt6$ and $\\sqrt{24}$."},
+            {"step": "Step 3", "explanation": "$\\cos\\theta=1/2 \\Rightarrow 60^\\circ$."}
+          ],
+          "markingScheme": "1 mark dot product; 1 mark magnitudes; 1 mark angle.",
+          "commonErrors": ["Errors expanding $(\\sqrt3\\pm1)^2$", "Forgetting square roots in magnitudes"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Linear differential equation",
+          "type": "LONG_DESC",
+          "prompt": "Solve the differential equation $\\frac{dy}{dx} + y\\cot x = 2\\cos x$, given $y=0$ when $x=\\frac{\\pi}{2}$.",
+          "answer": "Linear: $P=\\cot x$, $I.F. = e^{\\int\\cot x\\,dx} = e^{\\ln\\sin x} = \\sin x$. Then $\\frac{d}{dx}(y\\sin x) = 2\\cos x\\sin x = \\sin 2x$. Integrate: $y\\sin x = -\\frac{\\cos 2x}{2} + C$. At $x=\\pi/2$: $y=0$, $\\sin(\\pi/2)=1$, $\\cos\\pi=-1$: $0 = -\\frac{-1}{2}+C = \\frac12 + C \\Rightarrow C=-\\frac12$. So $y\\sin x = -\\frac{\\cos 2x}{2} - \\frac12 = -\\frac{1}{2}(\\cos 2x + 1) = -\\frac{1}{2}(2\\cos^2 x) = -\\cos^2 x$. Thus $y = -\\frac{\\cos^2 x}{\\sin x}$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["linear-ode", "integrating-factor"],
+          "tip": "Identify the equation as linear in $y$, then use I.F. $= e^{\\int P\\,dx}$.",
+          "theoryRef": "Differential Equations — linear first-order equations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "I.F. $=\\sin x$."},
+            {"step": "Step 2", "explanation": "Integrate $\\sin 2x$; apply initial condition $C=-1/2$."},
+            {"step": "Step 3", "explanation": "Simplify to $y=-\\cos^2 x/\\sin x$."}
+          ],
+          "markingScheme": "1 mark I.F.; 2 marks integration; 1 mark constant; 1 mark final form.",
+          "commonErrors": ["Wrong I.F.", "Errors with double-angle simplification"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Marginal cost and revenue",
+          "type": "SHORT_DESC",
+          "prompt": "The total cost function is $C(x) = 0.005x^3 - 0.02x^2 + 30x + 5000$. Find the marginal cost when $x = 3$ units.",
+          "answer": "Marginal cost $= C'(x) = 0.015x^2 - 0.04x + 30$. At $x=3$: $0.015(9) - 0.04(3) + 30 = 0.135 - 0.12 + 30 = 30.015$. Final: marginal cost $\\approx 30.015$ per unit.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["marginal-cost", "differentiation"],
+          "tip": "Marginal cost is the derivative of total cost; evaluate at the given output.",
+          "theoryRef": "Application of Calculus in Commerce — marginal cost",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Differentiate $C(x)$."},
+            {"step": "Step 2", "explanation": "Substitute $x=3$."},
+            {"step": "Step 3", "explanation": "Get $30.015$."}
+          ],
+          "markingScheme": "1 mark derivative; 1 mark substitution; 1 mark answer.",
+          "commonErrors": ["Differentiating constant incorrectly", "Decimal arithmetic slips"]
+        }
+      ]
+    },
+    {
+      "year": 2016,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Equivalence relations",
+          "type": "LONG_DESC",
+          "prompt": "Show that the relation $R$ on the set $A=\\{1,2,3,4,5\\}$ given by $R=\\{(a,b): |a-b|\\text{ is even}\\}$ is an equivalence relation.",
+          "answer": "Reflexive: $|a-a|=0$ even, so $(a,a)\\in R$. Symmetric: if $|a-b|$ even then $|b-a|$ even, so $(a,b)\\in R \\Rightarrow (b,a)\\in R$. Transitive: if $|a-b|$ and $|b-c|$ even, then $a,b$ same parity and $b,c$ same parity, so $a,c$ same parity $\\Rightarrow |a-c|$ even. All three hold, so $R$ is an equivalence relation. (Classes: $\\{1,3,5\\}$ and $\\{2,4\\}$.)",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["equivalence-relation", "parity"],
+          "tip": "Even $|a-b|$ means $a$ and $b$ have the same parity.",
+          "theoryRef": "Relations and Functions — equivalence relations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Verify reflexivity."},
+            {"step": "Step 2", "explanation": "Verify symmetry."},
+            {"step": "Step 3", "explanation": "Verify transitivity via parity argument."}
+          ],
+          "markingScheme": "1 mark each property; 2 marks clear parity reasoning.",
+          "commonErrors": ["Asserting properties without proof", "Misusing absolute value"]
+        },
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Identities and simplification",
+          "type": "SHORT_DESC",
+          "prompt": "Prove that $\\tan^{-1}\\frac{1}{2} + \\tan^{-1}\\frac{1}{3} = \\frac{\\pi}{4}$.",
+          "answer": "Use $\\tan^{-1}x + \\tan^{-1}y = \\tan^{-1}\\frac{x+y}{1-xy}$ (valid since $xy=\\frac16<1$). $\\frac{x+y}{1-xy} = \\frac{1/2+1/3}{1-1/6} = \\frac{5/6}{5/6} = 1$. So sum $= \\tan^{-1}(1) = \\frac{\\pi}{4}$. Proved.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["addition-formula", "inverse-trig"],
+          "tip": "Check $xy<1$ so the addition formula applies without adding $\\pi$.",
+          "theoryRef": "Inverse Trigonometric Functions — addition formulae",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply the addition formula."},
+            {"step": "Step 2", "explanation": "Simplify $\\frac{5/6}{5/6}=1$."},
+            {"step": "Step 3", "explanation": "$\\tan^{-1}1=\\pi/4$."}
+          ],
+          "markingScheme": "1 mark formula; 1 mark simplification; 1 mark conclusion.",
+          "commonErrors": ["Ignoring the $xy<1$ condition", "Arithmetic in combining fractions"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Properties of determinants",
+          "type": "SHORT_DESC",
+          "prompt": "Without expanding, prove that $\\begin{vmatrix} 1 & a & a^2 \\\\ 1 & b & b^2 \\\\ 1 & c & c^2 \\end{vmatrix} = (a-b)(b-c)(c-a)$.",
+          "answer": "Apply $R_1\\to R_1-R_2$ and $R_2\\to R_2-R_3$: gives rows $(0,\\ a-b,\\ a^2-b^2)$, $(0,\\ b-c,\\ b^2-c^2)$, $(1,c,c^2)$. Factor $(a-b)$ from $R_1$ and $(b-c)$ from $R_2$: $\\det = (a-b)(b-c)\\begin{vmatrix}0&1&a+b\\\\0&1&b+c\\\\1&c&c^2\\end{vmatrix}$. Expand along column 1: $= (a-b)(b-c)\\cdot 1\\cdot\\begin{vmatrix}1&a+b\\\\1&b+c\\end{vmatrix} = (a-b)(b-c)[(b+c)-(a+b)] = (a-b)(b-c)(c-a)$. Proved.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": ["vandermonde", "row-operations"],
+          "tip": "Subtract adjacent rows to create common factors.",
+          "theoryRef": "Determinants — properties and factorization",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Row operations $R_1-R_2$, $R_2-R_3$."},
+            {"step": "Step 2", "explanation": "Factor $(a-b)$ and $(b-c)$."},
+            {"step": "Step 3", "explanation": "Expand to get $(c-a)$ factor."}
+          ],
+          "markingScheme": "2 marks row operations; 2 marks factorization and conclusion.",
+          "commonErrors": ["Sign errors in factoring", "Expanding fully instead of using properties"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Continuity at a point",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $k$ for which $f(x)=\\begin{cases} \\frac{1-\\cos 4x}{8x^2}, & x\\neq 0 \\\\ k, & x=0 \\end{cases}$ is continuous at $x=0$.",
+          "answer": "$\\lim_{x\\to 0}\\frac{1-\\cos 4x}{8x^2}$. Using $1-\\cos 4x = 2\\sin^2 2x$: $= \\frac{2\\sin^2 2x}{8x^2} = \\frac{\\sin^2 2x}{4x^2} = \\frac{1}{4}\\left(\\frac{\\sin 2x}{x}\\right)^2$. As $x\\to0$, $\\frac{\\sin 2x}{x}\\to 2$, so limit $= \\frac{1}{4}\\cdot 4 = 1$. For continuity $k=1$.",
+          "marks": 3,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": ["limits", "continuity"],
+          "tip": "Use $1-\\cos\\theta = 2\\sin^2(\\theta/2)$ to resolve the $0/0$ form.",
+          "theoryRef": "Continuity and Differentiability — continuity at a point",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Rewrite $1-\\cos4x=2\\sin^2 2x$."},
+            {"step": "Step 2", "explanation": "Use standard limit $\\sin2x/x\\to2$."},
+            {"step": "Step 3", "explanation": "Limit $=1$, so $k=1$."}
+          ],
+          "markingScheme": "2 marks limit evaluation; 1 mark $k$.",
+          "commonErrors": ["Wrong half-angle identity", "Forgetting the factor of 2 inside sine"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite integral properties",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^{\\pi/2} \\frac{\\sqrt{\\sin x}}{\\sqrt{\\sin x}+\\sqrt{\\cos x}}\\,dx$.",
+          "answer": "Let $I = \\int_0^{\\pi/2}\\frac{\\sqrt{\\sin x}}{\\sqrt{\\sin x}+\\sqrt{\\cos x}}dx$. Use $x\\to\\frac{\\pi}{2}-x$: $I = \\int_0^{\\pi/2}\\frac{\\sqrt{\\cos x}}{\\sqrt{\\cos x}+\\sqrt{\\sin x}}dx$. Adding: $2I = \\int_0^{\\pi/2} 1\\,dx = \\frac{\\pi}{2}$, so $I = \\frac{\\pi}{4}$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["king-property", "definite-integral"],
+          "tip": "Use $\\int_0^a f(x)dx = \\int_0^a f(a-x)dx$ and add.",
+          "theoryRef": "Integrals — properties of definite integrals",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply the king property substitution."},
+            {"step": "Step 2", "explanation": "Add the two forms; integrand sums to 1."},
+            {"step": "Step 3", "explanation": "$2I=\\pi/2 \\Rightarrow I=\\pi/4$."}
+          ],
+          "markingScheme": "2 marks property application; 2 marks for adding and final.",
+          "commonErrors": ["Wrong transform of $\\sin\\leftrightarrow\\cos$", "Forgetting to halve"]
+        },
+        {
+          "chapter": "Applications of Integrals",
+          "subtopic": "Area bounded by curves",
+          "type": "LONG_DESC",
+          "prompt": "Find the area of the region bounded by the parabola $y^2 = 4x$ and the line $y = 2x$.",
+          "answer": "Intersection: $y=2x \\Rightarrow (2x)^2=4x \\Rightarrow 4x^2=4x \\Rightarrow x=0,1$; points $(0,0),(1,2)$. Integrate in $x$ with top curve $y=2\\sqrt{x}$ and bottom $y=2x$: Area $= \\int_0^1 (2\\sqrt x - 2x)\\,dx = \\left[\\frac{4}{3}x^{3/2} - x^2\\right]_0^1 = \\frac{4}{3} - 1 = \\frac{1}{3}$ square units.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["area-between-curves", "parabola"],
+          "tip": "Find intersection points, then integrate (top − bottom).",
+          "theoryRef": "Applications of Integrals — area between curves",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Solve for intersections $(0,0),(1,2)$."},
+            {"step": "Step 2", "explanation": "Integrate $2\\sqrt x - 2x$ from 0 to 1."},
+            {"step": "Step 3", "explanation": "Area $=1/3$."}
+          ],
+          "markingScheme": "2 marks intersections; 2 marks integration; 1 mark answer.",
+          "commonErrors": ["Wrong order of curves", "Integration of $\\sqrt x$ errors"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Scalar and vector products",
+          "type": "SHORT_DESC",
+          "prompt": "If $\\vec a = \\hat i + \\hat j + \\hat k$ and $\\vec b = \\hat j - \\hat k$, find a vector $\\vec c$ such that $\\vec a \\times \\vec c = \\vec b$ and $\\vec a \\cdot \\vec c = 3$.",
+          "answer": "Let $\\vec c = x\\hat i + y\\hat j + z\\hat k$. $\\vec a\\cdot\\vec c = x+y+z = 3$. $\\vec a\\times\\vec c = \\begin{vmatrix}\\hat i&\\hat j&\\hat k\\\\1&1&1\\\\x&y&z\\end{vmatrix} = (z-y)\\hat i - (z-x)\\hat j + (y-x)\\hat k = \\hat j - \\hat k$. So $z-y=0$, $-(z-x)=1 \\Rightarrow x-z=1$, $y-x=-1$. From $z=y$ and $y=x-1$: $z=x-1$. Then $x-z=1$ consistent. Sum: $x+(x-1)+(x-1)=3 \\Rightarrow 3x-2=3 \\Rightarrow x=5/3$. Then $y=z=2/3$. So $\\vec c = \\frac{5}{3}\\hat i + \\frac{2}{3}\\hat j + \\frac{2}{3}\\hat k$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["cross-product", "dot-product"],
+          "tip": "Set $\\vec c$ general, equate components of the cross product, add the dot constraint.",
+          "theoryRef": "Vectors — cross and dot products",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Write component equations from $\\vec a\\times\\vec c=\\vec b$."},
+            {"step": "Step 2", "explanation": "Use $\\vec a\\cdot\\vec c=3$."},
+            {"step": "Step 3", "explanation": "Solve to get $\\vec c=(5/3,2/3,2/3)$."}
+          ],
+          "markingScheme": "2 marks cross-product equations; 2 marks solving system.",
+          "commonErrors": ["Sign error in cofactor expansion", "Solving the linear system wrong"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Binomial distribution",
+          "type": "SHORT_DESC",
+          "prompt": "A die is thrown 6 times. If getting an odd number is a success, find the probability of exactly 4 successes.",
+          "answer": "$p = \\frac{3}{6} = \\frac12$, $q=\\frac12$, $n=6$. $P(X=4) = \\binom{6}{4}p^4 q^2 = 15\\cdot\\left(\\frac12\\right)^6 = \\frac{15}{64}$. Final: $\\frac{15}{64}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["binomial-distribution", "probability"],
+          "tip": "Use $P(X=r)=\\binom{n}{r}p^r q^{n-r}$.",
+          "theoryRef": "Probability — binomial distribution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Identify $p=1/2$, $n=6$."},
+            {"step": "Step 2", "explanation": "Apply binomial formula for $r=4$."},
+            {"step": "Step 3", "explanation": "$15/64$."}
+          ],
+          "markingScheme": "1 mark parameters; 1 mark formula; 1 mark answer.",
+          "commonErrors": ["Wrong $p$", "Miscomputing $\\binom{6}{4}$"]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Graphical maximization",
+          "type": "LONG_DESC",
+          "prompt": "Maximize $Z = 5x + 3y$ subject to $3x + 5y \\le 15$, $5x + 2y \\le 10$, $x,y \\ge 0$.",
+          "answer": "Corner points: $(0,0)$, $(2,0)$ from $5x=10$, $(0,3)$ from $5y=15$, and intersection of $3x+5y=15$, $5x+2y=10$. Solve: from second $y=(10-5x)/2$. Sub: $3x+5(10-5x)/2=15 \\Rightarrow 6x+50-25x=30 \\Rightarrow -19x=-20 \\Rightarrow x=20/19$, $y=(10-100/19)/2 = (90/19)/2 = 45/19$. Evaluate $Z$: at $(2,0)$: $10$; at $(0,3)$: $9$; at $(20/19,45/19)$: $Z=(100+135)/19 = 235/19 \\approx 12.37$; at origin $0$. Maximum $Z = \\frac{235}{19} \\approx 12.37$ at $\\left(\\frac{20}{19},\\frac{45}{19}\\right)$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "MEDIUM",
+          "tags": ["lpp", "corner-point-method"],
+          "tip": "Evaluate $Z$ at every vertex of the feasible region.",
+          "theoryRef": "Linear Programming — graphical solution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Find all corner points including the intersection."},
+            {"step": "Step 2", "explanation": "Evaluate $Z$ at each."},
+            {"step": "Step 3", "explanation": "Max at intersection point."}
+          ],
+          "markingScheme": "2 marks feasible region/vertices; 2 marks intersection; 2 marks evaluation.",
+          "commonErrors": ["Missing the intersection vertex", "Arithmetic with fractions"]
+        },
+        {
+          "chapter": "Linear Regression",
+          "subtopic": "Line of regression of y on x",
+          "type": "SHORT_DESC",
+          "prompt": "For a bivariate data, $\\bar x = 6$, $\\bar y = 8$, $b_{yx} = 0.6$. Find the regression line of $y$ on $x$ and estimate $y$ when $x=10$.",
+          "answer": "Line: $y - \\bar y = b_{yx}(x-\\bar x) \\Rightarrow y - 8 = 0.6(x-6) \\Rightarrow y = 0.6x - 3.6 + 8 = 0.6x + 4.4$. At $x=10$: $y = 6 + 4.4 = 10.4$. Final: $y = 0.6x + 4.4$; estimated $y=10.4$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["regression-line", "estimation"],
+          "tip": "Regression of $y$ on $x$ passes through $(\\bar x,\\bar y)$ with slope $b_{yx}$.",
+          "theoryRef": "Linear Regression — line of regression of y on x",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Write point-slope form through means."},
+            {"step": "Step 2", "explanation": "Simplify to $y=0.6x+4.4$."},
+            {"step": "Step 3", "explanation": "Substitute $x=10$ to get $10.4$."}
+          ],
+          "markingScheme": "2 marks line; 1 mark estimate.",
+          "commonErrors": ["Using wrong slope/coefficient", "Forgetting the line passes through means"]
+        }
+      ]
+    },
+    {
+      "year": 2017,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Composition and inverse",
+          "type": "SHORT_DESC",
+          "prompt": "If $f:\\mathbb{R}\\to\\mathbb{R}$, $f(x) = \\frac{3x+2}{5}$, show $f$ is invertible and find $f^{-1}$.",
+          "answer": "$f$ is linear with nonzero slope, hence one-one and onto on $\\mathbb{R}$, so invertible. Let $y=\\frac{3x+2}{5} \\Rightarrow 5y = 3x+2 \\Rightarrow x = \\frac{5y-2}{3}$. So $f^{-1}(x) = \\frac{5x-2}{3}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["invertible-function", "inverse"],
+          "tip": "A linear function with nonzero slope is bijective; swap and solve to invert.",
+          "theoryRef": "Relations and Functions — invertible functions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Argue bijectivity from nonzero slope."},
+            {"step": "Step 2", "explanation": "Solve $y=f(x)$ for $x$."},
+            {"step": "Step 3", "explanation": "$f^{-1}(x)=(5x-2)/3$."}
+          ],
+          "markingScheme": "1 mark bijectivity; 2 marks inverse.",
+          "commonErrors": ["Not justifying invertibility", "Algebra errors solving for $x$"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Symmetric and skew-symmetric",
+          "type": "SHORT_DESC",
+          "prompt": "Express $A = \\begin{bmatrix} 1 & 2 \\\\ 4 & 5 \\end{bmatrix}$ as the sum of a symmetric and a skew-symmetric matrix.",
+          "answer": "$P = \\frac12(A+A^T) = \\frac12\\begin{bmatrix}2&6\\\\6&10\\end{bmatrix} = \\begin{bmatrix}1&3\\\\3&5\\end{bmatrix}$ (symmetric). $Q = \\frac12(A-A^T) = \\frac12\\begin{bmatrix}0&-2\\\\2&0\\end{bmatrix} = \\begin{bmatrix}0&-1\\\\1&0\\end{bmatrix}$ (skew). Then $A = P + Q$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["symmetric", "skew-symmetric"],
+          "tip": "Any square matrix $= \\frac12(A+A^T) + \\frac12(A-A^T)$.",
+          "theoryRef": "Matrices — symmetric and skew-symmetric decomposition",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute $A^T$."},
+            {"step": "Step 2", "explanation": "Form $\\frac12(A+A^T)$ and $\\frac12(A-A^T)$."},
+            {"step": "Step 3", "explanation": "Verify sum equals $A$."}
+          ],
+          "markingScheme": "1.5 marks each matrix.",
+          "commonErrors": ["Forgetting the $\\frac12$ factor", "Transpose errors"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Second order derivatives",
+          "type": "SHORT_DESC",
+          "prompt": "If $y = (\\sin^{-1}x)^2$, prove that $(1-x^2)\\frac{d^2y}{dx^2} - x\\frac{dy}{dx} - 2 = 0$.",
+          "answer": "$y'=2\\sin^{-1}x\\cdot\\frac{1}{\\sqrt{1-x^2}}$, so $\\sqrt{1-x^2}\\,y' = 2\\sin^{-1}x$. Square: $(1-x^2)(y')^2 = 4(\\sin^{-1}x)^2 = 4y$. Differentiate: $-2x(y')^2 + (1-x^2)2y'y'' = 4y'$. Divide by $2y'$ (nonzero): $-x y' + (1-x^2)y'' = 2$, i.e. $(1-x^2)y'' - x y' - 2 = 0$. Proved.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["second-derivative", "inverse-trig-differentiation"],
+          "tip": "Differentiate once, square to remove the radical, then differentiate again.",
+          "theoryRef": "Continuity and Differentiability — higher order derivatives",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute $y'$ and isolate $\\sqrt{1-x^2}y'$."},
+            {"step": "Step 2", "explanation": "Square and differentiate again."},
+            {"step": "Step 3", "explanation": "Divide by $2y'$ to get the result."}
+          ],
+          "markingScheme": "2 marks first derivative+square; 2 marks second differentiation.",
+          "commonErrors": ["Chain rule slips", "Not dividing by $2y'$ cleanly"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Increasing and decreasing functions",
+          "type": "SHORT_DESC",
+          "prompt": "Find the intervals in which $f(x) = 2x^3 - 9x^2 + 12x + 15$ is increasing or decreasing.",
+          "answer": "$f'(x) = 6x^2 - 18x + 12 = 6(x^2-3x+2) = 6(x-1)(x-2)$. $f'>0$ when $x<1$ or $x>2$ (increasing); $f'<0$ for $1<x<2$ (decreasing). So increasing on $(-\\infty,1)\\cup(2,\\infty)$, decreasing on $(1,2)$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["monotonicity", "sign-of-derivative"],
+          "tip": "Factor $f'$ and use a sign chart of its roots.",
+          "theoryRef": "Applications of Derivatives — increasing/decreasing functions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Differentiate and factor."},
+            {"step": "Step 2", "explanation": "Roots at $x=1,2$; test signs."},
+            {"step": "Step 3", "explanation": "State intervals."}
+          ],
+          "markingScheme": "2 marks derivative+factor; 2 marks intervals.",
+          "commonErrors": ["Sign chart mistakes", "Including endpoints incorrectly"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Integration by parts",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int x^2 e^{x}\\,dx$.",
+          "answer": "By parts twice. $\\int x^2 e^x dx = x^2 e^x - \\int 2x e^x dx$. And $\\int 2x e^x dx = 2(x e^x - \\int e^x dx) = 2xe^x - 2e^x$. So result $= x^2 e^x - 2x e^x + 2e^x + C = e^x(x^2 - 2x + 2) + C$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["integration-by-parts", "exponential"],
+          "tip": "Take the polynomial as $u$; apply by parts repeatedly until the polynomial vanishes.",
+          "theoryRef": "Integrals — integration by parts",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "First by parts: $u=x^2$."},
+            {"step": "Step 2", "explanation": "Second by parts on $\\int 2xe^x dx$."},
+            {"step": "Step 3", "explanation": "Combine: $e^x(x^2-2x+2)+C$."}
+          ],
+          "markingScheme": "2 marks each by-parts stage.",
+          "commonErrors": ["Sign errors between stages", "Stopping after one by-parts"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Homogeneous differential equations",
+          "type": "LONG_DESC",
+          "prompt": "Solve $\\left(x^2 + y^2\\right)dx - 2xy\\,dy = 0$.",
+          "answer": "Homogeneous; put $y=vx$, $dy=v\\,dx + x\\,dv$. $(x^2 + v^2x^2)dx - 2x(vx)(v\\,dx+x\\,dv)=0 \\Rightarrow x^2(1+v^2)dx - 2vx^2(v\\,dx + x\\,dv)=0$. Divide $x^2$: $(1+v^2)dx - 2v^2 dx - 2vx\\,dv = 0 \\Rightarrow (1-v^2)dx = 2vx\\,dv$. Separate: $\\frac{dx}{x} = \\frac{2v}{1-v^2}dv$. Integrate: $\\ln|x| = -\\ln|1-v^2| + \\ln C \\Rightarrow x(1-v^2)=C$. With $v=y/x$: $x\\left(1 - \\frac{y^2}{x^2}\\right) = C \\Rightarrow \\frac{x^2 - y^2}{x} = C$, i.e. $x^2 - y^2 = Cx$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["homogeneous-ode", "substitution"],
+          "tip": "Substitute $y=vx$ to reduce a homogeneous equation to separable form.",
+          "theoryRef": "Differential Equations — homogeneous equations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute $y=vx$."},
+            {"step": "Step 2", "explanation": "Separate variables."},
+            {"step": "Step 3", "explanation": "Integrate; result $x^2-y^2=Cx$."}
+          ],
+          "markingScheme": "2 marks substitution; 2 marks integration; 1 mark back-substitution.",
+          "commonErrors": ["Mistake in $\\int \\frac{2v}{1-v^2}dv$ sign", "Not back-substituting $v$"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Equation of a plane",
+          "type": "SHORT_DESC",
+          "prompt": "Find the equation of the plane passing through the points $(1,1,0)$, $(1,2,1)$ and $(-2,2,-1)$.",
+          "answer": "Vectors in plane: $\\vec{AB}=(0,1,1)$, $\\vec{AC}=(-3,1,-1)$. Normal $\\vec n = \\vec{AB}\\times\\vec{AC} = \\begin{vmatrix}\\hat i&\\hat j&\\hat k\\\\0&1&1\\\\-3&1&-1\\end{vmatrix} = \\hat i(1\\cdot(-1)-1\\cdot1) - \\hat j(0\\cdot(-1)-1\\cdot(-3)) + \\hat k(0\\cdot1-1\\cdot(-3)) = -2\\hat i - 3\\hat j + 3\\hat k$. Plane: $-2(x-1) -3(y-1) + 3(z-0)=0 \\Rightarrow -2x -3y + 3z + 5 = 0 \\Rightarrow 2x + 3y - 3z = 5$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": ["plane-equation", "normal-vector"],
+          "tip": "Normal = cross product of two in-plane vectors; then use point-normal form.",
+          "theoryRef": "Three Dimensional Geometry — plane through three points",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Form two in-plane vectors."},
+            {"step": "Step 2", "explanation": "Cross product gives normal."},
+            {"step": "Step 3", "explanation": "Apply point-normal form."}
+          ],
+          "markingScheme": "2 marks normal; 2 marks plane equation.",
+          "commonErrors": ["Cross product sign errors", "Wrong substitution of point"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Mean of probability distribution",
+          "type": "SHORT_DESC",
+          "prompt": "Two cards are drawn successively with replacement from a well-shuffled deck of 52 cards. Find the mean of the number of aces.",
+          "answer": "With replacement, each draw is independent, $p = \\frac{4}{52} = \\frac{1}{13}$, $n=2$ (binomial). Mean $= np = 2\\cdot\\frac{1}{13} = \\frac{2}{13}$. Final: $\\frac{2}{13}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["expected-value", "binomial"],
+          "tip": "With replacement draws are i.i.d., so use binomial mean $np$.",
+          "theoryRef": "Probability — mean of distribution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$p=1/13$, $n=2$."},
+            {"step": "Step 2", "explanation": "Mean $=np$."},
+            {"step": "Step 3", "explanation": "$=2/13$."}
+          ],
+          "markingScheme": "1 mark parameters; 1 mark formula; 1 mark value.",
+          "commonErrors": ["Treating as without replacement", "Wrong $p$"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Profit maximization",
+          "type": "LONG_DESC",
+          "prompt": "A firm has demand function $p = 50 - 2x$ and cost $C(x) = 2x^2 + 10x + 20$. Find the output that maximizes profit and the maximum profit.",
+          "answer": "Revenue $R = px = (50-2x)x = 50x - 2x^2$. Profit $\\pi = R - C = 50x - 2x^2 - (2x^2+10x+20) = -4x^2 + 40x - 20$. $\\pi'(x) = -8x + 40 = 0 \\Rightarrow x = 5$. $\\pi''=-8<0$, max. Max profit $= -4(25) + 40(5) - 20 = -100 + 200 - 20 = 80$. Output $x=5$, maximum profit $=80$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["profit-maximization", "marginal-analysis"],
+          "tip": "Profit = revenue − cost; maximize by setting $\\pi'=0$.",
+          "theoryRef": "Application of Calculus in Commerce — profit functions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Form revenue and profit functions."},
+            {"step": "Step 2", "explanation": "Set $\\pi'(x)=0 \\Rightarrow x=5$."},
+            {"step": "Step 3", "explanation": "Max profit $=80$."}
+          ],
+          "markingScheme": "2 marks profit function; 2 marks critical point; 1 mark max profit.",
+          "commonErrors": ["Forgetting to subtract cost", "Sign mistakes in $\\pi'$"]
+        },
+        {
+          "chapter": "Linear Regression",
+          "subtopic": "Correlation from regression coefficients",
+          "type": "SHORT_DESC",
+          "prompt": "If $b_{yx} = 0.8$ and $b_{xy} = 0.45$, find the coefficient of correlation $r$.",
+          "answer": "$r^2 = b_{yx}\\cdot b_{xy} = 0.8\\times 0.45 = 0.36 \\Rightarrow r = \\pm 0.6$. Since both regression coefficients are positive, $r = +0.6$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["correlation-coefficient", "regression"],
+          "tip": "$r = \\pm\\sqrt{b_{yx}b_{xy}}$; sign matches the regression coefficients.",
+          "theoryRef": "Linear Regression — relation between r and regression coefficients",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Multiply the coefficients: $0.36$."},
+            {"step": "Step 2", "explanation": "Square root gives $0.6$."},
+            {"step": "Step 3", "explanation": "Positive sign since both positive."}
+          ],
+          "markingScheme": "2 marks product+root; 1 mark sign.",
+          "commonErrors": ["Wrong sign", "Forgetting to take square root"]
+        }
+      ]
+    },
+    {
+      "year": 2018,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Equations in inverse trig",
+          "type": "SHORT_DESC",
+          "prompt": "Solve for $x$: $\\tan^{-1}(2x) + \\tan^{-1}(3x) = \\frac{\\pi}{4}$.",
+          "answer": "$\\tan^{-1}\\frac{2x+3x}{1-6x^2} = \\frac{\\pi}{4} \\Rightarrow \\frac{5x}{1-6x^2} = 1 \\Rightarrow 5x = 1 - 6x^2 \\Rightarrow 6x^2 + 5x - 1 = 0 \\Rightarrow (6x-1)(x+1)=0 \\Rightarrow x = \\frac16$ or $x=-1$. Check: $x=-1$ gives $\\tan^{-1}(-2)+\\tan^{-1}(-3)$, both negative, sum negative $\\neq \\pi/4$; reject. So $x = \\frac16$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["inverse-trig-equation", "addition-formula"],
+          "tip": "Apply the tangent addition formula, then check both roots in the original equation.",
+          "theoryRef": "Inverse Trigonometric Functions — solving equations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Combine using addition formula."},
+            {"step": "Step 2", "explanation": "Solve quadratic $6x^2+5x-1=0$."},
+            {"step": "Step 3", "explanation": "Reject $x=-1$; answer $x=1/6$."}
+          ],
+          "markingScheme": "2 marks quadratic; 1 mark roots; 1 mark rejecting extraneous.",
+          "commonErrors": ["Keeping the extraneous root", "Sign in the denominator"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Area of triangle",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the triangle with vertices $(2,7)$, $(1,1)$ and $(10,8)$ using determinants.",
+          "answer": "Area $= \\frac12\\left|\\begin{vmatrix}2&7&1\\\\1&1&1\\\\10&8&1\\end{vmatrix}\\right|$. Expand: $2(1-8) - 7(1-10) + 1(8-10) = 2(-7) - 7(-9) + (-2) = -14 + 63 - 2 = 47$. Area $= \\frac12|47| = \\frac{47}{2} = 23.5$ square units.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["area-of-triangle", "determinant"],
+          "tip": "Area $=\\frac12|\\Delta|$ where $\\Delta$ is the coordinate determinant.",
+          "theoryRef": "Determinants — area of a triangle",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set up the $3\\times3$ determinant."},
+            {"step": "Step 2", "explanation": "Expand to get $47$."},
+            {"step": "Step 3", "explanation": "Area $=23.5$."}
+          ],
+          "markingScheme": "2 marks determinant; 1 mark area.",
+          "commonErrors": ["Forgetting the $\\frac12$", "Sign mistakes in expansion"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Rolle's / Mean value theorem",
+          "type": "SHORT_DESC",
+          "prompt": "Verify Rolle's theorem for $f(x) = x^2 - 4x + 3$ on $[1,3]$ and find the point $c$.",
+          "answer": "$f$ is a polynomial, continuous on $[1,3]$ and differentiable on $(1,3)$. $f(1)=1-4+3=0$, $f(3)=9-12+3=0$, so $f(1)=f(3)$. Conditions met. $f'(x)=2x-4=0 \\Rightarrow x=2 \\in (1,3)$. So $c=2$. Rolle's theorem verified.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["rolles-theorem", "mvt"],
+          "tip": "Check the three hypotheses, then solve $f'(c)=0$.",
+          "theoryRef": "Continuity and Differentiability — Rolle's theorem",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Confirm continuity, differentiability, equal endpoints."},
+            {"step": "Step 2", "explanation": "Solve $f'(c)=0$."},
+            {"step": "Step 3", "explanation": "$c=2$ lies in the interval."}
+          ],
+          "markingScheme": "2 marks verifying hypotheses; 1 mark $c$.",
+          "commonErrors": ["Skipping hypothesis verification", "Reporting $c$ outside interval"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Tangents and normals",
+          "type": "SHORT_DESC",
+          "prompt": "Find the equation of the tangent to the curve $y = x^3 - 3x + 2$ at the point $(2,4)$.",
+          "answer": "$\\frac{dy}{dx} = 3x^2 - 3$. At $x=2$: slope $= 12 - 3 = 9$. Tangent: $y - 4 = 9(x-2) \\Rightarrow y = 9x - 14$. Final: $y = 9x - 14$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["tangent-line", "derivative-as-slope"],
+          "tip": "Slope of tangent is $dy/dx$ at the point; use point-slope form.",
+          "theoryRef": "Applications of Derivatives — tangents and normals",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Differentiate to get slope function."},
+            {"step": "Step 2", "explanation": "Evaluate slope $=9$ at $x=2$."},
+            {"step": "Step 3", "explanation": "Write $y=9x-14$."}
+          ],
+          "markingScheme": "1 mark derivative; 1 mark slope; 1 mark line.",
+          "commonErrors": ["Arithmetic in slope", "Point-slope algebra"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Trigonometric integrals",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\frac{dx}{5 - 4\\cos x}$.",
+          "answer": "Use Weierstrass $t=\\tan(x/2)$: $\\cos x = \\frac{1-t^2}{1+t^2}$, $dx = \\frac{2\\,dt}{1+t^2}$. Denominator $5 - 4\\cdot\\frac{1-t^2}{1+t^2} = \\frac{5(1+t^2)-4(1-t^2)}{1+t^2} = \\frac{1 + 9t^2}{1+t^2}$. Integral $= \\int \\frac{2\\,dt/(1+t^2)}{(1+9t^2)/(1+t^2)} = \\int \\frac{2\\,dt}{1+9t^2} = \\frac{2}{3}\\tan^{-1}(3t) + C = \\frac{2}{3}\\tan^{-1}\\!\\left(3\\tan\\frac{x}{2}\\right) + C$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["weierstrass-substitution", "trig-integral"],
+          "tip": "Use $t=\\tan(x/2)$ to convert into a rational function of $t$.",
+          "theoryRef": "Integrals — trigonometric substitution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply half-angle substitution."},
+            {"step": "Step 2", "explanation": "Reduce to $\\int 2\\,dt/(1+9t^2)$."},
+            {"step": "Step 3", "explanation": "Integrate to arctan and back-substitute."}
+          ],
+          "markingScheme": "2 marks substitution; 2 marks integration+back-substitution.",
+          "commonErrors": ["Wrong half-angle formulas", "Forgetting $dx$ transform"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Scalar triple product",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value of $\\lambda$ so that the vectors $\\vec a = 2\\hat i - \\hat j + \\hat k$, $\\vec b = \\hat i + 2\\hat j - 3\\hat k$, $\\vec c = 3\\hat i + \\lambda\\hat j + 5\\hat k$ are coplanar.",
+          "answer": "Coplanar $\\Leftrightarrow [\\vec a\\ \\vec b\\ \\vec c]=0$. $\\begin{vmatrix}2&-1&1\\\\1&2&-3\\\\3&\\lambda&5\\end{vmatrix} = 2(10+3\\lambda) - (-1)(5+9) + 1(\\lambda-6) = 20+6\\lambda + 14 + \\lambda - 6 = 7\\lambda + 28 = 0 \\Rightarrow \\lambda = -4$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["scalar-triple-product", "coplanarity"],
+          "tip": "Three vectors are coplanar iff their scalar triple product is zero.",
+          "theoryRef": "Vectors — scalar triple product and coplanarity",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set up the $3\\times3$ determinant."},
+            {"step": "Step 2", "explanation": "Expand to $7\\lambda+28$."},
+            {"step": "Step 3", "explanation": "Set $=0$, $\\lambda=-4$."}
+          ],
+          "markingScheme": "2 marks determinant; 2 marks solving for $\\lambda$.",
+          "commonErrors": ["Cofactor sign errors", "Arithmetic combining terms"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Shortest distance between lines",
+          "type": "LONG_DESC",
+          "prompt": "Find the shortest distance between the lines $\\vec r = (\\hat i + 2\\hat j + \\hat k) + \\lambda(\\hat i - \\hat j + \\hat k)$ and $\\vec r = (2\\hat i - \\hat j - \\hat k) + \\mu(2\\hat i + \\hat j + 2\\hat k)$.",
+          "answer": "$\\vec a_2 - \\vec a_1 = (1,-3,-2)$. $\\vec b_1\\times\\vec b_2 = \\begin{vmatrix}\\hat i&\\hat j&\\hat k\\\\1&-1&1\\\\2&1&2\\end{vmatrix} = \\hat i(-2-1) - \\hat j(2-2) + \\hat k(1+2) = (-3,0,3)$. Magnitude $=\\sqrt{9+0+9}=3\\sqrt2$. Numerator $|(\\vec a_2-\\vec a_1)\\cdot(\\vec b_1\\times\\vec b_2)| = |1(-3)+(-3)(0)+(-2)(3)| = |-3 - 6| = 9$. Distance $= \\frac{9}{3\\sqrt2} = \\frac{3}{\\sqrt2} = \\frac{3\\sqrt2}{2}$ units.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["shortest-distance", "skew-lines"],
+          "tip": "Use $d = \\frac{|(\\vec a_2-\\vec a_1)\\cdot(\\vec b_1\\times\\vec b_2)|}{|\\vec b_1\\times\\vec b_2|}$.",
+          "theoryRef": "Three Dimensional Geometry — shortest distance between skew lines",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute $\\vec b_1\\times\\vec b_2=(-3,0,3)$."},
+            {"step": "Step 2", "explanation": "Dot with difference of position vectors."},
+            {"step": "Step 3", "explanation": "Divide to get $3\\sqrt2/2$."}
+          ],
+          "markingScheme": "2 marks cross product; 2 marks scalar triple; 1 mark final.",
+          "commonErrors": ["Cross product errors", "Forgetting absolute value"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Conditional probability",
+          "type": "SHORT_DESC",
+          "prompt": "A family has two children. Given that at least one is a boy, find the probability that both are boys.",
+          "answer": "Sample space $\\{BB,BG,GB,GG\\}$ equally likely. Event 'at least one boy' $= \\{BB,BG,GB\\}$, 3 outcomes. 'Both boys' within this $= \\{BB\\}$. $P(\\text{both boys}\\mid\\text{at least one boy}) = \\frac{1}{3}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["conditional-probability", "sample-space"],
+          "tip": "Restrict the sample space to the conditioning event, then count.",
+          "theoryRef": "Probability — conditional probability",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "List the 4 equally likely outcomes."},
+            {"step": "Step 2", "explanation": "Condition on at least one boy (3 outcomes)."},
+            {"step": "Step 3", "explanation": "Favorable BB → $1/3$."}
+          ],
+          "markingScheme": "1 mark sample space; 1 mark conditioning; 1 mark answer.",
+          "commonErrors": ["Answering $1/2$ by ignoring conditioning", "Wrong sample space"]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Minimization problem",
+          "type": "LONG_DESC",
+          "prompt": "Minimize $Z = 3x + 5y$ subject to $x + 3y \\ge 3$, $x + y \\ge 2$, $x,y \\ge 0$.",
+          "answer": "Boundary lines $x+3y=3$ and $x+y=2$. Corner points of feasible region (unbounded, above): $(3,0)$, $(0,2)$, and intersection: subtract $(x+3y)-(x+y)=3-2 \\Rightarrow 2y=1 \\Rightarrow y=0.5$, $x=1.5$. Evaluate $Z$: at $(3,0)$: $9$; at $(0,2)$: $10$; at $(1.5,0.5)$: $4.5 + 2.5 = 7$. Minimum $Z = 7$ at $(1.5,0.5)$ (verify region unbounded but min exists since coefficients positive). Final: minimum $Z=7$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "MEDIUM",
+          "tags": ["lpp", "minimization"],
+          "tip": "For unbounded regions with positive cost coefficients the minimum occurs at a vertex.",
+          "theoryRef": "Linear Programming — minimization, unbounded regions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Identify corner points $(3,0),(0,2),(1.5,0.5)$."},
+            {"step": "Step 2", "explanation": "Evaluate $Z$ at each."},
+            {"step": "Step 3", "explanation": "Minimum $7$ at $(1.5,0.5)$."}
+          ],
+          "markingScheme": "3 marks feasible region/vertices; 3 marks evaluation+conclusion.",
+          "commonErrors": ["Missing intersection vertex", "Not noting unbounded region"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Elasticity of demand",
+          "type": "SHORT_DESC",
+          "prompt": "The demand function is $x = 20 - 2p$. Find the price elasticity of demand at $p = 5$.",
+          "answer": "Elasticity $E_d = -\\frac{p}{x}\\frac{dx}{dp}$. $\\frac{dx}{dp} = -2$. At $p=5$: $x = 20 - 10 = 10$. $E_d = -\\frac{5}{10}(-2) = 1$. Demand is unit elastic at $p=5$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["elasticity-of-demand", "marginal-analysis"],
+          "tip": "Elasticity $E_d = -\\frac{p}{x}\\frac{dx}{dp}$.",
+          "theoryRef": "Application of Calculus in Commerce — elasticity of demand",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$dx/dp=-2$."},
+            {"step": "Step 2", "explanation": "Find $x=10$ at $p=5$."},
+            {"step": "Step 3", "explanation": "$E_d=1$ (unit elastic)."}
+          ],
+          "markingScheme": "1 mark derivative; 1 mark $x$ value; 1 mark elasticity.",
+          "commonErrors": ["Dropping the negative sign convention", "Wrong $x$ at given price"]
+        }
+      ]
+    },
+    {
+      "year": 2019,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Binary operations",
+          "type": "SHORT_DESC",
+          "prompt": "A binary operation $*$ on $\\mathbb{R}$ is defined by $a*b = a + b - ab$. Find the identity element and check whether $2$ has an inverse.",
+          "answer": "Identity $e$: $a*e = a \\Rightarrow a + e - ae = a \\Rightarrow e(1-a)=0$ for all $a$, so $e=0$. Inverse of $2$: need $b$ with $2*b=0 \\Rightarrow 2 + b - 2b = 0 \\Rightarrow 2 - b = 0 \\Rightarrow b=2$. Check $2*2 = 2+2-4 = 0 = e$. So inverse of $2$ is $2$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["binary-operation", "identity-inverse"],
+          "tip": "Identity satisfies $a*e=a$; inverse satisfies $a*a^{-1}=e$.",
+          "theoryRef": "Relations and Functions — binary operations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Solve $a*e=a$ to get $e=0$."},
+            {"step": "Step 2", "explanation": "Solve $2*b=0$ for $b$."},
+            {"step": "Step 3", "explanation": "Inverse of 2 is 2."}
+          ],
+          "markingScheme": "2 marks identity; 2 marks inverse.",
+          "commonErrors": ["Confusing identity with inverse", "Algebra errors"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Inverse of a matrix",
+          "type": "SHORT_DESC",
+          "prompt": "Find the inverse of $A = \\begin{bmatrix} 2 & 5 \\\\ 1 & 3 \\end{bmatrix}$.",
+          "answer": "$\\det A = 2\\cdot3 - 5\\cdot1 = 6 - 5 = 1$. $A^{-1} = \\frac{1}{\\det A}\\begin{bmatrix}3 & -5\\\\ -1 & 2\\end{bmatrix} = \\begin{bmatrix}3 & -5\\\\ -1 & 2\\end{bmatrix}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["matrix-inverse", "adjoint"],
+          "tip": "For $2\\times2$: swap leading diagonal, negate off-diagonal, divide by determinant.",
+          "theoryRef": "Matrices — inverse using adjoint",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$\\det A=1$."},
+            {"step": "Step 2", "explanation": "Adjoint by swap/negate."},
+            {"step": "Step 3", "explanation": "Divide by 1 to get inverse."}
+          ],
+          "markingScheme": "1 mark det; 2 marks inverse.",
+          "commonErrors": ["Wrong adjoint pattern", "Determinant sign"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Parametric differentiation",
+          "type": "SHORT_DESC",
+          "prompt": "If $x = a(\\theta + \\sin\\theta)$ and $y = a(1 - \\cos\\theta)$, find $\\frac{dy}{dx}$.",
+          "answer": "$\\frac{dx}{d\\theta} = a(1 + \\cos\\theta)$, $\\frac{dy}{d\\theta} = a\\sin\\theta$. $\\frac{dy}{dx} = \\frac{a\\sin\\theta}{a(1+\\cos\\theta)} = \\frac{\\sin\\theta}{1+\\cos\\theta} = \\frac{2\\sin(\\theta/2)\\cos(\\theta/2)}{2\\cos^2(\\theta/2)} = \\tan\\frac{\\theta}{2}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["parametric-differentiation", "half-angle"],
+          "tip": "Divide $dy/d\\theta$ by $dx/d\\theta$, then simplify with half-angle identities.",
+          "theoryRef": "Continuity and Differentiability — parametric forms",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Differentiate $x,y$ w.r.t. $\\theta$."},
+            {"step": "Step 2", "explanation": "Form ratio."},
+            {"step": "Step 3", "explanation": "Simplify to $\\tan(\\theta/2)$."}
+          ],
+          "markingScheme": "2 marks derivatives; 1 mark simplification.",
+          "commonErrors": ["Half-angle identity slip", "Not dividing correctly"]
+        },
+        {
+          "chapter": "Applications of Integrals",
+          "subtopic": "Area under a curve",
+          "type": "LONG_DESC",
+          "prompt": "Find the area enclosed by the ellipse $\\frac{x^2}{16} + \\frac{y^2}{9} = 1$.",
+          "answer": "By symmetry, area $= 4\\int_0^4 y\\,dx$ where $y = 3\\sqrt{1 - x^2/16} = \\frac{3}{4}\\sqrt{16-x^2}$. Area $= 4\\cdot\\frac34\\int_0^4 \\sqrt{16-x^2}\\,dx = 3\\left[\\frac{x}{2}\\sqrt{16-x^2} + \\frac{16}{2}\\sin^{-1}\\frac{x}{4}\\right]_0^4 = 3\\left[0 + 8\\cdot\\frac{\\pi}{2} - 0\\right] = 3\\cdot 4\\pi = 12\\pi$ square units. (Equivalently $\\pi ab = \\pi\\cdot4\\cdot3 = 12\\pi$.)",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["area-ellipse", "definite-integral"],
+          "tip": "Use symmetry to integrate one quadrant; standard form $\\int\\sqrt{a^2-x^2}dx$.",
+          "theoryRef": "Applications of Integrals — area of an ellipse",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Express $y$ and use four-fold symmetry."},
+            {"step": "Step 2", "explanation": "Integrate $\\sqrt{16-x^2}$ from 0 to 4."},
+            {"step": "Step 3", "explanation": "Area $=12\\pi$."}
+          ],
+          "markingScheme": "2 marks setup; 2 marks integration; 1 mark answer.",
+          "commonErrors": ["Wrong standard integral", "Forgetting factor 4"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite integral as limit / property",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_{-\\pi/2}^{\\pi/2} \\sin^7 x\\,dx$.",
+          "answer": "$\\sin^7 x$ is an odd function (since $\\sin(-x)=-\\sin x$, odd power stays odd). Integral of an odd function over a symmetric interval $[-a,a]$ is $0$. So the value is $0$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["odd-function", "symmetric-interval"],
+          "tip": "Odd function over $[-a,a]$ integrates to zero.",
+          "theoryRef": "Integrals — symmetry properties",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Recognize $\\sin^7 x$ is odd."},
+            {"step": "Step 2", "explanation": "Interval is symmetric."},
+            {"step": "Step 3", "explanation": "Integral $=0$."}
+          ],
+          "markingScheme": "1 mark odd recognition; 1 mark property; 1 mark answer.",
+          "commonErrors": ["Attempting full reduction formula", "Mislabelling parity"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Variable separable",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $\\frac{dy}{dx} = e^{x+y}$.",
+          "answer": "$\\frac{dy}{dx} = e^x e^y \\Rightarrow e^{-y}dy = e^x dx$. Integrate: $-e^{-y} = e^x + C_1 \\Rightarrow e^{-y} = -e^x + C$ (writing $C=-C_1$), i.e. $e^x + e^{-y} = C$. Final: $e^x + e^{-y} = C$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["variable-separable", "exponential-ode"],
+          "tip": "Split $e^{x+y}=e^x e^y$, separate, then integrate.",
+          "theoryRef": "Differential Equations — variable separable",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Separate variables."},
+            {"step": "Step 2", "explanation": "Integrate both sides."},
+            {"step": "Step 3", "explanation": "$e^x+e^{-y}=C$."}
+          ],
+          "markingScheme": "1 mark separation; 2 marks integration+constant.",
+          "commonErrors": ["Sign error on $-e^{-y}$", "Not absorbing constant"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Projection of a vector",
+          "type": "SHORT_DESC",
+          "prompt": "Find the projection of $\\vec a = 2\\hat i + 3\\hat j + 2\\hat k$ on $\\vec b = \\hat i + 2\\hat j + \\hat k$.",
+          "answer": "Projection $= \\frac{\\vec a\\cdot\\vec b}{|\\vec b|}$. $\\vec a\\cdot\\vec b = 2 + 6 + 2 = 10$. $|\\vec b| = \\sqrt{1+4+1} = \\sqrt6$. Projection $= \\frac{10}{\\sqrt6} = \\frac{10\\sqrt6}{6} = \\frac{5\\sqrt6}{3}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["projection", "dot-product"],
+          "tip": "Scalar projection of $\\vec a$ on $\\vec b$ is $\\frac{\\vec a\\cdot\\vec b}{|\\vec b|}$.",
+          "theoryRef": "Vectors — projection of a vector",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Dot product $=10$."},
+            {"step": "Step 2", "explanation": "$|\\vec b|=\\sqrt6$."},
+            {"step": "Step 3", "explanation": "Projection $=5\\sqrt6/3$."}
+          ],
+          "markingScheme": "1 mark dot product; 1 mark magnitude; 1 mark projection.",
+          "commonErrors": ["Dividing by $|\\vec a|$ instead of $|\\vec b|$", "Rationalization slips"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Total probability theorem",
+          "type": "LONG_DESC",
+          "prompt": "A box contains 3 coins: one two-headed coin, a fair coin, and a biased coin showing heads 75% of the time. A coin is chosen at random and tossed; it shows heads. Find the probability it was the two-headed coin.",
+          "answer": "Let $E_1,E_2,E_3$ be choosing two-headed, fair, biased coin, each prior $\\frac13$. $P(H|E_1)=1$, $P(H|E_2)=\\frac12$, $P(H|E_3)=\\frac34$. $P(H) = \\frac13(1 + \\frac12 + \\frac34) = \\frac13\\cdot\\frac{9}{4} = \\frac{9}{12} = \\frac34$. $P(E_1|H) = \\frac{\\frac13\\cdot1}{\\frac34} = \\frac{1/3}{3/4} = \\frac{4}{9}$. Final: $\\frac{4}{9}$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["bayes-theorem", "total-probability"],
+          "tip": "Compute total $P(H)$ first, then apply Bayes.",
+          "theoryRef": "Probability — total probability and Bayes",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set priors and likelihoods."},
+            {"step": "Step 2", "explanation": "$P(H)=3/4$."},
+            {"step": "Step 3", "explanation": "Bayes gives $4/9$."}
+          ],
+          "markingScheme": "2 marks likelihoods; 1 mark total probability; 2 marks Bayes.",
+          "commonErrors": ["Wrong likelihoods", "Arithmetic with fractions"]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Formulation and solution",
+          "type": "LONG_DESC",
+          "prompt": "Maximize $Z = 4x + y$ subject to $x + y \\le 50$, $3x + y \\le 90$, $x,y \\ge 0$.",
+          "answer": "Corner points: $(0,0)$, $(30,0)$ from $3x=90$, $(0,50)$, and intersection of $x+y=50$, $3x+y=90$: subtract $\\Rightarrow 2x=40 \\Rightarrow x=20$, $y=30$. Evaluate $Z$: $(0,0)\\to0$; $(30,0)\\to120$; $(0,50)\\to50$; $(20,30)\\to80+30=110$. Maximum $Z = 120$ at $(30,0)$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "MEDIUM",
+          "tags": ["lpp", "corner-point-method"],
+          "tip": "List every vertex; evaluate $Z$ at all of them.",
+          "theoryRef": "Linear Programming — graphical method",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Find vertices incl. $(20,30)$."},
+            {"step": "Step 2", "explanation": "Evaluate $Z$."},
+            {"step": "Step 3", "explanation": "Max $120$ at $(30,0)$."}
+          ],
+          "markingScheme": "3 marks vertices; 3 marks evaluation.",
+          "commonErrors": ["Missing a vertex", "Assuming intersection is optimal"]
+        },
+        {
+          "chapter": "Linear Regression",
+          "subtopic": "Both regression lines",
+          "type": "LONG_DESC",
+          "prompt": "Given $\\bar x = 4$, $\\bar y = 3$, $b_{yx} = \\frac{3}{4}$, $b_{xy} = \\frac{4}{9}$. Write both regression lines and estimate $y$ when $x = 8$.",
+          "answer": "Line $y$ on $x$: $y - 3 = \\frac34(x - 4) \\Rightarrow y = \\frac34 x - 3 + 3 = \\frac34 x$. Line $x$ on $y$: $x - 4 = \\frac49(y - 3) \\Rightarrow x = \\frac49 y + 4 - \\frac{12}{9} = \\frac49 y + \\frac{24}{9} = \\frac49 y + \\frac{8}{3}$. Estimate $y$ at $x=8$ using $y$-on-$x$: $y = \\frac34\\cdot8 = 6$. (Check $r^2 = \\frac34\\cdot\\frac49 = \\frac13 \\le 1$, valid.)",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["regression-lines", "estimation"],
+          "tip": "Use $y$-on-$x$ to predict $y$; $x$-on-$y$ to predict $x$.",
+          "theoryRef": "Linear Regression — two lines of regression",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Write $y$-on-$x$ line."},
+            {"step": "Step 2", "explanation": "Write $x$-on-$y$ line."},
+            {"step": "Step 3", "explanation": "Predict $y=6$ at $x=8$."}
+          ],
+          "markingScheme": "2 marks each line; 1 mark estimate.",
+          "commonErrors": ["Using wrong line for prediction", "Algebra simplifying intercept"]
+        }
+      ]
+    },
+    {
+      "year": 2020,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Simplification with substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Simplify $\\tan^{-1}\\left(\\frac{\\sqrt{1+x^2} - 1}{x}\\right)$ for $x \\neq 0$.",
+          "answer": "Put $x = \\tan\\theta$, $\\theta = \\tan^{-1}x$. Then $\\sqrt{1+x^2} = \\sec\\theta$. Expression $= \\tan^{-1}\\frac{\\sec\\theta - 1}{\\tan\\theta} = \\tan^{-1}\\frac{(1-\\cos\\theta)/\\cos\\theta}{\\sin\\theta/\\cos\\theta} = \\tan^{-1}\\frac{1-\\cos\\theta}{\\sin\\theta} = \\tan^{-1}\\frac{2\\sin^2(\\theta/2)}{2\\sin(\\theta/2)\\cos(\\theta/2)} = \\tan^{-1}\\tan\\frac{\\theta}{2} = \\frac{\\theta}{2} = \\frac{1}{2}\\tan^{-1}x$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": ["trig-substitution", "half-angle"],
+          "tip": "Substitute $x=\\tan\\theta$ and apply half-angle identities.",
+          "theoryRef": "Inverse Trigonometric Functions — simplification by substitution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Let $x=\\tan\\theta$."},
+            {"step": "Step 2", "explanation": "Simplify using half-angle formulas."},
+            {"step": "Step 3", "explanation": "Result $=\\frac12\\tan^{-1}x$."}
+          ],
+          "markingScheme": "2 marks substitution; 2 marks simplification.",
+          "commonErrors": ["Wrong half-angle conversions", "Forgetting $\\theta=\\tan^{-1}x$"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Solving system (consistency)",
+          "type": "LONG_DESC",
+          "prompt": "Solve using matrices: $2x - 3y + 5z = 11$, $3x + 2y - 4z = -5$, $x + y - 2z = -3$.",
+          "answer": "$A = \\begin{bmatrix}2&-3&5\\\\3&2&-4\\\\1&1&-2\\end{bmatrix}$. $\\det A = 2(2(-2)-(-4)(1)) -(-3)(3(-2)-(-4)(1)) + 5(3(1)-2(1)) = 2(-4+4) + 3(-6+4) + 5(3-2) = 0 + 3(-2) + 5 = -6 + 5 = -1 \\neq 0$. Solve by elimination: from eqn3 $x = -3 - y + 2z$. Sub in eqn1: $2(-3-y+2z) -3y +5z = 11 \\Rightarrow -6 -2y +4z -3y +5z=11 \\Rightarrow -5y + 9z = 17$. Sub in eqn2: $3(-3-y+2z)+2y-4z=-5 \\Rightarrow -9 -3y +6z +2y -4z = -5 \\Rightarrow -y + 2z = 4 \\Rightarrow y = 2z - 4$. Then $-5(2z-4)+9z=17 \\Rightarrow -10z+20+9z=17 \\Rightarrow -z = -3 \\Rightarrow z=3$; $y = 2$; $x = -3 - 2 + 6 = 1$. Solution $x=1,y=2,z=3$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": ["system-of-equations", "matrix-method"],
+          "tip": "Verify $\\det A\\neq0$, then solve; always substitute back to check.",
+          "theoryRef": "Determinants — matrix method for linear systems",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute $\\det A=-1$."},
+            {"step": "Step 2", "explanation": "Eliminate to reduce variables."},
+            {"step": "Step 3", "explanation": "Obtain $x=1,y=2,z=3$."}
+          ],
+          "markingScheme": "2 marks determinant; 2 marks elimination; 2 marks solution+check.",
+          "commonErrors": ["Determinant arithmetic", "Substitution slips"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiability of piecewise functions",
+          "type": "MCQ",
+          "prompt": "The function $f(x) = |x|$ at $x = 0$ is:",
+          "options": [
+            "continuous and differentiable",
+            "continuous but not differentiable",
+            "differentiable but not continuous",
+            "neither continuous nor differentiable"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "$|x|$ is continuous everywhere (no jump at 0). But left derivative $=-1$ and right derivative $=+1$ at $x=0$, which differ, so it is not differentiable at $0$. Correct option: 'continuous but not differentiable' (index 1).",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["differentiability", "modulus-function"],
+          "tip": "Continuity does not imply differentiability; check left/right derivatives.",
+          "theoryRef": "Continuity and Differentiability — differentiability at a corner",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Continuity holds at 0."},
+            {"step": "Step 2", "explanation": "Left derivative $-1$, right derivative $+1$."},
+            {"step": "Step 3", "explanation": "Not differentiable → option 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Assuming continuity implies differentiability"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Rate of change",
+          "type": "SHORT_DESC",
+          "prompt": "The radius of a circle is increasing at $0.7$ cm/s. Find the rate of increase of its circumference.",
+          "answer": "$C = 2\\pi r \\Rightarrow \\frac{dC}{dt} = 2\\pi\\frac{dr}{dt} = 2\\pi(0.7) = 1.4\\pi$ cm/s $\\approx 4.4$ cm/s. Final: $1.4\\pi$ cm/s.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["related-rates", "circle"],
+          "tip": "Differentiate $C=2\\pi r$ with respect to time.",
+          "theoryRef": "Applications of Derivatives — rates of change",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$C=2\\pi r$."},
+            {"step": "Step 2", "explanation": "$dC/dt=2\\pi\\,dr/dt$."},
+            {"step": "Step 3", "explanation": "$=1.4\\pi$ cm/s."}
+          ],
+          "markingScheme": "1 mark relation; 1 mark differentiation; 1 mark answer.",
+          "commonErrors": ["Using area formula instead", "Dropping $\\pi$"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Substitution",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\frac{e^{\\tan^{-1}x}}{1+x^2}\\,dx$.",
+          "answer": "Let $t = \\tan^{-1}x$, $dt = \\frac{1}{1+x^2}dx$. Integral $= \\int e^t\\,dt = e^t + C = e^{\\tan^{-1}x} + C$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["substitution", "exponential"],
+          "tip": "Spot $\\frac{1}{1+x^2}$ as the derivative of $\\tan^{-1}x$.",
+          "theoryRef": "Integrals — substitution method",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Let $t=\\tan^{-1}x$."},
+            {"step": "Step 2", "explanation": "Reduces to $\\int e^t dt$."},
+            {"step": "Step 3", "explanation": "$=e^{\\tan^{-1}x}+C$."}
+          ],
+          "markingScheme": "1 mark substitution; 2 marks integration.",
+          "commonErrors": ["Not recognizing the derivative", "Forgetting constant"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Order and degree / forming equations",
+          "type": "MCQ",
+          "prompt": "The order and degree of the differential equation $\\left(\\frac{d^2y}{dx^2}\\right)^3 + \\left(\\frac{dy}{dx}\\right)^2 + \\sin\\frac{dy}{dx} + 1 = 0$ are:",
+          "options": [
+            "order 2, degree 3",
+            "order 2, degree not defined",
+            "order 1, degree 2",
+            "order 3, degree 2"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "Order is the highest derivative present: $d^2y/dx^2$, so order 2. Degree requires the equation to be polynomial in derivatives; the term $\\sin(dy/dx)$ is not polynomial in $dy/dx$, so degree is not defined. Correct option index 1.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["order-degree", "differential-equations"],
+          "tip": "Degree is defined only when the equation is polynomial in all derivatives.",
+          "theoryRef": "Differential Equations — order and degree",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Highest derivative is 2nd order."},
+            {"step": "Step 2", "explanation": "$\\sin(dy/dx)$ is transcendental."},
+            {"step": "Step 3", "explanation": "Degree undefined → option 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Calling degree 3 ignoring the sine term"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Area of triangle/parallelogram",
+          "type": "SHORT_DESC",
+          "prompt": "Find the area of the parallelogram whose adjacent sides are $\\vec a = 3\\hat i + \\hat j + 4\\hat k$ and $\\vec b = \\hat i - \\hat j + \\hat k$.",
+          "answer": "$\\vec a\\times\\vec b = \\begin{vmatrix}\\hat i&\\hat j&\\hat k\\\\3&1&4\\\\1&-1&1\\end{vmatrix} = \\hat i(1\\cdot1 - 4(-1)) - \\hat j(3\\cdot1 - 4\\cdot1) + \\hat k(3(-1) - 1\\cdot1) = 5\\hat i + \\hat j - 4\\hat k$. Magnitude $=\\sqrt{25+1+16} = \\sqrt{42}$. Area $= \\sqrt{42}$ square units.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["cross-product", "area-parallelogram"],
+          "tip": "Area of parallelogram $=|\\vec a\\times\\vec b|$.",
+          "theoryRef": "Vectors — area using cross product",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute $\\vec a\\times\\vec b=(5,1,-4)$."},
+            {"step": "Step 2", "explanation": "Magnitude $=\\sqrt{42}$."},
+            {"step": "Step 3", "explanation": "Area $=\\sqrt{42}$."}
+          ],
+          "markingScheme": "2 marks cross product; 1 mark magnitude.",
+          "commonErrors": ["Cofactor sign errors", "Using dot product"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Foot of perpendicular / distance",
+          "type": "SHORT_DESC",
+          "prompt": "Find the distance of the point $(2,3,-5)$ from the plane $x + 2y - 2z = 9$.",
+          "answer": "Distance $= \\frac{|x_0 + 2y_0 - 2z_0 - 9|}{\\sqrt{1^2+2^2+(-2)^2}} = \\frac{|2 + 6 + 10 - 9|}{\\sqrt{9}} = \\frac{|9|}{3} = 3$ units.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["point-plane-distance", "3d-geometry"],
+          "tip": "Use $d = \\frac{|ax_0+by_0+cz_0-d|}{\\sqrt{a^2+b^2+c^2}}$.",
+          "theoryRef": "Three Dimensional Geometry — distance from a point to a plane",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute the point into the numerator."},
+            {"step": "Step 2", "explanation": "Numerator $=9$, denominator $=3$."},
+            {"step": "Step 3", "explanation": "Distance $=3$."}
+          ],
+          "markingScheme": "2 marks formula+substitution; 1 mark answer.",
+          "commonErrors": ["Sign of $-2z$", "Wrong normal magnitude"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Variance of distribution",
+          "type": "SHORT_DESC",
+          "prompt": "A fair coin is tossed 4 times. If $X$ is the number of heads, find the variance of $X$.",
+          "answer": "Binomial with $n=4$, $p=\\frac12$, $q=\\frac12$. Variance $= npq = 4\\cdot\\frac12\\cdot\\frac12 = 1$. Final: variance $=1$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["variance", "binomial"],
+          "tip": "Binomial variance is $npq$.",
+          "theoryRef": "Probability — variance of binomial",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$n=4$, $p=q=1/2$."},
+            {"step": "Step 2", "explanation": "Variance $=npq$."},
+            {"step": "Step 3", "explanation": "$=1$."}
+          ],
+          "markingScheme": "1 mark parameters; 1 mark formula; 1 mark value.",
+          "commonErrors": ["Using $np$ for variance", "Wrong $q$"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Average and marginal cost",
+          "type": "SHORT_DESC",
+          "prompt": "If the total cost is $C(x) = x^2 + 6x + 9$, find the output at which average cost is minimum.",
+          "answer": "Average cost $AC = \\frac{C}{x} = x + 6 + \\frac{9}{x}$. $\\frac{d(AC)}{dx} = 1 - \\frac{9}{x^2} = 0 \\Rightarrow x^2 = 9 \\Rightarrow x = 3$ (positive). $\\frac{d^2(AC)}{dx^2} = \\frac{18}{x^3} > 0$, so minimum. Output $x=3$ (minimum $AC = 3+6+3 = 12$).",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["average-cost", "minimization"],
+          "tip": "Minimize $AC=C/x$ by setting its derivative to zero.",
+          "theoryRef": "Application of Calculus in Commerce — average cost",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Form $AC=x+6+9/x$."},
+            {"step": "Step 2", "explanation": "Set derivative zero: $x=3$."},
+            {"step": "Step 3", "explanation": "Second derivative positive → min."}
+          ],
+          "markingScheme": "2 marks AC and derivative; 2 marks min output+test.",
+          "commonErrors": ["Minimizing total cost instead of average", "Taking negative root"]
+        }
+      ]
+    },
+    {
+      "year": 2021,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Types of functions",
+          "type": "MCQ",
+          "prompt": "Let $f:\\mathbb{R}\\to\\mathbb{R}$ be defined by $f(x) = x^2$. Then $f$ is:",
+          "options": [
+            "one-one and onto",
+            "one-one but not onto",
+            "onto but not one-one",
+            "neither one-one nor onto"
+          ],
+          "correctOptionIdx": 3,
+          "answer": "$f(1)=f(-1)=1$, so not one-one. Range is $[0,\\infty)\\neq\\mathbb{R}$, so not onto. Hence neither one-one nor onto. Correct option index 3.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["injective", "surjective"],
+          "tip": "Check distinct inputs giving same output (one-one) and whether range covers codomain (onto).",
+          "theoryRef": "Relations and Functions — one-one and onto",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$f(1)=f(-1)$ shows not one-one."},
+            {"step": "Step 2", "explanation": "Range $[0,\\infty)$ shows not onto."},
+            {"step": "Step 3", "explanation": "Answer index 3."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Forgetting negative inputs", "Assuming all of R is the range"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Matrix equation / order",
+          "type": "SHORT_DESC",
+          "prompt": "If $A$ is a $3\\times3$ matrix with $|A| = 4$, find $|2A|$ and $|adj\\,A|$.",
+          "answer": "For $n=3$: $|kA| = k^n|A| = 2^3\\cdot4 = 32$. $|adj\\,A| = |A|^{n-1} = 4^{2} = 16$. Final: $|2A| = 32$, $|adj\\,A| = 16$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["determinant-properties", "adjoint"],
+          "tip": "$|kA|=k^n|A|$ and $|adj\\,A|=|A|^{n-1}$ for an $n\\times n$ matrix.",
+          "theoryRef": "Matrices/Determinants — scalar multiple and adjoint",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$|2A|=2^3\\cdot4=32$."},
+            {"step": "Step 2", "explanation": "$|adj\\,A|=4^{2}=16$."},
+            {"step": "Step 3", "explanation": "State both."}
+          ],
+          "markingScheme": "1.5 marks each result.",
+          "commonErrors": ["Using $k$ instead of $k^n$", "Wrong exponent for adjoint"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Logarithmic differentiation",
+          "type": "SHORT_DESC",
+          "prompt": "Differentiate $y = x^{\\sin x}$ with respect to $x$.",
+          "answer": "$\\ln y = \\sin x\\ln x$. Differentiate: $\\frac{1}{y}\\frac{dy}{dx} = \\cos x\\ln x + \\sin x\\cdot\\frac{1}{x}$. So $\\frac{dy}{dx} = x^{\\sin x}\\left(\\cos x\\ln x + \\frac{\\sin x}{x}\\right)$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["logarithmic-differentiation", "variable-exponent"],
+          "tip": "Take logs when both base and exponent are variable.",
+          "theoryRef": "Continuity and Differentiability — logarithmic differentiation",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$\\ln y=\\sin x\\ln x$."},
+            {"step": "Step 2", "explanation": "Differentiate using product rule."},
+            {"step": "Step 3", "explanation": "Multiply by $y=x^{\\sin x}$."}
+          ],
+          "markingScheme": "1 mark log; 1 mark differentiation; 1 mark final.",
+          "commonErrors": ["Using power rule directly", "Forgetting to multiply back by $y$"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite integral evaluation",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^1 \\frac{1}{1 + x^2}\\,dx$.",
+          "answer": "$\\int_0^1\\frac{dx}{1+x^2} = [\\tan^{-1}x]_0^1 = \\tan^{-1}1 - \\tan^{-1}0 = \\frac{\\pi}{4} - 0 = \\frac{\\pi}{4}$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["standard-integral", "arctan"],
+          "tip": "$\\int\\frac{dx}{1+x^2}=\\tan^{-1}x$.",
+          "theoryRef": "Integrals — standard forms",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Antiderivative is $\\tan^{-1}x$."},
+            {"step": "Step 2", "explanation": "Evaluate at limits."},
+            {"step": "Step 3", "explanation": "$=\\pi/4$."}
+          ],
+          "markingScheme": "1 mark antiderivative; 2 marks evaluation.",
+          "commonErrors": ["Wrong standard form", "Limit evaluation slip"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Maxima and minima (applied)",
+          "type": "LONG_DESC",
+          "prompt": "A wire of length 28 cm is cut into two pieces; one is bent into a square and the other into a circle. Find the lengths so that the combined area is minimum.",
+          "answer": "Let square side perimeter $= x$, circle circumference $= 28 - x$. Square side $=x/4$, area $=x^2/16$. Circle radius $r = (28-x)/(2\\pi)$, area $=\\pi r^2 = \\frac{(28-x)^2}{4\\pi}$. Total $A(x) = \\frac{x^2}{16} + \\frac{(28-x)^2}{4\\pi}$. $A'(x) = \\frac{x}{8} - \\frac{(28-x)}{2\\pi} = 0 \\Rightarrow \\frac{x}{8} = \\frac{28-x}{2\\pi} \\Rightarrow 2\\pi x = 8(28-x) \\Rightarrow 2\\pi x + 8x = 224 \\Rightarrow x = \\frac{224}{2\\pi + 8} = \\frac{112}{\\pi+4}$. $A''>0$, so minimum. Square piece $= \\frac{112}{\\pi+4}$ cm; circle piece $= 28 - \\frac{112}{\\pi+4} = \\frac{28\\pi}{\\pi+4}$ cm.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "HARD",
+          "tags": ["optimization", "applied-maxima-minima"],
+          "tip": "Express both areas in one variable using the total length constraint.",
+          "theoryRef": "Applications of Derivatives — applied optimization",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set up $A(x)$ in one variable."},
+            {"step": "Step 2", "explanation": "Solve $A'(x)=0$."},
+            {"step": "Step 3", "explanation": "Lengths $\\frac{112}{\\pi+4}$ and $\\frac{28\\pi}{\\pi+4}$."}
+          ],
+          "markingScheme": "3 marks area function; 2 marks critical length; 1 mark both pieces.",
+          "commonErrors": ["Wrong radius/perimeter relations", "Algebra solving for $x$"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "General and particular solution",
+          "type": "SHORT_DESC",
+          "prompt": "Find the particular solution of $\\frac{dy}{dx} = 1 + x + y + xy$, given $y(0) = 0$.",
+          "answer": "Factor RHS: $1 + x + y + xy = (1+x)(1+y)$. So $\\frac{dy}{1+y} = (1+x)dx$. Integrate: $\\ln|1+y| = x + \\frac{x^2}{2} + C$. At $x=0,y=0$: $\\ln1 = 0 + C \\Rightarrow C=0$. So $\\ln(1+y) = x + \\frac{x^2}{2}$, i.e. $y = e^{x + x^2/2} - 1$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["variable-separable", "particular-solution"],
+          "tip": "Factor the RHS to separate variables.",
+          "theoryRef": "Differential Equations — variable separable with initial condition",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Factor $(1+x)(1+y)$."},
+            {"step": "Step 2", "explanation": "Separate and integrate."},
+            {"step": "Step 3", "explanation": "Apply $y(0)=0$; $y=e^{x+x^2/2}-1$."}
+          ],
+          "markingScheme": "1 mark factoring; 2 marks integration; 1 mark particular solution.",
+          "commonErrors": ["Failing to factor RHS", "Constant evaluation error"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Direction cosines",
+          "type": "MCQ",
+          "prompt": "If a line makes angles $90^\\circ$, $135^\\circ$, $45^\\circ$ with the x, y, z axes respectively, its direction cosines are:",
+          "options": [
+            "$0,\\ -\\frac{1}{\\sqrt2},\\ \\frac{1}{\\sqrt2}$",
+            "$1,\\ -\\frac{1}{\\sqrt2},\\ \\frac{1}{\\sqrt2}$",
+            "$0,\\ \\frac{1}{\\sqrt2},\\ \\frac{1}{\\sqrt2}$",
+            "$0,\\ -1,\\ 1$"
+          ],
+          "correctOptionIdx": 0,
+          "answer": "Direction cosines are $\\cos90^\\circ=0$, $\\cos135^\\circ=-\\frac{1}{\\sqrt2}$, $\\cos45^\\circ=\\frac{1}{\\sqrt2}$. Check $0 + \\frac12 + \\frac12 = 1$, valid. Correct option index 0.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["direction-cosines", "3d-geometry"],
+          "tip": "Direction cosines are cosines of the angles with the axes; their squares sum to 1.",
+          "theoryRef": "Three Dimensional Geometry — direction cosines",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Take cosines of the three angles."},
+            {"step": "Step 2", "explanation": "Verify $l^2+m^2+n^2=1$."},
+            {"step": "Step 3", "explanation": "Option index 0."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Sign of $\\cos135^\\circ$", "Forgetting normalization check"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Unit vector and components",
+          "type": "SHORT_DESC",
+          "prompt": "Find a unit vector in the direction of $\\vec a = 2\\hat i - 3\\hat j + 6\\hat k$.",
+          "answer": "$|\\vec a| = \\sqrt{4 + 9 + 36} = \\sqrt{49} = 7$. Unit vector $\\hat a = \\frac{1}{7}(2\\hat i - 3\\hat j + 6\\hat k) = \\frac27\\hat i - \\frac37\\hat j + \\frac67\\hat k$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["unit-vector", "magnitude"],
+          "tip": "Divide the vector by its magnitude.",
+          "theoryRef": "Vectors — unit vector",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Magnitude $=7$."},
+            {"step": "Step 2", "explanation": "Divide each component by 7."},
+            {"step": "Step 3", "explanation": "Unit vector found."}
+          ],
+          "markingScheme": "1 mark magnitude; 2 marks unit vector.",
+          "commonErrors": ["Magnitude arithmetic", "Not dividing all components"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Independent events",
+          "type": "SHORT_DESC",
+          "prompt": "If $P(A) = 0.3$, $P(B) = 0.6$ and $A$, $B$ are independent, find $P(A \\cup B)$.",
+          "answer": "Independent: $P(A\\cap B) = P(A)P(B) = 0.3\\times0.6 = 0.18$. $P(A\\cup B) = P(A) + P(B) - P(A\\cap B) = 0.3 + 0.6 - 0.18 = 0.72$. Final: $0.72$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["independent-events", "addition-rule"],
+          "tip": "For independent events $P(A\\cap B)=P(A)P(B)$.",
+          "theoryRef": "Probability — independent events",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$P(A\\cap B)=0.18$."},
+            {"step": "Step 2", "explanation": "Apply addition rule."},
+            {"step": "Step 3", "explanation": "$P(A\\cup B)=0.72$."}
+          ],
+          "markingScheme": "1 mark intersection; 1 mark addition rule; 1 mark answer.",
+          "commonErrors": ["Forgetting to subtract intersection", "Treating events as mutually exclusive"]
+        },
+        {
+          "chapter": "Linear Regression",
+          "subtopic": "Estimating using regression",
+          "type": "SHORT_DESC",
+          "prompt": "The regression line of $y$ on $x$ is $y = 0.5x + 12$ and $\\bar x = 20$. Find $\\bar y$ and estimate $y$ when $x = 30$.",
+          "answer": "Regression line passes through $(\\bar x,\\bar y)$: $\\bar y = 0.5(20) + 12 = 10 + 12 = 22$. At $x=30$: $y = 0.5(30) + 12 = 15 + 12 = 27$. Final: $\\bar y = 22$; estimate $y=27$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["regression-line", "estimation"],
+          "tip": "The line of regression always passes through the point of means.",
+          "theoryRef": "Linear Regression — properties of regression lines",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute $\\bar x$ to find $\\bar y=22$."},
+            {"step": "Step 2", "explanation": "Substitute $x=30$."},
+            {"step": "Step 3", "explanation": "Estimate $y=27$."}
+          ],
+          "markingScheme": "2 marks $\\bar y$; 1 mark estimate.",
+          "commonErrors": ["Confusing $\\bar y$ with intercept", "Arithmetic slip"]
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Principal value (MCQ)",
+          "type": "MCQ",
+          "prompt": "The principal value of $\\cos^{-1}\\left(-\\frac{1}{2}\\right)$ is:",
+          "options": ["$\\frac{\\pi}{3}$", "$\\frac{2\\pi}{3}$", "$\\frac{4\\pi}{3}$", "$-\\frac{\\pi}{3}$"],
+          "correctOptionIdx": 1,
+          "answer": "Range of $\\cos^{-1}$ is $[0,\\pi]$. $\\cos^{-1}(-1/2) = \\pi - \\cos^{-1}(1/2) = \\pi - \\frac{\\pi}{3} = \\frac{2\\pi}{3}$. Correct option index 1.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["principal-value", "inverse-cos"],
+          "tip": "$\\cos^{-1}$ has range $[0,\\pi]$; for negative arguments use $\\pi-\\cos^{-1}|x|$.",
+          "theoryRef": "Inverse Trigonometric Functions — principal values",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$\\cos^{-1}(1/2)=\\pi/3$."},
+            {"step": "Step 2", "explanation": "Negative argument → $\\pi-\\pi/3$."},
+            {"step": "Step 3", "explanation": "$=2\\pi/3$, index 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Picking $-\\pi/3$ (outside range)"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Singular matrix",
+          "type": "SHORT_DESC",
+          "prompt": "Find the value(s) of $x$ for which the matrix $\\begin{bmatrix} x & 2 \\\\ 8 & x \\end{bmatrix}$ is singular.",
+          "answer": "Singular $\\Rightarrow$ determinant $=0$: $x\\cdot x - 2\\cdot8 = x^2 - 16 = 0 \\Rightarrow x = \\pm 4$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["singular-matrix", "determinant"],
+          "tip": "A matrix is singular when its determinant is zero.",
+          "theoryRef": "Determinants — singular matrices",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set $\\det=0$."},
+            {"step": "Step 2", "explanation": "$x^2-16=0$."},
+            {"step": "Step 3", "explanation": "$x=\\pm4$."}
+          ],
+          "markingScheme": "1 mark determinant; 2 marks roots.",
+          "commonErrors": ["Missing the negative root", "Determinant sign"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Chain rule",
+          "type": "SHORT_DESC",
+          "prompt": "Differentiate $y = \\sin\\left(\\sqrt{x}\\right)$ with respect to $x$.",
+          "answer": "$\\frac{dy}{dx} = \\cos(\\sqrt x)\\cdot\\frac{d}{dx}(\\sqrt x) = \\cos(\\sqrt x)\\cdot\\frac{1}{2\\sqrt x} = \\frac{\\cos\\sqrt x}{2\\sqrt x}$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["chain-rule", "differentiation"],
+          "tip": "Differentiate the outer sine, then multiply by derivative of inner $\\sqrt x$.",
+          "theoryRef": "Continuity and Differentiability — chain rule",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Outer derivative $\\cos\\sqrt x$."},
+            {"step": "Step 2", "explanation": "Inner derivative $1/(2\\sqrt x)$."},
+            {"step": "Step 3", "explanation": "Combine."}
+          ],
+          "markingScheme": "2 marks chain rule; 1 mark final.",
+          "commonErrors": ["Forgetting inner derivative", "Wrong derivative of $\\sqrt x$"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Definite integral with property",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int_0^{\\pi} \\frac{x}{1 + \\sin x}\\,dx$.",
+          "answer": "Let $I = \\int_0^\\pi \\frac{x}{1+\\sin x}dx$. Using $x\\to\\pi-x$ (note $\\sin(\\pi-x)=\\sin x$): $I = \\int_0^\\pi\\frac{\\pi - x}{1+\\sin x}dx$. Add: $2I = \\pi\\int_0^\\pi\\frac{dx}{1+\\sin x}$. Now $\\int\\frac{dx}{1+\\sin x} = \\int\\frac{1-\\sin x}{\\cos^2 x}dx = \\int(\\sec^2 x - \\sec x\\tan x)dx = \\tan x - \\sec x$. Evaluate $[\\tan x - \\sec x]_0^\\pi$: at $\\pi$: $0 - (-1) = 1$; at $0$: $0 - 1 = -1$; difference $= 1 - (-1) = 2$. So $2I = 2\\pi \\Rightarrow I = \\pi$.",
+          "marks": 4,
+          "seconds": 240,
+          "difficulty": "HARD",
+          "tags": ["king-property", "definite-integral"],
+          "tip": "Use $\\int_0^a f(x)dx=\\int_0^a f(a-x)dx$, then rationalize the integrand.",
+          "theoryRef": "Integrals — properties of definite integrals",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Apply $x\\to\\pi-x$ and add."},
+            {"step": "Step 2", "explanation": "Reduce to $\\pi\\int\\frac{dx}{1+\\sin x}$."},
+            {"step": "Step 3", "explanation": "Integrate to get $I=\\pi$."}
+          ],
+          "markingScheme": "2 marks property; 2 marks integral evaluation.",
+          "commonErrors": ["Improper rationalization", "Evaluating $\\sec x$ at limits wrongly"]
+        },
+        {
+          "chapter": "Applications of Integrals",
+          "subtopic": "Area between line and parabola",
+          "type": "LONG_DESC",
+          "prompt": "Find the area of the region bounded by the curve $y = x^2$ and the line $y = 4$.",
+          "answer": "Curve and line meet where $x^2 = 4 \\Rightarrow x = \\pm2$. Area $= \\int_{-2}^{2}(4 - x^2)\\,dx = 2\\int_0^2(4 - x^2)dx$ (even integrand) $= 2\\left[4x - \\frac{x^3}{3}\\right]_0^2 = 2\\left(8 - \\frac{8}{3}\\right) = 2\\cdot\\frac{16}{3} = \\frac{32}{3}$ square units.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["area-between-curves", "symmetry"],
+          "tip": "Integrate (line − parabola) between the intersection points; use symmetry.",
+          "theoryRef": "Applications of Integrals — bounded area",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Intersections at $x=\\pm2$."},
+            {"step": "Step 2", "explanation": "Integrate $(4-x^2)$ and use symmetry."},
+            {"step": "Step 3", "explanation": "Area $=32/3$."}
+          ],
+          "markingScheme": "2 marks intersections+setup; 2 marks integration; 1 mark answer.",
+          "commonErrors": ["Wrong order (parabola − line)", "Limits"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Linear ODE",
+          "type": "SHORT_DESC",
+          "prompt": "Solve $\\frac{dy}{dx} + 2y = e^{-x}$.",
+          "answer": "Linear, $P=2$, $I.F. = e^{2x}$. $\\frac{d}{dx}(ye^{2x}) = e^{-x}e^{2x} = e^{x}$. Integrate: $ye^{2x} = e^{x} + C$, so $y = e^{-x} + Ce^{-2x}$.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "MEDIUM",
+          "tags": ["linear-ode", "integrating-factor"],
+          "tip": "I.F. $= e^{\\int P\\,dx}$; multiply, integrate, divide back.",
+          "theoryRef": "Differential Equations — linear first order",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "I.F. $=e^{2x}$."},
+            {"step": "Step 2", "explanation": "Integrate $e^x$."},
+            {"step": "Step 3", "explanation": "$y=e^{-x}+Ce^{-2x}$."}
+          ],
+          "markingScheme": "1 mark I.F.; 2 marks integration; 1 mark solution.",
+          "commonErrors": ["Wrong I.F.", "Not dividing by I.F. at the end"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Dot product / angle (MCQ)",
+          "type": "MCQ",
+          "prompt": "If $\\vec a$ and $\\vec b$ are unit vectors with $\\vec a \\cdot \\vec b = \\frac{1}{2}$, the angle between them is:",
+          "options": ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"],
+          "correctOptionIdx": 2,
+          "answer": "$\\vec a\\cdot\\vec b = |\\vec a||\\vec b|\\cos\\theta = 1\\cdot1\\cdot\\cos\\theta = \\frac12 \\Rightarrow \\cos\\theta = \\frac12 \\Rightarrow \\theta = 60^\\circ$. Correct option index 2.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["dot-product", "angle"],
+          "tip": "For unit vectors, $\\vec a\\cdot\\vec b = \\cos\\theta$.",
+          "theoryRef": "Vectors — dot product and angle",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$\\cos\\theta=1/2$."},
+            {"step": "Step 2", "explanation": "$\\theta=60^\\circ$."},
+            {"step": "Step 3", "explanation": "Index 2."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Confusing $\\cos$ with $\\sin$"]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Angle between line and plane",
+          "type": "SHORT_DESC",
+          "prompt": "Find the angle between the line $\\frac{x-1}{2} = \\frac{y}{3} = \\frac{z+1}{6}$ and the plane $2x - y + z = 5$.",
+          "answer": "Line direction $\\vec b=(2,3,6)$, plane normal $\\vec n=(2,-1,1)$. $\\sin\\theta = \\frac{|\\vec b\\cdot\\vec n|}{|\\vec b||\\vec n|} = \\frac{|4 - 3 + 6|}{\\sqrt{4+9+36}\\sqrt{4+1+1}} = \\frac{7}{7\\sqrt6} = \\frac{1}{\\sqrt6}$. So $\\theta = \\sin^{-1}\\frac{1}{\\sqrt6}$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["line-plane-angle", "3d-geometry"],
+          "tip": "For line-plane angle use $\\sin\\theta = \\frac{|\\vec b\\cdot\\vec n|}{|\\vec b||\\vec n|}$.",
+          "theoryRef": "Three Dimensional Geometry — angle between line and plane",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Dot product $=7$."},
+            {"step": "Step 2", "explanation": "Magnitudes $7$ and $\\sqrt6$."},
+            {"step": "Step 3", "explanation": "$\\theta=\\sin^{-1}(1/\\sqrt6)$."}
+          ],
+          "markingScheme": "2 marks dot+magnitudes; 2 marks angle.",
+          "commonErrors": ["Using $\\cos$ instead of $\\sin$", "Magnitude arithmetic"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Probability distribution table",
+          "type": "LONG_DESC",
+          "prompt": "A random variable $X$ has the distribution: $P(X=0)=k$, $P(X=1)=2k$, $P(X=2)=3k$. Find $k$, then $E(X)$.",
+          "answer": "Total probability: $k + 2k + 3k = 6k = 1 \\Rightarrow k = \\frac16$. $E(X) = \\sum xP(x) = 0\\cdot\\frac16 + 1\\cdot\\frac26 + 2\\cdot\\frac36 = \\frac26 + \\frac66 = \\frac{8}{6} = \\frac{4}{3}$. Final: $k=\\frac16$, $E(X)=\\frac43$.",
+          "marks": 5,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": ["probability-distribution", "expected-value"],
+          "tip": "Probabilities sum to 1; then $E(X)=\\sum xP(x)$.",
+          "theoryRef": "Probability — distributions and expectation",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$6k=1 \\Rightarrow k=1/6$."},
+            {"step": "Step 2", "explanation": "Compute $E(X)=\\sum xP(x)$."},
+            {"step": "Step 3", "explanation": "$E(X)=4/3$."}
+          ],
+          "markingScheme": "2 marks $k$; 3 marks $E(X)$.",
+          "commonErrors": ["Forgetting probabilities sum to 1", "Mean computation slip"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Marginal revenue",
+          "type": "SHORT_DESC",
+          "prompt": "If the demand function is $p = 100 - 2x$, find the marginal revenue when $x = 10$.",
+          "answer": "Revenue $R = px = (100 - 2x)x = 100x - 2x^2$. $MR = \\frac{dR}{dx} = 100 - 4x$. At $x=10$: $MR = 100 - 40 = 60$. Final: marginal revenue $=60$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["marginal-revenue", "differentiation"],
+          "tip": "Form $R=px$, then differentiate to get $MR$.",
+          "theoryRef": "Application of Calculus in Commerce — marginal revenue",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$R=100x-2x^2$."},
+            {"step": "Step 2", "explanation": "$MR=100-4x$."},
+            {"step": "Step 3", "explanation": "At $x=10$, $MR=60$."}
+          ],
+          "markingScheme": "1 mark revenue; 1 mark MR; 1 mark value.",
+          "commonErrors": ["Differentiating $p$ instead of $R$", "Sign error"]
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "questions": [
+        {
+          "chapter": "Relations and Functions",
+          "subtopic": "Reflexive/symmetric/transitive (MCQ)",
+          "type": "MCQ",
+          "prompt": "The relation $R = \\{(1,1),(2,2),(3,3),(1,2)\\}$ on $\\{1,2,3\\}$ is:",
+          "options": [
+            "reflexive and symmetric only",
+            "reflexive and transitive only",
+            "symmetric and transitive only",
+            "an equivalence relation"
+          ],
+          "correctOptionIdx": 1,
+          "answer": "Reflexive: $(1,1),(2,2),(3,3)$ all present — yes. Symmetric: $(1,2)\\in R$ but $(2,1)\\notin R$ — not symmetric. Transitive: only chain is $(1,2)$; no $(2,x)$ to violate, so transitive. Hence reflexive and transitive only. Correct option index 1.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["relations", "properties"],
+          "tip": "Test each of the three properties against the listed pairs.",
+          "theoryRef": "Relations and Functions — properties of relations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Reflexive holds."},
+            {"step": "Step 2", "explanation": "Symmetry fails: $(2,1)$ absent."},
+            {"step": "Step 3", "explanation": "Transitive holds → index 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Calling it equivalence despite missing symmetry"]
+        },
+        {
+          "chapter": "Matrices",
+          "subtopic": "Solving matrix equation",
+          "type": "SHORT_DESC",
+          "prompt": "If $2X + 3\\begin{bmatrix} 1 & 0 \\\\ -1 & 2 \\end{bmatrix} = \\begin{bmatrix} 5 & 6 \\\\ 1 & 10 \\end{bmatrix}$, find matrix $X$.",
+          "answer": "$3\\begin{bmatrix}1&0\\\\-1&2\\end{bmatrix} = \\begin{bmatrix}3&0\\\\-3&6\\end{bmatrix}$. $2X = \\begin{bmatrix}5&6\\\\1&10\\end{bmatrix} - \\begin{bmatrix}3&0\\\\-3&6\\end{bmatrix} = \\begin{bmatrix}2&6\\\\4&4\\end{bmatrix}$. So $X = \\begin{bmatrix}1&3\\\\2&2\\end{bmatrix}$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "EASY",
+          "tags": ["matrix-algebra", "linear-equation"],
+          "tip": "Isolate $2X$, then divide every entry by 2.",
+          "theoryRef": "Matrices — matrix operations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute the scalar multiple."},
+            {"step": "Step 2", "explanation": "Subtract to isolate $2X$."},
+            {"step": "Step 3", "explanation": "Halve to get $X$."}
+          ],
+          "markingScheme": "1 mark scalar multiple; 1 mark subtraction; 1 mark $X$.",
+          "commonErrors": ["Forgetting to divide by 2", "Sign errors"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Continuity with parameters",
+          "type": "SHORT_DESC",
+          "prompt": "Find $a$ and $b$ so that $f(x) = \\begin{cases} 5, & x \\le 2 \\\\ ax + b, & 2 < x < 10 \\\\ 21, & x \\ge 10 \\end{cases}$ is continuous.",
+          "answer": "At $x=2$: $a(2)+b = 5 \\Rightarrow 2a+b=5$. At $x=10$: $a(10)+b = 21 \\Rightarrow 10a+b=21$. Subtract: $8a = 16 \\Rightarrow a=2$; then $b = 5 - 4 = 1$. Final: $a=2,\\ b=1$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["continuity", "piecewise"],
+          "tip": "Match left and right values at each junction point.",
+          "theoryRef": "Continuity and Differentiability — continuity of piecewise functions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Continuity at 2 gives $2a+b=5$."},
+            {"step": "Step 2", "explanation": "Continuity at 10 gives $10a+b=21$."},
+            {"step": "Step 3", "explanation": "Solve $a=2,b=1$."}
+          ],
+          "markingScheme": "2 marks equations; 2 marks solving.",
+          "commonErrors": ["Using wrong junction values", "Solving the linear system wrong"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Maxima and minima (MCQ)",
+          "type": "MCQ",
+          "prompt": "The function $f(x) = x^3 - 3x$ has a local maximum at:",
+          "options": ["$x = 1$", "$x = -1$", "$x = 0$", "$x = 3$"],
+          "correctOptionIdx": 1,
+          "answer": "$f'(x) = 3x^2 - 3 = 0 \\Rightarrow x = \\pm1$. $f''(x) = 6x$. At $x=-1$: $f''=-6<0$ (local max). At $x=1$: $f''=6>0$ (local min). Local maximum at $x=-1$. Correct option index 1.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["local-maximum", "second-derivative-test"],
+          "tip": "Local max where $f'=0$ and $f''<0$.",
+          "theoryRef": "Applications of Derivatives — second derivative test",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Critical points $x=\\pm1$."},
+            {"step": "Step 2", "explanation": "$f''(-1)<0$ → max."},
+            {"step": "Step 3", "explanation": "Index 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Picking $x=1$ (that is a minimum)"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Partial fractions",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\frac{x}{(x-1)(x-2)}\\,dx$.",
+          "answer": "$\\frac{x}{(x-1)(x-2)} = \\frac{A}{x-1} + \\frac{B}{x-2}$. $x = A(x-2) + B(x-1)$. At $x=1$: $1 = A(-1) \\Rightarrow A=-1$. At $x=2$: $2 = B(1) \\Rightarrow B=2$. Integral $= -\\ln|x-1| + 2\\ln|x-2| + C = \\ln\\frac{(x-2)^2}{|x-1|} + C$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["partial-fractions", "integration"],
+          "tip": "Decompose into partial fractions, then integrate each log term.",
+          "theoryRef": "Integrals — partial fractions",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set up partial fractions."},
+            {"step": "Step 2", "explanation": "Find $A=-1$, $B=2$."},
+            {"step": "Step 3", "explanation": "Integrate to logs."}
+          ],
+          "markingScheme": "2 marks decomposition; 2 marks integration.",
+          "commonErrors": ["Wrong constants", "Log sign errors"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Linear ODE application",
+          "type": "LONG_DESC",
+          "prompt": "Solve $x\\frac{dy}{dx} + y = x\\ln x$, for $x > 0$.",
+          "answer": "Divide by $x$: $\\frac{dy}{dx} + \\frac{1}{x}y = \\ln x$. $I.F. = e^{\\int(1/x)dx} = e^{\\ln x} = x$. $\\frac{d}{dx}(xy) = x\\ln x$. Integrate RHS by parts: $\\int x\\ln x\\,dx = \\frac{x^2}{2}\\ln x - \\int\\frac{x^2}{2}\\cdot\\frac1x dx = \\frac{x^2}{2}\\ln x - \\frac{x^2}{4}$. So $xy = \\frac{x^2}{2}\\ln x - \\frac{x^2}{4} + C$, giving $y = \\frac{x}{2}\\ln x - \\frac{x}{4} + \\frac{C}{x}$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["linear-ode", "integration-by-parts"],
+          "tip": "Put in standard linear form first, then find the integrating factor.",
+          "theoryRef": "Differential Equations — linear first order",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Standard form; I.F. $=x$."},
+            {"step": "Step 2", "explanation": "Integrate $x\\ln x$ by parts."},
+            {"step": "Step 3", "explanation": "$y=\\frac{x}{2}\\ln x-\\frac{x}{4}+C/x$."}
+          ],
+          "markingScheme": "1 mark I.F.; 2 marks by-parts; 2 marks final.",
+          "commonErrors": ["Not normalizing to standard form", "By-parts errors"]
+        },
+        {
+          "chapter": "Vectors",
+          "subtopic": "Coplanarity / triple product",
+          "type": "SHORT_DESC",
+          "prompt": "Find the volume of the parallelepiped with edges $\\vec a = \\hat i + \\hat j + \\hat k$, $\\vec b = \\hat i - \\hat j + \\hat k$, $\\vec c = \\hat i + 2\\hat j - \\hat k$.",
+          "answer": "Volume $= |[\\vec a\\ \\vec b\\ \\vec c]| = \\left|\\begin{vmatrix}1&1&1\\\\1&-1&1\\\\1&2&-1\\end{vmatrix}\\right|$. Expand: $1((-1)(-1) - 1\\cdot2) - 1(1\\cdot(-1) - 1\\cdot1) + 1(1\\cdot2 - (-1)\\cdot1) = 1(1-2) - 1(-1-1) + 1(2+1) = -1 + 2 + 3 = 4$. Volume $=|4| = 4$ cubic units.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["scalar-triple-product", "volume"],
+          "tip": "Volume of parallelepiped $=|[\\vec a\\ \\vec b\\ \\vec c]|$.",
+          "theoryRef": "Vectors — scalar triple product and volume",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Form the determinant of components."},
+            {"step": "Step 2", "explanation": "Expand to $4$."},
+            {"step": "Step 3", "explanation": "Volume $=4$."}
+          ],
+          "markingScheme": "3 marks determinant; 1 mark volume.",
+          "commonErrors": ["Cofactor sign errors", "Forgetting absolute value"]
+        },
+        {
+          "chapter": "Linear Programming",
+          "subtopic": "Maximization with bounded region",
+          "type": "LONG_DESC",
+          "prompt": "Maximize $Z = 3x + 2y$ subject to $x + 2y \\le 10$, $3x + y \\le 15$, $x,y \\ge 0$.",
+          "answer": "Corner points: $(0,0)$, $(5,0)$ from $3x=15$, $(0,5)$ from $2y=10$, intersection of $x+2y=10$, $3x+y=15$: from second $y=15-3x$; sub: $x + 2(15-3x)=10 \\Rightarrow x + 30 - 6x = 10 \\Rightarrow -5x = -20 \\Rightarrow x=4$, $y=3$. Evaluate $Z$: $(0,0)\\to0$; $(5,0)\\to15$; $(0,5)\\to10$; $(4,3)\\to12+6=18$. Maximum $Z = 18$ at $(4,3)$.",
+          "marks": 6,
+          "seconds": 360,
+          "difficulty": "MEDIUM",
+          "tags": ["lpp", "corner-point-method"],
+          "tip": "Find all vertices including the constraint intersection, then test $Z$.",
+          "theoryRef": "Linear Programming — graphical maximization",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Vertices incl. $(4,3)$."},
+            {"step": "Step 2", "explanation": "Evaluate $Z$ at all."},
+            {"step": "Step 3", "explanation": "Max $18$ at $(4,3)$."}
+          ],
+          "markingScheme": "3 marks vertices; 3 marks evaluation.",
+          "commonErrors": ["Missing intersection vertex", "Arithmetic"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Bayes' theorem application",
+          "type": "LONG_DESC",
+          "prompt": "In a factory, machines A, B, C produce 25%, 35%, 40% of items; defective rates are 5%, 4%, 2%. An item is found defective. Find the probability it was produced by machine A.",
+          "answer": "Priors: $P(A)=0.25$, $P(B)=0.35$, $P(C)=0.40$. $P(D|A)=0.05$, $P(D|B)=0.04$, $P(D|C)=0.02$. $P(D) = 0.25(0.05) + 0.35(0.04) + 0.40(0.02) = 0.0125 + 0.014 + 0.008 = 0.0345$. $P(A|D) = \\frac{0.0125}{0.0345} = \\frac{125}{345} = \\frac{25}{69} \\approx 0.362$. Final: $\\frac{25}{69} \\approx 0.36$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["bayes-theorem", "defective-items"],
+          "tip": "Compute total defective probability, then divide A's contribution.",
+          "theoryRef": "Probability — Bayes' theorem",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Compute each $P(machine)\\cdot P(D|machine)$."},
+            {"step": "Step 2", "explanation": "Sum to get $P(D)=0.0345$."},
+            {"step": "Step 3", "explanation": "$P(A|D)=25/69$."}
+          ],
+          "markingScheme": "2 marks contributions; 1 mark total; 2 marks Bayes.",
+          "commonErrors": ["Mixing up rates", "Arithmetic on decimals"]
+        },
+        {
+          "chapter": "Linear Regression",
+          "subtopic": "Regression coefficients from data",
+          "type": "LONG_DESC",
+          "prompt": "For 5 pairs: $\\sum x = 15$, $\\sum y = 25$, $\\sum xy = 88$, $\\sum x^2 = 55$. Find $b_{yx}$ and the regression line of $y$ on $x$.",
+          "answer": "$\\bar x = 3$, $\\bar y = 5$. $b_{yx} = \\frac{n\\sum xy - \\sum x\\sum y}{n\\sum x^2 - (\\sum x)^2} = \\frac{5(88) - 15(25)}{5(55) - 225} = \\frac{440 - 375}{275 - 225} = \\frac{65}{50} = 1.3$. Line: $y - 5 = 1.3(x - 3) \\Rightarrow y = 1.3x - 3.9 + 5 = 1.3x + 1.1$. Final: $b_{yx}=1.3$, $y = 1.3x + 1.1$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["regression-coefficient", "least-squares"],
+          "tip": "Use the formula $b_{yx} = \\frac{n\\sum xy - \\sum x\\sum y}{n\\sum x^2 - (\\sum x)^2}$.",
+          "theoryRef": "Linear Regression — computing regression coefficients",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Means $\\bar x=3,\\bar y=5$."},
+            {"step": "Step 2", "explanation": "$b_{yx}=65/50=1.3$."},
+            {"step": "Step 3", "explanation": "Line $y=1.3x+1.1$."}
+          ],
+          "markingScheme": "3 marks $b_{yx}$; 2 marks line.",
+          "commonErrors": ["Formula errors", "Wrong means"]
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "questions": [
+        {
+          "chapter": "Inverse Trigonometric Functions",
+          "subtopic": "Domain and value (MCQ)",
+          "type": "MCQ",
+          "prompt": "The value of $\\sin^{-1}\\left(\\sin\\frac{3\\pi}{4}\\right)$ is:",
+          "options": ["$\\frac{3\\pi}{4}$", "$\\frac{\\pi}{4}$", "$-\\frac{\\pi}{4}$", "$\\frac{\\pi}{2}$"],
+          "correctOptionIdx": 1,
+          "answer": "Range of $\\sin^{-1}$ is $[-\\pi/2,\\pi/2]$, and $\\frac{3\\pi}{4}$ is outside it. $\\sin\\frac{3\\pi}{4} = \\sin\\left(\\pi - \\frac{3\\pi}{4}\\right) = \\sin\\frac{\\pi}{4}$, and $\\frac{\\pi}{4}\\in[-\\pi/2,\\pi/2]$. So $\\sin^{-1}(\\sin\\frac{3\\pi}{4}) = \\frac{\\pi}{4}$. Correct option index 1.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["inverse-trig", "principal-range"],
+          "tip": "Reduce the inner angle to the principal range of $\\sin^{-1}$ before simplifying.",
+          "theoryRef": "Inverse Trigonometric Functions — composition with principal range",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$3\\pi/4$ outside $[-\\pi/2,\\pi/2]$."},
+            {"step": "Step 2", "explanation": "$\\sin(3\\pi/4)=\\sin(\\pi/4)$."},
+            {"step": "Step 3", "explanation": "Answer $\\pi/4$, index 1."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Answering $3\\pi/4$ directly"]
+        },
+        {
+          "chapter": "Determinants",
+          "subtopic": "Property-based simplification (MCQ)",
+          "type": "MCQ",
+          "prompt": "If $A$ is a square matrix of order 3 and $|A| = 5$, then $|A\\cdot adj\\,A|$ is:",
+          "options": ["$5$", "$25$", "$125$", "$625$"],
+          "correctOptionIdx": 2,
+          "answer": "$A\\cdot adj\\,A = |A|I$, so $|A\\cdot adj\\,A| = ||A|I| = |A|^n = 5^3 = 125$ for $n=3$. Correct option index 2.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "MEDIUM",
+          "tags": ["adjoint", "determinant-properties"],
+          "tip": "$A\\,(adj\\,A) = |A|I$, so its determinant is $|A|^n$.",
+          "theoryRef": "Determinants — adjoint property",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$A\\cdot adj\\,A = |A|I$."},
+            {"step": "Step 2", "explanation": "Determinant $=|A|^3=125$."},
+            {"step": "Step 3", "explanation": "Index 2."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Using $|A|^{n-1}$ here (that is $|adj\\,A|$)"]
+        },
+        {
+          "chapter": "Continuity and Differentiability",
+          "subtopic": "Differentiation of inverse trig",
+          "type": "SHORT_DESC",
+          "prompt": "Differentiate $y = \\tan^{-1}\\left(\\frac{2x}{1 - x^2}\\right)$ with respect to $x$, for $|x| < 1$.",
+          "answer": "Put $x = \\tan\\theta$; then $\\frac{2x}{1-x^2} = \\tan2\\theta$, so $y = \\tan^{-1}(\\tan2\\theta) = 2\\theta = 2\\tan^{-1}x$ (valid for $|x|<1$). Therefore $\\frac{dy}{dx} = \\frac{2}{1+x^2}$.",
+          "marks": 4,
+          "seconds": 210,
+          "difficulty": "MEDIUM",
+          "tags": ["inverse-trig-differentiation", "substitution"],
+          "tip": "Recognize the double-angle form via $x=\\tan\\theta$ to simplify before differentiating.",
+          "theoryRef": "Continuity and Differentiability — inverse trig differentiation",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Substitute $x=\\tan\\theta$."},
+            {"step": "Step 2", "explanation": "Simplify to $y=2\\tan^{-1}x$."},
+            {"step": "Step 3", "explanation": "$dy/dx=2/(1+x^2)$."}
+          ],
+          "markingScheme": "2 marks simplification; 2 marks derivative.",
+          "commonErrors": ["Differentiating directly with quotient rule errors", "Ignoring domain"]
+        },
+        {
+          "chapter": "Applications of Derivatives",
+          "subtopic": "Approximation using differentials",
+          "type": "SHORT_DESC",
+          "prompt": "Using differentials, find the approximate value of $\\sqrt{36.6}$.",
+          "answer": "Let $y = \\sqrt x$, $x = 36$, $\\Delta x = 0.6$. $\\frac{dy}{dx} = \\frac{1}{2\\sqrt x} = \\frac{1}{12}$. $\\Delta y \\approx \\frac{1}{12}(0.6) = 0.05$. So $\\sqrt{36.6} \\approx \\sqrt{36} + 0.05 = 6 + 0.05 = 6.05$. Final: $\\approx 6.05$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["differentials", "approximation"],
+          "tip": "Use $\\Delta y \\approx \\frac{dy}{dx}\\Delta x$ around a convenient base point.",
+          "theoryRef": "Applications of Derivatives — approximations",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Base $x=36$, $\\Delta x=0.6$."},
+            {"step": "Step 2", "explanation": "$\\Delta y\\approx 0.05$."},
+            {"step": "Step 3", "explanation": "$\\sqrt{36.6}\\approx 6.05$."}
+          ],
+          "markingScheme": "1 mark derivative; 1 mark $\\Delta y$; 1 mark answer.",
+          "commonErrors": ["Wrong base point", "Forgetting to add to $\\sqrt{36}$"]
+        },
+        {
+          "chapter": "Integrals",
+          "subtopic": "Integration of rational/quadratic",
+          "type": "SHORT_DESC",
+          "prompt": "Evaluate $\\displaystyle\\int \\frac{dx}{x^2 + 4x + 8}$.",
+          "answer": "Complete the square: $x^2 + 4x + 8 = (x+2)^2 + 4$. $\\int\\frac{dx}{(x+2)^2 + 2^2} = \\frac{1}{2}\\tan^{-1}\\left(\\frac{x+2}{2}\\right) + C$.",
+          "marks": 3,
+          "seconds": 150,
+          "difficulty": "MEDIUM",
+          "tags": ["completing-the-square", "arctan-integral"],
+          "tip": "Complete the square, then use $\\int\\frac{dx}{u^2+a^2}=\\frac1a\\tan^{-1}\\frac{u}{a}$.",
+          "theoryRef": "Integrals — quadratic denominators",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$(x+2)^2+4$."},
+            {"step": "Step 2", "explanation": "Apply standard arctan form with $a=2$."},
+            {"step": "Step 3", "explanation": "$\\frac12\\tan^{-1}\\frac{x+2}{2}+C$."}
+          ],
+          "markingScheme": "1 mark completing square; 2 marks integration.",
+          "commonErrors": ["Wrong $a$", "Forgetting $1/a$ factor"]
+        },
+        {
+          "chapter": "Applications of Integrals",
+          "subtopic": "Area using integration",
+          "type": "LONG_DESC",
+          "prompt": "Find the area of the region bounded by the curve $y = \\sqrt{x}$, the x-axis and the lines $x = 1$ and $x = 4$.",
+          "answer": "Area $= \\int_1^4 \\sqrt{x}\\,dx = \\left[\\frac{2}{3}x^{3/2}\\right]_1^4 = \\frac{2}{3}(8 - 1) = \\frac{2}{3}\\cdot7 = \\frac{14}{3}$ square units.",
+          "marks": 4,
+          "seconds": 180,
+          "difficulty": "EASY",
+          "tags": ["area-under-curve", "definite-integral"],
+          "tip": "Area under $y=f(x)$ from $a$ to $b$ is $\\int_a^b f(x)\\,dx$.",
+          "theoryRef": "Applications of Integrals — area under a curve",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Set up $\\int_1^4\\sqrt x\\,dx$."},
+            {"step": "Step 2", "explanation": "Antiderivative $\\frac23 x^{3/2}$."},
+            {"step": "Step 3", "explanation": "Area $=14/3$."}
+          ],
+          "markingScheme": "1 mark setup; 2 marks integration; 1 mark answer.",
+          "commonErrors": ["Wrong power rule on $\\sqrt x$", "Limit evaluation"]
+        },
+        {
+          "chapter": "Differential Equations",
+          "subtopic": "Homogeneous equation (MCQ)",
+          "type": "MCQ",
+          "prompt": "The integrating factor of $\\frac{dy}{dx} + \\frac{y}{x} = x^2$ is:",
+          "options": ["$x$", "$\\frac{1}{x}$", "$x^2$", "$e^x$"],
+          "correctOptionIdx": 0,
+          "answer": "Here $P = \\frac{1}{x}$. $I.F. = e^{\\int(1/x)dx} = e^{\\ln x} = x$. Correct option index 0.",
+          "marks": 1,
+          "seconds": 60,
+          "difficulty": "EASY",
+          "tags": ["integrating-factor", "linear-ode"],
+          "tip": "I.F. $= e^{\\int P\\,dx}$ where $P$ is the coefficient of $y$.",
+          "theoryRef": "Differential Equations — integrating factor",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$P=1/x$."},
+            {"step": "Step 2", "explanation": "$\\int 1/x\\,dx=\\ln x$."},
+            {"step": "Step 3", "explanation": "I.F. $=x$, index 0."}
+          ],
+          "markingScheme": "1 mark correct option.",
+          "commonErrors": ["Using $1/x$ as I.F."]
+        },
+        {
+          "chapter": "Three Dimensional Geometry",
+          "subtopic": "Cartesian/vector equation of line",
+          "type": "SHORT_DESC",
+          "prompt": "Find the vector equation of the line passing through $(1, 2, 3)$ and parallel to the vector $3\\hat i + 2\\hat j - 2\\hat k$.",
+          "answer": "Vector equation: $\\vec r = \\vec a + \\lambda\\vec b$ where $\\vec a = \\hat i + 2\\hat j + 3\\hat k$ and $\\vec b = 3\\hat i + 2\\hat j - 2\\hat k$. So $\\vec r = (\\hat i + 2\\hat j + 3\\hat k) + \\lambda(3\\hat i + 2\\hat j - 2\\hat k)$.",
+          "marks": 3,
+          "seconds": 120,
+          "difficulty": "EASY",
+          "tags": ["line-equation", "vector-form"],
+          "tip": "Use $\\vec r = \\vec a + \\lambda\\vec b$ with point $\\vec a$ and direction $\\vec b$.",
+          "theoryRef": "Three Dimensional Geometry — equation of a line",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Identify position vector $\\vec a$."},
+            {"step": "Step 2", "explanation": "Identify direction $\\vec b$."},
+            {"step": "Step 3", "explanation": "Write $\\vec r=\\vec a+\\lambda\\vec b$."}
+          ],
+          "markingScheme": "1 mark $\\vec a$; 1 mark $\\vec b$; 1 mark equation.",
+          "commonErrors": ["Swapping point and direction", "Sign of $-2\\hat k$"]
+        },
+        {
+          "chapter": "Probability",
+          "subtopic": "Binomial distribution application",
+          "type": "LONG_DESC",
+          "prompt": "The probability that a bulb is defective is 0.1. From a sample of 5 bulbs, find the probability that (i) none is defective, (ii) at least one is defective.",
+          "answer": "$p = 0.1$, $q = 0.9$, $n = 5$. (i) $P(X=0) = q^5 = (0.9)^5 = 0.59049$. (ii) $P(X\\ge1) = 1 - P(X=0) = 1 - 0.59049 = 0.40951$. Final: (i) $\\approx 0.590$, (ii) $\\approx 0.410$.",
+          "marks": 5,
+          "seconds": 240,
+          "difficulty": "MEDIUM",
+          "tags": ["binomial-distribution", "complement"],
+          "tip": "Use complement for 'at least one': $1 - P(\\text{none})$.",
+          "theoryRef": "Probability — binomial distribution",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "$P(X=0)=0.9^5=0.59049$."},
+            {"step": "Step 2", "explanation": "At least one $=1-0.59049$."},
+            {"step": "Step 3", "explanation": "$=0.40951$."}
+          ],
+          "markingScheme": "2 marks part (i); 3 marks part (ii).",
+          "commonErrors": ["Computing 'at least one' directly with errors", "Wrong $q$"]
+        },
+        {
+          "chapter": "Application of Calculus in Commerce and Economics",
+          "subtopic": "Cost, revenue, profit",
+          "type": "LONG_DESC",
+          "prompt": "A monopolist's demand is $p = 20 - x$ and cost is $C(x) = x^2 + 4x + 5$. Find the profit-maximizing output and the maximum profit.",
+          "answer": "$R = px = (20 - x)x = 20x - x^2$. Profit $\\pi = R - C = 20x - x^2 - (x^2 + 4x + 5) = -2x^2 + 16x - 5$. $\\pi'(x) = -4x + 16 = 0 \\Rightarrow x = 4$. $\\pi''=-4<0$, max. Max profit $= -2(16) + 16(4) - 5 = -32 + 64 - 5 = 27$. Output $x=4$, maximum profit $=27$.",
+          "marks": 5,
+          "seconds": 300,
+          "difficulty": "MEDIUM",
+          "tags": ["profit-maximization", "monopoly"],
+          "tip": "Form profit $=R-C$ and set $\\pi'(x)=0$; confirm with second derivative.",
+          "theoryRef": "Application of Calculus in Commerce — profit maximization",
+          "workedExamples": [
+            {"step": "Step 1", "explanation": "Revenue $R=20x-x^2$."},
+            {"step": "Step 2", "explanation": "Profit $\\pi=-2x^2+16x-5$; $\\pi'=0\\Rightarrow x=4$."},
+            {"step": "Step 3", "explanation": "Max profit $=27$."}
+          ],
+          "markingScheme": "2 marks profit function; 2 marks output; 1 mark max profit.",
+          "commonErrors": ["Errors forming profit", "Sign in $\\pi'$"]
+        }
+      ]
+    }
+  ]
+}

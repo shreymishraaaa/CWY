@@ -1,0 +1,129 @@
+/* ============================================================
+   CWY Design System — tokens (vendored into the web app)
+   Source: "CWY Design System" kit. Fonts served from /public/fonts.
+   Layers: webfonts · color primitives + semantics · type · spacing.
+   Consumed app-wide via globals.css + tailwind.config.js.
+   ============================================================ */
+
+/* ---------------- Webfonts ---------------- */
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-var.woff2") format("woff2");
+}
+/* Student-shell-only "child friendly" face — see --font-child. Latin only;
+   Devanagari content keeps using Mukta. */
+@font-face {
+  font-family: "Playpen Sans";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/playpen-sans-var.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-var.woff2") format("woff2");
+}
+/* Mukta — Devanagari + Latin (Hindi-reading content / numerals fallback) */
+@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url("/fonts/mukta-400.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url("/fonts/mukta-500.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url("/fonts/mukta-600.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; src: url("/fonts/mukta-700.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-400-deva.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-500-deva.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-600-deva.woff2") format("woff2"); }
+@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-700-deva.woff2") format("woff2"); }
+
+:root {
+  /* ---------- Brand ---------- */
+  --brand-forest:      #2E4A1C;
+  --brand-forest-700:  #365621;
+  --brand-forest-900:  #1F3312;
+  --brand-lime:        #C0DD97;
+  --brand-lime-soft:   #EAF3DE;
+  --brand-mint:        #9FE1CB;
+  --brand-mint-border: #0F6E56;
+  --brand-mint-text:   #04342C;
+
+  /* ---------- Neutrals (warm, paper-toned) ---------- */
+  --paper:        #F7F6F2;
+  --paper-sunk:   #F1EFE8;
+  --paper-rule:   #ECEAE2;
+  --white:        #FFFFFF;
+  --line:         #E2E0D8;
+  --line-strong:  #CFCDC4;
+  --ink:          #2C2C2A;
+  --ink-2:        #5F5E5A;
+  --ink-3:        #888780;
+
+  /* ---------- Mastery bin ramps (bg · fill · border · text · deep) ---------- */
+  --green-bg: #EAF3DE;  --green-fill: #C0DD97;  --green-border: #639922;  --green-text: #27500A;  --green-deep: #173404;
+  --purple-bg: #EEEDFE; --purple-fill: #CECBF6; --purple-border: #534AB7; --purple-text: #3C3489; --purple-deep: #26215C;
+  --blue-bg: #E6F1FB;   --blue-fill: #B5D4F4;   --blue-border: #185FA5;   --blue-text: #0C447C;   --blue-deep: #042C53;
+  --orange-bg: #FAEEDA; --orange-fill: #FAC775; --orange-border: #BA7517; --orange-text: #633806; --orange-deep: #412402;
+  --pink-bg: #FBEAF0;   --pink-fill: #F4C0D1;   --pink-border: #D4537E;   --pink-text: #72243E;   --pink-deep: #4B1528;
+
+  /* ---------- Functional ---------- */
+  --danger:        #C00000;
+  --danger-soft:   #A32D2D;
+  --progress-good: #1D9E75;
+  --progress-time: #EF9F27;
+  --info:          #185FA5;
+  --info-bg:       #E6F1FB;
+
+  /* ---------- Semantic surface/text aliases ---------- */
+  --surface-app:     var(--paper);
+  --surface-card:    var(--white);
+  --surface-sunk:    var(--paper-sunk);
+  --surface-inverse: var(--brand-forest);
+  --border-default:  var(--line);
+  --border-strong:   var(--line-strong);
+  --track:           var(--paper-rule);
+  --text-strong:     var(--ink);
+  --text-body:       var(--ink);
+  --text-muted:      var(--ink-2);
+  --text-hint:       var(--ink-3);
+  --text-on-forest:  #FFFFFF;
+  --text-accent:     var(--brand-forest);
+  --action-bg:       var(--brand-forest);
+  --action-bg-hover: var(--brand-forest-700);
+  --action-bg-press: var(--brand-forest-900);
+  --action-text:     #FFFFFF;
+  --confirm-bg:      var(--brand-mint);
+  --confirm-border:  var(--brand-mint-border);
+  --confirm-text:    var(--brand-mint-text);
+
+  /* ---------- Type ---------- */
+  --font-sans: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-deva: "Mukta", "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-body: var(--font-sans);
+  /* Student-shell-only face (GardenShell sets this on its root wrapper; the
+     teacher AppShell never references it, so it keeps --font-sans). */
+  --font-child: "Playpen Sans", "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* ---------- Radii / borders / shadows / motion ---------- */
+  --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 14px; --radius-pill: 999px;
+  --border-hair: 1px; --border-bin: 1.5px;
+  --shadow-sm: 0 1px 2px rgba(44,44,42,.05);
+  --shadow-md: 0 4px 12px rgba(44,44,42,.08);
+  --shadow-lg: 0 12px 32px rgba(44,44,42,.12);
+  --shadow-pop: 0 8px 24px rgba(31,51,18,.16);
+  --content-max: 1000px; --reading-max: 780px; --topbar-height: 56px;
+}
+
+/* Devanagari content + tabular numerals helpers */
+:lang(hi),
+[data-script="deva"] { font-family: var(--font-deva); }
+
+.cwy-mono,
+[data-numeric] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
