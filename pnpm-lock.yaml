@@ -44,9 +44,15 @@ importers:
       '@cwy/utilities':
         specifier: workspace:*
         version: link:../../packages/utilities
+      '@prisma/client':
+        specifier: 6.19.3
+        version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
       better-auth:
         specifier: ^1.6.28
         version: 1.6.28(@prisma/client@6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3))(prisma@6.19.3(typescript@5.9.3))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(vitest@4.1.10(@types/node@22.20.1)(vite@8.2.1(@types/node@22.20.1)(esbuild@0.27.7)(jiti@2.7.0)(tsx@4.23.12)))
+      bullmq:
+        specifier: ^5.81.3
+        version: 5.81.3
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -187,6 +193,9 @@ importers:
       '@cwy/utilities':
         specifier: workspace:*
         version: link:../../packages/utilities
+      '@prisma/client':
+        specifier: 6.19.3
+        version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
       bullmq:
         specifier: ^5.81.3
         version: 5.81.3
