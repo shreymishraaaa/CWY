@@ -16,6 +16,8 @@ export interface Credentials {
   password: string;
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
 /** Better Auth must return email-link navigations to the SPA, not the API origin. */
 function emailVerificationCallbackURL(): string {
   return `${window.location.origin}/email-verification?status=success`;
@@ -77,7 +79,12 @@ export async function resendVerification(email: string): Promise<void> {
 
 /** Start a password reset. */
 export async function requestPasswordReset(email: string): Promise<void> {
-  assertOk(await authClient.requestPasswordReset({ email, redirectTo: '/reset-password' }));
+  assertOk(
+    await authClient.requestPasswordReset({
+      email,
+      redirectTo: `${window.location.origin}/reset-password`,
+    }),
+  );
 }
 
 /** Finish a password reset with the token from the emailed link. */

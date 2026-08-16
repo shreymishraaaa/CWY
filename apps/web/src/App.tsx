@@ -7,6 +7,8 @@ import { OnboardingPage } from '@/pages/OnboardingPage';
 import { StartPage } from '@/pages/StartPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignupPage } from '@/pages/SignupPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import { EmailVerificationResultPage } from '@/pages/EmailVerificationResultPage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -62,6 +64,18 @@ export default function App() {
             </GuestOnly>
           }
         />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnly>
+              <ForgotPasswordPage />
+            </GuestOnly>
+          }
+        />
+
+        {/* Reset links may be opened while a user still has a session, so this
+            route must remain public rather than sitting behind GuestOnly. */}
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Better Auth redirects email links here on both success and failure.
             It stays public because an expired link may be opened without a session. */}

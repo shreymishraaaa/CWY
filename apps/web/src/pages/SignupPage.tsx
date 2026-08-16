@@ -7,18 +7,20 @@
  * address and nothing to show for it, while one who gets past this screen is
  * already signed in and can be walked through the rest.
  *
- * POST /api/v1/auth/register creates the Keycloak account, signs it in, and
- * emails the first 6-digit code, so the next screen is /verify-email with the
- * code already on its way.
+ * Better Auth creates the account, signs it in, and emails a verification link,
+ * so the next screen is /verify-email with the message already on its way.
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ds';
-import { AUTH_BUTTON_STYLE, AuthError, AuthHeading, AuthLayout, TextField } from '@/components/auth/AuthLayout';
-import { signUp } from '@/lib/session';
-
-/** Mirrors the realm password policy so the common failures never round-trip. */
-const MIN_PASSWORD_LENGTH = 10;
+import {
+  AUTH_BUTTON_STYLE,
+  AuthError,
+  AuthHeading,
+  AuthLayout,
+  TextField,
+} from '@/components/auth/AuthLayout';
+import { MIN_PASSWORD_LENGTH, signUp } from '@/lib/session';
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -28,7 +30,7 @@ export function SignupPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Field errors appear only after a submit attempt: flagging "too short" while
-  // someone is still typing their tenth character is just nagging.
+  // someone is still typing is just nagging.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
   const passwordError =
@@ -78,7 +80,7 @@ export function SignupPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={busy}
-          hint="We'll send a 6-digit code here to confirm it's yours."
+          hint="We'll send a link here to confirm it's yours."
         />
 
         <TextField
@@ -114,7 +116,10 @@ export function SignupPage() {
 
         <p className="text-center text-sm text-ink-soft">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-forest underline-offset-2 hover:underline">
+          <Link
+            to="/login"
+            className="font-semibold text-forest underline-offset-2 hover:underline"
+          >
             Sign in
           </Link>
         </p>
