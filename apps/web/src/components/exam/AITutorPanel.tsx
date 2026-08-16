@@ -104,7 +104,7 @@ export function AITutorPanel({
           Still stuck?{' '}
           <button
             type="button"
-            onClick={() => navigate(`/scaffold/${subtopicId}`)}
+            onClick={() => navigate(`/learn/basics/${subtopicId}`)}
             className="font-semibold underline"
           >
             Try Scaffold Mode

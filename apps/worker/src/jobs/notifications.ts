@@ -28,7 +28,7 @@ const MAX_SHEET_SUBTOPICS = 5;
 
 function buildDeepLink(subjectId: string, board: Board, grade: Grade): string {
   const qs = new URLSearchParams({ subject: subjectId, filter: 'due', board, grade });
-  return `/dashboard?${qs.toString()}`;
+  return `/today?${qs.toString()}`;
 }
 
 /**
@@ -225,7 +225,7 @@ export async function processFormulaBrushup(db: PrismaClient = prisma): Promise<
 
     const title = 'Quarterly formula brushup';
     const body = `Revisit your trickiest topics: ${top5.map((t) => t.name).join(', ')}`;
-    const deepLink = `/dashboard?filter=brushup&board=${board}&grade=${grade}`;
+    const deepLink = `/today?filter=brushup&board=${board}&grade=${grade}`;
 
     const claim = await claimNotification(db, `formula-brushup:${studentId}:${istDayKey()}`, {
       studentId,
@@ -441,7 +441,7 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
 
     const title = 'Your weekly revision sheet';
     const body = `Formulas and common errors for: ${sections.map((s) => s.subtopicName).join(', ')}`;
-    const deepLink = `/sheets/${weekKey}`;
+    const deepLink = `/practice/weekly-sheet/${weekKey}`;
 
     const claim = await claimNotification(db, `weekly-sheet:${studentId}:${weekKey}`, {
       studentId,

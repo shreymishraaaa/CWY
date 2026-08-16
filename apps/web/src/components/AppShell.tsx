@@ -25,7 +25,7 @@ export function AppShell() {
   const claims = decodeClaims();
   // A student session can't read any teacher endpoint (every call 403s), so
   // redirect instead of rendering a dashboard full of failed queries.
-  if (claims?.role === 'STUDENT') return <Navigate to="/dashboard" replace />;
+  if (claims?.role === 'STUDENT') return <Navigate to="/today" replace />;
   const subtitle = boardGradeLabel(claims) || 'Compete with your past self';
   const isTeacher = claims?.role === 'TEACHER';
 

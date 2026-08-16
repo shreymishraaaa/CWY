@@ -45,7 +45,7 @@ export function LoginPage() {
       // otherwise the verification and questionnaire rungs would be skipped. The
       // role is not known synchronously any more, so navigate to the remembered
       // path if there is one and let AuthGate redirect a teacher onward.
-      navigate(from ?? '/home', { replace: true });
+      navigate(from ?? '/today', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign you in.');
       setBusy(false);

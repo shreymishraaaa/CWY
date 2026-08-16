@@ -3,7 +3,7 @@
 // S3 via a presigned PUT; only the s3Key is sent to the API.
 import { useState } from 'react';
 import { apiPost } from '@/lib/api';
-import { Button, Card } from '@/components/ds';
+import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
 
 interface DoubtResult {
@@ -22,10 +22,17 @@ export function DoubtPage() {
   const [result, setResult] = useState<DoubtResult | null>(null);
 
   async function uploadPhoto(f: File): Promise<string> {
-    const { uploadUrl, s3Key } = await apiPost<{ uploadUrl: string; s3Key: string }>('/uploads/doubt-presign', {
-      contentType: f.type,
+    const { uploadUrl, s3Key } = await apiPost<{ uploadUrl: string; s3Key: string }>(
+      '/uploads/doubt-presign',
+      {
+        contentType: f.type,
+      },
+    );
+    const put = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': f.type },
+      body: f,
     });
-    const put = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': f.type }, body: f });
     if (!put.ok) throw new Error('Upload failed');
     return s3Key;
   }
@@ -50,13 +57,11 @@ export function DoubtPage() {
   const canSolve = (Boolean(file) || text.trim().length > 3) && !busy;
 
   return (
-    <div className="mx-auto flex max-w-[680px] flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-bold text-forest">Ask a doubt</h1>
-        <p className="mt-1 text-ink-soft">
-          Stuck on a problem? Snap a photo or type it, and get a clear step-by-step solution.
-        </p>
-      </div>
+    <StudentPage>
+      <StudentPageHeader
+        title="Ask a doubt"
+        subtitle="Stuck on a problem? Snap a photo or type it, and get a clear step-by-step solution."
+      />
 
       <Card>
         <div className="flex flex-col gap-4 p-1">
@@ -88,7 +93,11 @@ export function DoubtPage() {
           </div>
 
           <div>
-            <Button style={{ padding: '11px 20px', fontSize: '15px' }} disabled={!canSolve} onClick={solve}>
+            <Button
+              style={{ padding: '11px 20px', fontSize: '15px' }}
+              disabled={!canSolve}
+              onClick={solve}
+            >
               {busy ? 'Solving…' : 'Solve it →'}
             </Button>
           </div>
@@ -102,19 +111,29 @@ export function DoubtPage() {
           <div className="flex flex-col gap-3 p-1">
             {result.problemText && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Problem</div>
-                <div className="text-ink"><MathText>{result.problemText}</MathText></div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                  Problem
+                </div>
+                <div className="text-ink">
+                  <MathText>{result.problemText}</MathText>
+                </div>
               </div>
             )}
 
             {result.steps.length > 0 && (
               <div>
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-faint">Solution</div>
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                  Solution
+                </div>
                 <ol className="flex flex-col gap-2">
                   {result.steps.map((s, i) => (
                     <li key={i} className="flex gap-2 text-ink">
-                      <span className="font-bold text-forest" data-numeric="">{i + 1}.</span>
-                      <span><MathText>{s}</MathText></span>
+                      <span className="font-bold text-forest" data-numeric="">
+                        {i + 1}.
+                      </span>
+                      <span>
+                        <MathText>{s}</MathText>
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -122,7 +141,10 @@ export function DoubtPage() {
             )}
 
             {result.finalAnswer && (
-              <div className="rounded-card p-3" style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}>
+              <div
+                className="rounded-card p-3"
+                style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
+              >
                 <span className="font-semibold">Answer: </span>
                 <MathText>{result.finalAnswer}</MathText>
               </div>
@@ -130,12 +152,13 @@ export function DoubtPage() {
 
             {result.manualReview && (
               <p className="text-xs text-ink-soft">
-                I wasn’t fully confident here — double-check with your textbook, or rephrase the question.
+                I wasn’t fully confident here — double-check with your textbook, or rephrase the
+                question.
               </p>
             )}
           </div>
         </Card>
       )}
-    </div>
+    </StudentPage>
   );
 }

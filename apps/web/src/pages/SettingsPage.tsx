@@ -13,7 +13,6 @@ import { requestPasswordReset, signOut } from '@/lib/session';
 import { useSession } from '@/hooks/useSession';
 import type { Board, Grade } from '@/types';
 import { Button, Card } from '@/components/ds';
-import { AnalyticsCard } from '@/components/dashboard/AnalyticsCard';
 
 /** Shape returned by GET /me/profile. */
 interface Account {
@@ -67,8 +66,7 @@ export function SettingsPage() {
   const claimsForRole = decodeClaims();
   const role = roleLabel(claimsForRole?.role);
   const isStaff = role === 'Teacher' || role === 'Admin';
-  const backTo = isStaff ? '/teacher' : '/dashboard';
-  const claims = decodeClaims();
+  const backTo = isStaff ? '/teacher' : '/today';
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -94,9 +92,6 @@ export function SettingsPage() {
           <>
             <ProfileCard user={user} role={role} onUpdated={setUser} />
             <PasswordCard />
-            {!isStaff && claims?.sub && claims.board && claims.grade && (
-              <AnalyticsCard studentId={claims.sub} board={claims.board} grade={claims.grade} />
-            )}
             <Card>
               <div className="flex items-center justify-between gap-4">
                 <div>
@@ -248,7 +243,8 @@ function PasswordCard() {
         <div>
           <div className="text-sm font-semibold text-ink">Change your password</div>
           <div className="text-xs text-ink-soft">
-            {resetError || (resetSent ? 'Check your inbox.' : "We'll email you a link to set a new one.")}
+            {resetError ||
+              (resetSent ? 'Check your inbox.' : "We'll email you a link to set a new one.")}
           </div>
         </div>
         <Button variant="secondary" onClick={() => void handlePasswordReset()}>

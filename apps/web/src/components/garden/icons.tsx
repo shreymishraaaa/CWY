@@ -5,7 +5,7 @@ import type { SVGProps } from 'react';
 type IconName =
   | 'flame' | 'droplet' | 'leaf' | 'sprout' | 'play' | 'arrow-up' | 'sun'
   | 'trophy' | 'home' | 'dumbbell' | 'bar-chart' | 'medal' | 'scan' | 'sparkles' | 'file-text'
-  | 'book' | 'layers' | 'menu' | 'x';
+  | 'book' | 'layers' | 'menu' | 'x' | 'chevron-left' | 'chevron-right';
 
 const PATHS: Record<IconName, string> = {
   flame: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z',
@@ -27,6 +27,8 @@ const PATHS: Record<IconName, string> = {
   layers: 'M12 3l8 4.5-8 4.5-8-4.5Z M4 12.5l8 4.5 8-4.5',
   menu: 'M3 6h18 M3 12h18 M3 18h18',
   x: 'M18 6 6 18 M6 6l12 12',
+  'chevron-left': 'M15 18l-6-6 6-6',
+  'chevron-right': 'M9 18l6-6-6-6',
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

@@ -149,7 +149,7 @@ export function MarksBreakdown({ spId }: { spId: string }) {
         </p>
       ) : null}
 
-      <Button onClick={() => navigate('/dashboard')} style={{ width: '100%' }}>
+      <Button onClick={() => navigate('/practice/cards')} style={{ width: '100%' }}>
         Review your task cards →
       </Button>
     </div>

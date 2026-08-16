@@ -156,7 +156,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       return (
         <motion.button
           whileTap={{ scale: 0.97 }}
-          onClick={() => navigate(`/scaffold/${card.subtopicId}`)}
+          onClick={() => navigate(`/learn/basics/${card.subtopicId}`)}
           className="flex w-full items-center justify-between rounded-lg bg-slate-50 p-2.5 text-left text-sm hover:bg-slate-100"
         >
           <span className="font-medium text-slate-700">{card.subtopicName}</span>

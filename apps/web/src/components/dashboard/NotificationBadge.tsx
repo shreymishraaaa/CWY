@@ -19,15 +19,16 @@ export function NotificationBadge() {
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
+        className="relative rounded-full border border-white/20 bg-white/10 p-1 text-white transition hover:bg-white/20"
         aria-label={`${count} cards due`}
+        aria-expanded={open}
       >
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z" strokeLinejoin="round" />
           <path d="M10 20a2 2 0 0 0 4 0" strokeLinecap="round" />
         </svg>
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-red-600 px-0.5 text-[9px] font-bold text-white">
             {count > 99 ? '99+' : count}
           </span>
         )}

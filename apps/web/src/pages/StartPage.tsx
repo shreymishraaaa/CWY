@@ -4,7 +4,7 @@
  * Was the third step of the old onboarding wizard. It is its own route now
  * because the two steps before it are a gate (you cannot use the app without
  * answering them) while this one is an invitation: a student who lands here is
- * fully set up, so /home is always a legitimate next click, and returning to
+ * fully set up, so /today is always a legitimate next click, and returning to
  * this page later still works.
  */
 import { useNavigate } from 'react-router-dom';
@@ -67,7 +67,7 @@ export function StartPage() {
           <Button
             variant={hasPlacement ? 'secondary' : 'primary'}
             style={{ padding: '12px 22px', fontSize: '15px' }}
-            onClick={() => navigate('/home')}
+            onClick={() => navigate('/today')}
           >
             {hasPlacement ? 'Skip to home' : 'Go to my home →'}
           </Button>

@@ -74,5 +74,5 @@ export function boardGradeLabel(claims: Claims | null): string {
 /** Where a signed-in user should land, by role. */
 export function landingPathFor(role: string | null | undefined): string {
   if (role === 'TEACHER' || role === 'ADMIN') return '/teacher';
-  return '/home';
+  return '/today';
 }

@@ -10,21 +10,32 @@ function fmt(s: number): string {
   return m ? `${m}m ${r}s` : `${r}s`;
 }
 
-export function BucketDrillDown({ bin, rows, onBack }: { bin: BinColor; rows: QuestionWiseRow[]; onBack: () => void }) {
+export function BucketDrillDown({
+  bin,
+  rows,
+  onBack,
+}: {
+  bin: BinColor;
+  rows: QuestionWiseRow[];
+  onBack: () => void;
+}) {
   const filtered = rows.filter((r) => r.finalBin === bin);
   const key = BIN_VAR_KEY[bin];
 
   return (
     <div>
       <button
+        type="button"
         onClick={onBack}
-        className="mb-4 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-bold transition"
-        style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
+        className="mb-4 text-sm font-semibold text-ink-soft hover:text-forest"
       >
-        ← Back to summary
+        View summary
       </button>
 
-      <div className="mb-4 flex items-center gap-4 rounded-2xl p-5" style={{ background: `var(--${key}-bg)` }}>
+      <div
+        className="mb-4 flex items-center gap-4 rounded-2xl p-5"
+        style={{ background: `var(--${key}-bg)` }}
+      >
         <div
           className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl text-xl font-extrabold text-white"
           style={{ background: BIN_FILL[bin] }}
@@ -33,7 +44,10 @@ export function BucketDrillDown({ bin, rows, onBack }: { bin: BinColor; rows: Qu
         </div>
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-lg font-extrabold tracking-tight" style={{ color: 'var(--text-strong)' }}>
+            <span
+              className="text-lg font-extrabold tracking-tight"
+              style={{ color: 'var(--text-strong)' }}
+            >
               {BIN_LABEL[bin]} sack
             </span>
             <span
@@ -47,9 +61,14 @@ export function BucketDrillDown({ bin, rows, onBack }: { bin: BinColor; rows: Qu
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-6 text-center text-sm" style={{ color: 'var(--ink-3)' }}>No questions landed in this sack.</p>
+        <p className="py-6 text-center text-sm" style={{ color: 'var(--ink-3)' }}>
+          No questions landed in this sack.
+        </p>
       ) : (
-        <div className="rounded-2xl" style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}>
+        <div
+          className="rounded-2xl"
+          style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}
+        >
           {filtered.map((r, i) => (
             <div
               key={r.questionId}
@@ -60,12 +79,20 @@ export function BucketDrillDown({ bin, rows, onBack }: { bin: BinColor; rows: Qu
                 <div className="text-sm font-bold" style={{ color: 'var(--text-strong)' }}>
                   Q{r.qNumber} · {r.topicName}
                 </div>
-                <div className="text-xs font-medium" style={{ color: 'var(--ink-3)' }}>{r.subtopicName}</div>
+                <div className="text-xs font-medium" style={{ color: 'var(--ink-3)' }}>
+                  {r.subtopicName}
+                </div>
               </div>
-              <span className="text-xs font-semibold" style={{ color: r.overTime ? 'var(--orange-text)' : 'var(--ink-2)' }}>
+              <span
+                className="text-xs font-semibold"
+                style={{ color: r.overTime ? 'var(--orange-text)' : 'var(--ink-2)' }}
+              >
                 {fmt(r.secondsTaken)}
               </span>
-              <span className="w-14 text-right text-sm font-extrabold" style={{ color: 'var(--brand-forest)' }}>
+              <span
+                className="w-14 text-right text-sm font-extrabold"
+                style={{ color: 'var(--brand-forest)' }}
+              >
                 {r.marksEarned}/{r.maxMarks}
               </span>
             </div>

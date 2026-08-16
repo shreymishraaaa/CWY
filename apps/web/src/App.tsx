@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { GardenShell } from '@/components/GardenShell';
 import { GuestOnly, RequireAuth } from '@/components/AuthGate';
@@ -25,21 +25,36 @@ import { ReviewQueuePage } from '@/pages/ReviewQueuePage';
 import { AuthorQuestionPage } from '@/pages/AuthorQuestionPage';
 import { PracticeModePage } from '@/pages/PracticeModePage';
 import { PastPapersPage } from '@/pages/PastPapersPage';
+import { AssignedPapersPage } from '@/pages/AssignedPapersPage';
 import { ScaffoldPage } from '@/pages/ScaffoldPage';
 import { ScaffoldModePage } from '@/pages/ScaffoldModePage';
 import { ChallengePage } from '@/pages/ChallengePage';
 import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
 import { DoubtPage } from '@/pages/DoubtPage';
-import { StudyPage } from '@/pages/StudyPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
+
+function LegacyRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
+function LegacyWeeklySheetRedirect() {
+  const { weekKey = '' } = useParams();
+  return <Navigate to={`/practice/weekly-sheet/${weekKey}`} replace />;
+}
+
+function LegacyScaffoldRedirect() {
+  const { subtopicId = '' } = useParams();
+  return <Navigate to={`/learn/basics/${subtopicId}`} replace />;
+}
 
 export default function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         {/* ── Signed-out only. An active session never sits here; GuestOnly
-            forwards it to /home or /teacher (requirement 10). ── */}
+            forwards it to /today or /teacher. ── */}
         <Route
           path="/"
           element={
@@ -100,22 +115,38 @@ export default function App() {
 
           {/* Student app — the Daily Garden sidebar shell. */}
           <Route element={<GardenShell />}>
-            <Route path="/home" element={<HomePage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/sheets/:weekKey" element={<WeeklySheetPage />} />
-            <Route path="/sheets" element={<WeeklySheetPage />} />
-            <Route path="/papers" element={<PastPapersPage />} />
+            <Route path="/today" element={<DashboardPage />} />
+            <Route path="/learn" element={<HomePage />} />
+            <Route path="/learn/basics" element={<ScaffoldModePage />} />
+            <Route path="/learn/basics/:subtopicId" element={<ScaffoldPage />} />
+            <Route path="/learn/doubt" element={<DoubtPage />} />
             <Route path="/progress" element={<ProgressDashboardPage />} />
             <Route path="/practice" element={<PracticeModePage />} />
-            <Route path="/study" element={<StudyPage />} />
-            <Route path="/cards" element={<TaskCardsPage />} />
-            <Route path="/challenge" element={<ChallengePage />} />
-            <Route path="/drills" element={<DrillsPage />} />
-            <Route path="/doubt" element={<DoubtPage />} />
-            <Route path="/diagnostic" element={<DiagnosticPage />} />
-            <Route path="/scaffold" element={<ScaffoldModePage />} />
-            <Route path="/scaffold/:subtopicId" element={<ScaffoldPage />} />
+            <Route path="/practice/weak-areas" element={<DrillsPage />} />
+            <Route path="/practice/cards" element={<TaskCardsPage />} />
+            <Route path="/practice/weekly-sheet/:weekKey" element={<WeeklySheetPage />} />
+            <Route path="/practice/weekly-sheet" element={<WeeklySheetPage />} />
+            <Route path="/tests" element={<Navigate to="/tests/past-papers" replace />} />
+            <Route path="/tests/past-papers" element={<PastPapersPage />} />
+            <Route path="/tests/assigned" element={<AssignedPapersPage />} />
+            <Route path="/tests/diagnostic" element={<DiagnosticPage />} />
+            <Route path="/tests/challenge" element={<ChallengePage />} />
             <Route path="/reports/:spId" element={<ReportPage />} />
+
+            {/* Compatibility routes for existing bookmarks and in-product links. */}
+            <Route path="/home" element={<LegacyRedirect to="/learn" />} />
+            <Route path="/dashboard" element={<LegacyRedirect to="/today" />} />
+            <Route path="/papers" element={<LegacyRedirect to="/tests/past-papers" />} />
+            <Route path="/cards" element={<Navigate to="/practice/cards" replace />} />
+            <Route path="/drills" element={<Navigate to="/practice/weak-areas" replace />} />
+            <Route path="/sheets" element={<Navigate to="/practice/weekly-sheet" replace />} />
+            <Route path="/sheets/:weekKey" element={<LegacyWeeklySheetRedirect />} />
+            <Route path="/challenge" element={<Navigate to="/tests/challenge" replace />} />
+            <Route path="/diagnostic" element={<Navigate to="/tests/diagnostic" replace />} />
+            <Route path="/doubt" element={<Navigate to="/learn/doubt" replace />} />
+            <Route path="/scaffold" element={<LegacyRedirect to="/learn/basics" />} />
+            <Route path="/scaffold/:subtopicId" element={<LegacyScaffoldRedirect />} />
+            <Route path="/study" element={<Navigate to="/practice" replace />} />
           </Route>
 
           {/* Teacher app — the top-bar app shell. */}
@@ -129,7 +160,7 @@ export default function App() {
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/home" replace />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
     </BrowserRouter>
   );

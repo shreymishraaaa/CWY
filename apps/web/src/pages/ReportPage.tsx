@@ -1,7 +1,8 @@
 // (4) Report / results page — tabbed, inside the brand app shell.
 // Each tab fetches on demand (API computes-or-serves-from-cache).
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { StudentPage, StudentPageHeader } from '@/components/ds';
 import { MarksBreakdown } from '@/components/reports/MarksBreakdown';
 import { QuestionWiseTable } from '@/components/reports/QuestionWiseTable';
 import { QuestionLog } from '@/components/reports/QuestionLog';
@@ -23,15 +24,17 @@ export function ReportPage() {
   const [tab, setTab] = useState<TabKey>('marks');
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-forest">Your report</h1>
-        <Link to="/progress" className="text-sm font-medium text-ink-soft hover:text-forest">
-          My progress →
-        </Link>
-      </div>
+    <StudentPage className="gap-4">
+      <StudentPageHeader
+        breadcrumbs={[{ label: 'Tests & papers', to: '/tests' }, { label: 'Report' }]}
+        title="Your report"
+      />
 
-      <div className="flex gap-1.5 overflow-x-auto rounded-2xl p-1.5" style={{ background: 'var(--paper-sunk)' }} role="tablist">
+      <div
+        className="flex gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+        style={{ background: 'var(--paper-sunk)' }}
+        role="tablist"
+      >
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -41,7 +44,11 @@ export function ReportPage() {
             className="shrink-0 rounded-xl px-3.5 py-2 text-sm font-bold transition"
             style={
               tab === t.key
-                ? { background: 'var(--surface-card)', color: 'var(--brand-forest)', boxShadow: 'var(--shadow-sm)' }
+                ? {
+                    background: 'var(--surface-card)',
+                    color: 'var(--brand-forest)',
+                    boxShadow: 'var(--shadow-sm)',
+                  }
                 : { color: 'var(--ink-2)' }
             }
           >
@@ -57,6 +64,6 @@ export function ReportPage() {
         {tab === 'topics' && <TopicBarChart spId={spId} />}
         {tab === 'time' && <TimeAnalysisChart spId={spId} />}
       </div>
-    </div>
+    </StudentPage>
   );
 }

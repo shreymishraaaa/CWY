@@ -3,10 +3,10 @@
 // of any wrong attempt. (The REACTIVE path — triggered from a wrong attempt,
 // already knowing its subtopicId — is unchanged: see PracticeAnswerCard's
 // onScaffold and TaskCard's "Scaffold from Zero" action, both of which still
-// navigate straight to /scaffold/:subtopicId.)
+// navigate straight to /learn/basics/:subtopicId.)
 //
 // Flow: pick a subject → see its topics (ordered by curriculum sequence) →
-// pick a subtopic → land on the existing /scaffold/:subtopicId level engine,
+// pick a subtopic → land on the existing /learn/basics/:subtopicId level engine,
 // completely unchanged. When arriving via ?fromTopicId= (a deep link from
 // Practice Mode), topics that precede that topic are grouped under
 // "Strengthen the basics first".
@@ -17,6 +17,7 @@ import { apiGet } from '@/lib/api';
 import { boardGradeLabel, decodeClaims } from '@/lib/auth';
 import type { SubjectDTO, ScaffoldTopic } from '@/types';
 import { BAND_FILL, BAND_LABEL } from '@/lib/bins';
+import { StudentPage, StudentPageHeader } from '@/components/ds';
 
 export function ScaffoldModePage() {
   const navigate = useNavigate();
@@ -49,23 +50,29 @@ export function ScaffoldModePage() {
   }, [topicsQuery.data]);
 
   const subjects = subjectsQuery.data ?? [];
+  const selectedSubject = subjects.find((subject) => subject.id === subjectId);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-forest">Scaffold</h1>
-          <p className="text-sm text-ink-soft">{boardGradeLabel(claims)} · Go back to basics, on your terms</p>
-        </div>
-        <button onClick={() => navigate('/dashboard')} className="text-sm font-medium text-ink-soft hover:text-forest">
-          Dashboard →
-        </button>
-      </div>
+    <StudentPage>
+      <StudentPageHeader
+        breadcrumbs={
+          subjectId
+            ? [
+                { label: 'Learn from the basics', onClick: () => setSubjectId(null) },
+                { label: selectedSubject?.name ?? 'Subject' },
+              ]
+            : undefined
+        }
+        title={selectedSubject?.name ?? 'Learn from the basics'}
+        subtitle={`${boardGradeLabel(claims)} · Go back to basics, on your terms`}
+      />
 
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="w-full">
         {!subjectId ? (
           <>
-            <h2 className="mb-3 text-sm font-bold" style={{ color: 'var(--text-body)' }}>Pick a subject</h2>
+            <h2 className="mb-3 text-sm font-bold" style={{ color: 'var(--text-body)' }}>
+              Pick a subject
+            </h2>
             {subjectsQuery.isLoading ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {[0, 1, 2].map((i) => (
@@ -73,7 +80,9 @@ export function ScaffoldModePage() {
                 ))}
               </div>
             ) : subjects.length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--ink-3)' }}>No subjects available yet.</p>
+              <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
+                No subjects available yet.
+              </p>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {subjects.map((s) => (
@@ -81,7 +90,11 @@ export function ScaffoldModePage() {
                     key={s.id}
                     onClick={() => setSubjectId(s.id)}
                     className="rounded-2xl border p-4 text-left font-semibold transition hover:border-forest"
-                    style={{ borderColor: 'var(--border-default)', background: 'var(--surface-card)', color: 'var(--text-strong)' }}
+                    style={{
+                      borderColor: 'var(--border-default)',
+                      background: 'var(--surface-card)',
+                      color: 'var(--text-strong)',
+                    }}
                   >
                     {s.name}
                   </button>
@@ -91,19 +104,16 @@ export function ScaffoldModePage() {
           </>
         ) : (
           <>
-            <button
-              onClick={() => setSubjectId(null)}
-              className="mb-3 text-sm font-medium text-ink-soft hover:text-forest"
-            >
-              ← Change subject
-            </button>
-
             {topicsQuery.isLoading ? (
               <div className="flex flex-col gap-2">
-                {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-paper-sunk" />)}
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-16 animate-pulse rounded-2xl bg-paper-sunk" />
+                ))}
               </div>
             ) : (topicsQuery.data ?? []).length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--ink-3)' }}>No scaffold content available for this subject yet.</p>
+              <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
+                No scaffold content available for this subject yet.
+              </p>
             ) : (
               <div className="flex flex-col gap-5">
                 {prerequisites.length > 0 && (
@@ -111,20 +121,20 @@ export function ScaffoldModePage() {
                     title="Strengthen the basics first"
                     hint="These come before what you're currently working on."
                     topics={prerequisites}
-                    onPick={(subtopicId) => navigate(`/scaffold/${subtopicId}`)}
+                    onPick={(subtopicId) => navigate(`/learn/basics/${subtopicId}`)}
                   />
                 )}
                 <TopicGroup
                   title={prerequisites.length > 0 ? 'Other topics' : 'Pick a topic'}
                   topics={others}
-                  onPick={(subtopicId) => navigate(`/scaffold/${subtopicId}`)}
+                  onPick={(subtopicId) => navigate(`/learn/basics/${subtopicId}`)}
                 />
               </div>
             )}
           </>
         )}
       </div>
-    </div>
+    </StudentPage>
   );
 }
 
@@ -142,13 +152,25 @@ function TopicGroup({
   if (topics.length === 0) return null;
   return (
     <div>
-      <h3 className="text-sm font-bold" style={{ color: 'var(--text-body)' }}>{title}</h3>
-      {hint && <p className="mb-2 text-xs" style={{ color: 'var(--ink-3)' }}>{hint}</p>}
+      <h3 className="text-sm font-bold" style={{ color: 'var(--text-body)' }}>
+        {title}
+      </h3>
+      {hint && (
+        <p className="mb-2 text-xs" style={{ color: 'var(--ink-3)' }}>
+          {hint}
+        </p>
+      )}
       <div className="mt-2 flex flex-col gap-2">
         {topics.map((t) => (
-          <div key={t.topicId} className="rounded-2xl p-3" style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}>
+          <div
+            key={t.topicId}
+            className="rounded-2xl p-3"
+            style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}
+          >
             <div className="mb-2 flex items-center gap-2">
-              <span className="font-semibold" style={{ color: 'var(--text-strong)' }}>{t.name}</span>
+              <span className="font-semibold" style={{ color: 'var(--text-strong)' }}>
+                {t.name}
+              </span>
               {t.confidenceBand && (
                 <span
                   className="h-2.5 w-2.5 rounded-full"
