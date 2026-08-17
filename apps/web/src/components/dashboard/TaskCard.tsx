@@ -215,7 +215,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
         >
           {/* FRONT */}
           <div
-            className="flex min-h-[220px] flex-col rounded-2xl border-l-4 bg-white p-4 shadow-sm"
+            className="flex min-h-[220px] flex-col rounded-2xl border-l-4 bg-card p-4 shadow-sm"
             style={{ gridArea: '1 / 1', borderLeftColor: BIN_FILL[card.currentBin], backfaceVisibility: 'hidden' }}
           >
             <div>
@@ -272,14 +272,14 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                 pills above and the tab panel below; stays put across every
                 pill, only the panel below it changes. */}
             <motion.div layout className="flex flex-1 flex-col items-center justify-center gap-1 py-3 text-center">
-              <div className={`text-sm text-slate-800 ${expanded ? '' : 'line-clamp-3'}`}>
+              <div className={`text-sm text-ink ${expanded ? '' : 'line-clamp-3'}`}>
                 <MathText>{card.questionText || 'Question'}</MathText>
               </div>
               {card.questionText.length > 80 && (
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setExpanded((v) => !v)}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                  className="text-xs font-medium text-slate-500 hover:text-ink"
                 >
                   {expanded ? 'Show less' : 'read more'}
                 </motion.button>
@@ -302,7 +302,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                       <motion.button
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setFlipped(true)}
-                        className="text-xs font-semibold text-slate-700 hover:text-slate-900"
+                        className="text-xs font-semibold text-slate-700 hover:text-ink"
                       >
                         Open card →
                       </motion.button>
@@ -319,7 +319,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
               "Practice" shows the answer/reattempt UI that was always here;
               the other tabs reuse the exact same panels as the front. */}
           <div
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm"
             style={{ gridArea: '1 / 1', backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
           >
             <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-200">
@@ -349,7 +349,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setFlipped(false)}
-                className="mb-2 flex-none text-xs text-slate-500 hover:text-slate-800"
+                className="mb-2 flex-none text-xs text-slate-500 hover:text-ink"
               >
                 ← Question
               </motion.button>
@@ -376,7 +376,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                     <div className="space-y-2 text-sm">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wide text-green-700">Correct answer</p>
-                        <div className="text-slate-800">
+                        <div className="text-ink">
                           <MathText>{card.correctAnswer ?? '—'}</MathText>
                         </div>
                       </div>
@@ -404,7 +404,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                               whileTap={{ scale: 0.97 }}
                               disabled={reattempting}
                               onClick={() => handleReattempt(i)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-left text-sm hover:border-slate-400 disabled:opacity-50"
+                              className="rounded-lg border border-slate-200 bg-card px-3 py-1.5 text-left text-sm hover:border-slate-400 disabled:opacity-50"
                             >
                               <MathText>{opt}</MathText>
                             </motion.button>

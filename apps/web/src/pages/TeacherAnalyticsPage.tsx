@@ -47,7 +47,7 @@ export function TeacherAnalyticsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-lg font-bold text-slate-900">Bucket analytics</h1>
+        <h1 className="mr-2 text-lg font-bold text-ink">Bucket analytics</h1>
         <select value={board} onChange={(e) => setBoard(e.target.value as Board)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">
           <option value="ICSE">ICSE</option>
           <option value="CBSE">CBSE</option>
@@ -81,20 +81,20 @@ export function TeacherAnalyticsPage() {
                 <button
                   key={bin}
                   onClick={() => setView(active ? { kind: 'roster' } : { kind: 'bucket', bin })}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl border bg-white p-3 text-center shadow-sm transition hover:shadow"
+                  className="flex flex-col items-center gap-1.5 rounded-2xl border bg-card p-3 text-center shadow-sm transition hover:shadow"
                   style={{ borderColor: active ? 'var(--brand-forest, #14532d)' : '#e2e8f0', borderWidth: active ? 2 : 1 }}
                 >
                   <Sack bin={bin} size={44} />
-                  <span className="text-sm font-bold text-slate-800">{BIN_LABEL[bin5]}</span>
-                  <span data-numeric="" className="text-lg font-extrabold text-slate-900">{count}</span>
+                  <span className="text-sm font-bold text-ink">{BIN_LABEL[bin5]}</span>
+                  <span data-numeric="" className="text-lg font-extrabold text-ink">{count}</span>
                 </button>
               );
             })}
           </div>
 
           {view.kind === 'bucket' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h3 className="mb-3 text-sm font-semibold text-slate-800">
+            <div className="rounded-2xl border border-slate-200 bg-card p-4">
+              <h3 className="mb-3 text-sm font-semibold text-ink">
                 {BIN_LABEL[upBin(view.bin)]} bucket — student, question &amp; topic
               </h3>
               {roster.byBucket[upBin(view.bin)].length === 0 ? (
@@ -137,8 +137,8 @@ export function TeacherAnalyticsPage() {
 
           {/* Roster (default view): one row per student, all 5 bucket counts. */}
           {view.kind === 'roster' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h3 className="mb-3 text-sm font-semibold text-slate-800">Students</h3>
+            <div className="rounded-2xl border border-slate-200 bg-card p-4">
+              <h3 className="mb-3 text-sm font-semibold text-ink">Students</h3>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-max text-sm">
                   <thead>
@@ -174,10 +174,10 @@ export function TeacherAnalyticsPage() {
           )}
 
           {view.kind === 'student' && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="rounded-2xl border border-slate-200 bg-card p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-800">{view.studentName} — analytics</h3>
-                <button onClick={() => setView({ kind: 'roster' })} className="text-xs font-medium text-slate-500 hover:text-slate-800">
+                <h3 className="text-sm font-semibold text-ink">{view.studentName} — analytics</h3>
+                <button onClick={() => setView({ kind: 'roster' })} className="text-xs font-medium text-slate-500 hover:text-ink">
                   ← Back to roster
                 </button>
               </div>

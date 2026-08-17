@@ -42,7 +42,7 @@ export function DiagnosticPage() {
                 Diagnostic complete ✓
               </span>
               <p className="text-ink">
-                Your concepts are seeded. Head to your garden to start reviewing.
+                Your concepts are mapped. Head to Today to start reviewing.
               </p>
               <div className="flex gap-3">
                 <Button onClick={() => navigate('/today')}>Go to Today →</Button>

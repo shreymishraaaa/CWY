@@ -19,7 +19,7 @@ export function NotificationBadge() {
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-full border border-white/20 bg-white/10 p-1 text-white transition hover:bg-white/20"
+        className="relative rounded-full border border-line bg-card p-1.5 text-ink-soft transition hover:border-forest hover:text-forest"
         aria-label={`${count} cards due`}
         aria-expanded={open}
       >
@@ -41,9 +41,9 @@ export function NotificationBadge() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="absolute right-0 z-50 mt-2 max-h-96 w-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+            className="absolute right-0 z-50 mt-2 max-h-96 w-80 overflow-y-auto rounded-2xl border border-slate-200 bg-card p-2 shadow-xl"
           >
-            <p className="px-2 py-1 text-sm font-semibold text-slate-800">Cards due</p>
+            <p className="px-2 py-1 text-sm font-semibold text-ink">Cards due</p>
             {due.length === 0 && <p className="px-2 py-4 text-sm text-slate-400">Nothing due. Nice!</p>}
             {due.map((c) => {
               const overdue = new Date(c.dueDate).getTime() < Date.now();

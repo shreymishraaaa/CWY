@@ -59,8 +59,8 @@ export function PTMReportPage() {
     <div className="min-h-full bg-slate-50 print:bg-white">
       <div className="mx-auto max-w-3xl px-4 py-6 print:max-w-none print:px-0">
         {!report ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
-            <h1 className="text-lg font-bold text-slate-900">PTM Report</h1>
+          <div className="rounded-2xl border border-slate-200 bg-card p-6 text-center">
+            <h1 className="text-lg font-bold text-ink">PTM Report</h1>
             <p className="mt-1 text-sm text-slate-500">
               Generate a growth-focused report for term {term.start} → {term.end}.
             </p>
@@ -74,11 +74,11 @@ export function PTMReportPage() {
             {generate.isError && <p className="mt-2 text-sm text-red-600">Couldn't generate this report.</p>}
           </div>
         ) : (
-          <article className="space-y-6 rounded-2xl bg-white p-6 shadow-sm print:shadow-none">
+          <article className="space-y-6 rounded-2xl bg-card p-6 shadow-sm print:shadow-none">
             {/* Header */}
-            <header className="flex items-baseline justify-between border-b-2 border-slate-900 pb-2">
+            <header className="flex items-baseline justify-between border-b-2 border-forest pb-2">
               <div>
-                <h1 className="text-xl font-bold text-slate-900">{report.studentName} — Progress Report</h1>
+                <h1 className="text-xl font-bold text-ink">{report.studentName} — Progress Report</h1>
                 <p className="text-xs text-slate-500">
                   Term {report.termStart.slice(0, 10)} → {report.termEnd.slice(0, 10)}
                 </p>
@@ -104,7 +104,7 @@ export function PTMReportPage() {
               <div className="space-y-3">
                 {report.progressData.map((p) => (
                   <div key={p.topicId} className="rounded-xl border border-slate-200 p-2">
-                    <p className="px-1 text-sm font-medium text-slate-800">{p.topicName}</p>
+                    <p className="px-1 text-sm font-medium text-ink">{p.topicName}</p>
                     <div className="h-24">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart
@@ -164,7 +164,7 @@ export function PTMReportPage() {
                 {downloadPdf.isPending ? 'Generating PDF…' : 'Download PDF'}
               </button>
               {pdfStatus && <span className="text-sm text-slate-500">{pdfStatus}</span>}
-              <button onClick={() => window.print()} className="text-sm font-medium text-slate-500 hover:text-slate-800">
+              <button onClick={() => window.print()} className="text-sm font-medium text-slate-500 hover:text-ink">
                 Print
               </button>
             </div>

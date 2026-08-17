@@ -66,7 +66,7 @@ export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: stri
             <span
               className={[
                 'inline-block max-w-[85%] rounded-2xl px-3 py-2 text-sm',
-                turn.role === 'student' ? 'bg-forest text-white' : 'bg-paper-sunk text-ink',
+                turn.role === 'student' ? 'bg-slate-900 text-white' : 'bg-paper-sunk text-ink',
               ].join(' ')}
             >
               {turn.message}
@@ -85,14 +85,14 @@ export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: stri
           onKeyDown={(e) => e.key === 'Enter' && send()}
           placeholder="Ask the tutor…"
           maxLength={1_000}
-          className="flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest"
+          className="flex-1 rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none focus:border-forest"
           disabled={sending}
         />
         <button
           type="button"
           onClick={send}
           disabled={sending || !input.trim()}
-          className="rounded-lg bg-forest px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
           Send
         </button>

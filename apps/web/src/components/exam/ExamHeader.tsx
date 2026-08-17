@@ -47,11 +47,11 @@ export function ExamHeader({
   }, [timerMode, elapsedSeconds, totalSeconds, onTimeUp]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-card/95 backdrop-blur">
       <div className="mx-auto flex max-w-3xl flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:gap-4">
         {/* Left: counts + board/grade */}
         <div className="flex min-w-0 items-center justify-between gap-3 sm:w-44 sm:flex-col sm:items-start sm:justify-center">
-          <div className="text-sm font-semibold text-slate-900">
+          <div className="text-sm font-semibold text-ink">
             {attempted} / {total} attempted
             <span className="ml-2 font-normal text-slate-500">{remaining} remaining</span>
           </div>

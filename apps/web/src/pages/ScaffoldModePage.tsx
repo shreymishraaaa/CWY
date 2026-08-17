@@ -89,12 +89,7 @@ export function ScaffoldModePage() {
                   <button
                     key={s.id}
                     onClick={() => setSubjectId(s.id)}
-                    className="rounded-2xl border p-4 text-left font-semibold transition hover:border-forest"
-                    style={{
-                      borderColor: 'var(--border-default)',
-                      background: 'var(--surface-card)',
-                      color: 'var(--text-strong)',
-                    }}
+                    className="rounded-2xl border border-line bg-card p-4 text-left font-semibold text-ink shadow-sm transition hover:border-forest"
                   >
                     {s.name}
                   </button>

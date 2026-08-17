@@ -1,6 +1,6 @@
-// (5) Tab 1 — Marks Breakdown: a Daily-Garden "set complete" celebration
-// (streak kept + a new leaf), a score hero, the 5-sack mastery distribution
-// (clickable into a bucket drill-down), lost-marks, and an improvement note.
+// (5) Tab 1 — Marks Breakdown: a "set complete" confirmation (streak kept), a
+// score hero, the 5-bin mastery distribution (clickable into a bucket
+// drill-down), lost-marks, and an improvement note.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +13,7 @@ import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import { MasteryDistribution, useQuestionWiseReport } from '@/components/reports/MasteryDistribution';
 import { BucketDrillDown } from '@/components/reports/BucketDrillDown';
 import { Card, MetricCard, Button } from '@/components/ds';
-import { Sprouty, Icon } from '@/components/garden';
+import { Icon } from '@/components/garden';
 
 export function MarksBreakdown({ spId }: { spId: string }) {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export function MarksBreakdown({ spId }: { spId: string }) {
   const questionWise = useQuestionWiseReport(spId);
   const [selectedBin, setSelectedBin] = useState<BinColor | null>(null);
 
-  // Completing a set waters the garden once (advances streak + daily XP).
+  // Completing a set advances the streak + daily progress once.
   const [streak, setStreak] = useState<number | null>(null);
   const [xpEarned, setXpEarned] = useState<number | null>(null);
   useEffect(() => {
@@ -54,14 +54,15 @@ export function MarksBreakdown({ spId }: { spId: string }) {
     <div className="flex flex-col gap-4">
       <ReportHeaderBar header={data.header} />
 
-      {/* Daily-Garden "set complete" — streak kept + a new leaf grew. */}
+      {/* Set complete — streak kept. */}
       <div className="flex items-center gap-3 rounded-lg p-4" style={{ background: 'var(--green-bg)', border: '1.5px solid var(--green-border)' }}>
-        <Sprouty stage={3} size={56} />
         <div className="flex-1">
           <h3 className="text-base font-extrabold" style={{ color: 'var(--green-text)' }}>
-            {shownStreak > 0 ? `Streak kept — ${shownStreak} day${shownStreak > 1 ? 's' : ''} · a new leaf grew!` : 'Set complete · a new leaf grew!'}
+            {shownStreak > 0
+              ? `Set complete · streak kept — ${shownStreak} day${shownStreak > 1 ? 's' : ''}`
+              : 'Set complete'}
           </h3>
-          <p className="text-sm" style={{ color: 'var(--green-text)' }}>Daily goal watered · your garden is thriving</p>
+          <p className="text-sm" style={{ color: 'var(--green-text)' }}>Today&rsquo;s goal is done</p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold"
           style={{ background: 'var(--orange-bg)', color: '#BA5A17' }}>
@@ -145,7 +146,7 @@ export function MarksBreakdown({ spId }: { spId: string }) {
 
       {xpEarned ? (
         <p className="text-center text-xs font-semibold" style={{ color: 'var(--ink-3)' }} data-numeric="">
-          +{xpEarned} Garden XP
+          +{xpEarned} towards today&rsquo;s goal
         </p>
       ) : null}
 

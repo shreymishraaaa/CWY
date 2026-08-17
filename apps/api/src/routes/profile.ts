@@ -1,8 +1,19 @@
 import { Router } from 'express';
-import { prisma } from '@cwy/db';
-import { slugifySchool, type Role } from '@cwy/config';
-import { profileBody } from '@cwy/config/contracts';
+import { prisma, ScopeChangeReason } from '@cwy/db';
+import {
+  isoWeekKey,
+  istDayKey,
+  logger,
+  slugifySchool,
+  type Board,
+  type Grade,
+  type Role,
+} from '@cwy/config';
+import { fromNodeHeaders } from 'better-auth/node';
+import { academicScopeBody, profileBody } from '@cwy/config/contracts';
+import { auth } from '../auth';
 import { requireAuth } from '../middleware/auth';
+import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
 
@@ -88,6 +99,22 @@ profileRouter.put(
     const user = req.user!;
     const { school, ...rest } = parsed.data;
 
+    // Board and grade are answered here once, at onboarding, and are read-only
+    // afterwards. Changing an established scope re-points every scoped query the
+    // student makes and has to open a new StudentScopePeriod, so it cannot be a
+    // side effect of saving a surname.
+    if (rest.board !== undefined || rest.grade !== undefined) {
+      const current = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { board: true, grade: true },
+      });
+      const changingBoard = rest.board !== undefined && current?.board && rest.board !== current.board;
+      const changingGrade = rest.grade !== undefined && current?.grade && rest.grade !== current.grade;
+      if (changingBoard || changingGrade) {
+        return fail(res, 409, 'Change your board or grade under Advanced in profile settings.');
+      }
+    }
+
     // Slugify on write so a comparison against a teacher's school works
     // regardless of how the student typed it ("DPS R.K. Puram").
     const schoolSlug = school !== undefined ? slugifySchool(school) : undefined;
@@ -131,6 +158,26 @@ profileRouter.put(
       },
     });
 
+    // First time the questionnaire yields a full scope, open the period that
+    // every later change will close. `createMany` with skipDuplicates is not
+    // enough — the guard is a partial unique index on the open period — so this
+    // checks first and relies on the index to reject a concurrent double-save.
+    if (saved.board && saved.grade && !(existing?.board && existing.grade)) {
+      await prisma.studentScopePeriod
+        .create({
+          data: {
+            studentId: saved.id,
+            board: saved.board,
+            grade: saved.grade,
+            reason: ScopeChangeReason.ONBOARDING,
+          },
+        })
+        .catch(() => {
+          // Losing the race means the period already exists, which is the
+          // desired state. Onboarding must not fail over its audit trail.
+        });
+    }
+
     ok(res, {
       id: saved.id,
       firstName: saved.firstName,
@@ -143,6 +190,159 @@ profileRouter.put(
       onboardingComplete: isOnboardingComplete(saved, user.role),
       onboardedAt: saved.onboardedAt,
     });
+  }),
+);
+
+// ─────────────────────── Academic scope ───────────────────────
+//
+// A student's board+grade changes for two very different reasons, and the
+// handling has to differ:
+//
+//   CORRECTION  — they mis-answered the questionnaire. The scope they are
+//                 leaving was never real, and nothing was earned in it.
+//   PROGRESSION — they genuinely moved on (Grade 10 CBSE this year, Grade 12
+//                 next). The scope they are leaving is a year of work.
+//
+// Neither deletes anything. Every scoped read already filters on board+grade, so
+// the previous cohort's rows simply stop matching — the student keeps their
+// history and sees only what is current. The two exceptions are DailyStudyPlan
+// and WeeklySheet, whose unique keys are (studentId, dayKey) and
+// (studentId, weekKey): time-based and board-blind, so the outgoing scope's row
+// physically occupies the incoming scope's key. Those two are cleared and
+// regenerate on the next read or cron run.
+//
+// The reason is derived, not supplied by the client: a student with submitted
+// work in the outgoing scope is progressing, and one without is correcting.
+
+/** Has this student actually done anything in the scope they are leaving? */
+async function countScopedWork(
+  studentId: string,
+  board: Board,
+  grade: Grade,
+): Promise<{ submittedPapers: number; practiceAnswers: number }> {
+  const [submittedPapers, practiceAnswers] = await Promise.all([
+    prisma.studentPaper.count({
+      where: { studentId, status: 'submitted', paper: { board, grade } },
+    }),
+    prisma.practiceResult.count({ where: { studentId, board, grade } }),
+  ]);
+  return { submittedPapers, practiceAnswers };
+}
+
+/**
+ * GET /api/v1/me/academic-scope — current scope, past periods, and what a change
+ * would carry over. Powers the confirmation dialog, which should describe this
+ * student's actual situation rather than a generic warning.
+ */
+profileRouter.get(
+  '/academic-scope',
+  asyncHandler(async (req, res) => {
+    const user = req.user!;
+    if (user.role !== 'STUDENT') return fail(res, 403, 'Only students have a board and grade.');
+
+    const row = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { board: true, grade: true },
+    });
+    if (!row?.board || !row.grade) {
+      return fail(res, 409, 'Finish onboarding to set your board and grade first.');
+    }
+
+    const [periods, work] = await Promise.all([
+      prisma.studentScopePeriod.findMany({
+        where: { studentId: user.id },
+        orderBy: { startedAt: 'desc' },
+        select: { board: true, grade: true, reason: true, startedAt: true, endedAt: true },
+      }),
+      countScopedWork(user.id, row.board, row.grade),
+    ]);
+
+    ok(res, { board: row.board, grade: row.grade, periods, current: work });
+  }),
+);
+
+/**
+ * PATCH /api/v1/me/academic-scope — move the caller to a different board/grade.
+ *
+ * Self-only by construction: the id comes from the session, never the path.
+ */
+profileRouter.patch(
+  '/academic-scope',
+  rateLimit({ windowMs: 60 * 60_000, max: 5, label: 'academic-scope', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = academicScopeBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Choose a valid board and grade.');
+
+    const user = req.user!;
+    if (user.role !== 'STUDENT') return fail(res, 403, 'Only students have a board and grade.');
+
+    const { board, grade } = parsed.data;
+    const current = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { board: true, grade: true },
+    });
+    if (!current?.board || !current.grade) {
+      return fail(res, 409, 'Finish onboarding to set your board and grade first.');
+    }
+    if (current.board === board && current.grade === grade) {
+      return fail(res, 400, "That's already your board and grade.");
+    }
+
+    const work = await countScopedWork(user.id, current.board, current.grade);
+    const reason =
+      work.submittedPapers > 0 || work.practiceAnswers > 0
+        ? ScopeChangeReason.PROGRESSION
+        : ScopeChangeReason.CORRECTION;
+
+    const dayKey = istDayKey();
+    const weekKey = isoWeekKey();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentScopePeriod.updateMany({
+        where: { studentId: user.id, endedAt: null },
+        data: { endedAt: new Date() },
+      });
+      await tx.studentScopePeriod.create({
+        data: { studentId: user.id, board, grade, reason },
+      });
+      await tx.user.update({ where: { id: user.id }, data: { board, grade } });
+
+      // The two board-blind unique keys. Deleted rather than reassigned: a plan
+      // built from the outgoing syllabus is not a plan for the incoming one.
+      await tx.dailyStudyPlan.deleteMany({ where: { studentId: user.id, dayKey } });
+      await tx.weeklySheet.deleteMany({ where: { studentId: user.id, weekKey } });
+    });
+
+    // Re-issue the session cookie before answering.
+    //
+    // Better Auth caches the session — board and grade included — in a signed
+    // cookie for five minutes (`session.cookieCache` in auth.ts). Every scoped
+    // read goes through `req.user`, which is that cache, so without this the
+    // student spends up to five minutes writing to the new scope while still
+    // reading the old one: `scopeFor()` hands the previous board to the study
+    // plan generator, which promptly rebuilds the row this transaction just
+    // deleted, under the cohort they have left.
+    //
+    // This is the same failure the old codebase had with provider token claims,
+    // in a new place — see the comment above `model User`.
+    const refreshed = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+      query: { disableCookieCache: true },
+      returnHeaders: true,
+    });
+    const setCookie = refreshed.headers?.getSetCookie?.() ?? [];
+    if (setCookie.length > 0) res.append('Set-Cookie', setCookie);
+
+    // No report-cache invalidation needed: the cache key carries the scope, so
+    // the new cohort reads a fresh key and the old entries expire unread.
+    logger.info('Academic scope changed', {
+      studentId: user.id,
+      from: `${current.board}/${current.grade}`,
+      to: `${board}/${grade}`,
+      reason,
+    });
+
+    ok(res, { board, grade, reason, archived: work });
   }),
 );
 

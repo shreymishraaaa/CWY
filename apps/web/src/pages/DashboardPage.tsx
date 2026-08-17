@@ -9,7 +9,7 @@ import type { BinColor, DailyStudyPlanDTO, TaskCardDTO } from '@/types';
 import { useTaskCards, studentId } from '@/hooks/useTaskCards';
 import { useGarden, weekActivity, DAILY_GOAL } from '@/hooks/useGarden';
 import { Card, Button, StudentPage, StudentPageHeader } from '@/components/ds';
-import { GardenHero, MasterySackGrid, Ring, WeekStrip, Icon } from '@/components/garden';
+import { TodayHero, MasterySackGrid, Ring, WeekStrip, Icon } from '@/components/garden';
 import { StickyQuote } from '@/components/StickyQuote';
 
 const REFERENCE_PAPER_ID = 'paper_cbse10_mock1';
@@ -47,8 +47,8 @@ export function DashboardPage() {
     return (cards ?? []).filter((c) => new Date(c.dueDate).getTime() <= horizon).length;
   }, [cards]);
 
-  // Garden-derived display values.
-  const wateredPct = Math.min(100, Math.round((garden.todayXP / DAILY_GOAL) * 100));
+  // Progress-derived display values.
+  const goalPct = Math.min(100, Math.round((garden.todayXP / DAILY_GOAL) * 100));
   const week = weekActivity(garden);
   const greenCount = byBin.GREEN.length;
   const blueReady = byBin.BLUE.length;
@@ -76,7 +76,7 @@ export function DashboardPage() {
           this keeps only page-specific context. */}
       <StudentPageHeader
         title="Today"
-        subtitle="Water your garden — clear today’s set to grow."
+        subtitle="Clear today’s set to keep your streak."
         action={
           <span
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
@@ -91,7 +91,7 @@ export function DashboardPage() {
         }
       />
 
-      <Card title="What's growing">
+      <Card title="Where your concepts stand">
         <MasterySackGrid byBin={byBin} />
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => navigate('/progress')}>
@@ -106,14 +106,13 @@ export function DashboardPage() {
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         {/* ── Main column ── */}
         <div className="flex flex-col gap-5">
-          {/* Garden hero */}
-          <GardenHero
+          <TodayHero
             name={firstName}
-            pctGrown={pctGrown}
+            pctMastered={pctGrown}
             masteredCount={greenCount}
             totalCount={totalCards}
-            wateredToday={garden.todayXP}
-            wateredGoal={DAILY_GOAL}
+            doneToday={garden.todayXP}
+            goalToday={DAILY_GOAL}
           />
 
           {/* Today's set (the real personalized study plan from
@@ -130,7 +129,7 @@ export function DashboardPage() {
               Today's set
             </div>
             <div className="mt-2 text-[24px] font-extrabold leading-tight text-white">
-              Water {setSize} cards
+              Practise {setSize} cards
             </div>
             <div
               className="mt-1 text-[13.5px] font-medium"
@@ -149,7 +148,7 @@ export function DashboardPage() {
                 disabled={startExam.isPending}
                 iconLeft={<Icon name="droplet" size={15} />}
               >
-                {startExam.isPending ? 'Starting…' : 'Start watering'}
+                {startExam.isPending ? 'Starting…' : 'Start today’s set'}
               </Button>
               {startExam.isError && (
                 <p className="mt-2 text-xs" style={{ color: 'var(--pink-fill)' }}>
@@ -165,18 +164,18 @@ export function DashboardPage() {
           <Card>
             <div className="flex flex-col items-center text-center">
               <div className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-                Daily watering goal
+                Daily goal
               </div>
               <div className="mt-2">
                 <Ring
-                  pct={wateredPct}
+                  pct={goalPct}
                   big={String(garden.todayXP)}
                   sm={`of ${DAILY_GOAL}`}
                   tone="amber"
                 />
               </div>
               <div className="mt-1.5 text-xs text-ink-faint" data-numeric="">
-                {garden.todayXP} of {DAILY_GOAL} XP today
+                {garden.todayXP} of {DAILY_GOAL} done today
               </div>
             </div>
           </Card>
@@ -185,8 +184,8 @@ export function DashboardPage() {
             <WeekStrip active={week} />
           </Card>
 
-          {/* Today's nudge — square tile, right under the watering goal, next
-              to the Garden hero card in the grid's first row. */}
+          {/* Today's nudge — square tile, right under the daily goal, next to
+              the Today hero card in the grid's first row. */}
           <StickyQuote progress={{ streak: garden.streak, dueCount, greenCount }} />
 
           <Card title="Go-Green nudge" info="goGreen">
@@ -209,7 +208,7 @@ export function DashboardPage() {
 
           <Card title="This week’s best" info="weeksBest">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-ink-soft">Concepts grown to Green</span>
+              <span className="text-sm text-ink-soft">Concepts moved to Green</span>
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
                 style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}

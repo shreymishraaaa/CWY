@@ -43,7 +43,7 @@ export function ConfidenceBandTimeline({ topics }: { topics: TimelineTopic[] }) 
   // Empty state: no topic has 3+ papers yet.
   if (eligible.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-card p-8 text-center">
         <p className="font-semibold text-slate-700">Confidence Timeline locked</p>
         <p className="mt-1 text-sm text-slate-500">
           Take 3 papers to unlock your Confidence Timeline.
@@ -68,8 +68,8 @@ export function ConfidenceBandTimeline({ topics }: { topics: TimelineTopic[] }) 
         const gradientId = `band-${topic.topicId}`;
 
         return (
-          <div key={topic.topicId} className="rounded-2xl border border-slate-200 bg-white p-3">
-            <h4 className="mb-2 px-1 text-sm font-semibold text-slate-800">{topic.topicName}</h4>
+          <div key={topic.topicId} className="rounded-2xl border border-slate-200 bg-card p-3">
+            <h4 className="mb-2 px-1 text-sm font-semibold text-ink">{topic.topicName}</h4>
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>

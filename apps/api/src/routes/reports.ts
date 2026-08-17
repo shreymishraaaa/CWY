@@ -4,7 +4,7 @@ import { computeEffort, reportService } from '@cwy/core';
 import { requireAuth } from '../middleware/auth';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { canAccessPaper, canAccessStudent } from '../lib/access';
+import { canAccessPaper, canAccessStudent, scopeOfStudent } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -80,10 +80,19 @@ studentReportsRouter.get(
   asyncHandler(async (req, res) => {
     const studentId = param(req, 'studentId');
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
+
+    const scope = await scopeOfStudent(studentId);
+    if (!scope) return fail(res, 400, 'This student has not finished setting up their profile.');
+
     ok(
       res,
-      await getOrSetReport(studentId, 'progress-dashboard', () =>
-        reportService.generateProgressDashboard(studentId),
+      // The scope is part of the cache key, not just the query. Keyed by
+      // studentId alone, a scope change would serve the previous cohort's
+      // dashboard for the rest of the hour-long TTL.
+      await getOrSetReport(
+        `${studentId}:${scope.board}:${scope.grade}`,
+        'progress-dashboard',
+        () => reportService.generateProgressDashboard(studentId, scope.board, scope.grade),
       ),
     );
   }),
@@ -95,8 +104,11 @@ studentReportsRouter.get(
   asyncHandler(async (req, res) => {
     const studentId = param(req, 'studentId');
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
+    const scope = await scopeOfStudent(studentId);
+    if (!scope) return fail(res, 400, 'This student has not finished setting up their profile.');
+
     // Computed directly rather than by generating the whole progress dashboard
     // and discarding the rest of it, which is what the old route did.
-    ok(res, await computeEffort(studentId));
+    ok(res, await computeEffort(studentId, scope.board, scope.grade));
   }),
 );

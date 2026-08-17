@@ -65,11 +65,11 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
               onMouseEnter={() => setTooltipId(q.id)}
               onMouseLeave={() => setTooltipId(null)}
               onTouchStart={() => setTooltipId(q.id)}
-              className="relative flex flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-slate-300 hover:shadow focus:outline-none focus:ring-2 focus:ring-slate-400"
+              className="relative flex flex-col items-start gap-1 rounded-xl border border-slate-200 bg-card p-3 text-left shadow-sm transition hover:border-slate-300 hover:shadow focus:outline-none focus:ring-2 focus:ring-slate-400"
               aria-label={`Question ${num}, ${typeLabel(q.type)}, ${fmtAlloc(q.allocatedSeconds)}`}
             >
               <div className="flex w-full items-center justify-between">
-                <span className="text-base font-bold text-slate-900">Q{num}</span>
+                <span className="text-base font-bold text-ink">Q{num}</span>
                 <Icon className="h-4 w-4 text-slate-400" />
               </div>
               <span className="flex items-center gap-1 text-xs text-slate-500">
@@ -109,7 +109,7 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
                   key={q.id}
                   type="button"
                   onClick={() => onPick(q.id)}
-                  className="flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm transition hover:shadow"
+                  className="flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-card px-3 py-1.5 text-sm shadow-sm transition hover:shadow"
                   title={bin ? `Q${num} — ${BIN_LABEL[bin]}` : `Q${num}`}
                 >
                   <span className="font-semibold text-slate-700">Q{num}</span>

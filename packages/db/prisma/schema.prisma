@@ -98,6 +98,16 @@ enum Role {
   ADMIN
 }
 
+// Why a student's board+grade changed. ONBOARDING stamps the first period;
+// CORRECTION means the questionnaire answer was wrong and the scope it opened
+// was never real; PROGRESSION means the student genuinely moved on and the
+// closed period is history worth keeping.
+enum ScopeChangeReason {
+  ONBOARDING
+  CORRECTION
+  PROGRESSION
+}
+
 // Band level for a (student, topic) within one board+grade combination.
 enum BandLevel {
   GREEN
@@ -213,6 +223,7 @@ model User {
   teacherPtmReports PTMReport[]      @relation("PTMReportTeacher")
   customPapers      CustomPaper[]
   jobs              Job[]
+  scopePeriods      StudentScopePeriod[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -220,6 +231,41 @@ model User {
   @@index([role])
   @@index([school])
   @@index([board, grade])
+}
+
+// Every board+grade a student has ever been in, as a closed interval.
+//
+// `User.board`/`User.grade` remain the hot read for authorization and scoping —
+// nothing in the request path consults this table — but they only ever describe
+// *now*. Progression is an annual event (Grade 10 CBSE this year, Grade 12 next),
+// and without a period record a student's history collapses into one
+// undifferentiated pile keyed by studentId, with no way to tell a genuine
+// promotion from a fixed onboarding typo, and no way to label an archived report
+// with the cohort it was earned in.
+//
+// The open period (`endedAt IS NULL`) is the current one. Deliberately derived
+// rather than an `isCurrent` boolean, which would be a second source of truth
+// able to disagree with `endedAt`. A partial unique index in the migration
+// enforces at most one open period per student.
+//
+// (board, grade) alone cannot serve as the year key: a repeated grade or a
+// mid-year correction produces the same pair twice.
+model StudentScopePeriod {
+  id        String            @id @default(cuid())
+  studentId String
+  board     Board
+  grade     Grade
+  reason    ScopeChangeReason
+
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([studentId, startedAt])
+  @@index([studentId, endedAt])
 }
 
 model Session {

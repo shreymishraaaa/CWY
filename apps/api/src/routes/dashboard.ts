@@ -12,7 +12,7 @@ import {
 import { requireAuth, scopeFor } from '../middleware/auth';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { canAccessStudent } from '../lib/access';
+import { canAccessStudent, scopeOfStudent } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -396,7 +396,10 @@ dashboardRouter.get(
   asyncHandler(async (req, res) => {
     const studentId = param(req, 'studentId');
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
-    ok(res, await computeEffort(studentId));
+    const scope = scopeFor(req, req.query);
+    if (!scope) return fail(res, 400, 'board and grade are required.');
+
+    ok(res, await computeEffort(studentId, scope.board, scope.grade));
   }),
 );
 
@@ -433,6 +436,12 @@ dashboardRouter.get(
     let plan = await prisma.dailyStudyPlan.findUnique({
       where: { studentId_dayKey: { studentId, dayKey } },
     });
+    // The unique key is (studentId, dayKey) — board and grade are stored but not
+    // part of it. A student who changes scope mid-day therefore still has the
+    // previous cohort's row sitting on today's key; serving it would show them a
+    // plan built from a syllabus they have left. Discarding it here lets the
+    // upsert below replace it.
+    if (plan && (plan.board !== scope.board || plan.grade !== scope.grade)) plan = null;
     plan ??= await generateDailyStudyPlan(studentId, scope.board, scope.grade);
     ok(res, plan);
   }),
@@ -457,9 +466,15 @@ dashboardRouter.get(
     if (!parsed.success) return fail(res, 400, 'Invalid weekKey.');
     const weekKey = parsed.data.weekKey ?? isoWeekKey();
 
-    ok(
-      res,
-      await prisma.weeklySheet.findUnique({ where: { studentId_weekKey: { studentId, weekKey } } }),
-    );
+    const scope = await scopeOfStudent(studentId);
+    const sheet = await prisma.weeklySheet.findUnique({
+      where: { studentId_weekKey: { studentId, weekKey } },
+    });
+
+    // Same (studentId, weekKey) collision as the daily plan, but this route
+    // cannot regenerate — the sheet is a cron aggregate. An out-of-scope sheet
+    // reads as the empty state the client already handles, until the next run.
+    const inScope = sheet && scope && sheet.board === scope.board && sheet.grade === scope.grade;
+    ok(res, inScope ? sheet : null);
   }),
 );

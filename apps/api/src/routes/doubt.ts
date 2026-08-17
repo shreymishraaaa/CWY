@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { logger } from '@cwy/config';
+import { logger, type Board, type Grade } from '@cwy/config';
 import { doubtBody } from '@cwy/config/contracts';
 import {
   GeminiNotConfigured,
@@ -39,12 +39,24 @@ import { fail, ok } from '../lib/envelope';
 export const doubtRouter: Router = Router();
 doubtRouter.use(requireAuth);
 
-/** Same doubt → same key: identical photo or text from one student within the TTL. */
-function dedupeKey(userId: string, s3Key: string | undefined, text: string | undefined): string {
+/**
+ * Same doubt → same key: identical photo or text from one student within the TTL.
+ *
+ * Board and grade are in the key because they shape the prompt — the answer is
+ * not the same answer across a scope change, and a cached one would otherwise
+ * replay under the old syllabus for the rest of the TTL.
+ */
+function dedupeKey(
+  userId: string,
+  board: Board,
+  grade: Grade,
+  s3Key: string | undefined,
+  text: string | undefined,
+): string {
   const normalized = (text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
   const hash = crypto
     .createHash('sha256')
-    .update(`${userId}|${s3Key ?? ''}|${normalized}`)
+    .update(`${userId}|${board}|${grade}|${s3Key ?? ''}|${normalized}`)
     .digest('hex');
   return `doubt:${hash}`;
 }
@@ -74,7 +86,7 @@ doubtRouter.post(
     // Dedupe: a reload or double-tap of the same doubt must not pay for a second
     // model call. A stored answer is replayed; an in-flight one gets a 409.
     // Redis being down disables dedupe only — the solve itself still works.
-    const key = dedupeKey(req.user!.id, s3Key, text);
+    const key = dedupeKey(req.user!.id, board, grade, s3Key, text);
     const cached = await getCachedResult<DoubtResponse>(key);
     if (cached) return ok(res, cached);
 

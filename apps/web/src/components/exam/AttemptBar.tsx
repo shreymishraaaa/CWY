@@ -12,7 +12,7 @@ const SUBTITLE: Record<number, string> = {
 export function AttemptBar({ attemptIndex }: AttemptBarProps) {
   return (
     <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-      <span className="text-sm font-semibold text-slate-800">
+      <span className="text-sm font-semibold text-ink">
         Attempt {attemptIndex} of 3
         <span className="ml-2 font-normal text-slate-500">— {SUBTITLE[attemptIndex] ?? ''}</span>
       </span>

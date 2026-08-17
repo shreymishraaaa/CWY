@@ -1,4 +1,4 @@
-// Progress ring (the "daily watering goal" dial). Ported from the wireframe.
+// Progress ring (the daily-goal dial). Ported from the wireframe.
 export function Ring({
   pct, big, sm, tone = 'good', size = 104,
 }: { pct: number; big: string; sm?: string; tone?: 'good' | 'amber'; size?: number }) {
@@ -14,7 +14,7 @@ export function Ring({
         style={{ strokeDasharray: c, strokeDashoffset: off, transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
       />
       <text x="52" y="52" textAnchor="middle" dominantBaseline="middle"
-        style={{ font: '800 22px var(--font-mono)', fill: 'var(--brand-forest)' }}>{big}</text>
+        style={{ font: '800 22px var(--font-mono)', fill: 'var(--brand-ink)' }}>{big}</text>
       {sm && (
         <text x="52" y="70" textAnchor="middle"
           style={{ font: '600 9px var(--font-sans)', fill: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '.5px' }}>{sm}</text>

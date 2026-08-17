@@ -12,6 +12,7 @@ import { PeerPairingTable } from '@/components/teacher/PeerPairingTable';
 import { HomeworkPreviewTable } from '@/components/teacher/HomeworkPreviewTable';
 import { CustomPaperPanel } from '@/components/teacher/CustomPaperPanel';
 import { StudentResultsTable } from '@/components/teacher/StudentResultsTable';
+import { Select } from '@/components/ds';
 
 const GRADE_LABEL: Record<Grade, string> = { TEN: '10', TWELVE: '12' };
 type Panel = 'none' | 'peers' | 'homework' | 'minitest' | 'custom' | 'students';
@@ -132,21 +133,22 @@ export function TeacherDashboardPage() {
   return (
     <div className="min-h-full bg-slate-50">
       {/* Top nav: class/section selector */}
-      <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-0 z-30 border-b border-slate-200 bg-card/95 px-4 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-2 text-base font-bold text-slate-900">Teacher</h1>
-          <select value={board} onChange={(e) => setBoard(e.target.value as Board)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">
+          <h1 className="mr-2 text-base font-bold text-ink">Teacher</h1>
+          <Select controlSize="sm" value={board} onChange={(e) => setBoard(e.target.value as Board)} style={{ width: 'auto' }}>
             <option value="ICSE">ICSE</option>
             <option value="CBSE">CBSE</option>
-          </select>
-          <select value={grade} onChange={(e) => setGrade(e.target.value as Grade)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">
+          </Select>
+          <Select controlSize="sm" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} style={{ width: 'auto' }}>
             <option value="TEN">Grade 10</option>
             <option value="TWELVE">Grade 12</option>
-          </select>
-          <select
+          </Select>
+          <Select
+            controlSize="sm"
             value={paperId ?? ''}
             onChange={(e) => e.target.value && navigate(`/teacher/papers/${e.target.value}`)}
-            className="min-w-40 rounded-lg border border-slate-200 px-2 py-1 text-sm"
+            style={{ width: 'auto', minWidth: '10rem' }}
           >
             <option value="" disabled>
               Select a paper…
@@ -156,9 +158,9 @@ export function TeacherDashboardPage() {
                 {p.title}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <label className="ml-2 cursor-pointer rounded-lg bg-forest px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-forest-light">
+          <label className="ml-2 cursor-pointer rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800">
             {uploading ? 'Uploading...' : '+ Upload Paper'}
             <input type="file" className="hidden" accept="application/pdf,.pdf" disabled={uploading} onChange={handleUploadCustomPaper} />
           </label>
@@ -211,23 +213,23 @@ export function TeacherDashboardPage() {
 
             {/* Actions panel */}
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => setPanel('peers')} className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              <button onClick={() => setPanel('peers')} className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
                 Generate Peer Pairs
               </button>
               <button
                 onClick={() => homeworkGen.mutate()}
                 disabled={homeworkGen.isPending}
-                className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
               >
                 {homeworkGen.isPending ? 'Generating…' : 'Auto-generate Homework'}
               </button>
-              <button onClick={() => setPanel('minitest')} className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              <button onClick={() => setPanel('minitest')} className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
                 Create Mini Test
               </button>
               <button
                 onClick={() => setPanel((p) => (p === 'students' ? 'none' : 'students'))}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  panel === 'students' ? 'bg-forest/10 text-forest ring-1 ring-forest/30' : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+                  panel === 'students' ? 'bg-forest/10 text-forest ring-1 ring-forest/30' : 'bg-card text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
                 }`}
               >
                 Student results
@@ -238,8 +240,8 @@ export function TeacherDashboardPage() {
             {panel === 'peers' && <PeerPairingTable paperId={paperId} />}
             {panel === 'homework' && previews && <HomeworkPreviewTable previews={previews} />}
             {panel === 'minitest' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <h3 className="mb-2 text-sm font-semibold text-slate-800">Create mini test</h3>
+              <div className="rounded-2xl border border-slate-200 bg-card p-4">
+                <h3 className="mb-2 text-sm font-semibold text-ink">Create mini test</h3>
                 <div className="mb-3 space-y-1">
                   {subtopics.map(([id, name]) => (
                     <label key={id} className="flex items-center gap-2 text-sm">

@@ -20,8 +20,8 @@ export function StudentResultsTable({ paperId }: { paperId: string }) {
   const data = query.data;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-800">Student results — question-wise marks</h3>
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
+      <h3 className="mb-3 text-sm font-semibold text-ink">Student results — question-wise marks</h3>
 
       {query.isLoading ? (
         <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
@@ -34,7 +34,7 @@ export function StudentResultsTable({ paperId }: { paperId: string }) {
           <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 border-b border-slate-200 bg-white px-3 py-2 text-left font-semibold text-slate-700">
+                <th className="sticky left-0 z-10 border-b border-slate-200 bg-card px-3 py-2 text-left font-semibold text-slate-700">
                   Student
                 </th>
                 {data.questions.map((q) => (
@@ -50,7 +50,7 @@ export function StudentResultsTable({ paperId }: { paperId: string }) {
             <tbody>
               {data.rows.map((row) => (
                 <tr key={row.studentId}>
-                  <td className="sticky left-0 z-10 border-b border-slate-100 bg-white px-3 py-1.5 font-medium text-slate-800">
+                  <td className="sticky left-0 z-10 border-b border-slate-100 bg-card px-3 py-1.5 font-medium text-ink">
                     {row.studentName}
                   </td>
                   {row.marks.map((m, i) => (
@@ -68,7 +68,7 @@ export function StudentResultsTable({ paperId }: { paperId: string }) {
                       )}
                     </td>
                   ))}
-                  <td className="border-b border-slate-100 px-3 py-1.5 text-center font-bold text-slate-900">
+                  <td className="border-b border-slate-100 px-3 py-1.5 text-center font-bold text-ink">
                     {row.total}
                     <span className="text-[10px] font-normal text-slate-400"> / {row.totalMax}</span>
                   </td>

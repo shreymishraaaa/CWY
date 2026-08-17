@@ -28,7 +28,7 @@ export function QuestionDisplay({ question }: { question: Question }) {
           <ReportButton questionId={question.id} />
         </span>
       </div>
-      <div className="text-lg leading-relaxed text-slate-900">
+      <div className="text-lg leading-relaxed text-ink">
         <MathText>{question.text}</MathText>
       </div>
     </div>

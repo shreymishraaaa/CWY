@@ -46,8 +46,8 @@ export function CustomPaperPanel({ selectedId, onSelect }: Props) {
   const detail = detailQuery.data;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-800">Uploaded papers (review & publish)</h3>
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
+      <h3 className="mb-3 text-sm font-semibold text-ink">Uploaded papers (review & publish)</h3>
 
       {papers.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">
@@ -180,7 +180,7 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
               {save.isPending ? 'Saving…' : 'Save changes'}
             </button>
             <button
-              className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
               disabled={busy}
               onClick={() => {
                 if (window.confirm('Publish this paper? It will appear on student dashboards for attempt.')) {
@@ -220,16 +220,16 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
       {items.map((item) => (
         <div key={item.index} className="rounded-xl border border-slate-200 p-3">
           <div className="flex items-start justify-between gap-2">
-            <span className="shrink-0 pt-2 text-sm font-semibold text-slate-900">Q{item.index}.</span>
+            <span className="shrink-0 pt-2 text-sm font-semibold text-ink">Q{item.index}.</span>
             {editable ? (
               <textarea
                 value={item.question}
                 onChange={(e) => patchItem(item.index, { question: e.target.value })}
                 rows={2}
-                className="w-full resize-y rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-forest"
+                className="w-full resize-y rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm text-ink outline-none focus:border-forest"
               />
             ) : (
-              <p className="w-full pt-1.5 text-sm text-slate-800">{item.question}</p>
+              <p className="w-full pt-1.5 text-sm text-ink">{item.question}</p>
             )}
             <label className="flex shrink-0 items-center gap-1 pt-1.5 text-[11px] text-slate-500">
               Marks
@@ -241,7 +241,7 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
                 placeholder="1"
                 disabled={!editable}
                 onChange={(e) => patchItem(item.index, { marks: e.target.value === '' ? null : Number(e.target.value) })}
-                className="w-14 rounded-lg border border-slate-200 px-1.5 py-1 text-center text-xs outline-none focus:border-forest disabled:bg-slate-50"
+                className="w-14 rounded-[var(--control-radius)] border border-line px-1.5 py-1 text-center text-xs outline-none focus:border-forest disabled:bg-slate-50"
               />
             </label>
           </div>
@@ -271,7 +271,7 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
                 value={item.answer}
                 onChange={(e) => patchItem(item.index, { answer: e.target.value })}
                 rows={3}
-                className="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-forest"
+                className="w-full resize-y rounded-[var(--control-radius)] border border-line bg-card px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-forest"
               />
             ) : (
               <p className="whitespace-pre-wrap text-sm text-slate-700">{item.answer}</p>
@@ -288,7 +288,7 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
                 disabled={!editable}
                 placeholder="Point to the method — never the answer"
                 onChange={(e) => patchItem(item.index, { hint: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
+                className="w-full rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
               />
             </label>
             <label className="block">
@@ -298,7 +298,7 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
                 disabled={!editable}
                 placeholder="e.g. Quadratic Formula"
                 onChange={(e) => patchItem(item.index, { concept: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
+                className="w-full rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
               />
             </label>
           </div>

@@ -61,12 +61,33 @@ export const paperPresignBody = z.object({
 export const profileBody = z.object({
   firstName: z.string().trim().min(1).max(80).optional(),
   lastName: z.string().trim().max(80).optional(),
+  // Accepted here only while unset, so onboarding can still answer the
+  // questionnaire in two calls. Changing an established scope is a different
+  // operation with different consequences — see academicScopeBody.
   board: zBoard.optional(),
   grade: zGrade.optional(),
   school: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(20).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
 });
+
+/**
+ * Changing an established board/grade.
+ *
+ * Split out of `profileBody` deliberately. Riding along with a name or phone
+ * edit is how a scope change could happen as a side effect of an unrelated save,
+ * and this is not a field edit — it re-points every scoped query the student
+ * makes, and closes one StudentScopePeriod to open another.
+ *
+ * Both fields are required even when only one is changing, so the request states
+ * the intended destination rather than a delta against a row the client may have
+ * read some time ago.
+ */
+export const academicScopeBody = z.object({
+  board: zBoard,
+  grade: zGrade,
+});
+export type AcademicScopeBody = z.infer<typeof academicScopeBody>;
 
 // ── Exam ────────────────────────────────────────────────────────────────────
 

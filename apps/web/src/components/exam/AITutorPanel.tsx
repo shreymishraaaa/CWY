@@ -72,7 +72,7 @@ export function AITutorPanel({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
+    <div className="rounded-xl border border-slate-200 bg-card">
       <div className="border-b border-slate-100 px-3 py-2">
         <p className="text-sm font-semibold text-slate-700">AI Tutor</p>
         <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">{questionText}</p>
@@ -89,7 +89,7 @@ export function AITutorPanel({
             <span
               className={[
                 'inline-block max-w-[85%] rounded-2xl px-3 py-2 text-sm',
-                turn.role === 'student' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800',
+                turn.role === 'student' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-ink',
               ].join(' ')}
             >
               {turn.message}
@@ -122,7 +122,7 @@ export function AITutorPanel({
           onKeyDown={(e) => e.key === 'Enter' && send()}
           placeholder="Ask the tutor…"
           maxLength={1_000}
-          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-slate-400"
+          className="flex-1 rounded-[var(--control-radius)] border border-line px-3 py-2 text-sm outline-none focus:border-forest"
           disabled={sending}
         />
         <button

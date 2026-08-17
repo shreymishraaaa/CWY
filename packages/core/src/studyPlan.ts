@@ -133,6 +133,13 @@ export async function generateDailyStudyPlan(
       estTotalSeconds,
     },
     update: {
+      // Board and grade are re-stamped, not just set on create. The key is
+      // (studentId, dayKey) — scope is not part of it — so a student who changed
+      // board or grade today already has a row on this key carrying the scope
+      // they left, and an update that skipped these would leave the plan
+      // labelled with a syllabus its items no longer come from.
+      board,
+      grade,
       items: items as unknown as Prisma.InputJsonValue[],
       focusTopics,
       estTotalSeconds,

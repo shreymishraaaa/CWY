@@ -1,4 +1,4 @@
-// Seven-day streak strip — a flame on each day the garden was watered.
+// Seven-day streak strip — a flame on each day the daily goal was met.
 import { Icon } from './icons';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];

@@ -33,10 +33,10 @@ export function QuestionAnalysisCard({ stat, index, action }: Props) {
   BIN_ORDER.forEach((bin) => (row[bin] = stat.binCounts[bin]));
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold text-slate-900">Q{index + 1}</p>
+          <p className="font-semibold text-ink">Q{index + 1}</p>
           <p className="text-xs text-slate-500">{stat.subtopicName}</p>
         </div>
         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge.cls}`}>{badge.text}</span>
@@ -67,7 +67,7 @@ export function QuestionAnalysisCard({ stat, index, action }: Props) {
         </ul>
       )}
 
-      <button onClick={() => setExpanded((v) => !v)} className="mt-2 text-xs font-medium text-slate-500 hover:text-slate-800">
+      <button onClick={() => setExpanded((v) => !v)} className="mt-2 text-xs font-medium text-slate-500 hover:text-ink">
         {expanded ? 'Hide breakdown' : 'Expand breakdown'}
       </button>
       {expanded && (

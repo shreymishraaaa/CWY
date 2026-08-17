@@ -65,7 +65,7 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
         <button
           onClick={() => setOpen((v) => !v)}
           className="flex w-full items-center gap-2.5 rounded-[10px] p-1.5 text-left transition"
-          style={{ background: open ? 'rgba(255,255,255,.14)' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer' }}
+          style={{ background: open ? 'var(--sidebar-hover)' : 'transparent', color: 'var(--sidebar-fg)', border: 'none', cursor: 'pointer' }}
           aria-haspopup="menu"
           aria-expanded={open}
         >
@@ -84,7 +84,7 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
           aria-haspopup="menu"
           aria-expanded={open}
         >
-          {avatar(34, '#fff', 'var(--brand-forest)')}
+          {avatar(34, 'var(--brand-lime)', 'var(--brand-forest)')}
         </button>
       )}
 
@@ -135,14 +135,15 @@ function MenuItem({
   danger?: boolean;
   disabled?: boolean;
 }) {
-  const [hover, setHover] = useState(false);
+  // Hover lives in `.cwy-menu-option` (globals.css) rather than in React state:
+  // a tap on a touch device fires mouseenter and never fires mouseleave, so the
+  // JS version left the last-tapped row highlighted.
   return (
     <button
       role="menuitem"
       disabled={disabled}
       onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      className="cwy-menu-option"
       style={{
         display: 'block',
         width: '100%',
@@ -151,9 +152,8 @@ function MenuItem({
         fontSize: 13,
         fontWeight: 500,
         border: 'none',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        background: hover && !disabled ? 'var(--surface-sunk)' : 'transparent',
-        color: danger ? 'var(--danger, #b91c1c)' : 'var(--text-body)',
+        background: 'transparent',
+        color: danger ? 'var(--danger)' : 'var(--text-body)',
         opacity: disabled ? 0.5 : 1,
       }}
     >

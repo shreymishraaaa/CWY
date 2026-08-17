@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { RoleShell } from '@/components/RoleShell';
 import { GardenShell } from '@/components/GardenShell';
 import { GuestOnly, RequireAuth } from '@/components/AuthGate';
 import { LandingPage } from '@/pages/LandingPage';
@@ -108,8 +109,11 @@ export default function App() {
         {/* ── The app proper: signed in, verified, onboarded. ── */}
         <Route element={<RequireAuth />}>
           <Route path="/start" element={<StartPage />} />
-          {/* Profile & settings — standalone, serves both roles. */}
-          <Route path="/settings" element={<SettingsPage />} />
+          {/* Profile & settings serves both roles, so it renders in whichever
+              shell the user already navigates in — see components/RoleShell. */}
+          <Route element={<RoleShell />}>
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
           {/* Exam taking is intentionally chrome-free (focused, full-bleed). */}
           <Route path="/exam/:spId" element={<ExamPage />} />
 

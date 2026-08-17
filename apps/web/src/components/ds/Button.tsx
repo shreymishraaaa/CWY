@@ -1,9 +1,13 @@
-import { useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react';
 
 /**
  * CWY Button — the brand action control (ported from the CWY Design System).
  * Variants: primary (forest), confirm (mint — "Move to Green"/Send),
  * secondary (paper outline), ghost (quiet). Sizes: sm, md.
+ *
+ * Hover and press live in `.cwy-btn` (globals.css) rather than in React state:
+ * the old version re-rendered on every pointer cross and left the hover style
+ * stuck after a tap on touch devices.
  */
 export type ButtonVariant = 'primary' | 'confirm' | 'secondary' | 'ghost' | 'accent';
 
@@ -14,22 +18,40 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconRight?: ReactNode;
 }
 
-const VARIANT: Record<ButtonVariant, CSSProperties> = {
-  primary: { background: 'var(--action-bg)', color: 'var(--action-text)', border: '1px solid transparent' },
-  confirm: { background: 'var(--confirm-bg)', color: 'var(--confirm-text)', border: '1px solid var(--confirm-border)' },
-  secondary: { background: 'var(--surface-card)', color: 'var(--text-body)', border: '1px solid var(--border-strong)' },
-  ghost: { background: 'transparent', color: 'var(--text-body)', border: '1px solid transparent' },
-  // Lime pill CTA for dark (forest) surfaces — the "Start watering" / "Open
-  // scaffold" style buttons from the CWY Design System mockup.
-  accent: { background: 'var(--brand-lime)', color: 'var(--brand-forest-900)', border: '1px solid transparent' },
-};
-
-const HOVER_BG: Record<ButtonVariant, string> = {
-  primary: 'var(--action-bg-hover)',
-  confirm: 'var(--confirm-bg)',
-  secondary: 'var(--surface-sunk)',
-  ghost: 'var(--surface-sunk)',
-  accent: '#AFCB86',
+/** Per-variant colours, handed to `.cwy-btn` as custom properties. */
+const VARIANT: Record<ButtonVariant, Record<string, string>> = {
+  primary: {
+    '--btn-bg': 'var(--action-bg)',
+    '--btn-bg-hover': 'var(--action-bg-hover)',
+    '--btn-fg': 'var(--action-text)',
+    '--btn-border': 'transparent',
+  },
+  confirm: {
+    '--btn-bg': 'var(--confirm-bg)',
+    '--btn-bg-hover': 'var(--confirm-bg)',
+    '--btn-fg': 'var(--confirm-text)',
+    '--btn-border': 'var(--confirm-border)',
+  },
+  secondary: {
+    '--btn-bg': 'var(--surface-card)',
+    '--btn-bg-hover': 'var(--surface-sunk)',
+    '--btn-fg': 'var(--text-body)',
+    '--btn-border': 'var(--border-strong)',
+  },
+  ghost: {
+    '--btn-bg': 'transparent',
+    '--btn-bg-hover': 'var(--surface-sunk)',
+    '--btn-fg': 'var(--text-body)',
+    '--btn-border': 'transparent',
+  },
+  // Lime pill CTA for dark (forest) surfaces — the "Open scaffold" style
+  // buttons from the CWY Design System mockup.
+  accent: {
+    '--btn-bg': 'var(--brand-lime)',
+    '--btn-bg-hover': '#AFCB86',
+    '--btn-fg': 'var(--brand-forest-900)',
+    '--btn-border': 'transparent',
+  },
 };
 
 export function Button({
@@ -40,43 +62,35 @@ export function Button({
   iconLeft = null,
   iconRight = null,
   type = 'button',
+  className,
   style,
   ...rest
 }: ButtonProps) {
-  const [hover, setHover] = useState(false);
-  const [press, setPress] = useState(false);
-  const s = size === 'sm'
-    ? { padding: '6px 11px', fontSize: '12px', gap: '6px' }
-    : { padding: '8px 15px', fontSize: '13px', gap: '7px' };
-  const v = VARIANT[variant];
+  // Height and text come from the same --control-* tokens the form primitives
+  // use. Previously these were fixed px (13px text in ~29px of chrome) while
+  // inputs were rem-scaled to ~43px, so a button never lined up with the field
+  // it sat beside.
+  const metrics =
+    size === 'sm'
+      ? {
+          height: 'var(--control-h-sm)',
+          padding: '0 var(--control-px-sm)',
+          fontSize: 'var(--control-text-sm)',
+          gap: '6px',
+        }
+      : {
+          height: 'var(--control-h-md)',
+          padding: '0 var(--control-px-md)',
+          fontSize: 'var(--control-text-md)',
+          gap: '7px',
+        };
 
   return (
     <button
       type={type}
       disabled={disabled}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => { setHover(false); setPress(false); }}
-      onMouseDown={() => setPress(true)}
-      onMouseUp={() => setPress(false)}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: s.gap,
-        fontFamily: 'var(--font-sans)',
-        fontWeight: 600,
-        fontSize: s.fontSize,
-        lineHeight: 1,
-        padding: s.padding,
-        borderRadius: 'var(--radius-sm)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.45 : 1,
-        transition: 'background var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard)',
-        transform: !disabled && press ? 'translateY(1px)' : 'none',
-        ...v,
-        ...(!disabled && hover ? { background: HOVER_BG[variant] } : null),
-        ...style,
-      }}
+      className={className ? `cwy-btn ${className}` : 'cwy-btn'}
+      style={{ ...metrics, ...VARIANT[variant], ...style } as CSSProperties}
       {...rest}
     >
       {iconLeft}

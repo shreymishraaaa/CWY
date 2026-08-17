@@ -63,7 +63,7 @@ export function AuthHeading({ title, children }: { title: ReactNode; children?: 
 }
 
 const FIELD_CLASS =
-  'w-full rounded-card border border-line bg-paper px-4 py-3 text-base text-ink outline-none transition focus:border-forest disabled:opacity-60';
+  'w-full rounded-[var(--control-radius)] border border-line bg-card px-[var(--control-px-md)] text-[length:var(--control-text-md)] text-ink outline-none transition h-[var(--control-h-md)] disabled:opacity-60';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;

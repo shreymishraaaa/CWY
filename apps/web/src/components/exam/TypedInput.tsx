@@ -35,7 +35,7 @@ export function TypedInput({ disabled, submitting, onSubmit }: TypedInputProps) 
         disabled={disabled}
         rows={6}
         placeholder="Write your full working and answer here…"
-        className="w-full resize-y rounded-xl border border-slate-200 p-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:opacity-60"
+        className="w-full resize-y rounded-[var(--control-radius)] border border-line p-3 text-ink outline-none transition focus:border-forest focus:ring-2 focus:ring-slate-200 disabled:opacity-60"
         aria-invalid={Boolean(errors.answer)}
       />
       <div className="mt-1 flex items-center justify-between text-xs">

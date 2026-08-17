@@ -6,6 +6,31 @@
     <link rel="icon" type="image/svg+xml" href="/cwy-mark.svg" />
     <meta name="theme-color" content="#2E4A1C" />
     <title>CWY · Compete With Yourself</title>
+    <!-- Stamp the saved theme before first paint. Deliberately inline and
+         render-blocking: doing this from React instead means the paper canvas
+         paints first and a student on a dark theme gets a full-brightness white
+         flash on every load, which is the one moment dark mode exists to
+         prevent. "system" stores as no attribute so the media query applies. -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('cwy-theme');
+          if (pref === 'light' || pref === 'dark') {
+            document.documentElement.setAttribute('data-theme', pref);
+          }
+          var dark =
+            pref === 'dark' ||
+            (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document
+              .querySelector('meta[name="theme-color"]')
+              .setAttribute('content', '#14160F');
+          }
+        } catch (e) {
+          /* storage unavailable — fall through to the system preference */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

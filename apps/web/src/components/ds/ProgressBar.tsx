@@ -35,7 +35,7 @@ export function ProgressBar({ value = 0, variant = 'good', color, height = 11, l
         </div>
       )}
       <div style={{ height: `${height}px`, borderRadius: 'var(--radius-xs)', background: 'var(--track)', overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: fill, borderRadius: 'var(--radius-xs)', transition: 'width var(--dur-normal) var(--ease-standard)' }} />
+        <div style={{ height: '100%', width: `${pct}%`, background: fill, borderRadius: 'var(--radius-xs)', transition: 'width var(--dur-base) var(--ease-standard)' }} />
       </div>
     </div>
   );

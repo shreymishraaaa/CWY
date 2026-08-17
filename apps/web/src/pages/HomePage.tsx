@@ -20,7 +20,7 @@ type Sort = 'weightage' | 'name';
 
 function pillClass(active: boolean): string {
   return `rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-    active ? 'bg-forest text-white' : 'bg-paper-sunk text-ink-soft hover:text-ink'
+    active ? 'bg-slate-900 text-white' : 'bg-paper-sunk text-ink-soft hover:text-ink'
   }`;
 }
 
@@ -117,7 +117,8 @@ export function HomePage() {
         ...(subtopicId ? [{ label: selectedSubtopic?.name ?? 'Sub-topic' }] : []),
       ]
     : undefined;
-  const title = selectedSubtopic?.name ?? selectedTopic?.name ?? selectedSubject?.name ?? 'Learn';
+  const title =
+    selectedSubtopic?.name ?? selectedTopic?.name ?? selectedSubject?.name ?? 'Subjects';
 
   return (
     <StudentPage>
@@ -155,7 +156,7 @@ export function HomePage() {
               <button
                 key={s.id}
                 onClick={() => setSubjectId(s.id)}
-                className="rounded-2xl border border-line bg-paper p-4 text-left font-semibold text-ink shadow-sm transition hover:border-forest"
+                className="rounded-2xl border border-line bg-card p-4 text-left font-semibold text-ink shadow-sm transition hover:border-forest"
               >
                 {s.name}
               </button>
@@ -170,7 +171,7 @@ export function HomePage() {
                 <button
                   key={t.topicId}
                   onClick={() => setTopicId(t.topicId)}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3 text-left transition hover:border-forest"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card p-3 text-left transition hover:border-forest"
                 >
                   <span className="font-medium text-ink">{t.name}</span>
                   <FrequencyBadge tier={topicTiers.get(t) ?? 'Low'} />
@@ -190,7 +191,7 @@ export function HomePage() {
                     <button
                       key={st.id}
                       onClick={() => setSubtopicId(st.id)}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper p-3 text-left transition hover:border-forest"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card p-3 text-left transition hover:border-forest"
                     >
                       <span className="font-medium text-ink">{st.name}</span>
                       <FrequencyBadge tier={subtopicTiers.get(st) ?? 'Low'} />
@@ -202,7 +203,7 @@ export function HomePage() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
-                  <div className="rounded-2xl border border-line bg-paper p-4">
+                  <div className="rounded-2xl border border-line bg-card p-4">
                     <h3 className="mb-2 text-sm font-semibold text-ink">Video &amp; theory</h3>
                     {resourcesQuery.isLoading ? (
                       <div className="h-10 animate-pulse rounded-lg bg-paper-sunk" />

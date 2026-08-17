@@ -13,15 +13,6 @@
   font-display: swap;
   src: url("/fonts/hanken-grotesk-var.woff2") format("woff2");
 }
-/* Student-shell-only "child friendly" face — see --font-child. Latin only;
-   Devanagari content keeps using Mukta. */
-@font-face {
-  font-family: "Playpen Sans";
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url("/fonts/playpen-sans-var.woff2") format("woff2");
-}
 @font-face {
   font-family: "JetBrains Mono";
   font-style: normal;
@@ -83,17 +74,63 @@
   --surface-inverse: var(--brand-forest);
   --border-default:  var(--line);
   --border-strong:   var(--line-strong);
+  /* One step quieter than --border-default, for rules inside a card that would
+     otherwise compete with the card's own edge. OnboardingPage referenced this
+     with an inline fallback because it did not exist. */
+  --border-subtle:   var(--paper-rule);
   --track:           var(--paper-rule);
   --text-strong:     var(--ink);
   --text-body:       var(--ink);
   --text-muted:      var(--ink-2);
   --text-hint:       var(--ink-3);
   --text-on-forest:  #FFFFFF;
-  --text-accent:     var(--brand-forest);
+  --text-accent:     var(--brand-ink);
+
+  /* ---------- Brand, split by role ----------
+     Forest was one value doing two incompatible jobs: brand-as-ink
+     (`text-forest`, headings, 95 uses) and brand-as-slab (`bg-slate-900`,
+     primary buttons and dark panels, 38 uses). In light mode one value serves
+     both, which is why the split never mattered. It is exactly what blocks a
+     dark theme: ink has to get LIGHTER on a dark canvas while a slab carrying
+     white text has to stay DARK, and a single variable cannot do both.
+     Split here, re-pointed once in the dark block below. */
+  /* Deeper than the slab on purpose. As TEXT on paper, #2E4A1C measures
+     9.19:1 and reads washed out beside the dark theme's 10.29:1 sage; #243A15
+     is 11.48:1 and reads as deliberate ink. The slab below stays #2E4A1C, so
+     buttons and the sidebar keep the signature forest — which is the whole
+     point of splitting the two roles. */
+  --brand-ink:    #243A15;                  /* forest used as text / border */
+  --slab:         var(--brand-forest);      /* forest used as a background */
+  --slab-strong:  var(--brand-forest-900);
+  --ink-body:     #4A4A47;
+  --ink-strong:   #33322F;
   --action-bg:       var(--brand-forest);
   --action-bg-hover: var(--brand-forest-700);
   --action-bg-press: var(--brand-forest-900);
   --action-text:     #FFFFFF;
+  /* The pinned nudge note. Flat, not the gradient it used to be, and tokenised
+     so it stops being the one bright block left on a dark screen. */
+  --note-bg:        #FFF4BF;
+  --note-text:      #5A4B12;
+  --note-tape:      rgba(255, 255, 255, 0.55);
+  --note-tape-edge: rgba(0, 0, 0, 0.05);
+
+  /* Focus ring. Brand ink by default; the forest sidebar re-points it to lime
+     via [data-surface='inverse'], because a forest ring on a forest slab is an
+     invisible focus ring, which is worse than none — it looks intentional. */
+  --focus-ring:      var(--brand-ink);
+  /* The inverse slab (sidebar + drawer) and everything painted on it. These
+     were inline '#fff' / rgba(255,255,255,.18) literals in SidebarShell and
+     ProfileMenu — the same "this component only works on a slab" assumption the
+     ink/slab split exists to remove. The slab stays dark in BOTH themes, so the
+     values do not change per theme; they are tokens so that if it ever stops
+     being dark, one edit covers it instead of six. */
+  --sidebar-fg:      #FFFFFF;
+  --sidebar-link:    rgba(255, 255, 255, 0.86);
+  --sidebar-rule:    rgba(255, 255, 255, 0.18);
+  --sidebar-hover:   rgba(255, 255, 255, 0.14);
+  /* Soft ring around a focused form control, paired with --focus-ring. */
+  --focus-halo:      var(--brand-lime);
   --confirm-bg:      var(--brand-mint);
   --confirm-border:  var(--brand-mint-border);
   --confirm-text:    var(--brand-mint-text);
@@ -103,9 +140,24 @@
   --font-deva: "Mukta", "Hanken Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-body: var(--font-sans);
-  /* Student-shell-only face (GardenShell sets this on its root wrapper; the
-     teacher AppShell never references it, so it keeps --font-sans). */
-  --font-child: "Playpen Sans", "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* ---------- Type scale ----------
+     Referenced by Card, MetricCard, ProgressBar and BinPill long before it was
+     defined, so `font-size: var(--text-h3)` was invalid at computed-value time
+     and those elements silently inherited body size — the typographic
+     hierarchy the design system describes was not actually rendering.
+
+     In rem, deliberately: the 112.5% root in globals.css is what makes the UI
+     roomy, and a px scale here would opt every DS primitive out of it (which is
+     exactly how buttons ended up smaller than the fields beside them). */
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-h3: 1rem;
+  --text-h2: 1.25rem;
+  --text-h1: 1.625rem;
 
   /* ---------- Radii / borders / shadows / motion ---------- */
   --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 14px; --radius-pill: 999px;
@@ -115,6 +167,210 @@
   --shadow-lg: 0 12px 32px rgba(44,44,42,.12);
   --shadow-pop: 0 8px 24px rgba(31,51,18,.16);
   --content-max: 1000px; --reading-max: 780px; --topbar-height: 56px;
+
+  /* ---------- Motion ----------
+     These were referenced by Button, the shells, Bin and the nav links long
+     before they were defined, which made every one of those declarations
+     invalid CSS — so none of those transitions ran at all. Defined here at the
+     120–180ms the design system calls for. The 600ms flip is the one documented
+     exception (the 3D task card). */
+  --dur-instant: 90ms;
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-slow: 180ms;
+  --dur-flip: 600ms;
+  /* Decelerating: quick to start, settles softly. One curve everywhere, so
+     motion reads as one system rather than per-component taste. */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---------- Form control metrics ----------
+     One scale shared by Button, Input, Select and Textarea. Buttons used to be
+     sized in fixed px (13px text, ~29px tall) while inputs used rem-scaled
+     Tailwind classes (~43px tall), so a Save button beside its field could
+     never line up. Heights are in rem so they scale with the 112.5% root the
+     rest of the spacing already follows. */
+  --control-h-sm: 2rem;
+  --control-h-md: 2.5rem;
+  --control-px-sm: 0.75rem;
+  --control-px-md: 1rem;
+  --control-text-sm: 0.8125rem;
+  --control-text-md: 0.9375rem;
+  --control-radius: var(--radius-sm);
+}
+
+/* ============================================================
+   Dark theme
+   ------------------------------------------------------------
+   Three states, which is what the toggle in the header cycles:
+     • system  — no data-theme attribute; prefers-color-scheme decides
+     • light   — data-theme="light" wins over a dark system preference
+     • dark    — data-theme="dark"  wins over a light system preference
+
+   The values live ONCE in the --dk-* block below and the two switch rules only
+   re-alias them, so a colour is never defined in two places that can drift.
+
+   The switches re-point the PRIMITIVES (--paper, --ink, --green-bg …), not just
+   the semantic aliases. Components read primitives directly in ~120 places, and
+   custom properties resolve at use time, so overriding the primitive carries
+   both the direct readers and every alias built on it — the whole app themes
+   without a component edit. --white is deliberately left alone: it means pure
+   white, and one caller genuinely wants that.
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  /* Neutrals — warm near-black, forest-tinted rather than blue-grey, so the
+     dark theme reads as the same brand and not as a generic dark mode. */
+  --dk-paper:       #14160F;  /* canvas */
+  --dk-paper-sunk:  #0E100A;  /* wells sink BELOW the canvas, as in light */
+  --dk-paper-rule:  #24281D;
+  --dk-card:        #1B1F16;  /* raised surface, lighter than the canvas */
+  --dk-line:        #2E3327;
+  --dk-line-strong: #454C3B;
+  --dk-ink:         #ECEDE6;
+  --dk-ink-2:       #B3B5AA;
+  --dk-ink-3:       #8A8D80;
+  --dk-ink-body:    #D5D6CE;
+  --dk-ink-strong:  #ECEDE6;
+
+  /* Brand. Ink lightens so headings stay readable; the slab stays dark enough
+     to keep carrying white text (white on #3E6427 is 6.4:1). */
+  --dk-brand-ink:   #A9CE84;
+  --dk-slab:        #3E6427;
+  --dk-slab-strong: #2E4A1C;
+  --dk-lime-soft:   #26331A;
+  --dk-mint:        #0F2A22;
+  --dk-mint-border: #3FA98B;
+  --dk-mint-text:   #B7EEDC;
+
+  /* Functional, lightened to hold contrast on a dark ground. */
+  --dk-danger:        #FF7B72;
+  --dk-danger-soft:   #FF9A93;
+  --dk-progress-good: #3ECFA0;
+  --dk-progress-time: #F5B54A;
+  --dk-info:          #74B3EC;
+  --dk-info-bg:       #12253A;
+
+  /* Bin ramps inverted: the tinted wash becomes a deep tint, the text becomes
+     the light end. Every pairing below clears 9:1. */
+  --dk-green-bg: #1B2A11;  --dk-green-fill: #4E7A22;  --dk-green-border: #86BC4B;  --dk-green-text: #C9E6A6;  --dk-green-deep: #E6F3D6;
+  --dk-purple-bg: #201E38; --dk-purple-fill: #4B44A8; --dk-purple-border: #918AE6; --dk-purple-text: #CCC8F7; --dk-purple-deep: #E4E2FB;
+  --dk-blue-bg: #12253A;   --dk-blue-fill: #1E5A93;   --dk-blue-border: #64A8E4;   --dk-blue-text: #BCDAF6;   --dk-blue-deep: #DCEBFA;
+  --dk-orange-bg: #33230D; --dk-orange-fill: #8A5410; --dk-orange-border: #E0A44E; --dk-orange-text: #F5D19B; --dk-orange-deep: #FAE7CC;
+  --dk-pink-bg: #33141F;   --dk-pink-fill: #97325A;   --dk-pink-border: #E884A9;   --dk-pink-text: #F6C3D5;   --dk-pink-deep: #FADFE8;
+}
+
+/* The alias list, shared by both switches below. Kept as one block of
+   declarations so the two rules that apply it stay identical by construction. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --paper: var(--dk-paper);
+    --paper-sunk: var(--dk-paper-sunk);
+    --paper-rule: var(--dk-paper-rule);
+    --line: var(--dk-line);
+    --line-strong: var(--dk-line-strong);
+    --ink: var(--dk-ink);
+    --ink-2: var(--dk-ink-2);
+    --ink-3: var(--dk-ink-3);
+    --ink-body: var(--dk-ink-body);
+    --ink-strong: var(--dk-ink-strong);
+
+    --surface-card: var(--dk-card);
+    --surface-inverse: var(--dk-paper-sunk);
+    --brand-ink: var(--dk-brand-ink);
+    --slab: var(--dk-slab);
+    --slab-strong: var(--dk-slab-strong);
+    --brand-lime-soft: var(--dk-lime-soft);
+    --brand-mint: var(--dk-mint);
+    --brand-mint-border: var(--dk-mint-border);
+    --brand-mint-text: var(--dk-mint-text);
+
+    --action-bg: var(--dk-slab);
+    --action-bg-hover: #4A7530;
+    --action-bg-press: var(--dk-slab-strong);
+
+    --danger: var(--dk-danger);
+    --danger-soft: var(--dk-danger-soft);
+    --progress-good: var(--dk-progress-good);
+    --progress-time: var(--dk-progress-time);
+    --info: var(--dk-info);
+    --info-bg: var(--dk-info-bg);
+
+    --green-bg: var(--dk-green-bg);   --green-fill: var(--dk-green-fill);   --green-border: var(--dk-green-border);   --green-text: var(--dk-green-text);   --green-deep: var(--dk-green-deep);
+    --purple-bg: var(--dk-purple-bg); --purple-fill: var(--dk-purple-fill); --purple-border: var(--dk-purple-border); --purple-text: var(--dk-purple-text); --purple-deep: var(--dk-purple-deep);
+    --blue-bg: var(--dk-blue-bg);     --blue-fill: var(--dk-blue-fill);     --blue-border: var(--dk-blue-border);     --blue-text: var(--dk-blue-text);     --blue-deep: var(--dk-blue-deep);
+    --orange-bg: var(--dk-orange-bg); --orange-fill: var(--dk-orange-fill); --orange-border: var(--dk-orange-border); --orange-text: var(--dk-orange-text); --orange-deep: var(--dk-orange-deep);
+    --pink-bg: var(--dk-pink-bg);     --pink-fill: var(--dk-pink-fill);     --pink-border: var(--dk-pink-border);     --pink-text: var(--dk-pink-text);     --pink-deep: var(--dk-pink-deep);
+
+    --focus-halo: rgba(169, 206, 132, 0.32);
+    --note-bg: #3A3208;
+    --note-text: #F2E3A4;
+    --note-tape: rgba(255, 255, 255, 0.12);
+    --note-tape-edge: rgba(255, 255, 255, 0.08);
+
+    /* Shadows barely read on a dark ground; deepen rather than drop them, or
+       floating elements lose the edge that separates them from the canvas. */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: var(--dk-paper);
+  --paper-sunk: var(--dk-paper-sunk);
+  --paper-rule: var(--dk-paper-rule);
+  --line: var(--dk-line);
+  --line-strong: var(--dk-line-strong);
+  --ink: var(--dk-ink);
+  --ink-2: var(--dk-ink-2);
+  --ink-3: var(--dk-ink-3);
+  --ink-body: var(--dk-ink-body);
+  --ink-strong: var(--dk-ink-strong);
+
+  --surface-card: var(--dk-card);
+  --surface-inverse: var(--dk-paper-sunk);
+  --brand-ink: var(--dk-brand-ink);
+  --slab: var(--dk-slab);
+  --slab-strong: var(--dk-slab-strong);
+  --brand-lime-soft: var(--dk-lime-soft);
+  --brand-mint: var(--dk-mint);
+  --brand-mint-border: var(--dk-mint-border);
+  --brand-mint-text: var(--dk-mint-text);
+
+  --action-bg: var(--dk-slab);
+  --action-bg-hover: #4A7530;
+  --action-bg-press: var(--dk-slab-strong);
+
+  --danger: var(--dk-danger);
+  --danger-soft: var(--dk-danger-soft);
+  --progress-good: var(--dk-progress-good);
+  --progress-time: var(--dk-progress-time);
+  --info: var(--dk-info);
+  --info-bg: var(--dk-info-bg);
+
+  --green-bg: var(--dk-green-bg);   --green-fill: var(--dk-green-fill);   --green-border: var(--dk-green-border);   --green-text: var(--dk-green-text);   --green-deep: var(--dk-green-deep);
+  --purple-bg: var(--dk-purple-bg); --purple-fill: var(--dk-purple-fill); --purple-border: var(--dk-purple-border); --purple-text: var(--dk-purple-text); --purple-deep: var(--dk-purple-deep);
+  --blue-bg: var(--dk-blue-bg);     --blue-fill: var(--dk-blue-fill);     --blue-border: var(--dk-blue-border);     --blue-text: var(--dk-blue-text);     --blue-deep: var(--dk-blue-deep);
+  --orange-bg: var(--dk-orange-bg); --orange-fill: var(--dk-orange-fill); --orange-border: var(--dk-orange-border); --orange-text: var(--dk-orange-text); --orange-deep: var(--dk-orange-deep);
+  --pink-bg: var(--dk-pink-bg);     --pink-fill: var(--dk-pink-fill);     --pink-border: var(--dk-pink-border);     --pink-text: var(--dk-pink-text);     --pink-deep: var(--dk-pink-deep);
+
+  --focus-halo: rgba(169, 206, 132, 0.32);
+  --note-bg: #3A3208;
+  --note-text: #F2E3A4;
+  --note-tape: rgba(255, 255, 255, 0.12);
+  --note-tape-edge: rgba(255, 255, 255, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 /* Devanagari content + tabular numerals helpers */

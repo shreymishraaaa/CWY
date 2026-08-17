@@ -31,14 +31,15 @@ export const BIN_BLURB: Record<BinColor, string> = {
 // Student-facing column order (aspirational: Green first → Pink last).
 export const BIN_ORDER: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
 
-// Short growth-stage tag per sack — shared by MasteryBoard's row note and the
-// "What's growing" tile grid so the two surfaces never drift apart.
+// Short state tag per bin — shared by MasteryBoard's row note and the concept
+// tile grid so the two surfaces never drift apart. These name the attempt
+// ladder the bins actually encode.
 export const BIN_NOTE: Record<BinColor, string> = {
-  GREEN: 'ready to harvest',
-  PURPLE: 'almost ripe',
-  BLUE: 'growing',
-  ORANGE: 'sprouting',
-  PINK: 'needs replanting',
+  GREEN: 'first attempt',
+  PURPLE: 'mastered, slower',
+  BLUE: 'second attempt',
+  ORANGE: 'third attempt',
+  PINK: 'not solved yet',
 };
 
 // Lowercase key matching the --{key}-bg / --{key}-text / --{key}-border CSS

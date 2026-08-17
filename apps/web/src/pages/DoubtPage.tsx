@@ -71,7 +71,20 @@ export function DoubtPage() {
             placeholder="Type your question…  e.g. Solve 2x² − 5x − 3 = 0"
             rows={3}
             maxLength={2000}
-            className="w-full rounded-card border border-line bg-paper px-4 py-3 text-base outline-none focus:border-forest"
+            data-control=""
+            style={{
+              width: '100%',
+              padding: '0.5rem var(--control-px-md)',
+              fontSize: 'var(--control-text-md)',
+              color: 'var(--text-body)',
+              background: 'var(--surface-card)',
+              border: '1px solid var(--border-default)',
+              borderRadius: 'var(--control-radius)',
+              outline: 'none',
+              lineHeight: 1.5,
+              resize: 'vertical',
+              transition: 'border-color var(--dur-fast) var(--ease-standard)',
+            }}
           />
 
           <div className="flex flex-wrap items-center gap-3">

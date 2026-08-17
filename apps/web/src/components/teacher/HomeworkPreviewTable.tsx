@@ -58,9 +58,9 @@ export function HomeworkPreviewTable({ previews }: { previews: HomeworkPreview[]
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">Homework preview ({rows.length} students)</h3>
+        <h3 className="text-sm font-semibold text-ink">Homework preview ({rows.length} students)</h3>
         <button
           onClick={() => setConfirming(true)}
           disabled={rows.length === 0}
@@ -129,8 +129,8 @@ export function HomeworkPreviewTable({ previews }: { previews: HomeworkPreview[]
 
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setConfirming(false)}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
-            <h4 className="font-semibold text-slate-900">Send homework to {rows.length} students?</h4>
+          <div className="w-full max-w-sm rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <h4 className="font-semibold text-ink">Send homework to {rows.length} students?</h4>
             <p className="mt-1 text-sm text-slate-500">Each student gets a push notification with a deep link.</p>
             <div className="mt-4 flex gap-2">
               <button onClick={() => setConfirming(false)} className="flex-1 rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700">

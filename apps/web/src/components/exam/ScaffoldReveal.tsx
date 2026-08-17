@@ -13,7 +13,7 @@ export function ScaffoldReveal({ onContinue }: { onContinue: () => void }) {
       >
         <ScaffoldIcon className="h-12 w-12" />
       </motion.div>
-      <p className="text-lg font-bold text-slate-900">We'll get there!</p>
+      <p className="text-lg font-bold text-ink">We'll get there!</p>
       <p className="max-w-xs text-sm text-slate-600">
         Your scaffold path is ready. It breaks this concept into smaller steps and unlocks right
         after you submit your paper.

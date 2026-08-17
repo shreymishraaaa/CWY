@@ -221,11 +221,11 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="mx-auto max-w-2xl px-3 py-4">
-      <button onClick={onClose} className="mb-3 text-sm text-slate-500 hover:text-slate-800">
+      <button onClick={onClose} className="mb-3 text-sm text-slate-500 hover:text-ink">
         ← All questions
       </button>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
         <QuestionDisplay question={question} />
 
         <div className="my-4">
@@ -297,7 +297,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                   ) : (
                     <button
                       onClick={() => setShowVideo(true)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      className="w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       ▶ Watch concept video
                     </button>
@@ -305,7 +305,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setTheoryOpen(true)}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="flex-1 rounded-xl border border-slate-200 bg-card px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Read Theory
                   </button>

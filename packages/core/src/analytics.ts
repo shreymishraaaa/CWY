@@ -279,14 +279,24 @@ export async function computeProgressTimeline(
   }));
 }
 
-/** Effort metrics: total hours, average session length, active days per week. */
-export async function computeEffort(studentId: string): Promise<{
+/**
+ * Effort metrics: total hours, average session length, active days per week.
+ *
+ * Scoped through `paper`, because a student carries their history across a board
+ * or grade change — the rows stay, and an unscoped `where: { studentId }` would
+ * fold last year's Grade 10 sessions into this year's effort average.
+ */
+export async function computeEffort(
+  studentId: string,
+  board: Board,
+  grade: Grade,
+): Promise<{
   totalHours: number;
   avgSessionMin: number;
   daysPerWeek: number;
 }> {
   const sessions = await prisma.studentPaper.findMany({
-    where: { studentId },
+    where: { studentId, paper: { board, grade } },
     select: { totalTimeOnTask: true, startedAt: true },
   });
 

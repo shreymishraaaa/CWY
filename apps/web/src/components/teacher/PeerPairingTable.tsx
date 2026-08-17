@@ -69,9 +69,9 @@ export function PeerPairingTable({ paperId }: { paperId: string }) {
   const suggested = (pairs ?? []).filter((p) => p.status === 'SUGGESTED');
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">Peer pairs</h3>
+        <h3 className="text-sm font-semibold text-ink">Peer pairs</h3>
         <div className="flex gap-2">
           <button
             onClick={() => generate.mutate()}
@@ -146,7 +146,7 @@ export function PeerPairingTable({ paperId }: { paperId: string }) {
               </td>
               <td className="py-2 text-xs text-slate-500">{p.status}</td>
               <td className="py-2">
-                <button onClick={() => setOverridePair(p)} className="text-xs font-medium text-slate-500 hover:text-slate-800">
+                <button onClick={() => setOverridePair(p)} className="text-xs font-medium text-slate-500 hover:text-ink">
                   Override
                 </button>
               </td>
@@ -161,8 +161,8 @@ export function PeerPairingTable({ paperId }: { paperId: string }) {
       {/* Override modal */}
       {overridePair && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOverridePair(null)}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
-            <h4 className="mb-2 font-semibold text-slate-800">Replace helper</h4>
+          <div className="w-full max-w-sm rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <h4 className="mb-2 font-semibold text-ink">Replace helper</h4>
             <p className="mb-2 text-xs text-slate-500">Current: {overridePair.teach.name}</p>
             <select
               className="w-full rounded-lg border border-slate-200 p-2 text-sm"

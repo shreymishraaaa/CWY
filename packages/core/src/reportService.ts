@@ -372,15 +372,31 @@ export class ReportService {
     };
   }
 
-  /** 5. Multi-paper Progress Dashboard. Only meaningful with ≥ 3 papers. */
-  async generateProgressDashboard(studentId: string): Promise<ProgressDashboard> {
+  /**
+   * 5. Multi-paper Progress Dashboard. Only meaningful with ≥ 3 papers.
+   *
+   * Scoped to one board+grade. A student keeps their history across a scope
+   * change, so without the filter a Grade 12 dashboard would plot last year's
+   * Grade 10 papers on the same trend line — and the ≥ 3 eligibility check would
+   * pass on papers the student cannot see.
+   */
+  async generateProgressDashboard(
+    studentId: string,
+    board: Board,
+    grade: Grade,
+  ): Promise<ProgressDashboard> {
     const submitted = await prisma.studentPaper.findMany({
-      where: { studentId, status: 'submitted' },
+      where: { studentId, status: 'submitted', paper: { board, grade } },
       orderBy: { submittedAt: 'asc' },
     });
 
     if (submitted.length < 3) {
-      return { eligible: false, papers: [], confidenceBands: [], effortMetrics: await this.effort(studentId) };
+      return {
+        eligible: false,
+        papers: [],
+        confidenceBands: [],
+        effortMetrics: await this.effort(studentId, board, grade),
+      };
     }
 
     const spIds = submitted.map((s) => s.id);
@@ -453,13 +469,13 @@ export class ReportService {
       eligible: true,
       papers,
       confidenceBands,
-      effortMetrics: await this.effort(studentId),
+      effortMetrics: await this.effort(studentId, board, grade),
     };
   }
 
-  private async effort(studentId: string): Promise<EffortMetrics> {
+  private async effort(studentId: string, board: Board, grade: Grade): Promise<EffortMetrics> {
     const sessions = await prisma.studentPaper.findMany({
-      where: { studentId },
+      where: { studentId, paper: { board, grade } },
       select: { totalTimeOnTask: true, startedAt: true },
     });
     const totalSeconds = sessions.reduce((a, s) => a + s.totalTimeOnTask, 0);

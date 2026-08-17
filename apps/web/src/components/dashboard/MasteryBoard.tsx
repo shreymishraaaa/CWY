@@ -142,7 +142,7 @@ export function MasteryBoard({
                     {visible < cards.length && (
                       <button
                         onClick={() => setVisible((v) => v + PAGE)}
-                        className="rounded-xl border border-line bg-white py-2 text-sm font-semibold text-ink-soft hover:bg-paper-sunk"
+                        className="rounded-xl border border-line bg-card py-2 text-sm font-semibold text-ink-soft hover:bg-paper-sunk"
                       >
                         Load more ({cards.length - visible})
                       </button>

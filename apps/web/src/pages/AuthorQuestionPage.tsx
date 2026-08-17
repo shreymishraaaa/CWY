@@ -95,7 +95,8 @@ export function AuthorQuestionPage() {
     }
   }
 
-  const inputCls = 'w-full rounded-card border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-forest';
+  const inputCls =
+    'w-full rounded-[var(--control-radius)] border border-line bg-card px-[var(--control-px-sm)] text-[length:var(--control-text-sm)] outline-none h-[var(--control-h-sm)]';
 
   return (
     <div className="mx-auto flex max-w-[760px] flex-col gap-5">

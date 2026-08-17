@@ -19,43 +19,59 @@
 
   /* Re-skin the neutral ramp onto warm paper + forest.
      ~95% of screens use `slate-*`, so this propagates the brand everywhere
-     without touching a single component. The dark steps map to forest, which is
-     what makes primary buttons and headings brand-green. */
-  --color-slate-50: #f7f6f2; /* paper canvas */
-  --color-slate-100: #f1efe8; /* sunk wells / light sections */
-  --color-slate-200: #e2e0d8; /* hairline borders */
-  --color-slate-300: #cfcdc4; /* strong borders */
-  --color-slate-400: #888780; /* hint text */
-  --color-slate-500: #5f5e5a; /* muted text */
-  --color-slate-600: #4a4a47; /* body text */
-  --color-slate-700: #33322f; /* strong body text */
-  --color-slate-800: #1f3312; /* deepest forest (hover/press) */
-  --color-slate-900: #2e4a1c; /* forest — primary actions */
-  --color-slate-950: #1f3312;
+     without touching a single component.
 
-  /* Brand palette, usable directly: bg-forest, text-lime, bg-mint, … */
-  --color-forest: #2e4a1c;
-  --color-forest-700: #365621;
-  --color-forest-900: #1f3312;
-  --color-lime: #c0dd97;
-  --color-lime-soft: #eaf3de;
-  --color-mint: #9fe1cb;
-  --color-mint-border: #0f6e56;
-  --color-mint-text: #04342c;
-  --color-paper: #f7f6f2;
-  --color-paper-sunk: #f1efe8;
-  --color-paper-rule: #eceae2;
-  --color-ink: #2c2c2a;
-  --color-ink-soft: #5f5e5a;
-  --color-ink-faint: #888780;
-  --color-line: #e2e0d8;
-  --color-line-strong: #cfcdc4;
+     Every step points at a token rather than a literal. That is what makes the
+     dark theme possible: tokens.css re-points the tokens once and every
+     `bg-slate-50` / `text-slate-500` in the product follows. With literals here
+     the utilities would stay light while the CSS-variable surfaces went dark,
+     which is the usual way a half-migrated dark mode looks broken.
+
+     Note 800/900/950 are the brand SLAB (a background that carries white text),
+     not brand ink. Headings use `text-forest`. See the role split in tokens.css. */
+  --color-slate-50: var(--paper); /* paper canvas */
+  --color-slate-100: var(--paper-sunk); /* sunk wells / light sections */
+  --color-slate-200: var(--line); /* hairline borders */
+  --color-slate-300: var(--line-strong); /* strong borders */
+  --color-slate-400: var(--ink-3); /* hint text */
+  --color-slate-500: var(--ink-2); /* muted text */
+  --color-slate-600: var(--ink-body); /* body text */
+  --color-slate-700: var(--ink-strong); /* strong body text */
+  --color-slate-800: var(--slab-strong); /* slab, hover/press */
+  --color-slate-900: var(--slab); /* slab — primary actions */
+  --color-slate-950: var(--slab-strong);
+
+  /* Brand palette, usable directly: text-forest, text-lime, bg-mint, …
+     `--color-forest` is brand INK (text and borders); use `bg-slate-900` for a
+     brand slab. */
+  --color-forest: var(--brand-ink);
+  --color-forest-700: var(--brand-ink);
+  --color-forest-900: var(--brand-ink);
+  --color-lime: var(--brand-lime);
+  --color-lime-soft: var(--brand-lime-soft);
+  --color-mint: var(--brand-mint);
+  --color-mint-border: var(--brand-mint-border);
+  --color-mint-text: var(--brand-mint-text);
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  /* `bg-card` — the raised surface a Card sits on, and the one convention for
+     anything clickable that reads as a tile. Points at the same token the Card
+     primitive uses, so a tile and a Card can never drift apart. Distinct from
+     `bg-paper`, which is the canvas *behind* them: a tile painted in it has no
+     edge but its hairline and reads as part of the page. */
+  --color-card: var(--surface-card);
+  --color-paper-rule: var(--paper-rule);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-2);
+  --color-ink-faint: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
 
   /* Functional. */
-  --color-danger: #c00000;
-  --color-success: #1d9e75;
-  --color-warning: #ef9f27;
-  --color-info: #185fa5;
+  --color-danger: var(--danger);
+  --color-success: var(--progress-good);
+  --color-warning: var(--progress-time);
+  --color-info: var(--info);
 
   /* The five mastery bins, each a full ramp. The bare name keeps
      `bg-bin-green` working as the saturated dot tone. */
@@ -140,6 +156,166 @@ body {
   font-family: var(--font-body); /* Hanken Grotesk */
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Form-control pseudo-states. The ds primitives in components/ds/Field.tsx
+   carry their sizing as inline styles, which cannot express :focus or
+   :disabled — so those two states live here, keyed off the data attribute the
+   primitives stamp. One place, every control. */
+/* Uses --focus-ring/--focus-halo rather than raw brand colours, so a focused
+   field participates in the same system as :focus-visible — including the
+   [data-surface='inverse'] re-point. Hardcoding --brand-forest here put a
+   1.5:1 border on a dark field, leaving only the halo to do the work. */
+[data-control]:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+[data-control]:disabled {
+  background: var(--surface-sunk);
+  color: var(--text-hint);
+  cursor: not-allowed;
+}
+
+[data-control]::placeholder {
+  color: var(--text-hint);
+}
+
+/* Anything clickable says so under the cursor.
+
+   A native <button> resolves to `cursor: default`, and Tailwind's preflight does
+   not override it — so every card-shaped button in the product (subject tiles,
+   topic rows, paper cards) looked inert on hover even though the whole surface
+   was the hit target. Set once here rather than as a utility class per
+   component, so a new clickable is right by default instead of by remembering. */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+summary,
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  cursor: pointer;
+}
+
+/* A disabled control should read as unavailable, not as merely unstyled. */
+button:disabled,
+[role='button'][aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   Focus
+   ------------------------------------------------------------
+   There was no visible focus style anywhere in the app: Tailwind's preflight
+   removes the UA outline and nothing put one back, so keyboard and
+   switch-device users had no way to tell where they were. Set once, globally,
+   for every focusable thing rather than per component.
+
+   `:focus-visible` (not `:focus`) so a mouse click on a card-shaped button does
+   not leave a ring behind — the ring appears for keyboard and programmatic
+   focus, which is who it is for.
+   ============================================================ */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* On the forest sidebar and drawer, ink-on-ink would be invisible. */
+[data-surface='inverse'] :focus-visible {
+  --focus-ring: var(--brand-lime);
+}
+
+/* Older engines that do not support :focus-visible still get the UA outline via
+   the fallback below; engines that do support it use the rule above and this is
+   a no-op. Without the guard, `:focus { outline: none }` would strip the ring
+   for everyone on those engines. */
+@supports not selector(:focus-visible) {
+  :focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================
+   DS primitive interaction states
+   ------------------------------------------------------------
+   Button, Bin and the menu rows used to track hover and press in React state
+   (`useState` + onMouseEnter/Leave/Down/Up). That re-renders the component on
+   every pointer cross — on a concept board of 50+ bin tiles it is 50 potential
+   re-renders for moving the mouse across the screen — and, worse, it cannot be
+   undone on touch: a tap fires mouseenter and the hover style then STICKS until
+   something else is tapped, so on a phone the last-tapped tile stays lit.
+
+   Hover belongs to CSS, which knows about `@media (hover: hover)` and clears
+   itself. The per-instance colours still arrive as inline custom properties;
+   only the state lives here.
+   ============================================================ */
+@layer components {
+  .cwy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    border-radius: var(--control-radius);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border: 1px solid var(--btn-border);
+    transition:
+      background var(--dur-fast) var(--ease-standard),
+      transform var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cwy-btn:hover:not(:disabled) {
+      background: var(--btn-bg-hover);
+    }
+  }
+
+  .cwy-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .cwy-btn:disabled {
+    opacity: 0.45;
+  }
+
+  .cwy-bin {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: var(--font-sans);
+    background: var(--bin-bg);
+    color: var(--bin-text);
+    border: var(--border-bin) solid var(--bin-border);
+    border-radius: var(--radius-md);
+    padding: 0.75rem;
+    transition:
+      transform var(--dur-fast) var(--ease-standard),
+      box-shadow var(--dur-fast) var(--ease-standard);
+  }
+
+  /* Only the interactive variant lifts — a static tile that moves under the
+     cursor promises a click that is not there. */
+  @media (hover: hover) {
+    button.cwy-bin:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+  }
+
+  .cwy-menu-option {
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cwy-menu-option:hover {
+      background: var(--surface-sunk);
+    }
+  }
 }
 
 /* Respect reduced-motion: disable non-essential animation. */

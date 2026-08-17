@@ -13,7 +13,7 @@ export function ClassStatsBar({ overview, ageMinutes, onRefresh }: ClassStatsBar
   const total = (Object.values(classStats.topBinCounts) as number[]).reduce((a, b) => a + b, 0) || 1;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200 bg-card p-4">
       <div className="flex flex-wrap items-center gap-4">
         <Stat label="Avg score" value={`${classStats.avgScore}`} />
         <Stat label="Avg %" value={`${classStats.avgPercentage}%`} />
@@ -60,7 +60,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-xs text-slate-400">{label}</p>
-      <p className="text-lg font-bold text-slate-900">{value}</p>
+      <p className="text-lg font-bold text-ink">{value}</p>
     </div>
   );
 }
