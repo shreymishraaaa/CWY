@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
+import { attemptBody } from '@cwy/config/contracts';
 import {
-  MAX_ATTEMPTS,
   finalizeAttempt,
   recomputeConfidenceBands,
   revealSupportContent,
@@ -185,10 +185,17 @@ examRouter.get(
     const question = await prisma.question.findUnique({ where: { id: questionId } });
     if (!question) return fail(res, 404, 'Question not found.');
 
+    const content =
+      question.type !== 'MCQ' && lastWrong?.aiHint
+        ? support.tier === 'HINTS'
+          ? { tipsText: lastWrong.aiHint }
+          : { strongHintText: lastWrong.aiHint }
+        : revealSupportContent(question as unknown as Record<string, unknown>, support.fields);
+
     ok(res, {
       support: {
         tier: support.tier,
-        content: revealSupportContent(question as unknown as Record<string, unknown>, support.fields),
+        content,
       },
     });
   }),
@@ -358,18 +365,6 @@ examRouter.post(
 
 // ───────────────────────────── Attempt ladder ─────────────────────────────
 
-const attemptSchema = z.object({
-  questionId: z.string().min(1),
-  attemptIndex: z.number().int().min(1).max(MAX_ATTEMPTS),
-  // Far beyond any real exam answer, but a bound matters: without one the body
-  // limit is the only thing standing between a client and a very expensive
-  // prompt.
-  answer: z.string().max(8_000).nullable().optional(),
-  answerMethod: z.enum(['OPTION', 'SCAN', 'TYPED']),
-  secondsTaken: z.number().int().nonnegative(),
-  s3Key: z.string().max(300).optional(),
-});
-
 /** POST /api/v1/student-papers/:spId/attempts */
 examRouter.post(
   '/student-papers/:spId/attempts',
@@ -377,7 +372,7 @@ examRouter.post(
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 120, label: 'attempts', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    const parsed = attemptSchema.safeParse(req.body);
+    const parsed = attemptBody.safeParse(req.body);
     if (!parsed.success) {
       return fail(
         res,
@@ -435,12 +430,42 @@ examRouter.post(
     const question = await prisma.question.findUnique({ where: { id: body.questionId } });
     if (!question) return fail(res, 404, 'Question not found.');
 
+    const paper = await prisma.paper.findUnique({ where: { id: session.paperId }, select: { questionIds: true } });
+    if (!paper?.questionIds.includes(question.id)) return fail(res, 404, 'Question not found in this paper.');
+
     const secondsTaken = await resolveSecondsTaken(
       session.id,
       body.questionId,
       body.secondsTaken,
       question.allocatedSeconds,
     );
+
+    // The student is explicitly closing the ladder without another guess.
+    if (body.answerMethod === 'SKIPPED') {
+      const { result } = await finalizeAttempt({
+        studentPaperId: session.id,
+        studentId: session.studentId,
+        questionId: body.questionId,
+        attemptIndex: body.attemptIndex,
+        isCorrect: false,
+        secondsTaken,
+        answerMethod: 'SKIPPED',
+        // After a wrong subjective attempt, "Submit anyway" keeps the student's
+        // retained/edited response in the audit trail while closing the ladder.
+        submittedAnswer: body.answer ?? null,
+        gradedBy: 'auto',
+        allocatedSeconds: question.allocatedSeconds,
+        maxMarks: question.maxMarks,
+        skipped: true,
+      });
+      if (!result) return fail(res, 500, 'Could not mark this question unanswered.');
+      void publishExamEvent({
+        studentPaperId: session.id,
+        event: 'question-graded',
+        payload: { questionId: question.id, ...result },
+      });
+      return ok(res, { finalized: true, isCorrect: false, ...result });
+    }
 
     // ── SCAN / TYPED → asynchronous AI grading ──
     if (body.answerMethod === 'SCAN' || body.answerMethod === 'TYPED') {
@@ -546,6 +571,7 @@ examRouter.post(
 
       return ok(res, {
         finalized: true,
+        isCorrect: true,
         finalBin: result.finalBin,
         earnedMarks: result.earnedMarks,
         attemptsUsed: result.attemptsUsed,

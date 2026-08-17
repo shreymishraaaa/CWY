@@ -19,6 +19,7 @@ const question = {
   correctOptionIdx: 1,
   correctAnswer: '4 — since 96 = 2^5·3 and 404 = 2^2·101.',
   tipsText: 'Prime-factorise both numbers.',
+  strongHintText: 'Write both prime decompositions and select their common factors.',
   theoryRef: 'Fundamental Theorem of Arithmetic',
   videoRef: 'https://example.test/v',
   scaffoldSetRef: 'set-1',
@@ -78,7 +79,7 @@ describe('stripQuestionForExam', () => {
     expect(safe.maxMarks).toBe(1);
   });
 
-  it('covers all seven assist fields', () => {
-    expect(ASSIST_FIELDS).toHaveLength(7);
+  it('covers all assist fields', () => {
+    expect(ASSIST_FIELDS).toHaveLength(8);
   });
 });

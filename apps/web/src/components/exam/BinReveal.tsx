@@ -1,7 +1,7 @@
 // (h) BinReveal — card flips (≤300ms) to reveal the bin, marks, and a message.
 import { motion } from 'framer-motion';
 import type { BinColor } from '@/types';
-import { BIN_BLURB, BIN_FILL, BIN_LABEL } from '@/lib/bins';
+import { BIN_BLURB, BIN_LABEL, binRamp } from '@/lib/bins';
 
 interface BinRevealProps {
   bin: BinColor;
@@ -11,11 +11,24 @@ interface BinRevealProps {
 }
 
 export function BinReveal({ bin, earnedMarks, maxMarks, overTime }: BinRevealProps) {
+  // `bg` + `deep`, not the saturated dot tone + white. White on the dot tone was
+  // 2.2–3.0:1 in dark and already failed three bins in light; `fill` + `deep`
+  // fixes light but still leaves dark Green at 4.40:1. This pairing is the only
+  // one that clears AA across all five bins in both themes (worst case 12:1),
+  // because the two stops invert together. The colour now carries on the border
+  // and the large type rather than a slab of fill.
+  const ramp = binRamp(bin);
+
   return (
     <div className="flex justify-center py-4" style={{ perspective: 1000 }}>
       <motion.div
-        className="relative w-full max-w-xs rounded-2xl p-6 text-center text-white shadow-lg"
-        style={{ backgroundColor: BIN_FILL[bin], transformStyle: 'preserve-3d' }}
+        className="relative w-full max-w-xs rounded-2xl border-2 p-6 text-center shadow-lg"
+        style={{
+          backgroundColor: ramp.bg,
+          borderColor: ramp.border,
+          color: ramp.deep,
+          transformStyle: 'preserve-3d',
+        }}
         initial={{ rotateY: 90, opacity: 0 }}
         animate={{ rotateY: 0, opacity: 1 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}

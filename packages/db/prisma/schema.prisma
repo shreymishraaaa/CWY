@@ -60,6 +60,7 @@ enum AnswerMethod {
   SCAN
   TYPED
   AUDIO
+  SKIPPED
 }
 
 enum PaperMode {
@@ -217,10 +218,10 @@ model User {
   questionReports   QuestionReport[]
   dailyStudyPlans   DailyStudyPlan[]
   weeklySheets      WeeklySheet[]
-  studentHomework   Homework[]       @relation("HomeworkStudent")
-  teacherHomework   Homework[]       @relation("HomeworkTeacher")
-  studentPtmReports PTMReport[]      @relation("PTMReportStudent")
-  teacherPtmReports PTMReport[]      @relation("PTMReportTeacher")
+  studentHomework   Homework[]           @relation("HomeworkStudent")
+  teacherHomework   Homework[]           @relation("HomeworkTeacher")
+  studentPtmReports PTMReport[]          @relation("PTMReportStudent")
+  teacherPtmReports PTMReport[]          @relation("PTMReportTeacher")
   customPapers      CustomPaper[]
   jobs              Job[]
   scopePeriods      StudentScopePeriod[]
@@ -406,6 +407,7 @@ model Question {
 
   // Learning-support refs, revealed progressively by the attempt ladder.
   tipsText       String?
+  strongHintText String?
   theoryRef      String?
   videoRef       String?
   scaffoldSetRef String?
@@ -536,6 +538,8 @@ model Attempt {
   gradedBy        String       @default("auto") // auto | ai | human
   s3Key           String?
   partialMarks    Float?
+  // Subjective hints are generated from this specific attempt and must survive reloads.
+  aiHint          String?
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
 

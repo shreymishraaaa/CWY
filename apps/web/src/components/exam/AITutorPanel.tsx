@@ -100,7 +100,7 @@ export function AITutorPanel({
       </div>
 
       {suggestScaffold && subtopicId && (
-        <div className="border-t border-slate-100 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="border-t border-slate-100 bg-bin-orange-bg px-3 py-2 text-xs text-bin-orange-text">
           Still stuck?{' '}
           <button
             type="button"
@@ -113,7 +113,7 @@ export function AITutorPanel({
         </div>
       )}
 
-      {error && <p className="px-3 py-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="px-3 py-1 text-xs text-danger">{error}</p>}
 
       <div className="flex gap-2 border-t border-slate-100 p-2">
         <input

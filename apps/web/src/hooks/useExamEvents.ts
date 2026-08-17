@@ -36,6 +36,7 @@ export function useExamEvents(spId: string | null): ExamEventsState {
 
   const recordResult = useExamStore((s) => s.recordResult);
   const recordAttempt = useExamStore((s) => s.recordAttempt);
+  const setOpenLadderGrade = useExamStore((s) => s.setOpenLadderGrade);
 
   useEffect(() => {
     if (!spId) return;
@@ -57,12 +58,20 @@ export function useExamEvents(spId: string | null): ExamEventsState {
     };
 
     source.addEventListener('question-graded', (event) => {
-      const evt = JSON.parse((event as MessageEvent<string>).data) as QuestionGradedEvent & {
-        finalBin: QuestionGradedEvent['finalBin'] | null;
-      };
-      // A wrong-but-open attempt arrives with finalBin null; there is no result to
-      // record for it, and the attempt response already carried the support tier.
-      if (!evt.finalBin) return;
+      const evt = JSON.parse((event as MessageEvent<string>).data) as QuestionGradedEvent;
+
+      // Wrong, ladder still open. For a TYPED/SCAN answer the attempt response was
+      // only `{ pending, jobId }`, so this event is the first delivery of the
+      // unlocked support tier — dropping it left the poller as the only channel.
+      // The panel applies it: it holds the answer text this event does not carry.
+      if (evt.finalBin === null) {
+        setOpenLadderGrade({
+          questionId: evt.questionId,
+          attemptIndex: evt.attemptIndex,
+          support: evt.support,
+        });
+        return;
+      }
 
       if (evt.attempt) recordAttempt(evt.attempt);
       recordResult({
@@ -84,7 +93,7 @@ export function useExamEvents(spId: string | null): ExamEventsState {
       source.close();
       setConnected(false);
     };
-  }, [spId, navigate, recordResult, recordAttempt]);
+  }, [spId, navigate, recordResult, recordAttempt, setOpenLadderGrade]);
 
   return { connected, degraded };
 }

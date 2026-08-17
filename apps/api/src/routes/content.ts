@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
+import { generateMcqHints } from '@cwy/core/ai';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -96,6 +97,7 @@ const createBody = z
     correctOptionIdx: z.number().int().min(0).max(5).optional(),
     correctAnswer: z.string().max(8000).optional(),
     tipsText: z.string().max(2000).optional(),
+    strongHintText: z.string().max(2000).optional(),
     markingScheme: z.string().max(4000).optional(),
   })
   .superRefine((d, ctx) => {
@@ -128,6 +130,15 @@ contentRouter.post(
     if (!sub) return fail(res, 400, 'Subtopic not found for that board/grade.');
 
     const isMcq = d.type === 'MCQ';
+    const generatedHints = isMcq
+      ? await generateMcqHints({
+          prompt: d.prompt,
+          options: d.options!,
+          correctOptionIdx: d.correctOptionIdx!,
+          board: d.board,
+          grade: d.grade,
+        })
+      : null;
     const id = `qa_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
     const created = await prisma.question.create({
       data: {
@@ -144,7 +155,8 @@ contentRouter.post(
         options: isMcq ? d.options : undefined,
         correctOptionIdx: isMcq ? d.correctOptionIdx : undefined,
         correctAnswer: d.correctAnswer ?? '',
-        tipsText: d.tipsText ?? null,
+        tipsText: generatedHints?.lightHint ?? d.tipsText ?? null,
+        strongHintText: generatedHints?.strongHint ?? d.strongHintText ?? null,
         markingScheme: d.markingScheme ?? null,
         theoryRef: sub.name,
         workedExamples: [],
@@ -168,6 +180,7 @@ const editBody = z
     tags: z.array(z.string().min(1).max(60)).max(30).optional(),
     markingScheme: z.string().max(4000).optional(),
     tipsText: z.string().max(2000).optional(),
+    strongHintText: z.string().max(2000).optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update.' });
 
@@ -199,6 +212,7 @@ contentRouter.patch(
         ...(d.tags !== undefined ? { tags: d.tags } : {}),
         ...(d.markingScheme !== undefined ? { markingScheme: d.markingScheme } : {}),
         ...(d.tipsText !== undefined ? { tipsText: d.tipsText } : {}),
+        ...(d.strongHintText !== undefined ? { strongHintText: d.strongHintText } : {}),
       },
     });
     logger.info('Question edited', { id: updated.id, by: req.user!.id });

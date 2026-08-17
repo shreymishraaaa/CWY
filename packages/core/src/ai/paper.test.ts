@@ -15,7 +15,8 @@ const base = {
   index: 1,
   question: 'Solve x^2 - 5x + 6 = 0.',
   answer: 'x = 2 or x = 3',
-  hint: 'Split the middle term.',
+  lightHint: 'Think about factor pairs.',
+  strongHint: 'Split the middle term, then factor by grouping.',
   concept: 'Quadratic Factorisation',
 };
 
@@ -37,7 +38,8 @@ describe('normalizePaperItem', () => {
       index: 1,
       question: base.question,
       answer: base.answer,
-      hint: base.hint,
+      lightHint: base.lightHint,
+      strongHint: base.strongHint,
       concept: base.concept,
       options: null,
       correctOptionIdx: null,

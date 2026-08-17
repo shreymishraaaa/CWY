@@ -60,18 +60,15 @@ export function ExamPage() {
     queryFn: () => apiGet<PaperResponse>(`/papers/${paperId}`),
   });
 
-  // Hydrate the store once both have loaded.
+  // Initialize and hydrate in one ordered step. Hydrating as soon as the session
+  // arrived could race the later paper initialization, which reset the freshly
+  // loaded attempts and made a resumed exam appear untouched.
   useEffect(() => {
-    if (spId && paperQuery.data) {
+    if (spId && paperQuery.data && sessionQuery.data) {
       initSession({ spId, paper: paperQuery.data.paper, questions: paperQuery.data.questions });
-    }
-  }, [spId, paperQuery.data, initSession]);
-
-  useEffect(() => {
-    if (sessionQuery.data) {
       hydrateServerState(sessionQuery.data.attempts, sessionQuery.data.results);
     }
-  }, [sessionQuery.data, hydrateServerState]);
+  }, [spId, paperQuery.data, sessionQuery.data, initSession, hydrateServerState]);
 
   // 1-second elapsed timer.
   useEffect(() => {

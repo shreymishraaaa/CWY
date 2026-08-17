@@ -219,7 +219,13 @@ function customPaperDetail(paper: {
     grade: paper.grade,
     status: paper.status,
     error: paper.error,
-    items: (paper.items as unknown as PaperSolveItem[]) ?? [],
+    items: ((paper.items as unknown as Array<PaperSolveItem & { hint?: string }>) ?? []).map(
+      (item) => ({
+        ...item,
+        lightHint: item.lightHint || item.hint || '',
+        strongHint: item.strongHint || '',
+      }),
+    ),
     publishedPaperId: paper.publishedPaperId,
     createdAt: paper.createdAt,
   };
@@ -241,7 +247,8 @@ const editedItemSchema = z
     question: z.string().trim().min(1, 'Question text is required.'),
     answer: z.string().trim().min(1, 'A model answer is required.'),
     marks: z.number().positive().max(100).nullish(),
-    hint: z.string().trim().max(500).optional().default(''),
+    lightHint: z.string().trim().max(500).optional().default(''),
+    strongHint: z.string().trim().max(800).optional().default(''),
     concept: z.string().trim().max(80).optional().default(''),
     options: z.array(z.string().trim().min(1)).min(2).max(6).nullish(),
     correctOptionIdx: z.number().int().min(0).nullish(),
@@ -404,8 +411,8 @@ teacherRouter.post(
             // The AI answer doubles as the marking scheme for descriptive grading.
             correctAnswer: item.answer.trim(),
             markingScheme: item.answer.trim(),
-            // The AI hint feeds the existing HINTS support tier.
-            tipsText: (item.hint ?? '').trim() || null,
+            tipsText: (item.lightHint ?? '').trim() || null,
+            strongHintText: (item.strongHint ?? '').trim() || null,
             ...(type === 'MCQ'
               ? {
                   options: item.options as unknown as Prisma.InputJsonValue,

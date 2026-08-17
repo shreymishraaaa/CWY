@@ -33,6 +33,8 @@ export const gradingResultSchema = z.object({
   errorFlags: z.array(z.string()).default([]),
   confidence: z.number().default(0),
   manualReview: z.boolean().default(false),
+  /** Empty for correct answers; otherwise the attempt-appropriate next-step hint. */
+  hint: z.string().default(''),
 });
 export type GradingResult = z.infer<typeof gradingResultSchema>;
 
@@ -45,26 +47,26 @@ export const gradingResponseJsonSchema = {
     matchedKeywords: { type: 'array', items: { type: 'string' } },
     errorFlags: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'number' },
+    hint: { type: 'string' },
   },
-  required: ['isCorrect', 'partialMarks', 'confidence'],
+  required: ['isCorrect', 'partialMarks', 'confidence', 'hint'],
 } as const;
 
-// ──────────────────────────── Scan transcription ────────────────────────────
+// ───────────────────────────── MCQ hint authoring ─────────────────────────────
 
-export const scanTranscriptionSchema = z.object({
-  text: z.string().default(''),
-  /** Model-reported legibility, 0–1. Replaces Vision's mean word confidence. */
-  legibility: z.number().min(0).max(1).default(0),
+export const mcqHintsSchema = z.object({
+  lightHint: z.string().min(1).max(500),
+  strongHint: z.string().min(1).max(800),
 });
-export type ScanTranscription = z.infer<typeof scanTranscriptionSchema>;
+export type McqHints = z.infer<typeof mcqHintsSchema>;
 
-export const scanTranscriptionJsonSchema = {
+export const mcqHintsJsonSchema = {
   type: 'object',
   properties: {
-    text: { type: 'string' },
-    legibility: { type: 'number' },
+    lightHint: { type: 'string' },
+    strongHint: { type: 'string' },
   },
-  required: ['text', 'legibility'],
+  required: ['lightHint', 'strongHint'],
 } as const;
 
 // ──────────────────────────────── Doubt ────────────────────────────────
@@ -130,7 +132,8 @@ export const paperSolveItemSchema = z.object({
   question: z.string(),
   answer: z.string(),
   marks: z.number().nullish(),
-  hint: z.string().default(''),
+  lightHint: z.string().default(''),
+  strongHint: z.string().default(''),
   concept: z.string().default(''),
   options: z.array(z.string()).nullish(),
   correctOptionIdx: z.number().nullish(),
@@ -156,14 +159,15 @@ export const paperSolveResponseJsonSchema = {
         properties: {
           index: { type: 'number' },
           question: { type: 'string' },
-          hint: { type: 'string' },
+          lightHint: { type: 'string' },
+          strongHint: { type: 'string' },
           answer: { type: 'string' },
           marks: { type: ['number', 'null'] },
           concept: { type: 'string' },
           options: { type: 'array', items: { type: 'string' } },
           correctOptionIdx: { type: 'number' },
         },
-        required: ['index', 'question', 'hint', 'answer', 'concept'],
+        required: ['index', 'question', 'lightHint', 'strongHint', 'answer', 'concept'],
       },
     },
   },

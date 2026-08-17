@@ -53,7 +53,7 @@ export type SupportTier = 'HINTS' | 'CONTENT';
  */
 export const SUPPORT_FIELDS: Record<SupportTier, readonly string[]> = {
   HINTS: ['tipsText'],
-  CONTENT: ['videoRef', 'theoryRef', 'workedExamples'],
+  CONTENT: ['strongHintText', 'videoRef', 'theoryRef', 'workedExamples'],
 };
 
 export interface SupportUnlock {
@@ -89,6 +89,8 @@ export interface AttemptInput {
   isCorrect: boolean;
   /** Wall-clock seconds the student spent on this question. */
   secondsTaken: number;
+  /** Student explicitly chose not to attempt further; finalize Pink immediately. */
+  skipped?: boolean;
 }
 
 export interface QuestionGradingMeta {
@@ -163,11 +165,13 @@ export function assignBin(
   question: QuestionGradingMeta,
   _priorAttempts: AttemptInput[] = [],
 ): BinDecision {
-  const { attemptIndex, isCorrect, secondsTaken } = attempt;
+  const { attemptIndex, isCorrect, secondsTaken, skipped } = attempt;
 
   if (!Number.isInteger(attemptIndex) || attemptIndex < 1 || attemptIndex > MAX_ATTEMPTS) {
     throw new RangeError(`attemptIndex must be an integer in 1..${MAX_ATTEMPTS}, got ${attemptIndex}`);
   }
+
+  if (skipped) return finalize('PINK', question.maxMarks, false);
 
   switch (attemptIndex) {
     case 1: {

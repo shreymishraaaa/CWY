@@ -18,9 +18,11 @@ import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
 import { MotivationBanner } from '@/components/MotivationBanner';
 
 type AttemptResponse =
-  | { finalized: true; finalBin: BinColor; earnedMarks: number; attemptsUsed: number; overTime: boolean; scaffoldActive: boolean }
+  | { finalized: true; isCorrect: boolean; finalBin: BinColor; earnedMarks: number; attemptsUsed: number; overTime: boolean; scaffoldActive: boolean }
   | { finalized: false; isCorrect: false; nextState: string; nextAttemptIndex: number; support?: SupportPayload | null }
   | { pending: true; jobId: string };
+
+const NO_ATTEMPTS: Attempt[] = [];
 
 function youTubeEmbed(ref?: string | null): string | null {
   if (!ref) return null;
@@ -48,6 +50,10 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const recordResult = useExamStore((s) => s.recordResult);
   const pendingJobId = useExamStore((s) => s.pendingJobId);
   const setPendingJob = useExamStore((s) => s.setPendingJob);
+  const openLadderGrade = useExamStore((s) => s.openLadderGrade);
+  const setOpenLadderGrade = useExamStore((s) => s.setOpenLadderGrade);
+  const attemptsByQuestion = useExamStore((s) => s.attempts);
+  const questionAttempts = activeId ? (attemptsByQuestion[activeId] ?? NO_ATTEMPTS) : NO_ATTEMPTS;
 
   const question = useMemo<Question | undefined>(
     () => questions.find((q) => q.id === activeId),
@@ -60,11 +66,16 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const [scanMode, setScanMode] = useState<'typed' | 'scan'>('typed');
   const [theoryOpen, setTheoryOpen] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
+  const [typedDraft, setTypedDraft] = useState('');
   // Support unlocked for THIS question, captured from the wrong-attempt response.
   const [support, setSupport] = useState<SupportPayload | null>(null);
   // Transient note for AI grades that need manual review / failed.
   const [gradeNote, setGradeNote] = useState<string | null>(null);
   const startRef = useRef<number>(Date.now());
+  const pendingAttemptRef = useRef<{
+    answer: string | null;
+    method: 'OPTION' | 'TYPED' | 'SCAN';
+  } | null>(null);
 
   // Reset per-question UI state when the active question changes.
   useEffect(() => {
@@ -73,6 +84,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
     setShowVideo(false);
     setSupport(null);
     setGradeNote(null);
+    setTypedDraft('');
   }, [activeId]);
 
   // Poll the AI grading job as a fallback to the socket result.
@@ -98,7 +110,10 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
     if (state !== 'completed' || !poller.data?.result) return;
 
     const r = poller.data.result;
-    const method = question?.type === 'MCQ' ? 'OPTION' : scanMode === 'scan' ? 'SCAN' : 'TYPED';
+    const method =
+      pendingAttemptRef.current?.method ??
+      (question?.type === 'MCQ' ? 'OPTION' : scanMode === 'scan' ? 'SCAN' : 'TYPED');
+    const submittedAnswer = pendingAttemptRef.current?.answer ?? null;
 
     if (r.finalized) {
       recordAttempt({
@@ -106,7 +121,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
         studentPaperId: spId,
         questionId: activeId,
         attemptIndex: r.attemptIndex,
-        submittedAnswer: null,
+        submittedAnswer,
         answerMethod: method,
         isCorrect: r.isCorrect,
         secondsTaken: 0,
@@ -130,7 +145,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
         studentPaperId: spId,
         questionId: activeId,
         attemptIndex: r.attemptIndex,
-        submittedAnswer: null,
+        submittedAnswer,
         answerMethod: method,
         isCorrect: false,
         secondsTaken: 0,
@@ -138,8 +153,49 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
       setSupport(r.support ?? null);
       startRef.current = Date.now();
     }
+    pendingAttemptRef.current = null;
     setPendingJob(null);
   }, [poller.data, pendingJobId, activeId, spId, question, scanMode, recordAttempt, recordResult, setPendingJob]);
+
+  // Same wrong-but-open outcome, arriving over SSE instead. This is the fast path
+  // — it lands as soon as the worker publishes, rather than on the next poll tick
+  // — so it clears `pendingJobId` and the poller stops on its own.
+  useEffect(() => {
+    if (!openLadderGrade || !activeId || !spId) return;
+    if (openLadderGrade.questionId !== activeId) {
+      // Graded while the student was on another question; the ladder state will be
+      // re-read when they navigate back. Drop it rather than applying it here.
+      setOpenLadderGrade(null);
+      return;
+    }
+
+    recordAttempt({
+      id: `${activeId}-${openLadderGrade.attemptIndex}`,
+      studentPaperId: spId,
+      questionId: activeId,
+      attemptIndex: openLadderGrade.attemptIndex,
+      submittedAnswer: pendingAttemptRef.current?.answer ?? null,
+      answerMethod: pendingAttemptRef.current?.method ?? 'TYPED',
+      isCorrect: false,
+      secondsTaken: 0,
+    });
+    setSupport(openLadderGrade.support);
+    startRef.current = Date.now();
+    pendingAttemptRef.current = null;
+    setOpenLadderGrade(null);
+    setPendingJob(null);
+  }, [openLadderGrade, activeId, spId, recordAttempt, setOpenLadderGrade, setPendingJob]);
+
+  // Polling gave up without a terminal state. The attempt is persisted server-side,
+  // so this is a delivery failure, not a lost answer — say that, and let them move on.
+  useEffect(() => {
+    if (!poller.timedOut || !pendingJobId) return;
+    setGradeNote(
+      'This is taking longer than usual. Your answer is saved and will be graded — ' +
+        'you can carry on with the other questions.',
+    );
+    setPendingJob(null);
+  }, [poller.timedOut, pendingJobId, setPendingJob]);
 
   // Reload fallback: if the page was refreshed mid-ladder we no longer hold the
   // inline `support` from the wrong-attempt response, so re-fetch what the
@@ -160,7 +216,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const secondsTaken = () => Math.max(1, Math.round((Date.now() - startRef.current) / 1000));
   const idx = attemptIndex ?? 1;
 
-  async function submit(payload: { answer: string | null; answerMethod: 'OPTION' | 'TYPED' | 'SCAN'; s3Key?: string }) {
+  async function submit(payload: { answer: string | null; answerMethod: 'OPTION' | 'TYPED' | 'SCAN' | 'SKIPPED'; s3Key?: string }) {
     if (!activeId || !spId) return;
     setSubmitting(true);
     const thisIndex = idx;
@@ -175,6 +231,10 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
       });
 
       if ('pending' in res) {
+        pendingAttemptRef.current = {
+          answer: payload.answer,
+          method: payload.answerMethod as 'OPTION' | 'TYPED' | 'SCAN',
+        };
         setPendingJob(res.jobId);
         return;
       }
@@ -186,7 +246,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
         attemptIndex: thisIndex,
         submittedAnswer: payload.answer,
         answerMethod: payload.answerMethod,
-        isCorrect: res.finalized ? true : false,
+        isCorrect: res.isCorrect,
         secondsTaken: secondsTaken(),
       };
       recordAttempt(localAttempt);
@@ -218,11 +278,19 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
   // Inline support (live) takes precedence; the resolver query is the reload fallback.
   const activeSupport: SupportPayload | null = support ?? supportQuery.data?.support ?? null;
   const embed = youTubeEmbed(activeSupport?.content.videoRef);
+  const previousTypedAnswer = [...questionAttempts]
+    .reverse()
+    .find((attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer)?.submittedAnswer;
+  const submitAnyway = question.type !== 'MCQ' && idx >= 2;
 
   return (
     <div className="mx-auto max-w-2xl px-3 py-4">
-      <button onClick={onClose} className="mb-3 text-sm text-slate-500 hover:text-ink">
-        ← All questions
+      <button
+        disabled={grading}
+        onClick={onClose}
+        className="mb-3 text-sm text-slate-500 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {grading ? 'Grading this answer…' : '← All questions'}
       </button>
 
       <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
@@ -259,7 +327,7 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
           /* ANSWERING (+ attempt-2 / attempt-3 support) */
           <>
             {gradeNote && (
-              <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+              <div className="mb-4 rounded-xl border border-info/40 bg-info-bg p-3 text-sm text-info">
                 {gradeNote}
               </div>
             )}
@@ -269,14 +337,20 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
             )}
 
             {idx >= 2 && (
-              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Hint</p>
-                {activeSupport?.content.tipsText ? (
-                  <p className="mt-1 text-sm text-amber-900">{activeSupport.content.tipsText}</p>
+              <div className="mb-4 rounded-xl border border-bin-orange-border bg-bin-orange-bg p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-bin-orange-text">
+                  {idx >= 3 ? 'Stronger hint' : 'Light hint'}
+                </p>
+                {activeSupport?.content.strongHintText || activeSupport?.content.tipsText ? (
+                  <p className="mt-1 text-sm text-bin-orange-text">
+                    {activeSupport.content.strongHintText ?? activeSupport.content.tipsText}
+                  </p>
                 ) : supportQuery.isLoading ? (
-                  <p className="text-sm text-amber-800">Loading a hint…</p>
+                  <p className="text-sm text-bin-orange-text">Loading a hint…</p>
                 ) : (
-                  <p className="text-sm text-amber-800">Think about the key formula for this topic.</p>
+                  <p className="text-sm text-bin-orange-text">
+                    Think about the key formula for this topic.
+                  </p>
                 )}
               </div>
             )}
@@ -340,7 +414,10 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                 </div>
                 {scanMode === 'typed' ? (
                   <TypedInput
+                    key={question.id}
                     submitting={submitting}
+                    initialValue={previousTypedAnswer ?? ''}
+                    onValueChange={setTypedDraft}
                     onSubmit={(answer) => submit({ answer, answerMethod: 'TYPED' })}
                   />
                 ) : (
@@ -352,6 +429,28 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                 )}
               </div>
             )}
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() =>
+                submit({
+                  answer:
+                    submitAnyway && scanMode === 'typed'
+                      ? typedDraft.trim() || previousTypedAnswer || null
+                      : null,
+                  answerMethod: 'SKIPPED',
+                })
+              }
+              className="mt-3 w-full rounded-xl border border-bin-pink-border bg-bin-pink-bg px-4 py-2.5 text-sm font-semibold text-bin-pink-text transition hover:bg-bin-pink-fill hover:text-bin-pink-deep disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitAnyway ? 'Submit anyway' : 'Mark as unanswered'}
+            </button>
+            <p className="mt-1 text-center text-xs text-slate-500">
+              {submitAnyway
+                ? 'Keep your current response as final and close this question in Pink.'
+                : 'This closes the question and places it in Pink.'}
+            </p>
           </>
         )}
       </div>

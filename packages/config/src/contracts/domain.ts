@@ -15,7 +15,7 @@ import type { Board, Grade, BinColor } from '../constants';
 export type { Board, Grade, BinColor };
 
 export type QuestionType = 'MCQ' | 'SHORT_DESC' | 'MEDIUM_DESC' | 'LONG_DESC' | 'AUDIO';
-export type AnswerMethod = 'OPTION' | 'SCAN' | 'TYPED' | 'AUDIO';
+export type AnswerMethod = 'OPTION' | 'SCAN' | 'TYPED' | 'AUDIO' | 'SKIPPED';
 export type PaperMode = 'EXAM' | 'PRACTICE' | 'MINI_TEST';
 export type TimerMode = 'ADVISORY' | 'ENFORCED';
 export type BandLevel = 'GREEN' | 'BLUE' | 'ORANGE_PINK';
@@ -40,6 +40,7 @@ export interface Question {
   /** MCQ options. The correct index is NEVER sent to the client. */
   options?: string[];
   tipsText?: string | null;
+  strongHintText?: string | null;
   theoryRef?: string | null;
   videoRef?: string | null;
   /** Denormalised labels for the picker tooltip. */
@@ -57,6 +58,7 @@ export interface Attempt {
   isCorrect?: boolean | null;
   secondsTaken: number;
   partialMarks?: number | null;
+  aiHint?: string | null;
 }
 
 export interface QuestionResult {
@@ -97,6 +99,7 @@ export interface SupportPayload {
   tier: SupportTier;
   content: {
     tipsText?: string | null;
+    strongHintText?: string | null;
     theoryRef?: string | null;
     videoRef?: string | null;
     workedExamples?: WorkedExample[];
@@ -151,15 +154,34 @@ export interface JobStatus {
 /** Server-sent event names on `GET /events/student-papers/:spId`. */
 export type ExamEventName = 'question-graded' | 'report-ready';
 
-export interface QuestionGradedEvent {
-  questionId: string;
-  finalBin: BinColor;
-  earnedMarks: number;
-  attemptsUsed: number;
-  overTime: boolean;
-  scaffoldActive?: boolean;
-  attempt?: Attempt;
-}
+/**
+ * A graded attempt, pushed to any live listener.
+ *
+ * Both outcomes are carried, discriminated by `finalBin`. The wrong-but-open
+ * branch exists because the async path has no other way home: the attempt
+ * response for a TYPED/SCAN answer is only `{ pending, jobId }`, so the unlocked
+ * support tier reaches the client either here or via the polling fallback. A
+ * client that ignores this branch silently makes the poll interval the floor on
+ * how fast a hint can appear.
+ */
+export type QuestionGradedEvent = { questionId: string } & (
+  | {
+      finalBin: BinColor;
+      earnedMarks: number;
+      attemptsUsed: number;
+      overTime: boolean;
+      scaffoldActive?: boolean;
+      attempt?: Attempt;
+    }
+  | {
+      finalBin: null;
+      isCorrect: false;
+      attemptIndex: number;
+      nextState: string;
+      nextAttemptIndex: number;
+      support: SupportPayload | null;
+    }
+);
 
 export interface ReportReadyEvent {
   studentPaperId: string;
@@ -407,8 +429,10 @@ export interface CustomPaperItem {
   question: string;
   answer: string;
   marks?: number | null;
-  /** AI hint shown after a wrong first attempt (never the answer). */
-  hint?: string;
+  /** AI-generated light hint shown after a wrong first attempt. */
+  lightHint?: string;
+  /** AI-generated stronger hint shown after a wrong second attempt. */
+  strongHint?: string;
   /** 2–4 word concept label; becomes the subtopic (sack chip) at publish. */
   concept?: string;
   /** MCQ choices + 0-based correct index (a validated pair, or absent). */

@@ -52,6 +52,36 @@ export const BIN_VAR_KEY: Record<BinColor, string> = {
   PINK: 'pink',
 };
 
+/**
+ * The five stops of a bin's ramp, for a dynamically-chosen bin.
+ *
+ * Prefer the `bin-{colour}-*` Tailwind utilities where the bin is known at build
+ * time; this exists for the components that pick one at runtime. Either way the
+ * value is a `var()`, so it re-points with the theme.
+ *
+ * Pair stops, do not mix them with fixed colours. `fill` + `deep` and `bg` +
+ * `text` are the two pairings designed to hold contrast, and they hold it in
+ * BOTH themes because the two stops invert together. A literal (`text-white`,
+ * `bg-pink-50`) on one of these does not, which is how a reveal that read fine
+ * in light mode became unreadable on a dark canvas.
+ */
+export function binRamp(bin: BinColor): {
+  bg: string;
+  fill: string;
+  border: string;
+  text: string;
+  deep: string;
+} {
+  const key = BIN_VAR_KEY[bin];
+  return {
+    bg: `var(--${key}-bg)`,
+    fill: `var(--${key}-fill)`,
+    border: `var(--${key}-border)`,
+    text: `var(--${key}-text)`,
+    deep: `var(--${key}-deep)`,
+  };
+}
+
 // ── Confidence-band helpers ──
 export const BAND_LABEL: Record<BandLevel, string> = {
   GREEN: 'Green',

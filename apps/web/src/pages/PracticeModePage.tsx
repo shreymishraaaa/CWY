@@ -39,9 +39,7 @@ export function PracticeModePage() {
     mutationFn: (topicId: string) =>
       apiPost<PracticeSessionResponse>('/practice/sessions', { topicId }),
     onSuccess: (data) => {
-      setSession(data);
-      setQIndex(0);
-      setStage('session');
+      navigate(`/exam/${data.session.id}`);
     },
   });
 

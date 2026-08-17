@@ -1,9 +1,8 @@
 import crypto from 'node:crypto';
 import type { Job } from 'bullmq';
-import { createRequire } from 'node:module';
 import { Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { MAX_PDF_PAGES, type CustomPaperExtractJobData } from '@cwy/config/contracts';
+import type { CustomPaperExtractJobData } from '@cwy/config/contracts';
 import { solvePaper } from '@cwy/core/ai';
 import { getObjectBytes } from '@cwy/utilities';
 
@@ -11,22 +10,12 @@ import { getObjectBytes } from '@cwy/utilities';
  * Teacher custom-paper extraction and solving.
  *
  * The teacher presigns and uploads a PDF straight to S3; this worker fetches it,
- * extracts the text, asks Gemini to extract and solve every question, and persists
- * the result for review.
+ * sends the original PDF bytes directly to Gemini 3.6 Flash, and persists the
+ * extracted questions and solutions for review.
  *
- * The PDF parse moved here from the API as part of getting file bytes out of
- * Express. That relocation also moves the content-hash dedupe, because the hash is
- * of the extracted TEXT — which does not exist until the parse. The dedupe is
- * therefore a check for an already-solved paper with the same content rather than
- * a pre-upload rejection, and it still prevents a second paid solve.
+ * The byte hash is calculated before the paid model call, so re-uploading the
+ * same PDF can reuse the prior result without any OCR or text-extraction pass.
  */
-
-// pdf-parse is CommonJS and its entry point runs a debug harness when imported as
-// a module by some bundlers; requiring the library file directly avoids that.
-const require = createRequire(import.meta.url);
-const pdfParse = require('pdf-parse') as (
-  data: Buffer,
-) => Promise<{ text: string; numpages: number }>;
 
 async function failPaper(id: string, error: string): Promise<void> {
   await prisma.customPaper
@@ -59,43 +48,13 @@ export async function processCustomPaperExtract(
       return;
     }
 
-    // ── Fetch and parse ──
+    // ── Fetch and validate ──
     const bytes = await getObjectBytes(paper.s3Key);
 
     // A PDF magic-number check, because the presign only constrained the declared
     // content type and a client can PUT anything to a signed URL.
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
-      await failPaper(paper.id, 'That file is not a PDF. Please upload a text-based PDF.');
-      return;
-    }
-
-    let rawText: string;
-    let pageCount: number;
-    try {
-      const parsed = await pdfParse(bytes);
-      rawText = (parsed.text ?? '').trim();
-      pageCount = parsed.numpages;
-    } catch (err) {
-      logger.warn('PDF parse failed', {
-        customPaperId,
-        err: err instanceof Error ? err.message : String(err),
-      });
-      await failPaper(paper.id, "Couldn't read that PDF. Please upload a text-based PDF.");
-      return;
-    }
-
-    if (pageCount > MAX_PDF_PAGES) {
-      await failPaper(
-        paper.id,
-        `That PDF has ${pageCount} pages — the limit is ${MAX_PDF_PAGES}. Please split it and upload the parts separately.`,
-      );
-      return;
-    }
-    if (!rawText) {
-      await failPaper(
-        paper.id,
-        'No text found in the PDF (scanned-image PDFs are not yet supported).',
-      );
+      await failPaper(paper.id, 'That file is not a PDF. Please upload a valid PDF.');
       return;
     }
 
@@ -103,7 +62,7 @@ export async function processCustomPaperExtract(
     //
     // Re-uploading the same PDF must not run a second paid solve. Rows in
     // 'failed' are excluded so a genuine retry still works.
-    const contentHash = crypto.createHash('sha256').update(rawText).digest('hex');
+    const contentHash = crypto.createHash('sha256').update(bytes).digest('hex');
     const alreadySolved = await prisma.customPaper.findFirst({
       where: {
         teacherId: paper.teacherId,
@@ -138,10 +97,13 @@ export async function processCustomPaperExtract(
       customPaperId,
       board: paper.board,
       grade: paper.grade,
-      pageCount,
     });
 
-    const { items } = await solvePaper({ rawText, board: paper.board, grade: paper.grade });
+    const { items } = await solvePaper({
+      pdf: { data: bytes, mimeType: 'application/pdf' },
+      board: paper.board,
+      grade: paper.grade,
+    });
 
     if (items.length === 0) {
       await failPaper(paper.id, 'No questions could be extracted from this paper.');
@@ -156,7 +118,7 @@ export async function processCustomPaperExtract(
         items: items as unknown as Prisma.InputJsonValue,
         contentHash,
         error: null,
-        // Free the raw text now that the questions and answers are stored.
+        // Legacy column remains empty; the original PDF is the model input.
         rawText: null,
       },
     });

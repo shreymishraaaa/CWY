@@ -26,6 +26,9 @@ export interface FinalizeAttemptInput {
   maxMarks: number;
   /** Partial marks from the grader (informational; bin marks come from the ladder). */
   partialMarks?: number | null;
+  /** Hint generated from this subjective attempt, persisted for reload-safe support. */
+  aiHint?: string | null;
+  skipped?: boolean;
 }
 
 export interface FinalizedResult {
@@ -53,7 +56,12 @@ export interface FinalizeAttemptOutcome {
  */
 export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<FinalizeAttemptOutcome> {
   const decision = assignBin(
-    { attemptIndex: input.attemptIndex, isCorrect: input.isCorrect, secondsTaken: input.secondsTaken },
+    {
+      attemptIndex: input.attemptIndex,
+      isCorrect: input.isCorrect,
+      secondsTaken: input.secondsTaken,
+      skipped: input.skipped,
+    },
     { allocatedSeconds: input.allocatedSeconds, maxMarks: input.maxMarks },
   );
 
@@ -81,11 +89,13 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
         secondsTaken: input.secondsTaken,
         gradedBy: input.gradedBy,
         partialMarks: input.partialMarks ?? null,
+        aiHint: input.aiHint ?? null,
       },
       update: {
         isCorrect: input.isCorrect,
         gradedBy: input.gradedBy,
         partialMarks: input.partialMarks ?? null,
+        aiHint: input.aiHint ?? null,
       },
     });
 

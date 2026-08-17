@@ -4,16 +4,21 @@ import { ScaffoldIcon } from '@/components/exam/icons';
 
 export function ScaffoldReveal({ onContinue }: { onContinue: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl bg-pink-50 p-6 text-center">
+    // `bg-pink-50` was a raw Tailwind tint, so it stayed light while the themed
+    // ink above it went near-white — the heading vanished into the panel. The
+    // bin ramp re-points with the theme; the literal never could.
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-bin-pink-border bg-bin-pink-bg p-6 text-center">
       <motion.div
         initial={{ scale: 0.6, rotate: -8, opacity: 0 }}
         animate={{ scale: 1, rotate: 0, opacity: 1 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}
-        style={{ color: 'var(--bin-pink-text)' }}
+        // Was `var(--bin-pink-text)`, which is not a token — the ramp stop is
+        // `--pink-text`. Undefined, so the icon silently inherited body ink.
+        style={{ color: 'var(--pink-text)' }}
       >
         <ScaffoldIcon className="h-12 w-12" />
       </motion.div>
-      <p className="text-lg font-bold text-ink">We'll get there!</p>
+      <p className="text-lg font-bold text-bin-pink-text">We'll get there!</p>
       <p className="max-w-xs text-sm text-slate-600">
         Your scaffold path is ready. It breaks this concept into smaller steps and unlocks right
         after you submit your paper.

@@ -3,9 +3,9 @@
  *
  * Ported from the Python service's `_grade` flow. The order is load-bearing:
  *
- *   clamp → Layer 1 screen → Devanagari check → model → Layer 2 screen
+ *   clamp → Layer 1 screen → Devanagari check → multimodal model → Layer 2 screen
  *
- * The clamp comes first because OCR of a dense scan can be pages of text, and an
+ * The clamp comes first because a dense typed answer can be pages of text, and an
  * oversized prompt is billed per input token whether or not the provider
  * degrades it. The Layer 1 screen comes before the model call so a hostile answer
  * costs nothing.
@@ -16,16 +16,18 @@
  */
 
 import type { Board, Grade } from '@cwy/config';
-import { generateJson } from './providers/gemini';
+import {
+  MULTIMODAL_TIMEOUT_MS,
+  ThinkingLevel,
+  generateJson,
+  type GeminiImage,
+} from './providers/gemini';
 import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
 import { INPUT_LIMITS, clamp } from './textguard';
 import { containsDevanagari, routeDhruvaStub } from './lang';
-
-/** Below this, a scan is too illegible to grade and goes to a human. */
-export const OCR_CONFIDENCE_FLOOR = 0.7;
 
 export interface GradeArgs {
   answerText: string;
@@ -34,6 +36,22 @@ export interface GradeArgs {
   commonErrors: CommonErrorInput[];
   board: Board;
   grade: Grade;
+  attemptIndex: number;
+  images?: GeminiImage[];
+}
+
+/**
+ * Which rung of the three-attempt ladder this call is on.
+ *
+ * Attempt 1 wrong unlocks the light hint, attempt 2 wrong unlocks the strong
+ * one, and attempt 3 is terminal — the answer is revealed, so a hint would be
+ * noise. Named because the mapping is the ladder, not an implementation detail
+ * of the prompt.
+ */
+function hintStrengthForAttempt(attemptIndex: number): 'LIGHT' | 'STRONG' | 'NONE' {
+  if (attemptIndex === 1) return 'LIGHT';
+  if (attemptIndex === 2) return 'STRONG';
+  return 'NONE';
 }
 
 /** The shape every early return uses: no verdict, needs a human. */
@@ -45,6 +63,7 @@ function toManualReview(errorFlags: string[], confidence = 0): GradingResult {
     errorFlags,
     confidence,
     manualReview: true,
+    hint: '',
   };
 }
 
@@ -64,6 +83,8 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     return toManualReview([stub.status]);
   }
 
+  const hasImage = Boolean(args.images?.length);
+
   const result = await generateJson({
     system: gradingSystemPrompt(args.board, args.grade),
     user: gradingHumanPrompt({
@@ -71,16 +92,30 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
       markingScheme: args.markingScheme,
       commonErrors: args.commonErrors,
       idealAnswer: args.idealAnswer,
+      hintStrength: hintStrengthForAttempt(args.attemptIndex),
+      hasImage,
     }),
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
-    temperature: 0,
+    images: args.images,
+    timeoutMs: hasImage ? MULTIMODAL_TIMEOUT_MS : undefined,
+    // A student is watching a spinner for this call, and the task is closed-book:
+    // compare an answer against a marking scheme that is already in the prompt.
+    // LOW keeps that comparison intact while cutting the model's default thinking
+    // budget, which dominated wall-clock time.
+    //
+    // Scans were briefly left at the model default, on the theory that reading
+    // handwriting deserved the extra thinking. Measured, that cost 58s against
+    // ~2s for a typed answer on the same question — three rungs of the ladder
+    // would be three minutes of spinner. Thinking budget is not what resolves a
+    // smudged character anyway; image resolution is. Same level for both.
+    thinkingLevel: ThinkingLevel.LOW,
     surface: 'grading',
   });
 
   // Layer 2. The response shape is already schema-validated, so this screens the
   // free-text fields it can still carry.
-  const echoed = [...result.matchedKeywords, ...result.errorFlags].join(' ');
+  const echoed = [...result.matchedKeywords, ...result.errorFlags, result.hint].join(' ');
   if (screenOutput(echoed, { surface: 'grading' }).tripped) {
     return toManualReview(['guardrail_output']);
   }

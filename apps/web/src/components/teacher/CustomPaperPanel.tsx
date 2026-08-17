@@ -1,6 +1,6 @@
 // Teacher "assessment" panel: lists PDF papers the teacher uploaded and drives
 // the review → edit → publish flow. The AI extracts each question with a model
-// answer, a per-question hint and a concept label; the teacher can fix anything
+// answer, two progressive hints and a concept label; the teacher can fix anything
 // before publishing, at which point the paper goes live on student dashboards.
 // Bucket-free — the file was parsed to text on upload and never stored. Polls
 // while a paper is solving.
@@ -212,8 +212,8 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
       {editable && (
         <p className="text-[11px] text-slate-400">
-          Review the AI's extraction below. The hint is what a student sees after a wrong first attempt — it must never give
-          away the answer. The concept groups questions on the student's mastery board.
+          Review the AI's extraction below. The light and stronger hints appear after the first and second wrong attempts;
+          neither should give away the answer. The concept groups questions on the student's mastery board.
         </p>
       )}
 
@@ -278,30 +278,42 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
             )}
           </div>
 
-          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_200px]">
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-amber-600">
-                Hint (after 1st wrong attempt)
+                Light hint (after 1st wrong attempt)
               </span>
               <input
-                value={item.hint ?? ''}
+                value={item.lightHint ?? ''}
                 disabled={!editable}
                 placeholder="Point to the method — never the answer"
-                onChange={(e) => patchItem(item.index, { hint: e.target.value })}
+                onChange={(e) => patchItem(item.index, { lightHint: e.target.value })}
                 className="w-full rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Concept</span>
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+                Strong hint (after 2nd wrong attempt)
+              </span>
               <input
-                value={item.concept ?? ''}
+                value={item.strongHint ?? ''}
                 disabled={!editable}
-                placeholder="e.g. Quadratic Formula"
-                onChange={(e) => patchItem(item.index, { concept: e.target.value })}
+                placeholder="Name the exact next method — never the answer"
+                onChange={(e) => patchItem(item.index, { strongHint: e.target.value })}
                 className="w-full rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
               />
             </label>
           </div>
+          <label className="mt-2 block max-w-[200px]">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Concept</span>
+            <input
+              value={item.concept ?? ''}
+              disabled={!editable}
+              placeholder="e.g. Quadratic Formula"
+              onChange={(e) => patchItem(item.index, { concept: e.target.value })}
+              className="w-full rounded-[var(--control-radius)] border border-line px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
+            />
+          </label>
         </div>
       ))}
     </div>

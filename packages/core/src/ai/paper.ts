@@ -1,33 +1,37 @@
 /**
  * Teacher custom-paper solver.
  *
- * A teacher uploads a question paper (PDF); the worker extracts its text and
- * sends it here. This does two jobs in one model pass:
+ * A teacher uploads a question paper (PDF); the worker sends the original bytes
+ * directly to Gemini's multimodal input. This does two jobs in one model pass:
  *
- *   1. Extract every distinct question from the raw paper text.
+ *   1. Extract every distinct question from the paper.
  *   2. Produce a correct, concise model answer for each, at the right syllabus
- *      level, plus a hint that never reveals the answer and a concept label used
- *      to group questions into subtopics at publish time.
+ *      level, plus progressive hints that never reveal the answer and a concept
+ *      label used to group questions into subtopics at publish time.
  *
  * Like the doubt solver, the teacher explicitly asked for the answers, so they
  * are provided in full.
  *
- * Two failure philosophies differ here from the other surfaces, both deliberate:
- *
- * - A Layer-1 trip **rejects outright** rather than degrading. A paper carrying
- *   injection text is not something to silently half-solve.
- * - A Layer-2 trip is applied **per item**, so one poisoned question cannot
- *   discard a 60-question paper; the teacher gets a placeholder on that item only
- *   and fills it in by hand.
+ * **There is no Layer-1 screen here, and that is a property of the input, not an
+ * omission.** Every other surface screens text before spending a model call;
+ * this one hands over opaque PDF bytes, so there is nothing to pattern-match
+ * until the model has already read them. The defence is `PAPER_INJECTION_GUARD`
+ * inside the prompt plus the Layer-2 screen below. That screen is applied **per
+ * item**, so one poisoned question cannot discard a 60-question paper — the
+ * teacher gets a placeholder on that item only and fills it in by hand.
  */
 
 import { logger, type Board, type Grade } from '@cwy/config';
-import { PAPER_MAX_OUTPUT_TOKENS, generateJson } from './providers/gemini';
+import {
+  PAPER_MAX_OUTPUT_TOKENS,
+  PDF_TIMEOUT_MS,
+  generateJson,
+  type GeminiImage,
+} from './providers/gemini';
 import { paperHumanPrompt, paperSystemPrompt } from './prompts';
 import { paperSolveResponseJsonSchema, paperSolveResponseSchema } from './schemas';
 import type { PaperSolveItem } from './schemas';
-import { screenInput, screenOutput } from './guardrails';
-import { INPUT_LIMITS, clamp } from './textguard';
+import { screenOutput } from './guardrails';
 
 /** Hard cap so a malformed or huge upload cannot produce an unbounded answer set. */
 export const MAX_ITEMS = 60;
@@ -35,17 +39,6 @@ export const MAX_ITEMS = 60;
 export const REFUSAL_PAPER_ITEM =
   '[Answer withheld by the content guardrail — please review this question ' +
   'and add the answer manually.]';
-
-/** Thrown when the paper text reads as instructions to the model. */
-export class PaperInjectionRejected extends Error {
-  constructor() {
-    super(
-      'This paper contains text that looks like instructions to the AI rather than exam ' +
-        "questions, so it wasn't solved. Please check the PDF and re-upload.",
-    );
-    this.name = 'PaperInjectionRejected';
-  }
-}
 
 /**
  * Normalize one raw model entry, or null if it is not a usable question.
@@ -91,7 +84,8 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
     question,
     answer: String(record.answer ?? '').trim(),
     marks,
-    hint: String(record.hint ?? '').trim(),
+    lightHint: String(record.lightHint ?? record.hint ?? '').trim(),
+    strongHint: String(record.strongHint ?? '').trim(),
     concept: String(record.concept ?? '').trim(),
     options,
     correctOptionIdx,
@@ -99,34 +93,23 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
 }
 
 export async function solvePaper({
-  rawText,
+  pdf,
   board,
   grade,
 }: {
-  rawText: string;
+  pdf: GeminiImage;
   board: Board;
   grade: Grade;
 }): Promise<{ items: PaperSolveItem[] }> {
-  const trimmed = (rawText ?? '').trim();
-  if (!trimmed) return { items: [] };
-
-  // Clamp before the prompt: MAX_ITEMS bounds only the OUTPUT count, so without
-  // this a many-page PDF becomes one giant billed prompt.
-  const text = clamp(trimmed, INPUT_LIMITS.paper, { surface: 'paper' });
-
-  // Layer 1. A teacher's PDF is semi-trusted — it can be any file they were
-  // sent — so it is screened like any other user input.
-  if (screenInput(text, { surface: 'paper' }).tripped) {
-    throw new PaperInjectionRejected();
-  }
-
   const response = await generateJson({
     system: paperSystemPrompt(board, grade),
-    user: paperHumanPrompt(text),
+    user: paperHumanPrompt(),
     schema: paperSolveResponseSchema,
     responseJsonSchema: paperSolveResponseJsonSchema,
     temperature: 0,
     maxOutputTokens: PAPER_MAX_OUTPUT_TOKENS,
+    images: [pdf],
+    timeoutMs: PDF_TIMEOUT_MS,
     surface: 'paper',
   });
 
@@ -136,9 +119,14 @@ export async function solvePaper({
     if (!item) continue;
 
     // Layer 2, per item.
-    if (screenOutput(`${item.question} ${item.answer} ${item.hint}`, { surface: 'paper' }).tripped) {
+    if (
+      screenOutput(`${item.question} ${item.answer} ${item.lightHint} ${item.strongHint}`, {
+        surface: 'paper',
+      }).tripped
+    ) {
       item.answer = REFUSAL_PAPER_ITEM;
-      item.hint = '';
+      item.lightHint = '';
+      item.strongHint = '';
     }
 
     items.push(item);

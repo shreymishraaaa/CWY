@@ -12,7 +12,7 @@
  *   a plain list of option strings and never embed which one is correct — no
  *   `isCorrect` flags or answer metadata inside the array. Every seeded and
  *   authored question follows this, and any future authoring tool must enforce it.
- * - Exam delivery strips the seven learning-support fields as well, so hints and
+ * - Exam delivery strips every learning-support field as well, so hints and
  *   re-teach content never ship up front. They are revealed only as the attempt
  *   ladder unlocks them — see `supportAfterWrongAttempt` in `binAssignment.ts` and
  *   `revealSupportContent` in `support.ts`.
@@ -23,6 +23,7 @@
 /** Learning-support fields revealed progressively by the attempt ladder. */
 export const ASSIST_FIELDS = [
   'tipsText',
+  'strongHintText',
   'theoryRef',
   'videoRef',
   'workedExamples',

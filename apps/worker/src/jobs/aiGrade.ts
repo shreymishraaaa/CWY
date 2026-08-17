@@ -3,10 +3,9 @@ import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import type { AiGradeJobData } from '@cwy/config/contracts';
 import {
-  OCR_CONFIDENCE_FLOOR,
   gradeAnswer,
   mimeForKey,
-  transcribeScan,
+  type GeminiImage,
 } from '@cwy/core/ai';
 import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
 import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
@@ -18,7 +17,7 @@ import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
  * either receives the verdict over SSE or polls `GET /jobs/:jobId`. This worker:
  *
  *   1. loads the question (with its answer key) and the pending attempt,
- *   2. transcribes the scan if there is one, then grades,
+ *   2. attaches the original scan directly when there is one, then grades,
  *   3. leaves the attempt pending for a human on an inconclusive result,
  *   4. otherwise runs the SAME ladder and persistence as the MCQ path.
  *
@@ -54,6 +53,16 @@ export type AiGradeResult =
       nextAttemptIndex: number;
       support: { tier: string; content: Record<string, unknown> } | null;
     };
+
+function supportContent(
+  question: Record<string, unknown>,
+  tier: 'HINTS' | 'CONTENT',
+  fields: readonly string[],
+  aiHint?: string | null,
+): Record<string, unknown> {
+  if (aiHint) return tier === 'HINTS' ? { tipsText: aiHint } : { strongHintText: aiHint };
+  return revealSupportContent(question, fields);
+}
 
 export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeResult> {
   const { studentPaperId, questionId, attemptIndex, submittedAnswer, answerMethod, s3Key } =
@@ -115,9 +124,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
         support: unlocked
           ? {
               tier: unlocked.tier,
-              content: revealSupportContent(
+              content: supportContent(
                 question as unknown as Record<string, unknown>,
+                unlocked.tier,
                 unlocked.fields,
+                attempt.aiHint,
               ),
             }
           : null,
@@ -129,9 +140,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
 
   // ── Resolve the answer text ──
   //
-  // A scan is transcribed first, and an illegible one never reaches the grader:
-  // it goes to a human, without paying for a grading call.
+  // A scan goes directly to Gemini's multimodal grader. There is deliberately no
+  // OCR/transcription hop: the vision model evaluates the handwriting, diagrams
+  // and mathematical layout together with the marking scheme.
   let answerText = submittedAnswer ?? '';
+  let gradingImages: GeminiImage[] | undefined;
 
   if (answerMethod === 'SCAN') {
     if (!s3Key) throw new Error('SCAN attempt has no s3Key');
@@ -148,25 +161,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     }
 
     const data = await getObjectBytes(s3Key);
-    const transcription = await transcribeScan({ data, mimeType });
-
-    if (transcription.confidence < OCR_CONFIDENCE_FLOOR) {
-      logger.info('ai-grade: scan below the legibility floor, routing to manual review', {
-        jobId: job.id,
-        confidence: transcription.confidence,
-      });
-      return {
-        finalized: false,
-        manualReview: true,
-        attemptIndex,
-        isCorrect: null,
-        confidence: transcription.confidence,
-        errorFlags: ['low_ocr_confidence'],
-      };
-    }
-    answerText = transcription.text;
+    gradingImages = [{ data, mimeType }];
+    answerText = '[The student answer is supplied in the attached image.]';
   }
 
+  const startedAt = Date.now();
   const grade = await gradeAnswer({
     answerText,
     markingScheme: question.markingScheme ?? '',
@@ -174,6 +173,8 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     idealAnswer: question.correctAnswer ?? '',
     board: question.board,
     grade: question.grade,
+    attemptIndex,
+    images: gradingImages,
   });
 
   logger.info('ai-grade graded', {
@@ -184,6 +185,12 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     isCorrect: grade.isCorrect,
     manualReview: grade.manualReview,
     confidence: grade.confidence,
+    // The spinner the student watches is almost entirely this number. Without it
+    // the Job row shows total elapsed and no way to tell a slow model call from a
+    // slow S3 fetch, a retry, or queue wait.
+    gradeMs: Date.now() - startedAt,
+    answerMethod,
+    imageBytes: gradingImages?.[0]?.data.byteLength ?? null,
   });
 
   // Inconclusive — a guardrail trip, an unsupported language, or the model
@@ -216,6 +223,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     allocatedSeconds: question.allocatedSeconds,
     maxMarks: question.maxMarks,
     partialMarks: grade.partialMarks,
+    aiHint: grade.isCorrect ? null : grade.hint,
   });
 
   if (outcome.finalized && outcome.result) {
@@ -250,9 +258,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
   const support = outcome.decision.support
     ? {
         tier: outcome.decision.support.tier,
-        content: revealSupportContent(
+        content: supportContent(
           question as unknown as Record<string, unknown>,
+          outcome.decision.support.tier,
           outcome.decision.support.fields,
+          grade.hint,
         ),
       }
     : null;
@@ -264,6 +274,9 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
       questionId,
       finalBin: null,
       isCorrect: false,
+      // The client keys its local attempt record off this; without it the miss
+      // cannot be recorded from the event alone.
+      attemptIndex,
       nextState: outcome.decision.nextState,
       nextAttemptIndex: attemptIndex + 1,
       support,

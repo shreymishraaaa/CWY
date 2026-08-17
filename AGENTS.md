@@ -107,6 +107,30 @@ Violating any of these has broken something real.
 10. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
     entry reads `env` and would pull secrets and Node built-ins into the bundle.
 
+11. **A rule, a table or a policy is defined once.** Not a style preference — in
+    this codebase the second copy is what breaks, because the copies drift and
+    nothing fails loudly when they do. Before adding a constant, a MIME list, a
+    threshold or a block of prompt text, grep for it; if it exists, import it or
+    derive from it. Real instances:
+
+    - The upload allowlist lives once in `UPLOAD_CONTENT_TYPES`. `ai/media.ts`
+      **inverts** that table to resolve a key's content type. When it kept its own
+      copy, a format could be accepted at upload and then rejected at grading.
+    - Every injection guard is built by `injectionGuard()` in `ai/prompts.ts`, so
+      each ends in one fingerprinted sentence. They were once written out per
+      surface; the paper guard got reworded to say "contained in the PDF" and
+      silently fell out of the `guardrails.ts` leak check — the exact failure rule
+      6 warns about. A parity test now asserts every prompt carries it.
+    - What separates a light hint from a strong one is defined once in
+      `HINT_LADDER_RULES`, shared by the grader, the paper solver and the MCQ
+      backfill. A student can meet all three on consecutive rungs of one question,
+      so they have to mean the same thing.
+
+    The corollary matters as much: when you change behaviour, delete the path it
+    replaced. Don't leave the old one reachable "for tests" — `solvePaper` carried
+    a dead `rawText` branch that no caller and no test ever used, and it made the
+    live code read as though text extraction were still supported.
+
 ## Commands
 
 ```bash

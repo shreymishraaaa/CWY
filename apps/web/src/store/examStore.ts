@@ -2,7 +2,20 @@
 // connection drop / reload restores the full session.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { Attempt, Paper, Question, QuestionResult } from '@/types';
+import type { Attempt, Paper, Question, QuestionResult, SupportPayload } from '@/types';
+
+/**
+ * A wrong-but-open grade delivered over SSE, waiting for the AnswerPanel to apply it.
+ *
+ * It cannot be applied here: the panel holds the submitted answer text, which the
+ * event does not carry, and the panel owns the support reveal. So the stream drops
+ * it in a mailbox and the panel picks it up on its next render.
+ */
+export interface OpenLadderGrade {
+  questionId: string;
+  attemptIndex: number;
+  support: SupportPayload | null;
+}
 
 /** Local state machine for the AnswerPanel (the attempt ladder). */
 export type AnswerPhase =
@@ -26,6 +39,8 @@ export interface ExamStore {
   effortTracking: { hintSeconds: number; videoSeconds: number; theorySeconds: number };
   panelPhase: AnswerPhase;
   pendingJobId: string | null;
+  /** Transient — deliberately not persisted; a reload re-reads state from the server. */
+  openLadderGrade: OpenLadderGrade | null;
 
   // hydration / lifecycle
   initSession: (payload: { spId: string; paper: Paper; questions: Question[] }) => void;
@@ -40,6 +55,7 @@ export interface ExamStore {
   tick: () => void;
   setPanelPhase: (phase: AnswerPhase) => void;
   setPendingJob: (jobId: string | null) => void;
+  setOpenLadderGrade: (grade: OpenLadderGrade | null) => void;
 }
 
 const EFFORT_KEY: Record<'hint' | 'video' | 'theory', keyof ExamStore['effortTracking']> = {
@@ -60,6 +76,7 @@ const initialData = {
   effortTracking: { hintSeconds: 0, videoSeconds: 0, theorySeconds: 0 },
   panelPhase: 'IDLE' as AnswerPhase,
   pendingJobId: null,
+  openLadderGrade: null as OpenLadderGrade | null,
 };
 
 export const useExamStore = create<ExamStore>()(
@@ -130,6 +147,8 @@ export const useExamStore = create<ExamStore>()(
       setPanelPhase: (phase) => set(() => ({ panelPhase: phase })),
 
       setPendingJob: (jobId) => set(() => ({ pendingJobId: jobId })),
+
+      setOpenLadderGrade: (grade) => set(() => ({ openLadderGrade: grade })),
     }),
     {
       name: 'cwy-exam-session',

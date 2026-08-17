@@ -31,7 +31,6 @@ export const PDF_CONTENT_TYPE = 'application/pdf' as const;
 
 /** 10 MB, matching the old multer limit on teacher paper uploads. */
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
-export const MAX_PDF_PAGES = 40;
 
 export const scanPresignBody = z.object({
   studentPaperId: z.string().min(1),
@@ -97,9 +96,10 @@ export const createStudentPaperBody = z.object({
 
 export const attemptBody = z.object({
   questionId: z.string().min(1),
-  answerMethod: z.enum(['OPTION', 'SCAN', 'TYPED']),
+  attemptIndex: z.number().int().min(1).max(3),
+  answerMethod: z.enum(['OPTION', 'SCAN', 'TYPED', 'SKIPPED']),
   /** Selected option index (OPTION) or free text (TYPED). */
-  submittedAnswer: z.string().max(20_000).nullable().optional(),
+  answer: z.string().max(8_000).nullable().optional(),
   /** Object key returned by the presign endpoint (SCAN). */
   s3Key: z.string().max(300).optional(),
   secondsTaken: z.number().int().min(0).max(86_400),

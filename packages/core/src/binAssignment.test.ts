@@ -146,9 +146,23 @@ describe('assignBin — progressive support unlock', () => {
     });
   });
 
-  test('HINTS reveals tips only; CONTENT reveals video/theory/worked examples', () => {
+  test('HINTS reveals the light hint; CONTENT reveals the strong hint and re-teach material', () => {
     expect(SUPPORT_FIELDS.HINTS).toEqual(['tipsText']);
-    expect(SUPPORT_FIELDS.CONTENT).toEqual(['videoRef', 'theoryRef', 'workedExamples']);
+    expect(SUPPORT_FIELDS.CONTENT).toEqual([
+      'strongHintText',
+      'videoRef',
+      'theoryRef',
+      'workedExamples',
+    ]);
+  });
+
+  test('an explicit unanswered action finalizes Pink from any open attempt', () => {
+    expect(assignBin({ ...attempt(1, false, 5), skipped: true }, Q)).toMatchObject({
+      bin: 'PINK',
+      marks: 0,
+      nextState: 'finalized',
+      activateScaffold: true,
+    });
   });
 
   test('supportAfterWrongAttempt resolves the same tiers (used by the reload resolver)', () => {

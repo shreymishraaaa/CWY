@@ -72,6 +72,10 @@
   --color-success: var(--progress-good);
   --color-warning: var(--progress-time);
   --color-info: var(--info);
+  /* The wash `--color-info` is meant to sit on. Both stops re-point together in
+     the dark block, so `bg-info-bg text-info` holds its contrast in either theme
+     — which a raw `bg-sky-50` could not. */
+  --color-info-bg: var(--info-bg);
 
   /* The five mastery bins, each a full ramp. The bare name keeps
      `bg-bin-green` working as the saturated dot tone. */

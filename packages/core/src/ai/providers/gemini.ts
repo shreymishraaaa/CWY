@@ -1,7 +1,7 @@
 /**
  * Gemini client and resilient invocation.
  *
- * Gemini 2.5 Flash is the ONLY model in the project. In the old stack that was
+ * Gemini 3.6 Flash is the ONLY model in the project. In the old stack that was
  * *almost* true — GPT-4o handled photo-doubt and Google Cloud Vision handled
  * scan OCR — and consolidating onto one natively multimodal model removed both
  * exceptions along with two sets of credentials.
@@ -26,11 +26,13 @@
  * validated with Zod before anything downstream sees it.
  */
 
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import { env, logger } from '@cwy/config';
 
-export const GEMINI_MODEL = 'gemini-2.5-flash';
+export { ThinkingLevel };
+
+export const GEMINI_MODEL = 'gemini-3.6-flash';
 
 /** Default output cap. An unbounded response is a runaway bill and a slow one. */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
@@ -38,7 +40,17 @@ export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
 export const PAPER_MAX_OUTPUT_TOKENS = 16_384;
 
 const MAX_ATTEMPTS = 4;
+/**
+ * A malformed-but-parseable response is not a transient fault, so it does not
+ * deserve the transient budget. One re-roll covers the genuinely borderline case
+ * (sampling is low-temperature but not deterministic); beyond that the prompt or
+ * the schema is wrong and every further attempt burns another full timeout while
+ * a student watches a spinner.
+ */
+const MAX_SCHEMA_RETRIES = 1;
 const ATTEMPT_TIMEOUT_MS = 60_000;
+export const MULTIMODAL_TIMEOUT_MS = 120_000;
+export const PDF_TIMEOUT_MS = 180_000;
 const BACKOFF_MIN_MS = 1_000;
 const BACKOFF_MAX_MS = 8_000;
 
@@ -118,7 +130,7 @@ function isRetryable(error: unknown): boolean {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface GeminiImage {
-  /** Raw image bytes. */
+  /** Raw multimodal bytes (student image or teacher PDF). */
   data: Buffer | Uint8Array;
   mimeType: string;
 }
@@ -130,9 +142,19 @@ export interface GenerateJsonArgs<T> {
   schema: z.ZodType<T>;
   /** JSON Schema handed to the model so it emits conforming output. */
   responseJsonSchema?: unknown;
+  /** Retained for source compatibility; Gemini 3.6 deprecates sampling parameters. */
   temperature?: number;
   maxOutputTokens?: number;
-  /** Attached to the user turn, for multimodal surfaces (scans, photo doubts). */
+  /**
+   * How much the model may think before answering. Omitted means the model's own
+   * default, which on Flash is generous enough to dominate wall-clock latency on
+   * a short, well-constrained turn. Set it per surface: an interactive one that a
+   * student is waiting on wants LOW, a long analytical one wants the default.
+   */
+  thinkingLevel?: ThinkingLevel;
+  /** Still bounded, but images and full PDFs need more time than text-only turns. */
+  timeoutMs?: number;
+  /** Attached to the user turn, for multimodal surfaces (images and PDFs). */
   images?: GeminiImage[];
   /** Labels log lines only. */
   surface?: string;
@@ -155,11 +177,11 @@ async function attemptGenerate<T>(args: GenerateJsonArgs<T>): Promise<string> {
     contents: [{ role: 'user', parts }],
     config: {
       systemInstruction: args.system,
-      temperature: args.temperature ?? 0,
       maxOutputTokens: args.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       responseMimeType: 'application/json',
       ...(args.responseJsonSchema ? { responseJsonSchema: args.responseJsonSchema } : {}),
-      abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      ...(args.thinkingLevel ? { thinkingConfig: { thinkingLevel: args.thinkingLevel } } : {}),
+      abortSignal: AbortSignal.timeout(args.timeoutMs ?? ATTEMPT_TIMEOUT_MS),
     },
   });
 
@@ -177,6 +199,7 @@ async function attemptGenerate<T>(args: GenerateJsonArgs<T>): Promise<string> {
  */
 export async function generateJson<T>(args: GenerateJsonArgs<T>): Promise<T> {
   let lastError: unknown;
+  let schemaRetries = 0;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     try {
@@ -201,13 +224,19 @@ export async function generateJson<T>(args: GenerateJsonArgs<T>): Promise<T> {
         );
       }
 
-      // A Zod failure means the model produced conforming-shaped nonsense.
-      // Retrying is worthwhile (temperature is low but not deterministic), but
-      // only within the same attempt budget.
-      const retryable = error instanceof z.ZodError || isRetryable(error);
+      // A Zod failure means the model produced conforming-shaped nonsense. That
+      // is a deterministic-ish fault, not congestion: re-roll once, immediately,
+      // and stop. Spending the transient budget on it is how a single bad
+      // response turned into four sequential 60s calls.
+      const schemaFailure = error instanceof z.ZodError;
+      if (schemaFailure) schemaRetries += 1;
+
+      const retryable = schemaFailure ? schemaRetries <= MAX_SCHEMA_RETRIES : isRetryable(error);
       if (!retryable || attempt === MAX_ATTEMPTS) break;
 
-      const delay = Math.min(BACKOFF_MAX_MS, BACKOFF_MIN_MS * 2 ** (attempt - 1));
+      const delay = schemaFailure
+        ? 0
+        : Math.min(BACKOFF_MAX_MS, BACKOFF_MIN_MS * 2 ** (attempt - 1));
       logger.warn('Gemini call failed; retrying', {
         surface: args.surface,
         attempt,
