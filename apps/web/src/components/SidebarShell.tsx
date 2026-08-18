@@ -42,6 +42,23 @@ const sidebarLinkStyle = (isActive: boolean, collapsed = false): CSSProperties =
     'background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard)',
 });
 
+/**
+ * Should this entry match its path EXACTLY rather than its whole subtree?
+ *
+ * A NavLink lights up for its path and everything under it, which is what keeps
+ * "Practice" lit on /practice/cards — right for a section parent. It is wrong for
+ * an entry that another entry lives beneath: that one prefixes its siblings and
+ * stays lit next to whichever is actually open. `/admin` did exactly this, so
+ * "Schools" was highlighted alongside "Staff" the whole time.
+ *
+ * Derived from the nav itself rather than configured per shell. The hardcoded
+ * `item.to === '/teacher'` this replaced covered one console and silently stopped
+ * applying the moment that path stopped being a nav entry.
+ */
+function matchesExactly(item: ShellNavItem, items: ShellNavItem[]): boolean {
+  return items.some((other) => other.to !== item.to && other.to.startsWith(`${item.to}/`));
+}
+
 function PrimaryNav({ items, collapsed = false }: { items: ShellNavItem[]; collapsed?: boolean }) {
   return (
     <nav className="flex flex-col gap-1">
@@ -49,7 +66,7 @@ function PrimaryNav({ items, collapsed = false }: { items: ShellNavItem[]; colla
         <NavLink
           key={item.to}
           to={item.to}
-          end={item.to === '/teacher'}
+          end={matchesExactly(item, items)}
           aria-label={collapsed ? item.label : undefined}
           title={collapsed ? item.label : undefined}
           style={({ isActive }) => sidebarLinkStyle(isActive, collapsed)}
@@ -138,8 +155,9 @@ export function SidebarShell({
   // Practice rather than to whichever nav item happens to be listed first.
   const sectionLabel = [...nav]
     .sort((a, b) => b.to.length - a.to.length)
-    .find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
-    ?.label;
+    .find(
+      (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
+    )?.label;
   // Longest prefix here too. Several tab groups lead with the section root
   // (/learn, /practice), which prefixes every sibling — matched in declaration
   // order, /learn/basics resolves to the "Subjects" tab and the breadcrumb
@@ -191,7 +209,13 @@ export function SidebarShell({
             sidebarCollapsed ? 'justify-center' : 'gap-2.5 px-1'
           }`}
         >
-          <img src="/cwy-mark.svg" alt="CWY" width={30} height={30} style={{ borderRadius: '7px' }} />
+          <img
+            src="/cwy-mark.svg"
+            alt="CWY"
+            width={30}
+            height={30}
+            style={{ borderRadius: '7px' }}
+          />
           {!sidebarCollapsed && <span className="text-[16px] font-extrabold">CWY</span>}
         </NavLink>
         <PrimaryNav items={nav} collapsed={sidebarCollapsed} />
@@ -229,7 +253,13 @@ export function SidebarShell({
               <Icon name="menu" size={22} />
             </button>
             <NavLink to={homeTo} className="flex items-center gap-2 text-forest no-underline">
-              <img src="/cwy-mark.svg" alt="CWY" width={28} height={28} style={{ borderRadius: '7px' }} />
+              <img
+                src="/cwy-mark.svg"
+                alt="CWY"
+                width={28}
+                height={28}
+                style={{ borderRadius: '7px' }}
+              />
               <span className="text-[15px] font-extrabold">CWY</span>
             </NavLink>
           </div>
@@ -247,7 +277,8 @@ export function SidebarShell({
             style={{
               border: 'none',
               background: 'transparent',
-              transition: 'background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard)',
+              transition:
+                'background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard)',
             }}
           >
             <Icon name="panel-left" size={18} />
@@ -259,7 +290,9 @@ export function SidebarShell({
               section. */}
           {sectionLabel && (
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
-              <span aria-hidden className="hidden text-line-strong lg:inline">|</span>
+              <span aria-hidden className="hidden text-line-strong lg:inline">
+                |
+              </span>
               <span
                 className={`truncate text-sm ${
                   tabLabel ? 'text-ink-soft' : 'font-semibold text-ink'
@@ -321,14 +354,24 @@ export function SidebarShell({
               >
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2.5">
-                    <img src="/cwy-mark.svg" alt="CWY" width={28} height={28} style={{ borderRadius: '7px' }} />
+                    <img
+                      src="/cwy-mark.svg"
+                      alt="CWY"
+                      width={28}
+                      height={28}
+                      style={{ borderRadius: '7px' }}
+                    />
                     <span className="text-[15px] font-extrabold">CWY</span>
                   </div>
                   <button
                     onClick={() => setDrawerOpen(false)}
                     aria-label="Close menu"
                     className="rounded-lg p-1 transition hover:bg-white/10"
-                    style={{ color: 'var(--sidebar-fg)', border: 'none', background: 'transparent' }}
+                    style={{
+                      color: 'var(--sidebar-fg)',
+                      border: 'none',
+                      background: 'transparent',
+                    }}
                   >
                     <Icon name="x" size={18} />
                   </button>

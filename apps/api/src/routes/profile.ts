@@ -444,7 +444,7 @@ profileRouter.get(
               role: true,
               status: true,
               studentProfile: { select: { board: true, grade: true } },
-              teacherAssignments: { select: { subject: { select: { name: true } } } },
+              classroomScope: { select: { subject: { select: { name: true } } } },
             },
           })
         : Promise.resolve(null),
@@ -459,7 +459,7 @@ profileRouter.get(
         status: active.status,
         board: active.studentProfile?.board ?? null,
         grade: active.studentProfile?.grade ?? null,
-        subjects: [...new Set(active.teacherAssignments.map((a) => a.subject.name))],
+        subjects: [...new Set(active.classroomScope.map((a) => a.subject.name))],
       };
     }
 

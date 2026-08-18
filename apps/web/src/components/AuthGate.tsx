@@ -6,7 +6,7 @@
  *
  * The ladder a signed-in user climbs, in order:
  *
- *   no session               → /login
+ *   no session               → that surface's own login (/login, /teacher, /admin)
  *   email not verified       → /verify-email
  *   temporary password held  → /change-password
  *   questionnaire open       → /onboarding
@@ -27,8 +27,12 @@
  */
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { landingPathForAccount, setAccount } from '@/lib/auth';
-import { useAccount, useMyProfile, useSession } from '@/hooks/useSession';
+import type { LoginSurface } from '@cwy/config/contracts';
+import { landingPathForAccount, setAccount, surfaceForRole } from '@/lib/auth';
+import { useAccount, useClaims, useMyProfile, useSession } from '@/hooks/useSession';
+import { LOGIN_PATH, surfaceForPath } from '@/lib/tenant';
+import { LoginPage } from '@/pages/LoginPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 export type AuthStage =
   /** Signed in. Nothing more. Used by /verify-email. */
@@ -76,8 +80,22 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
   if (isPending) return <AuthSplash />;
 
   if (!signedIn) {
-    // Remember where they were headed so sign-in can finish the journey.
-    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
+    /*
+     * Every surface has its own entrance, so a signed-out visitor is sent to the
+     * login for the surface they asked for — not to one shared page.
+     *
+     * `/admin` is the one path that IS its own login url as well as its console
+     * home, so the box renders here in place rather than redirecting — redirecting
+     * to itself is the loop this replaced. `/login` and `/staff` are declared as
+     * ordinary guest routes, so a student or teacher path redirects to them and is
+     * remembered, letting sign-in finish the journey.
+     */
+    const surface = surfaceForPath(location.pathname);
+    const loginPath = LOGIN_PATH[surface];
+    if (location.pathname === loginPath) return <LoginPage box="ADMIN" />;
+    return (
+      <Navigate to={loginPath} state={{ from: location.pathname + location.search }} replace />
+    );
   }
 
   if (stage !== 'session' && !session!.user.emailVerified) {
@@ -104,9 +122,7 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
     // authorization model refuses. They are held to the platform console
     // instead of being sent through the membership and onboarding rungs below,
     // neither of which describes them.
-    const isPlatformOperator = Boolean(
-      account.data && account.data.platformRole !== 'USER',
-    );
+    const isPlatformOperator = Boolean(account.data && account.data.platformRole !== 'USER');
     if (isPlatformOperator) {
       return <Outlet />;
     }
@@ -130,6 +146,36 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
     if (!complete) return <Navigate to="/onboarding" replace />;
   }
 
+  return <Outlet />;
+}
+
+/**
+ * A whole console tree, gated to the one surface it belongs to.
+ *
+ * Each role lives under its own URL prefix — students at the root, teachers under
+ * /teacher, administration under /admin — and asking for another one's pages
+ * answers "not found". This is presentation, not authorization: it stops a
+ * student from landing on a console whose every request would 403, and the API
+ * still re-derives the caller's capabilities on each request regardless of which
+ * URL the browser is on.
+ *
+ * It replaced a redirect in each of the three shells. Those disagreed — the
+ * student shell sent staff to /teacher while the staff shell sent students to
+ * /today — so a person with the wrong role for a page could be volleyed between
+ * two shells, and in every case the URL they typed was silently rewritten.
+ *
+ * Deliberately NOT applied to the handful of routes that serve every role
+ * (/settings, /change-password, /choose-workspace). Those are declared outside
+ * the gates in the route table rather than special-cased here.
+ */
+export function RequireSurface({ surface }: { surface: LoginSurface }) {
+  const claims = useClaims();
+
+  // RequireAuth already held for the account, so this is populated by the time a
+  // child renders. Held anyway rather than deciding on an empty cache.
+  if (!claims) return <AuthSplash />;
+
+  if (surfaceForRole(claims.platformRole, claims.role) !== surface) return <NotFoundPage />;
   return <Outlet />;
 }
 

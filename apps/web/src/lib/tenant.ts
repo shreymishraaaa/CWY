@@ -38,6 +38,49 @@ export interface TenantContext {
 const SCHOOL_PATH = /^\/school\/([a-z0-9][a-z0-9-]{0,61}[a-z0-9])(?=\/|$)/;
 
 /**
+ * The login surface a path selects.
+ *
+ * Defined here, once, because three things have to agree about it: which login
+ * box renders, where a signed-out visitor is sent, and which console a signed-in
+ * person is allowed into. When the surface was inferred separately in each of
+ * those places they drifted, and `/admin` ended up bouncing to the student login.
+ *
+ * Matched on a whole segment, so `/administrators` is not the admin surface.
+ */
+export function surfaceForPath(path: string): LoginSurface {
+  if (path === '/admin' || path.startsWith('/admin/')) return 'ADMIN';
+  if (path === '/teacher' || path.startsWith('/teacher/')) return 'TEACHER';
+  return 'STUDENT';
+}
+
+/**
+ * Where a signed-out visitor asking for each console surface is sent.
+ *
+ * Three entrances, one per kind of person: `/login` for students, `/staff` for
+ * teaching and platform staff, `/admin` for administrators. `/admin` doubles as
+ * its own console home — signed out it renders the box, signed in the console —
+ * which is why it appears both here and in the route table.
+ */
+export const LOGIN_PATH: Record<LoginSurface, string> = {
+  STUDENT: '/login',
+  // Teachers and counsellors share one entrance and declare which they are, so
+  // there is no /teacher login — /teacher is the console only.
+  TEACHER: '/staff',
+  ADMIN: '/admin',
+};
+
+/**
+ * Which sign-in box a login URL renders.
+ *
+ * Distinct from the console surface above, because the mapping is not one to one:
+ * `/staff` is a single box serving teachers, counsellors AND platform admins, and
+ * those land in two different consoles. Keeping the two ideas apart is what lets
+ * a person's console be decided by the membership the API reports rather than by
+ * the URL they signed in through.
+ */
+export type LoginBox = 'STUDENT' | 'STAFF' | 'ADMIN';
+
+/**
  * The tenant slug implied by the hostname, for the `:slug.domain.com` form.
  *
  * Subdomain routing is not enabled yet (it needs wildcard DNS and TLS), but the
@@ -69,11 +112,7 @@ function resolve(): TenantContext {
   // The surface is read from what follows the tenant prefix, so `/teacher` and
   // `/school/x/teacher` are the same surface in different workspaces.
   const rest = pathSlug ? pathname.slice(pathMatch![0].length) : pathname;
-  const surface: LoginSurface = rest.startsWith('/admin')
-    ? 'ADMIN'
-    : rest.startsWith('/teacher')
-      ? 'TEACHER'
-      : 'STUDENT';
+  const surface = surfaceForPath(rest);
 
   // A path slug wins over a host slug only because the path form is the one
   // shipping now. The API rejects a request whose host and header disagree, so a
@@ -110,6 +149,20 @@ export const isFirstParty = tenant.slug === null || tenant.slug === FIRST_PARTY_
 export function tenantPath(path: string): string {
   const clean = path.startsWith('/') ? path : `/${path}`;
   return tenant.basename === '/' ? clean : `${tenant.basename}${clean}`;
+}
+
+/**
+ * The surface the browser is on RIGHT NOW.
+ *
+ * `tenant.surface` is frozen at page load, which is correct for choosing the
+ * login form but wrong for code that runs after client-side navigation — signing
+ * out of the admin console has to return to the admin login, not to whichever
+ * surface the tab happened to open on.
+ */
+export function currentSurface(): LoginSurface {
+  const path = window.location.pathname;
+  const rest = tenant.basename === '/' ? path : path.slice(tenant.basename.length);
+  return surfaceForPath(rest);
 }
 
 /** Build a path in a DIFFERENT workspace, for the workspace switcher. */

@@ -12,7 +12,7 @@
 import axios from 'axios';
 import { TENANT_HINT_HEADER, type ApiEnvelope } from '@cwy/config/contracts';
 import { apiOrigin } from '@/lib/apiOrigin';
-import { tenant, tenantPath } from '@/lib/tenant';
+import { LOGIN_PATH, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
 
 export const api = axios.create({
   baseURL: `${apiOrigin}/api/v1`,
@@ -50,11 +50,15 @@ api.interceptors.response.use(
       tenant.basename === '/'
         ? window.location.pathname
         : window.location.pathname.slice(tenant.basename.length) || '/';
-    const onAuthScreen = ['/login', '/signup', '/', '/verify-email'].includes(withinTenant);
+    const onAuthScreen = ['/login', '/staff', '/admin', '/signup', '/', '/verify-email'].includes(
+      withinTenant,
+    );
     if (status === 401 && !onAuthScreen) {
-      // tenantPath keeps the workspace: a hard navigation bypasses the router,
-      // so a bare '/login' would silently drop a school user to the root domain.
-      window.location.assign(tenantPath('/login'));
+      // tenantPath keeps the workspace: a hard navigation bypasses the router, so
+      // a bare path would silently drop a school user to the root domain. The
+      // surface keeps an expired admin session on the admin entrance rather than
+      // depositing them at the student sign-in.
+      window.location.assign(tenantPath(LOGIN_PATH[surfaceForPath(withinTenant)]));
     }
     return Promise.reject(error);
   },

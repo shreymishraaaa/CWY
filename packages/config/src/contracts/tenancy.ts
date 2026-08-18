@@ -32,14 +32,9 @@ const zGrade = z.enum(GRADES);
  * `/school/:slug` and as `:slug.domain.com` — a value legal in one form and not
  * the other would resolve through one URL and 404 through its alias.
  */
-export const zTenantSlug = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .refine(isValidTenantSlug, {
-    message:
-      'Use 2–63 lowercase letters, numbers and single hyphens. Some names are reserved.',
-  });
+export const zTenantSlug = z.string().trim().toLowerCase().refine(isValidTenantSlug, {
+  message: 'Use 2–63 lowercase letters, numbers and single hyphens. Some names are reserved.',
+});
 
 /**
  * A school-local login identifier, normalized at the boundary.
@@ -118,6 +113,46 @@ export const createPlatformAdminBody = z.object({
 });
 export type CreatePlatformAdminBody = z.infer<typeof createPlatformAdminBody>;
 
+/**
+ * The roles CWY's own /admin console can create.
+ *
+ * Two genuinely different kinds of person in one list, because that is how the
+ * console is used — "add someone to CWY" — not because they are the same thing:
+ *
+ *  - PLATFORM_ADMIN is authority over the PLATFORM. It is a `User.platformRole`
+ *    and carries no membership anywhere, which is exactly why an operator cannot
+ *    read inside any school.
+ *  - TEACHER and COUNSELLOR are memberships in the FIRST-PARTY tenant — CWY's own
+ *    B2C workspace. They teach the direct-to-consumer students and have no
+ *    platform authority at all.
+ *
+ * PLATFORM_SUPER_ADMIN is absent for the same reason it is absent above: there is
+ * exactly one, it comes from the environment, and a screen that could mint
+ * another would defeat keeping that credential out of the database.
+ */
+export const PLATFORM_STAFF_ROLES = ['PLATFORM_ADMIN', 'TEACHER', 'COUNSELLOR'] as const;
+export type PlatformStaffRole = (typeof PLATFORM_STAFF_ROLES)[number];
+
+export const createPlatformStaffBody = z.object({
+  email: z.string().trim().email().max(255),
+  name: z.string().trim().min(1).max(120),
+  role: z.enum(PLATFORM_STAFF_ROLES),
+});
+export type CreatePlatformStaffBody = z.infer<typeof createPlatformStaffBody>;
+
+/**
+ * Enable or disable one platform staff member.
+ *
+ * One verb for two mechanisms, chosen by what the target actually is: a platform
+ * admin is banned at the user level, a first-party teacher has their membership
+ * suspended. Exposing "enabled" rather than the mechanism keeps the console from
+ * having to know which, and keeps a caller from picking the wrong one.
+ */
+export const platformStaffStatusBody = z.object({
+  enabled: z.boolean(),
+});
+export type PlatformStaffStatusBody = z.infer<typeof platformStaffStatusBody>;
+
 // ── Tenant: staff ───────────────────────────────────────────────────────────
 
 export const createStaffBody = z.object({
@@ -127,7 +162,6 @@ export const createStaffBody = z.object({
   // which also builds their profile, identifier and scope period. Allowing it
   // here would produce a student membership with no academic identity.
   role: z.enum(['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR']),
-  subjectIds: z.array(z.string().min(1)).max(12).default([]),
 });
 export type CreateStaffBody = z.infer<typeof createStaffBody>;
 
@@ -137,10 +171,6 @@ export const updateMembershipBody = z.object({
 });
 export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
 
-export const assignSubjectsBody = z.object({
-  subjectIds: z.array(z.string().min(1)).max(12),
-});
-export type AssignSubjectsBody = z.infer<typeof assignSubjectsBody>;
 
 // ── Tenant: students ────────────────────────────────────────────────────────
 
@@ -193,20 +223,45 @@ export type UpdateStudentBody = z.infer<typeof updateStudentBody>;
 
 // ── Tenant: classrooms ──────────────────────────────────────────────────────
 
+/**
+ * A classroom is a board, a grade and — optionally — a section. Its `name` and
+ * `code` are DERIVED from those by `classroomName()` / `classroomCode()` and are
+ * deliberately not accepted here: the code is what a roster import names, and a
+ * hand-typed one would be free to disagree with the grade it claims to be.
+ *
+ * `academicYear` is absent for the same reason. A classroom is created into the
+ * active year, which the server resolves.
+ */
 export const createClassroomBody = z.object({
-  name: z.string().trim().min(1).max(80),
   board: zBoard,
   grade: zGrade,
   section: z.string().trim().max(20).optional(),
-  academicYear: z.string().trim().max(20).optional(),
 });
 export type CreateClassroomBody = z.infer<typeof createClassroomBody>;
 
+/**
+ * What one teacher teaches in one classroom. A null `unitId` means the whole
+ * subject — see the ClassroomTeacherScope model for why that is not the same as
+ * listing every unit.
+ */
+export const classroomTeacherScopeBody = z.object({
+  scopes: z
+    .array(
+      z.object({
+        membershipId: z.string().min(1),
+        subjectId: z.string().min(1),
+        unitId: z.string().min(1).nullable().default(null),
+      }),
+    )
+    .max(200),
+});
+export type ClassroomTeacherScopeBody = z.infer<typeof classroomTeacherScopeBody>;
+
 export const classroomTeachersBody = z.object({
   membershipIds: z.array(z.string().min(1)).max(50),
-  assignmentType: z.enum(['CLASS_TEACHER', 'SUBJECT_TEACHER', 'COUNSELLOR']).default(
-    'SUBJECT_TEACHER',
-  ),
+  assignmentType: z
+    .enum(['CLASS_TEACHER', 'SUBJECT_TEACHER', 'COUNSELLOR'])
+    .default('SUBJECT_TEACHER'),
 });
 export type ClassroomTeachersBody = z.infer<typeof classroomTeachersBody>;
 

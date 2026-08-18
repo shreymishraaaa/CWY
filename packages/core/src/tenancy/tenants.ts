@@ -144,7 +144,11 @@ export async function findMembership(
       role: true,
       status: true,
       studentProfile: { select: { board: true, grade: true } },
-      teacherAssignments: { select: { subject: { select: { name: true } } } },
+      // A teacher's subjects are the union of what they hold across their
+      // classrooms. There is no school-wide subject list any more: 'teaches
+      // Mathematics' was never enough to decide whose paper they may read, and
+      // keeping a second, coarser copy of the answer is what let the two drift.
+      classroomScope: { select: { subject: { select: { name: true } } } },
     },
   });
   if (!membership) return null;
@@ -155,7 +159,7 @@ export async function findMembership(
     status: membership.status,
     board: membership.studentProfile?.board ?? null,
     grade: membership.studentProfile?.grade ?? null,
-    subjects: [...new Set(membership.teacherAssignments.map((a) => a.subject.name))],
+    subjects: [...new Set(membership.classroomScope.map((a) => a.subject.name))],
   };
 }
 

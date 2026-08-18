@@ -28,3 +28,5 @@ if (!isProduction) globalForPrisma.cwyPrisma = prisma;
 
 export type { PrismaClient };
 export * from '@prisma/client';
+
+export * from './curriculum';

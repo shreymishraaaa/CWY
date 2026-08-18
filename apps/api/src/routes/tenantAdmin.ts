@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { prisma } from '@cwy/db';
-import { logger } from '@cwy/config';
+import { getActiveAcademicYear, prisma } from '@cwy/db';
+import { classroomCode, classroomName, logger } from '@cwy/config';
 import {
-  assignSubjectsBody,
   auditLogQuery,
   bulkImportStudentsBody,
   classroomEnrollBody,
@@ -36,7 +35,7 @@ import {
   ProvisioningError,
   createStaff,
   createStudent,
-  resetStudentCredential,
+  resetCredential,
   type ActorContext,
 } from '../lib/provisioning';
 
@@ -137,9 +136,10 @@ tenantAdminRouter.get(
         status: true,
         joinedAt: true,
         user: { select: { id: true, name: true, email: true, mustChangePassword: true } },
-        teacherAssignments: {
-          select: { subject: { select: { id: true, name: true, board: true, grade: true } } },
-        },
+        // What a staff member teaches is the union of their classroom scope.
+        // Creation no longer takes subjects at all — they are chosen on the
+        // classroom, where they decide who may read whose results.
+        classroomScope: { select: { subject: { select: { id: true, name: true } } } },
         _count: { select: { classroomTeaching: true } },
       },
     });
@@ -155,7 +155,7 @@ tenantAdminRouter.get(
         status: member.status,
         joinedAt: member.joinedAt,
         pendingPasswordChange: member.user.mustChangePassword,
-        subjects: [...new Set(member.teacherAssignments.map((a) => a.subject.name))],
+        subjects: [...new Set(member.classroomScope.map((a) => a.subject.name))],
         classroomCount: member._count.classroomTeaching,
       })),
     );
@@ -244,57 +244,6 @@ tenantAdminRouter.patch(
     });
 
     ok(res, updated);
-  }),
-);
-
-/** PUT /api/v1/tenant-admin/staff/:membershipId/subjects */
-tenantAdminRouter.put(
-  '/staff/:membershipId/subjects',
-  requireCapability('manage:memberships'),
-  asyncHandler(async (req, res) => {
-    const parsed = assignSubjectsBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Invalid subjects.');
-
-    const membershipId = param(req, 'membershipId');
-    const target = await prisma.tenantMembership.findFirst({
-      where: { id: membershipId, tenantId: req.tenant!.id, role: { in: ['TEACHER', 'COUNSELLOR'] } },
-      select: { id: true, userId: true },
-    });
-    if (!target) return fail(res, 404, 'Not found');
-
-    const subjects = await prisma.subject.findMany({
-      where: { id: { in: parsed.data.subjectIds } },
-      select: { id: true },
-    });
-
-    await prisma.$transaction(async (tx) => {
-      // Replace-in-full rather than diff: the form submits the complete intended
-      // set, and a diff would need the client's view of the current state to be
-      // fresh — which, on a page someone left open, it is not.
-      await tx.teacherAssignment.deleteMany({ where: { membershipId } });
-      if (subjects.length > 0) {
-        await tx.teacherAssignment.createMany({
-          data: subjects.map((subject) => ({
-            membershipId,
-            tenantId: req.tenant!.id,
-            subjectId: subject.id,
-          })),
-          skipDuplicates: true,
-        });
-      }
-    });
-
-    await writeAudit({
-      action: 'MEMBERSHIP_ROLE_CHANGED',
-      tenantId: req.tenant!.id,
-      actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
-      targetUserId: target.userId,
-      targetMembershipId: membershipId,
-      metadata: { subjectCount: subjects.length },
-    });
-
-    ok(res, { subjectCount: subjects.length });
   }),
 );
 
@@ -453,8 +402,7 @@ tenantAdminRouter.post(
     const { students, classroomId } = parsed.data;
     if (
       req.membership!.role === 'TEACHER' &&
-      (!classroomId ||
-        !(await staffOwnsClassroom(req.tenant!.id, req.membership!.id, classroomId)))
+      (!classroomId || !(await staffOwnsClassroom(req.tenant!.id, req.membership!.id, classroomId)))
     ) {
       return fail(res, 403, 'You can only import into your own classes.');
     }
@@ -580,6 +528,67 @@ tenantAdminRouter.patch(
 );
 
 /**
+ * POST /api/v1/tenant-admin/staff/:membershipId/reset-password
+ *
+ * A school admin issuing a new temporary password to one of their own teachers or
+ * counsellors.
+ *
+ * This deliberately reverses an earlier decision, and the reason it was made is
+ * still true: staff credentials are SELF_MANAGED, and an admin who can reset a
+ * colleague's password can take over an account with authority over student data.
+ * `mayTenantResetCredential()` still refuses every self-managed account, which is
+ * why this route does not call it — the check would always fail. What makes the
+ * trade acceptable is the narrowness enforced below, not the capability alone:
+ *
+ *   1. capability — SCHOOL_ADMIN only, never a teacher;
+ *   2. the target is a TEACHER or COUNSELLOR in THIS tenant. Not a fellow
+ *      SCHOOL_ADMIN (a peer, not a subordinate), not a student (that is the
+ *      roster route, which has its own ownership rules), and not a platform
+ *      operator;
+ *   3. the membership is re-loaded WITH `tenantId`, so a leaked id from another
+ *      school is never found at all;
+ *   4. every reset writes an audit event naming actor and target.
+ *
+ * A locked-out school admin is NOT resolvable here by design. That is the one case
+ * a school cannot fix for itself, and it goes to the platform support path.
+ */
+tenantAdminRouter.post(
+  '/staff/:membershipId/reset-password',
+  requireCapability('reset:staff-credential'),
+  rateLimit({ windowMs: 60_000, max: 10, label: 'reset-staff', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = resetStudentCredentialBody.safeParse(req.body ?? {});
+    if (!parsed.success) return fail(res, 400, 'Invalid request.');
+
+    const membership = await prisma.tenantMembership.findFirst({
+      where: {
+        id: param(req, 'membershipId'),
+        tenantId: req.tenant!.id,
+        role: { in: ['TEACHER', 'COUNSELLOR'] },
+      },
+      select: { id: true, userId: true, role: true, user: { select: { platformRole: true } } },
+    });
+    if (!membership) return fail(res, 404, 'Not found');
+
+    // A platform operator's credential is never a school's to reset, whatever
+    // membership they happen to hold here.
+    if (membership.user.platformRole !== 'USER') return fail(res, 403, 'Not permitted.');
+    if (membership.userId === req.user!.id) {
+      return fail(res, 400, 'Change your own password from settings instead.');
+    }
+
+    const result = await resetCredential({
+      tenantId: req.tenant!.id,
+      actor: actorOf(req),
+      targetUserId: membership.userId,
+      reason: parsed.data.reason,
+    });
+
+    ok(res, { temporaryPassword: result.temporaryPassword });
+  }),
+);
+
+/**
  * POST /api/v1/tenant-admin/students/:membershipId/reset-password
  *
  * Four independent checks, and all four have to pass:
@@ -627,7 +636,7 @@ tenantAdminRouter.post(
       );
     }
 
-    const result = await resetStudentCredential({
+    const result = await resetCredential({
       tenantId: req.tenant!.id,
       actor: actorOf(req),
       targetUserId: target.userId,
@@ -703,19 +712,51 @@ tenantAdminRouter.post(
       return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid class details.');
     }
 
-    const existing = await prisma.classroom.findFirst({
+    const { board, grade, section } = parsed.data;
+
+    // A class can only exist in a board·grade the school actually offers. The
+    // absence propagates from the curriculum selection instead of being
+    // re-litigated on every screen that shows a grade.
+    const year = await getActiveAcademicYear(prisma);
+    const offered = await prisma.tenantGradeOffering.findUnique({
       where: {
-        tenantId: req.tenant!.id,
-        name: parsed.data.name,
-        academicYear: parsed.data.academicYear ?? null,
+        tenantId_academicYearId_board_grade: {
+          tenantId: req.tenant!.id,
+          academicYearId: year.id,
+          board,
+          grade,
+        },
       },
       select: { id: true },
     });
-    if (existing) return fail(res, 409, 'A class with that name already exists this year.');
+    if (!offered) {
+      return fail(res, 400, 'Add that board and grade to your curriculum before creating a class.');
+    }
+
+    const code = classroomCode(board, grade, section);
+    const existing = await prisma.classroom.findUnique({
+      where: {
+        tenantId_academicYearId_code: {
+          tenantId: req.tenant!.id,
+          academicYearId: year.id,
+          code,
+        },
+      },
+      select: { id: true },
+    });
+    if (existing) return fail(res, 409, 'That class already exists this year.');
 
     const classroom = await prisma.classroom.create({
-      data: { tenantId: req.tenant!.id, ...parsed.data },
-      select: { id: true, name: true, board: true, grade: true, section: true },
+      data: {
+        tenantId: req.tenant!.id,
+        academicYearId: year.id,
+        code,
+        name: classroomName(board, grade, section),
+        board,
+        grade,
+        section: section ?? null,
+      },
+      select: { id: true, code: true, name: true, board: true, grade: true, section: true },
     });
 
     await writeAudit({
@@ -724,7 +765,7 @@ tenantAdminRouter.post(
       actorUserId: req.user!.id,
       actorMembershipId: req.membership!.id,
       targetResourceId: classroom.id,
-      metadata: { name: classroom.name, board: classroom.board, grade: classroom.grade },
+      metadata: { code: classroom.code, board: classroom.board, grade: classroom.grade },
     });
 
     ok(res, classroom, 201);

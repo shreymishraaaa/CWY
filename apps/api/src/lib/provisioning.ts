@@ -109,10 +109,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     select: { id: true },
   });
   if (clash) {
-    throw new ProvisioningError(
-      `The ID "${input.loginId}" is already in use at this school.`,
-      409,
-    );
+    throw new ProvisioningError(`The ID "${input.loginId}" is already in use at this school.`, 409);
   }
 
   const temporaryPassword = generateTemporaryPassword();
@@ -123,10 +120,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
 
   const existingEmail = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existingEmail) {
-    throw new ProvisioningError(
-      'That email address already has a CWY account.',
-      409,
-    );
+    throw new ProvisioningError('That email address already has a CWY account.', 409);
   }
 
   await auth.api.signUpEmail({ body: { email, password: temporaryPassword, name } });
@@ -245,7 +239,6 @@ export interface CreateStaffInput {
   email: string;
   name: string;
   role: Extract<MembershipRole, 'SCHOOL_ADMIN' | 'TEACHER' | 'COUNSELLOR'>;
-  subjectIds?: string[];
 }
 
 /**
@@ -258,11 +251,17 @@ export interface CreateStaffInput {
  *
  * An existing CWY account is attached rather than duplicated, so a teacher who
  * works at two schools is one person with two memberships.
+ *
+ * Creation takes a name, an address and a role — nothing about what they teach.
+ * That is decided per classroom, on the classroom, because 'teaches
+ * Mathematics' does not answer which students they may see or whose paper they
+ * may read, and a school-wide answer kept alongside the per-classroom one only
+ * gave two places for the truth to live.
  */
 export async function createStaff(
   input: CreateStaffInput,
 ): Promise<{ userId: string; membershipId: string; temporaryPassword: string | null }> {
-  const { tenantId, actor, name, role, subjectIds = [] } = input;
+  const { tenantId, actor, name, role } = input;
   const email = input.email.trim().toLowerCase();
 
   const existing = await prisma.user.findUnique({
@@ -294,7 +293,24 @@ export async function createStaff(
     userId = created.id;
     await prisma.user.update({
       where: { id: userId },
-      data: { mustChangePassword: true, onboardedAt: new Date() },
+      data: {
+        mustChangePassword: true,
+        onboardedAt: new Date(),
+        /*
+         * Verified on creation, because an operator already vouched for it.
+         *
+         * Email confirmation answers "does the person signing up control this
+         * address?", and that question only exists for SELF-signup. Here an
+         * authenticated admin typed a colleague's address, and the temporary
+         * password is delivered out of band — so a confirmation mail proves
+         * nothing and gates everything. Leaving it false is what stranded every
+         * school admin created by `createTenantWithAdmin` on /verify-email,
+         * waiting for a mail that Resend may not even be configured to send.
+         *
+         * `createStudent` already reasons this way for the same reason.
+         */
+        emailVerified: true,
+      },
     });
   }
 
@@ -313,23 +329,6 @@ export async function createStaff(
       select: { id: true },
     });
 
-    if (subjectIds.length > 0) {
-      // Filtered to real Subject rows: an unfiltered createMany would fail the
-      // whole request on one stale id from a cached form.
-      const subjects = await tx.subject.findMany({
-        where: { id: { in: subjectIds } },
-        select: { id: true },
-      });
-      await tx.teacherAssignment.createMany({
-        data: subjects.map((subject) => ({
-          membershipId: created.id,
-          tenantId,
-          subjectId: subject.id,
-        })),
-        skipDuplicates: true,
-      });
-    }
-
     await writeAudit(
       {
         action: 'STAFF_CREATED',
@@ -338,7 +337,7 @@ export async function createStaff(
         actorMembershipId: actor.membershipId ?? null,
         targetUserId: userId,
         targetMembershipId: created.id,
-        metadata: { role, subjectCount: subjectIds.length, attachedExisting: Boolean(existing) },
+        metadata: { role, attachedExisting: Boolean(existing) },
         requestId: actor.requestId ?? null,
       },
       tx,
@@ -354,19 +353,23 @@ export async function createStaff(
 // ── Credential reset ────────────────────────────────────────────────────────
 
 /**
- * Issue a new temporary password for a tenant-managed student.
+ * Issue a new temporary password for anyone.
  *
- * The caller must ALREADY have checked capability and roster relationship, and
- * `mayTenantResetCredential()` from @cwy/core for credential ownership. This
- * function performs the reset; it does not decide whether it is allowed.
+ * The mechanism is identical whoever the target is — set the password, force a
+ * change, revoke sessions, audit — so there is one implementation. What differs is
+ * who may ask, and that is decided ENTIRELY by the caller: capability, the
+ * relationship to the target, and for a student `mayTenantResetCredential()` for
+ * credential ownership. This function performs the reset; it does not decide
+ * whether it is allowed. Do not call it without those checks above it.
  */
-export async function resetStudentCredential({
+export async function resetCredential({
   tenantId,
   actor,
   targetUserId,
   reason,
 }: {
-  tenantId: string;
+  /** Null for a platform-level reset, which happens outside any workspace. */
+  tenantId: string | null;
   actor: ActorContext;
   targetUserId: string;
   reason?: string;
@@ -396,7 +399,7 @@ export async function resetStudentCredential({
     requestId: actor.requestId ?? null,
   });
 
-  logger.info('Student credential reset', { tenantId, targetUserId, actorId: actor.userId });
+  logger.info('Credential reset', { tenantId, targetUserId, actorId: actor.userId });
   return { temporaryPassword };
 }
 

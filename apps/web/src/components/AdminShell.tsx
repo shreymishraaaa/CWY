@@ -5,24 +5,27 @@
 // The nav differs by WHERE the admin is, because the two admin surfaces are
 // genuinely different jobs:
 //
-//   /admin at the root domain   platform operator — manages schools
-//   /admin at a school URL      school admin — manages that school
+//   /admin/* at the root domain   platform operator — manages schools and CWY's
+//                                 own teaching staff
+//   /admin/* at a school URL      school admin — manages that school
+//
+// `/admin` itself holds no screen: it is the admin login when signed out and a
+// forward to the first nav entry when signed in.
 //
 // A platform operator has no roster, staff list or settings to show, because
 // managing tenants gives them no view inside one.
-import { Navigate } from 'react-router-dom';
 import { roleLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { isFirstParty } from '@/lib/tenant';
 
 const PLATFORM_NAV: ShellNavItem[] = [
-  { to: '/admin', label: 'Schools', icon: 'layers' },
-  { to: '/admin/operators', label: 'Operators', icon: 'users' },
+  { to: '/admin/schools', label: 'Schools', icon: 'layers' },
+  { to: '/admin/staff', label: 'Staff', icon: 'users' },
 ];
 
 const SCHOOL_NAV: ShellNavItem[] = [
-  { to: '/admin', label: 'Students', icon: 'users' },
+  { to: '/admin/students', label: 'Students', icon: 'users' },
   { to: '/admin/staff', label: 'Staff', icon: 'user' },
   { to: '/admin/classes', label: 'Classes', icon: 'layers' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
@@ -33,14 +36,10 @@ export function AdminShell() {
   const claims = useClaims();
   const platform = claims && claims.platformRole !== 'USER';
 
-  // Anyone without administrative standing is redirected rather than shown a
-  // console whose every request would 403.
-  // Held until the account lands, so the redirect below is never decided on
-  // an empty cache.
+  // Keeping non-admins out is RequireSurface's job in the route table; by the
+  // time this renders the surface already matched. Held until the account lands
+  // so the navigation below is never chosen on an empty cache.
   if (!claims) return null;
-  if (!platform && claims.role !== 'SCHOOL_ADMIN') {
-    return <Navigate to={claims.role === 'STUDENT' ? '/today' : '/teacher'} replace />;
-  }
 
   // A platform operator at the root domain gets the platform console. The same
   // operator visiting a school URL gets that school's console instead — which is

@@ -20,6 +20,7 @@ import type {
   AccountDTO,
   Board,
   Grade,
+  LoginSurface,
   MembershipRole,
   PlatformRole,
 } from '@cwy/config/contracts';
@@ -130,21 +131,47 @@ export function workspaceLabel(claims: Claims | null): string {
   return claims.tenantSlug === 'cwy' ? '' : claims.tenantName;
 }
 
+/**
+ * The one surface this person belongs to.
+ *
+ * Every URL in the app sits under exactly one surface (see `surfaceForPath`), and
+ * this is the other half of that pairing: where someone may go, and where they
+ * land after signing in, are both derived from this single answer. Before it
+ * existed the two were written out separately and disagreed — a school admin was
+ * sent to /admin on sign-in by one copy and bounced to /teacher by another.
+ *
+ * Platform authority outranks any membership, because managing tenants is an
+ * administrative job even for an operator who holds no membership at all.
+ */
+export function surfaceForRole(
+  platformRole: PlatformRole,
+  role: MembershipRole | null | undefined,
+): LoginSurface {
+  if (platformRole !== 'USER') return 'ADMIN';
+  if (role === 'SCHOOL_ADMIN') return 'ADMIN';
+  if (role === 'TEACHER' || role === 'COUNSELLOR') return 'TEACHER';
+  return 'STUDENT';
+}
+
+/** The home page of each surface — where sign-in ends up. */
+const SURFACE_HOME: Record<LoginSurface, string> = {
+  STUDENT: '/today',
+  TEACHER: '/teacher',
+  ADMIN: '/admin',
+};
+
+export function surfaceHome(surface: LoginSurface): string {
+  return SURFACE_HOME[surface];
+}
+
 /** Where a signed-in user should land, by role in the current workspace. */
 export function landingPathFor(claims: Claims | null): string {
-  if (!claims) return '/today';
-  if (claims.platformRole !== 'USER') return '/admin';
-  if (claims.role === 'SCHOOL_ADMIN') return '/admin';
-  if (claims.role === 'TEACHER' || claims.role === 'COUNSELLOR') return '/teacher';
-  return '/today';
+  if (!claims) return SURFACE_HOME.STUDENT;
+  return SURFACE_HOME[surfaceForRole(claims.platformRole, claims.role)];
 }
 
 /** The same decision, from a raw account rather than the cache. */
 export function landingPathForAccount(account: AccountDTO | null | undefined): string {
-  if (!account) return '/today';
-  if (account.platformRole !== 'USER') return '/admin';
-  const role = account.membership?.role;
-  if (role === 'SCHOOL_ADMIN') return '/admin';
-  if (role === 'TEACHER' || role === 'COUNSELLOR') return '/teacher';
-  return '/today';
+  if (!account) return SURFACE_HOME.STUDENT;
+  return SURFACE_HOME[surfaceForRole(account.platformRole, account.membership?.role)];
 }

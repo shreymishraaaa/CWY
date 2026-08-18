@@ -129,7 +129,7 @@ contentRouter.post(
 
     const sub = await prisma.subTopic.findFirst({
       where: { id: d.subtopicId, topic: { subject: { board: d.board, grade: d.grade } } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, conceptKey: true },
     });
     if (!sub) return fail(res, 400, 'Subtopic not found for that board/grade.');
 
@@ -148,6 +148,9 @@ contentRouter.post(
       data: {
         id,
         subtopicId: d.subtopicId,
+        // Read from the subtopic rather than rebuilt from the request: the two
+        // must describe the same node, and only one of them can be authoritative.
+        conceptKey: sub.conceptKey,
         board: d.board,
         grade: d.grade,
         type: d.type,

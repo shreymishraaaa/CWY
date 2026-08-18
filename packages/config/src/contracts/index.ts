@@ -16,6 +16,11 @@ export * from './tenancy';
  * ARRAYS stay server-side: the browser wants the string-union TYPES they define
  * and the label maps, not the arrays themselves.
  */
+// Curriculum addressing is entirely browser-safe (it imports only constants)
+// and the client needs it to render a classroom code the same way the server
+// derives one.
+export * from '../curriculum';
+
 export {
   BOARDS,
   GRADES,

@@ -3,22 +3,25 @@ import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   createPlatformAdminBody,
+  createPlatformStaffBody,
   createTenantBody,
+  platformStaffStatusBody,
   tenantStatusBody,
   updateTenantBody,
 } from '@cwy/config/contracts';
-import { generateTemporaryPassword, writeAudit } from '@cwy/core';
+import { findFirstPartyTenant, generateTemporaryPassword, writeAudit } from '@cwy/core';
 import { auth } from '../auth';
-import {
-  requireAuth,
-  requirePlatformOperator,
-  requirePlatformRole,
-} from '../middleware/tenant';
+import { requireAuth, requirePlatformOperator, requirePlatformRole } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { ProvisioningError, createTenantWithAdmin } from '../lib/provisioning';
+import {
+  ProvisioningError,
+  createStaff,
+  createTenantWithAdmin,
+  resetCredential,
+} from '../lib/provisioning';
 
 /**
  * The platform surface — `domain.com/admin`.
@@ -194,6 +197,159 @@ platformRouter.patch(
 );
 
 /**
+ * POST /api/v1/platform/tenants/:tenantId/admin — change who administers a school.
+ *
+ * Not an edit of an email STRING, and the distinction matters. A `User` is one
+ * person across every workspace, so rewriting their address would silently rename
+ * an identity that may also be a teacher at another school and may already have
+ * signed in. Instead this points the school at a different administrator:
+ *
+ *   - an existing CWY account is ATTACHED as SCHOOL_ADMIN, so a person who works
+ *     at two schools stays one person with two memberships;
+ *   - a new address gets a new account and a temporary password shown once;
+ *   - the previous admin's membership is SUSPENDED, not deleted, so the change is
+ *     reversible and the audit trail keeps naming them.
+ *
+ * This is what fixes the case it was asked for — a typo in the address at
+ * provisioning time — without pretending an account can be renamed safely.
+ */
+platformRouter.post(
+  '/tenants/:tenantId/admin',
+  requirePlatformRole('PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'),
+  rateLimit({ windowMs: 60_000, max: 10, label: 'change-tenant-admin', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = createPlatformAdminBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Enter a valid name and email.');
+
+    const tenantId = param(req, 'tenantId');
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, type: true },
+    });
+    if (!tenant) return fail(res, 404, 'Not found');
+    // The first-party workspace has no "school admin" to swap; its staff are
+    // managed from the platform staff screen.
+    if (tenant.type !== 'SCHOOL') return fail(res, 400, 'That workspace is not a school.');
+
+    const email = parsed.data.email.trim().toLowerCase();
+
+    const previous = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: 'SCHOOL_ADMIN', status: 'ACTIVE' },
+      select: { id: true, userId: true, user: { select: { email: true } } },
+    });
+
+    try {
+      const created = await createStaff({
+        tenantId,
+        actor: { userId: req.user!.id, requestId: req.headers['x-request-id'] as string },
+        email,
+        name: parsed.data.name,
+        role: 'SCHOOL_ADMIN',
+      });
+
+      // Suspended only AFTER the replacement exists, so the school is never left
+      // with no administrator at all — the state `createTenantWithAdmin` refuses
+      // to create in the first place.
+      const superseded = previous.filter((member) => member.userId !== created.userId);
+      for (const member of superseded) {
+        await prisma.tenantMembership.update({
+          where: { id: member.id },
+          data: { status: 'SUSPENDED' },
+        });
+        await prisma.session.deleteMany({ where: { userId: member.userId } });
+        await writeAudit({
+          action: 'MEMBERSHIP_STATUS_CHANGED',
+          tenantId,
+          actorUserId: req.user!.id,
+          targetUserId: member.userId,
+          targetMembershipId: member.id,
+          metadata: { enabled: false, reason: 'superseded-by-new-admin', newAdminEmail: email },
+        });
+      }
+
+      ok(
+        res,
+        {
+          email,
+          temporaryPassword: created.temporaryPassword,
+          supersededEmails: superseded.map((member) => member.user.email),
+        },
+        201,
+      );
+    } catch (err) {
+      if (err instanceof ProvisioningError) return fail(res, err.status, err.message);
+      throw err;
+    }
+  }),
+);
+
+/**
+ * POST /api/v1/platform/users/:userId/reset-password
+ *
+ * The support path for a locked-out administrator — the one case a school cannot
+ * resolve for itself, because its only admin cannot reset their own access.
+ *
+ * Bounded to the accounts a platform operator is actually responsible for:
+ *
+ *   - a school's staff (SCHOOL_ADMIN, TEACHER, COUNSELLOR) in any tenant;
+ *   - CWY's own platform admins.
+ *
+ * Explicitly NOT students. A student's credential belongs to the school that
+ * manages it, and reaching one from here would be precisely the "platform
+ * operator is an implicit admin of every school" the authorization model refuses.
+ * The bootstrap identity is also excluded: its password comes from the
+ * environment, so a reset here would be undone by the next restart.
+ */
+platformRouter.post(
+  '/users/:userId/reset-password',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  rateLimit({ windowMs: 60_000, max: 10, label: 'platform-reset-password', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const userId = param(req, 'userId');
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        isBootstrapAdmin: true,
+        platformRole: true,
+        memberships: { select: { role: true, tenantId: true } },
+      },
+    });
+    if (!target) return fail(res, 404, 'Not found');
+    if (target.isBootstrapAdmin) {
+      return fail(res, 403, 'The bootstrap super admin is managed by the environment.');
+    }
+    if (target.id === req.user!.id) {
+      return fail(res, 400, 'Change your own password from settings instead.');
+    }
+
+    const isPlatformAdmin = target.platformRole === 'PLATFORM_ADMIN';
+    const staffMembership = target.memberships.find((membership) =>
+      ['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR'].includes(membership.role),
+    );
+    if (!isPlatformAdmin && !staffMembership) {
+      // A student, or someone with no staff standing anywhere. Reported as not
+      // found rather than forbidden: whether a given id is a student is not
+      // something this surface should confirm.
+      return fail(res, 404, 'Not found');
+    }
+
+    const result = await resetCredential({
+      // Recorded against the workspace the authority concerns, and null for a
+      // platform admin who belongs to none.
+      tenantId: staffMembership?.tenantId ?? null,
+      actor: { userId: req.user!.id, requestId: req.headers['x-request-id'] as string },
+      targetUserId: userId,
+      reason,
+    });
+
+    ok(res, { temporaryPassword: result.temporaryPassword });
+  }),
+);
+
+/**
  * PATCH /api/v1/platform/tenants/:tenantId/status — suspend or archive.
  *
  * A suspended tenant stops resolving entirely: its URL 404s and every member is
@@ -266,12 +422,24 @@ platformRouter.patch(
 
 // ── Platform staff ──────────────────────────────────────────────────────────
 
-/** GET /api/v1/platform/admins */
-platformRouter.get(
-  '/admins',
-  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
-  asyncHandler(async (_req, res) => {
-    const admins = await prisma.user.findMany({
+/**
+ * Everyone CWY employs, in one list.
+ *
+ * Two different kinds of record, deliberately merged for the console: platform
+ * operators (a `User.platformRole`, no membership anywhere) and the first-party
+ * tenant's own teaching staff (a `TenantMembership` in the `cwy` workspace, no
+ * platform authority). They are presented together because "who works here" is
+ * one question, and kept distinct in the payload because disabling them, and what
+ * they can reach, are not the same operation.
+ *
+ * Students are absent by construction: this reads STAFF memberships only, so the
+ * first-party roster never appears in a console for managing employees.
+ */
+async function readPlatformStaff() {
+  const firstParty = await findFirstPartyTenant();
+
+  const [operators, teaching] = await Promise.all([
+    prisma.user.findMany({
       where: { platformRole: { in: ['PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'] } },
       orderBy: { createdAt: 'asc' },
       select: {
@@ -283,72 +451,166 @@ platformRouter.get(
         banned: true,
         createdAt: true,
       },
-    });
-    ok(res, admins);
+    }),
+    firstParty
+      ? prisma.tenantMembership.findMany({
+          where: { tenantId: firstParty.id, role: { in: ['TEACHER', 'COUNSELLOR'] } },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            user: { select: { id: true, name: true, email: true, banned: true } },
+            classroomScope: { select: { subject: { select: { name: true } } } },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return [
+    ...operators.map((operator) => ({
+      kind: 'PLATFORM' as const,
+      userId: operator.id,
+      membershipId: null,
+      name: operator.name,
+      email: operator.email,
+      role: operator.platformRole,
+      isBootstrapAdmin: operator.isBootstrapAdmin,
+      enabled: !operator.banned,
+      subjects: [] as string[],
+      createdAt: operator.createdAt,
+    })),
+    ...teaching.map((member) => ({
+      kind: 'TENANT' as const,
+      userId: member.user.id,
+      membershipId: member.id,
+      name: member.user.name,
+      email: member.user.email,
+      role: member.role,
+      isBootstrapAdmin: false,
+      enabled: member.status === 'ACTIVE' && !member.user.banned,
+      subjects: [...new Set(member.classroomScope.map((a) => a.subject.name))],
+      createdAt: member.createdAt,
+    })),
+  ];
+}
+
+/** GET /api/v1/platform/staff */
+platformRouter.get(
+  '/staff',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (_req, res) => {
+    ok(res, await readPlatformStaff());
   }),
 );
 
 /**
- * POST /api/v1/platform/admins — create a database-managed platform admin.
+ * POST /api/v1/platform/staff — add a platform operator or a first-party teacher.
  *
- * Only a super admin may do this, and it can only ever create PLATFORM_ADMIN.
- * There is exactly one super admin and it comes from the environment; a UI that
- * could mint another would defeat the point of keeping that secret out of the
- * database.
+ * The role decides which of two very different things happens, and neither path
+ * is a special case of the other:
+ *
+ *  - PLATFORM_ADMIN sets a `platformRole` on the user and gives them NO
+ *    membership. That absence is the authorization model: an operator manages
+ *    tenants, which is not an action inside one.
+ *  - TEACHER / COUNSELLOR creates a membership in the first-party tenant through
+ *    the SAME `createStaff` the school console uses. Reusing it is what keeps a
+ *    CWY teacher and a school teacher the same kind of record — self-managed
+ *    credential, temporary password, `mustChangePassword`, audit event.
+ *
+ * Until now there was no path to the second at all. A first-party teacher existed
+ * only because `seed-users.ts` wrote the membership row directly: creating one
+ * needs `create:staff`, which comes from a SCHOOL_ADMIN membership in `cwy`, and
+ * nobody holds one — a platform operator deliberately least of all.
  */
 platformRouter.post(
-  '/admins',
+  '/staff',
   requirePlatformRole('PLATFORM_SUPER_ADMIN'),
-  rateLimit({ windowMs: 60_000, max: 5, label: 'create-platform-admin', keyBy: 'user' }),
+  rateLimit({ windowMs: 60_000, max: 10, label: 'create-platform-staff', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    const parsed = createPlatformAdminBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Enter a valid name and email.');
-
+    const parsed = createPlatformStaffBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues[0]?.message ?? 'Enter a valid name and email.');
+    }
+    const { role, name } = parsed.data;
     const email = parsed.data.email.trim().toLowerCase();
-    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-    if (existing) return fail(res, 409, 'That email address already has an account.');
 
-    const temporaryPassword = generateTemporaryPassword();
-    await auth.api.signUpEmail({
-      body: { email, password: temporaryPassword, name: parsed.data.name },
-    });
+    if (role === 'PLATFORM_ADMIN') {
+      const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+      if (existing) return fail(res, 409, 'That email address already has an account.');
 
-    const created = await prisma.user.update({
-      where: { email },
-      data: {
-        platformRole: 'PLATFORM_ADMIN',
-        emailVerified: true,
-        mustChangePassword: true,
-        onboardedAt: new Date(),
-      },
-      select: { id: true, name: true, email: true, platformRole: true },
-    });
+      const temporaryPassword = generateTemporaryPassword();
+      await auth.api.signUpEmail({ body: { email, password: temporaryPassword, name } });
 
-    await writeAudit({
-      action: 'MEMBERSHIP_ROLE_CHANGED',
-      actorUserId: req.user!.id,
-      targetUserId: created.id,
-      metadata: { platformRole: 'PLATFORM_ADMIN', createdBy: 'platform-console' },
-    });
+      const created = await prisma.user.update({
+        where: { email },
+        data: {
+          platformRole: 'PLATFORM_ADMIN',
+          emailVerified: true,
+          mustChangePassword: true,
+          onboardedAt: new Date(),
+        },
+        select: { id: true, name: true, email: true, platformRole: true },
+      });
 
-    ok(res, { ...created, temporaryPassword }, 201);
+      await writeAudit({
+        action: 'MEMBERSHIP_ROLE_CHANGED',
+        actorUserId: req.user!.id,
+        targetUserId: created.id,
+        metadata: { platformRole: 'PLATFORM_ADMIN', createdBy: 'platform-console' },
+      });
+
+      return ok(res, { ...created, role: 'PLATFORM_ADMIN', temporaryPassword }, 201);
+    }
+
+    // A teaching role, which means a membership — and therefore a workspace to
+    // hold it. The first-party tenant is seeded and reconciled on startup, so its
+    // absence is a broken deployment rather than a caller error.
+    const firstParty = await findFirstPartyTenant();
+    if (!firstParty) {
+      logger.error('First-party tenant missing; cannot create first-party staff.');
+      return fail(res, 500, 'Something went wrong. Please try again.');
+    }
+
+    try {
+      const created = await createStaff({
+        tenantId: firstParty.id,
+        // A platform operator holds no membership, so there is no
+        // `actorMembershipId` to record — the audit event carries the user id.
+        actor: { userId: req.user!.id, requestId: req.headers['x-request-id'] as string },
+        email,
+        name,
+        role,
+      });
+      ok(res, { id: created.userId, name, email, role, ...created }, 201);
+    } catch (err) {
+      if (err instanceof ProvisioningError) return fail(res, err.status, err.message);
+      throw err;
+    }
   }),
 );
 
 /**
- * PATCH /api/v1/platform/admins/:userId/status — enable or disable an admin.
+ * PATCH /api/v1/platform/staff/:userId/status — enable or disable one person.
  *
- * The bootstrap identity is untouchable here: it is reconciled from the
- * environment on every startup, so a ban applied through the UI would be silently
- * undone by the next restart — and worse, could lock out the only account able
- * to undo it in the meantime.
+ * One verb, two mechanisms, chosen by what the target is. Banning a first-party
+ * teacher would lock them out of every workspace including any school that also
+ * employs them, so a teaching role is suspended at the membership instead — the
+ * same thing a school admin does to their own staff.
+ *
+ * The bootstrap identity is untouchable: it is reconciled from the environment on
+ * every startup, so a ban applied here would be silently undone by the next
+ * restart — and could lock out the only account able to undo it in the meantime.
  */
 platformRouter.patch(
-  '/admins/:userId/status',
+  '/staff/:userId/status',
   requirePlatformRole('PLATFORM_SUPER_ADMIN'),
   asyncHandler(async (req, res) => {
+    const parsed = platformStaffStatusBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Invalid status.');
+    const { enabled } = parsed.data;
     const userId = param(req, 'userId');
-    const banned = req.body?.banned === true;
 
     const target = await prisma.user.findUnique({
       where: { id: userId },
@@ -362,19 +624,59 @@ platformRouter.patch(
       return fail(res, 400, 'You cannot disable your own account.');
     }
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { banned, banReason: banned ? 'Disabled by a platform super admin' : null },
+    if (target.platformRole !== 'USER') {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          banned: !enabled,
+          banReason: enabled ? null : 'Disabled by a platform super admin',
+        },
+      });
+      // Revoked on disable so the change takes effect now rather than whenever
+      // their cookie happens to expire.
+      if (!enabled) await prisma.session.deleteMany({ where: { userId } });
+
+      await writeAudit({
+        action: 'MEMBERSHIP_STATUS_CHANGED',
+        actorUserId: req.user!.id,
+        targetUserId: userId,
+        metadata: { enabled, scope: 'platform' },
+      });
+
+      return ok(res, { enabled });
+    }
+
+    const firstParty = await findFirstPartyTenant();
+    if (!firstParty) return fail(res, 404, 'Not found');
+
+    const membership = await prisma.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId: firstParty.id, userId } },
+      select: { id: true, role: true },
     });
-    if (banned) await prisma.session.deleteMany({ where: { userId } });
+    // Re-loaded WITH the tenant, so a user id from anywhere else is simply not
+    // found rather than acted upon.
+    if (!membership || !['TEACHER', 'COUNSELLOR'].includes(membership.role)) {
+      return fail(res, 404, 'Not found');
+    }
+
+    await prisma.tenantMembership.update({
+      where: { id: membership.id },
+      data: {
+        status: enabled ? 'ACTIVE' : 'SUSPENDED',
+        leftAt: null,
+      },
+    });
+    if (!enabled) await prisma.session.deleteMany({ where: { userId } });
 
     await writeAudit({
       action: 'MEMBERSHIP_STATUS_CHANGED',
+      tenantId: firstParty.id,
       actorUserId: req.user!.id,
       targetUserId: userId,
-      metadata: { banned, scope: 'platform' },
+      targetMembershipId: membership.id,
+      metadata: { enabled, scope: 'first-party-tenant', role: membership.role },
     });
 
-    ok(res, { banned });
+    ok(res, { enabled });
   }),
 );

@@ -47,6 +47,7 @@ export type Capability =
   | 'create:student'
   | 'update:student'
   | 'reset:student-credential'
+  | 'reset:staff-credential'
   // Content
   | 'author:content'
   | 'publish:content'
@@ -79,6 +80,11 @@ const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability,
     'create:student': 'direct',
     'update:student': 'direct',
     'reset:student-credential': 'direct',
+    // Only their TEACHERS and COUNSELLORS, never a fellow SCHOOL_ADMIN — the
+    // relationship check in the route enforces that half. Admins are peers, and
+    // resetting a peer's password is taking over an account with the same
+    // authority you already hold, which is not administration.
+    'reset:staff-credential': 'direct',
     'moderate:reports': 'direct',
     'read:tenant-students': 'direct',
     'read:own-data': 'direct',
@@ -133,6 +139,9 @@ const PLATFORM_CAPABILITIES: Record<PlatformRole, Partial<Record<Capability, Gra
     'create:student': 'supportOnly',
     'update:student': 'supportOnly',
     'reset:student-credential': 'supportOnly',
+    // The support path for a locked-out school admin, which is the one thing no
+    // school can resolve for itself when its only administrator loses access.
+    'reset:staff-credential': 'supportOnly',
     'read:tenant-students': 'supportOnly',
   },
 };
@@ -170,7 +179,11 @@ function policyAllows(capability: Capability, ctx: CapabilityContext): boolean {
   }
 }
 
-function grantApplies(grant: Grant | undefined, capability: Capability, ctx: CapabilityContext): boolean {
+function grantApplies(
+  grant: Grant | undefined,
+  capability: Capability,
+  ctx: CapabilityContext,
+): boolean {
   switch (grant) {
     case 'direct':
       return true;

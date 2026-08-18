@@ -209,24 +209,6 @@ async function ensureAccount(account: DevAccount): Promise<void> {
       }
     }
 
-    for (const subjectName of spec.subjects ?? []) {
-      // A teacher is assigned per Subject row, and Subject is unique per
-      // (name, board, grade) — so one subject NAME is several rows. Assign all
-      // of them, or the teacher is scoped to whichever cohort happened to be
-      // found first.
-      const subjects = await prisma.subject.findMany({
-        where: { name: subjectName },
-        select: { id: true },
-      });
-      for (const subject of subjects) {
-        await prisma.teacherAssignment.upsert({
-          where: { membershipId_subjectId: { membershipId: membership.id, subjectId: subject.id } },
-          create: { membershipId: membership.id, tenantId: tenant.id, subjectId: subject.id },
-          update: {},
-        });
-      }
-    }
-
     // The school-local login identifier: what the student actually types.
     if (spec.loginId) {
       const normalized = normalizeLoginIdentifier(spec.loginId);

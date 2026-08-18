@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { type Prisma, prisma } from '@cwy/db';
+import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
 import {
@@ -402,20 +402,15 @@ teacherRouter.post(
       });
       if (claimed.count === 0) return null;
 
-      // One Topic per uploaded paper, named after it.
-      let topic = await tx.topic.findFirst({ where: { subjectId: subjectId!, name: cp.title } });
-      topic ??= await tx.topic.create({ data: { subjectId: subjectId!, name: cp.title } });
-
-      // One SubTopic per distinct concept — the dashboard's sack chips group by these.
+      // One chapter per uploaded paper, named after it, with one subtopic per
+      // distinct concept — the dashboard's sack chips group by those. Both are
+      // created through the curriculum service so they carry the same keys as
+      // seeded nodes; a question tagged against a hand-made node with no
+      // conceptKey would vanish at the next syllabus roll-over.
       const conceptNames = [
         ...new Set(items.map((item) => (item.concept ?? '').trim() || 'General')),
       ];
-      const subtopicIdByName = new Map<string, string>();
-      for (const name of conceptNames) {
-        let sub = await tx.subTopic.findFirst({ where: { topicId: topic.id, name } });
-        sub ??= await tx.subTopic.create({ data: { topicId: topic.id, name } });
-        subtopicIdByName.set(name, sub.id);
-      }
+      const materialized = await ensureUploadChapter(tx, subjectId!, cp.title, conceptNames);
 
       const questionIds: string[] = [];
       let totalMarks = 0;
@@ -425,9 +420,11 @@ teacherRouter.post(
         const marks = item.marks ?? 1;
         const seconds = allocatedSecondsFor(type, marks);
         const concept = (item.concept ?? '').trim() || 'General';
+        const anchor = materialized.subtopics.get(concept)!;
         const question = await tx.question.create({
           data: {
-            subtopicId: subtopicIdByName.get(concept)!,
+            subtopicId: anchor.id,
+            conceptKey: anchor.conceptKey,
             // Teacher-authored, so TENANT-owned: visible only inside this
             // school. The CHECK constraint requires the pair to agree.
             visibility: 'TENANT',

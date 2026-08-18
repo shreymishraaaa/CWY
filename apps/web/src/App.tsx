@@ -4,7 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { AdminShell } from '@/components/AdminShell';
 import { RoleShell } from '@/components/RoleShell';
 import { GardenShell } from '@/components/GardenShell';
-import { GuestOnly, RequireAuth } from '@/components/AuthGate';
+import { GuestOnly, RequireAuth, RequireSurface } from '@/components/AuthGate';
 import { LandingPage } from '@/pages/LandingPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
 import { StartPage } from '@/pages/StartPage';
@@ -36,11 +36,11 @@ import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
 import { DoubtPage } from '@/pages/DoubtPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
-import { SchoolLoginPage } from '@/pages/SchoolLoginPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ChooseWorkspacePage } from '@/pages/ChooseWorkspacePage';
 import { PlatformSchoolsPage } from '@/pages/admin/PlatformSchoolsPage';
-import { PlatformOperatorsPage } from '@/pages/admin/PlatformOperatorsPage';
+import { PlatformStaffPage } from '@/pages/admin/PlatformStaffPage';
 import { SchoolRosterPage } from '@/pages/admin/SchoolRosterPage';
 import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
 import { SchoolClassesPage } from '@/pages/admin/SchoolClassesPage';
@@ -82,41 +82,34 @@ export default function App() {
     >
       <Routes>
         {/* ── Signed-out only. An active session never sits here; GuestOnly
-            forwards it to /today or /teacher. ── */}
+            forwards it to the home of the surface that session belongs to. ── */}
+        {/* The root is the marketing page for CWY's own product, but a school URL
+            has nothing to market — `/school/:slug` is that school's student
+            sign-in, the address printed on a slip and handed to a class. */}
         <Route
           path="/"
           element={
-            <GuestOnly>
-              <LandingPage />
-            </GuestOnly>
+            <GuestOnly>{tenant.slug ? <LoginPage box="STUDENT" /> : <LandingPage />}</GuestOnly>
           }
         />
+        {/* The student login. */}
         <Route
           path="/login"
           element={
             <GuestOnly>
-              {/* A school workspace signs students in by local ID, so it gets a
-                  different form. The surface (/teacher, /admin) decides whether
-                  that form asks for an ID or an email. */}
-              {tenant.slug ? <SchoolLoginPage /> : <LoginPage />}
+              <LoginPage box="STUDENT" />
             </GuestOnly>
           }
         />
-        {/* The role surfaces. Presentation only — the server refuses a session
-            whose membership role is not allowed on the surface. */}
+        {/* One entrance for everyone who is not a student and not an administrator:
+            teachers, counsellors, and at the root domain platform admins. They
+            declare which on the form. `/teacher` is NOT a login url — it is the
+            teacher console, and asking for it signed out redirects here. */}
         <Route
-          path="/teacher/login"
+          path="/staff"
           element={
             <GuestOnly>
-              <SchoolLoginPage />
-            </GuestOnly>
-          }
-        />
-        <Route
-          path="/admin/login"
-          element={
-            <GuestOnly>
-              <SchoolLoginPage />
+              <LoginPage box="STAFF" />
             </GuestOnly>
           }
         />
@@ -162,76 +155,128 @@ export default function App() {
 
         {/* ── The app proper: signed in, verified, onboarded. ── */}
         <Route element={<RequireAuth />}>
-          <Route path="/start" element={<StartPage />} />
-          {/* Profile & settings serves both roles, so it renders in whichever
-              shell the user already navigates in — see components/RoleShell. */}
+          {/* Profile & settings serves every role, so it sits OUTSIDE the surface
+              gates below and renders in whichever shell the user already
+              navigates in — see components/RoleShell. */}
           <Route element={<RoleShell />}>
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
-          {/* Exam taking is intentionally chrome-free (focused, full-bleed). */}
-          <Route path="/exam/:spId" element={<ExamPage />} />
 
-          {/* Student app — the Daily Garden sidebar shell. */}
-          <Route element={<GardenShell />}>
-            <Route path="/today" element={<DashboardPage />} />
-            <Route path="/learn" element={<HomePage />} />
-            <Route path="/learn/basics" element={<ScaffoldModePage />} />
-            <Route path="/learn/basics/:subtopicId" element={<ScaffoldPage />} />
-            <Route path="/learn/doubt" element={<DoubtPage />} />
-            <Route path="/progress" element={<ProgressDashboardPage />} />
-            <Route path="/practice" element={<PracticeModePage />} />
-            <Route path="/practice/weak-areas" element={<DrillsPage />} />
-            <Route path="/practice/cards" element={<TaskCardsPage />} />
-            <Route path="/practice/weekly-sheet/:weekKey" element={<WeeklySheetPage />} />
-            <Route path="/practice/weekly-sheet" element={<WeeklySheetPage />} />
-            <Route path="/tests" element={<Navigate to="/tests/past-papers" replace />} />
-            <Route path="/tests/past-papers" element={<PastPapersPage />} />
-            <Route path="/tests/assigned" element={<AssignedPapersPage />} />
-            <Route path="/tests/diagnostic" element={<DiagnosticPage />} />
-            <Route path="/tests/challenge" element={<ChallengePage />} />
-            <Route path="/reports/:spId" element={<ReportPage />} />
+          {/* ── Student surface: the root of the URL space. Staff asking for any
+              of these get "not found" rather than a redirect. ── */}
+          <Route element={<RequireSurface surface="STUDENT" />}>
+            <Route path="/start" element={<StartPage />} />
+            {/* Exam taking is intentionally chrome-free (focused, full-bleed). */}
+            <Route path="/exam/:spId" element={<ExamPage />} />
 
-            {/* Compatibility routes for existing bookmarks and in-product links. */}
-            <Route path="/home" element={<LegacyRedirect to="/learn" />} />
-            <Route path="/dashboard" element={<LegacyRedirect to="/today" />} />
-            <Route path="/papers" element={<LegacyRedirect to="/tests/past-papers" />} />
-            <Route path="/cards" element={<Navigate to="/practice/cards" replace />} />
-            <Route path="/drills" element={<Navigate to="/practice/weak-areas" replace />} />
-            <Route path="/sheets" element={<Navigate to="/practice/weekly-sheet" replace />} />
-            <Route path="/sheets/:weekKey" element={<LegacyWeeklySheetRedirect />} />
-            <Route path="/challenge" element={<Navigate to="/tests/challenge" replace />} />
-            <Route path="/diagnostic" element={<Navigate to="/tests/diagnostic" replace />} />
-            <Route path="/doubt" element={<Navigate to="/learn/doubt" replace />} />
-            <Route path="/scaffold" element={<LegacyRedirect to="/learn/basics" />} />
-            <Route path="/scaffold/:subtopicId" element={<LegacyScaffoldRedirect />} />
-            <Route path="/study" element={<Navigate to="/practice" replace />} />
+            {/* The Daily Garden sidebar shell. */}
+            <Route element={<GardenShell />}>
+              <Route path="/today" element={<DashboardPage />} />
+              <Route path="/learn" element={<HomePage />} />
+              <Route path="/learn/basics" element={<ScaffoldModePage />} />
+              <Route path="/learn/basics/:subtopicId" element={<ScaffoldPage />} />
+              <Route path="/learn/doubt" element={<DoubtPage />} />
+              <Route path="/progress" element={<ProgressDashboardPage />} />
+              <Route path="/practice" element={<PracticeModePage />} />
+              <Route path="/practice/weak-areas" element={<DrillsPage />} />
+              <Route path="/practice/cards" element={<TaskCardsPage />} />
+              <Route path="/practice/weekly-sheet/:weekKey" element={<WeeklySheetPage />} />
+              <Route path="/practice/weekly-sheet" element={<WeeklySheetPage />} />
+              <Route path="/tests" element={<Navigate to="/tests/past-papers" replace />} />
+              <Route path="/tests/past-papers" element={<PastPapersPage />} />
+              <Route path="/tests/assigned" element={<AssignedPapersPage />} />
+              <Route path="/tests/diagnostic" element={<DiagnosticPage />} />
+              <Route path="/tests/challenge" element={<ChallengePage />} />
+              <Route path="/reports/:spId" element={<ReportPage />} />
+
+              {/* Compatibility routes for existing bookmarks and in-product links. */}
+              <Route path="/home" element={<LegacyRedirect to="/learn" />} />
+              <Route path="/dashboard" element={<LegacyRedirect to="/today" />} />
+              <Route path="/papers" element={<LegacyRedirect to="/tests/past-papers" />} />
+              <Route path="/cards" element={<Navigate to="/practice/cards" replace />} />
+              <Route path="/drills" element={<Navigate to="/practice/weak-areas" replace />} />
+              <Route path="/sheets" element={<Navigate to="/practice/weekly-sheet" replace />} />
+              <Route path="/sheets/:weekKey" element={<LegacyWeeklySheetRedirect />} />
+              <Route path="/challenge" element={<Navigate to="/tests/challenge" replace />} />
+              <Route path="/diagnostic" element={<Navigate to="/tests/diagnostic" replace />} />
+              <Route path="/doubt" element={<Navigate to="/learn/doubt" replace />} />
+              <Route path="/scaffold" element={<LegacyRedirect to="/learn/basics" />} />
+              <Route path="/scaffold/:subtopicId" element={<LegacyScaffoldRedirect />} />
+              <Route path="/study" element={<Navigate to="/practice" replace />} />
+            </Route>
           </Route>
 
-          {/* Administration — the same sidebar shell, configured for admin. */}
-          <Route element={<AdminShell />}>
-            {/* One path, two consoles. At the root domain /admin is the platform
-                console; at a school URL it is that school's roster. AdminShell
-                picks the navigation to match. */}
-            <Route path="/admin" element={tenant.slug ? <SchoolRosterPage /> : <PlatformSchoolsPage />} />
-            <Route path="/admin/staff" element={<SchoolStaffPage />} />
-            <Route path="/admin/classes" element={<SchoolClassesPage />} />
-            <Route path="/admin/settings" element={<SchoolSettingsPage />} />
-            <Route path="/admin/audit" element={<SchoolAuditPage />} />
-            <Route path="/admin/operators" element={<PlatformOperatorsPage />} />
+          {/* ── Admin surface. `/admin` is also the admin LOGIN url: signed out,
+              RequireAuth renders the sign-in box here instead of the console. ── */}
+          <Route element={<RequireSurface surface="ADMIN" />}>
+            {/* The same sidebar shell every other role uses, configured for
+                administration. */}
+            <Route element={<AdminShell />}>
+              {/* `/admin` carries no screen of its own. It is the login url and
+                  the console's front door, and it forwards to the first nav
+                  entry — which has its OWN path so that it stops being a prefix
+                  of every sibling and highlighting itself alongside them. */}
+              <Route
+                path="/admin"
+                element={
+                  <Navigate to={tenant.slug ? '/admin/students' : '/admin/schools'} replace />
+                }
+              />
+              {/* One path, two consoles, twice over. At the root domain these are
+                  the platform screens; at a school URL they are that school's.
+                  AdminShell picks the navigation to match. */}
+              <Route
+                path="/admin/schools"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformSchoolsPage />}
+              />
+              <Route
+                path="/admin/students"
+                element={tenant.slug ? <SchoolRosterPage /> : <NotFoundPage />}
+              />
+              <Route
+                path="/admin/staff"
+                element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
+              />
+              {/* School-only. At the root domain a platform operator holds no
+                  membership in any workspace, so these would 403 on every query
+                  rather than render — "not found" is the honest answer, and it
+                  matches what /admin/students already says. */}
+              <Route
+                path="/admin/classes"
+                element={tenant.slug ? <SchoolClassesPage /> : <NotFoundPage />}
+              />
+              <Route
+                path="/admin/settings"
+                element={tenant.slug ? <SchoolSettingsPage /> : <NotFoundPage />}
+              />
+              <Route
+                path="/admin/audit"
+                element={tenant.slug ? <SchoolAuditPage /> : <NotFoundPage />}
+              />
+            </Route>
           </Route>
 
-          {/* Teacher app — the top-bar app shell. */}
-          <Route element={<AppShell />}>
-            <Route path="/teacher/papers/:paperId" element={<TeacherDashboardPage />} />
-            <Route path="/teacher" element={<TeacherDashboardPage />} />
-            <Route path="/teacher/analytics" element={<TeacherAnalyticsPage />} />
-            <Route path="/teacher/ptm/:studentId" element={<PTMReportPage />} />
-            <Route path="/teacher/reports" element={<ReviewQueuePage />} />
-            <Route path="/teacher/author" element={<AuthorQuestionPage />} />
+          {/* ── Teacher surface. `/teacher` is likewise the teacher login url. ── */}
+          <Route element={<RequireSurface surface="TEACHER" />}>
+            {/* The top-bar app shell. */}
+            <Route element={<AppShell />}>
+              {/* Same reasoning as `/admin` above: the front door forwards, and the
+                  dashboard lives at its own path. */}
+              <Route path="/teacher" element={<Navigate to="/teacher/dashboard" replace />} />
+              <Route path="/teacher/dashboard" element={<TeacherDashboardPage />} />
+              <Route path="/teacher/papers/:paperId" element={<TeacherDashboardPage />} />
+              <Route path="/teacher/analytics" element={<TeacherAnalyticsPage />} />
+              <Route path="/teacher/ptm/:studentId" element={<PTMReportPage />} />
+              <Route path="/teacher/reports" element={<ReviewQueuePage />} />
+              <Route path="/teacher/author" element={<AuthorQuestionPage />} />
+            </Route>
           </Route>
         </Route>
 
-        <Route path="*" element={<Navigate to="/today" replace />} />
+        {/* A path that matches nothing says so. It used to redirect to /today,
+            which sent staff to a console they cannot use and made every typo look
+            like the student app misbehaving. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );

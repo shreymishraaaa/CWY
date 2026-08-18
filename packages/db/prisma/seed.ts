@@ -32,7 +32,14 @@ import {
   TimerMode,
   prisma,
 } from '../src/index';
-import { CURRICULUM, type SeedCurriculum } from './curriculum';
+import { ACADEMIC_YEARS, CURRICULUM, type SeedCurriculum } from './curriculum';
+import { ensureAcademicYear, syncCurriculum } from '../src/curriculum';
+import {
+  FIRST_PARTY_TENANT_SLUG,
+  classroomCode,
+  classroomName,
+  curriculumSlug,
+} from '@cwy/config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -68,21 +75,16 @@ const slug = (s: string): string =>
     .replace(/(^_|_$)/g, '') || 'x';
 const keyFor = (c: SeedCurriculum, subjectName: string): string =>
   `${c.board.toLowerCase()}_${c.grade.toLowerCase()}_${slug(subjectName)}`;
-const topicId = (key: string, ti: number): string => `top_${key}_${ti}`;
-const subtopicId = (key: string, ti: number, si: number): string => `sub_${key}_${ti}_${si}`;
-
-function resolveSubtopicId(
-  board: Board,
-  grade: Grade,
-  subject: string,
-  topic: string,
-  subtopic: string,
-): string {
-  const c = CURRICULUM.find((x) => x.board === board && x.grade === grade)!;
-  const s = c.subjects.find((x) => x.name === subject)!;
-  const ti = s.topics.findIndex((x) => x.name === topic);
-  const si = s.topics[ti].subtopics.findIndex((x) => x === subtopic);
-  return subtopicId(keyFor(c, subject), ti, si);
+/**
+ * Where a question hangs: the subtopic row, and the concept key that outlives it.
+ *
+ * Both are needed on every question — `subtopicId` is the FK, `conceptKey` is
+ * what carries the question into next year's tree — and they are read together
+ * from the same row so they can never disagree.
+ */
+interface CurriculumAnchor {
+  id: string;
+  conceptKey: string;
 }
 
 async function inChunks<T>(
@@ -137,20 +139,233 @@ const asDifficulty = (d?: string): Difficulty | null =>
 const asCommonErrors = (e?: unknown[]): unknown[] =>
   (e ?? []).map((x) => (typeof x === 'string' ? { description: x, weight: 1 } : x));
 
-/** Build a name → subtopicId lookup (and chapter → first-subtopic fallback). */
-function subtopicLookup(
-  c: SeedCurriculum,
-  subjectName: string,
-): { exact: Map<string, string>; firstOfChapter: Map<string, string> } {
-  const key = keyFor(c, subjectName);
-  const s = c.subjects.find((x) => x.name === subjectName)!;
-  const exact = new Map<string, string>();
-  const firstOfChapter = new Map<string, string>();
-  s.topics.forEach((t, ti) => {
-    firstOfChapter.set(t.name, subtopicId(key, ti, 0));
-    t.subtopics.forEach((st, si) => exact.set(`${t.name}||${st}`, subtopicId(key, ti, si)));
+/**
+ * Chapter/subtopic NAME → anchor, read back from the tree just written.
+ *
+ * Read from the database rather than recomputed from `curriculum.ts` so the
+ * bank files resolve against what actually exists — the old version derived
+ * synthetic ids from array positions, which meant inserting a chapter silently
+ * re-pointed every question after it.
+ *
+ * Matching is on slugs, not display names: a bank file written when the chapter
+ * was called 'Applications of Derivatives' still resolves after the syllabus
+ * renames it 'Application of Derivatives', which is exactly the near-miss that
+ * otherwise drops questions on the floor with a warning nobody reads.
+ */
+async function loadAnchors(subjectId: string): Promise<{
+  exact: Map<string, CurriculumAnchor>;
+  firstOfChapter: Map<string, CurriculumAnchor>;
+}> {
+  const rows = await prisma.subTopic.findMany({
+    where: { topic: { subjectId } },
+    orderBy: [{ topic: { order: 'asc' } }, { order: 'asc' }],
+    select: {
+      id: true,
+      slug: true,
+      conceptKey: true,
+      topic: { select: { slug: true } },
+    },
   });
+
+  const exact = new Map<string, CurriculumAnchor>();
+  const firstOfChapter = new Map<string, CurriculumAnchor>();
+  for (const row of rows) {
+    const anchor = { id: row.id, conceptKey: row.conceptKey };
+    exact.set(`${row.topic.slug}||${row.slug}`, anchor);
+    if (!firstOfChapter.has(row.topic.slug)) firstOfChapter.set(row.topic.slug, anchor);
+  }
   return { exact, firstOfChapter };
+}
+
+/** Resolve a bank row's chapter/subtopic names to an anchor. */
+function anchorFor(
+  lookup: { exact: Map<string, CurriculumAnchor>; firstOfChapter: Map<string, CurriculumAnchor> },
+  chapter: string,
+  subtopic: string,
+): CurriculumAnchor | undefined {
+  const chapterSlug = curriculumSlug(chapter);
+  return (
+    lookup.exact.get(`${chapterSlug}||${curriculumSlug(subtopic)}`) ??
+    lookup.firstOfChapter.get(chapterSlug)
+  );
+}
+
+// ── Workspace shape: curriculum selection, classrooms, teacher scope ────────
+//
+// A school does not author curriculum — it SELECTS from CWY's. Everything a
+// tenant-facing screen offers derives from that selection, so seeding it is
+// what makes the dev environment behave like a real workspace rather than one
+// where every dropdown is mysteriously empty.
+//
+// Students are enrolled by their cohort rather than assigned one by one: a
+// roster import names a classroom, and the same rule has to hold for a student
+// who already existed before the classroom did.
+
+interface DevCohort {
+  board: Board;
+  grade: Grade;
+  /** `null` is the no-section case — the first-party workspace has no sections. */
+  sections: (string | null)[];
+}
+
+const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
+  {
+    // CWY's own B2C workspace runs every supported cohort and streams nobody.
+    slug: FIRST_PARTY_TENANT_SLUG,
+    cohorts: [
+      { board: Board.CBSE, grade: Grade.TEN, sections: [null] },
+      { board: Board.CBSE, grade: Grade.TWELVE, sections: [null] },
+      { board: Board.ICSE, grade: Grade.TEN, sections: [null] },
+      { board: Board.ICSE, grade: Grade.TWELVE, sections: [null] },
+    ],
+  },
+  {
+    slug: 'dps-rkp',
+    cohorts: [
+      { board: Board.CBSE, grade: Grade.TEN, sections: ['A', 'B'] },
+      { board: Board.CBSE, grade: Grade.TWELVE, sections: ['A'] },
+    ],
+  },
+];
+
+async function seedTenantSetup(year: { id: string; slug: string }): Promise<void> {
+  for (const setup of TENANT_SETUP) {
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: setup.slug },
+      select: { id: true, name: true },
+    });
+    if (!tenant) {
+      console.warn(`  ! no tenant "${setup.slug}" — run \`pnpm db:seed:users\` first`);
+      continue;
+    }
+
+    for (const cohort of setup.cohorts) {
+      await prisma.tenantGradeOffering.upsert({
+        where: {
+          tenantId_academicYearId_board_grade: {
+            tenantId: tenant.id,
+            academicYearId: year.id,
+            board: cohort.board,
+            grade: cohort.grade,
+          },
+        },
+        create: {
+          tenantId: tenant.id,
+          academicYearId: year.id,
+          board: cohort.board,
+          grade: cohort.grade,
+        },
+        update: {},
+      });
+
+      // Every chapter of every offered cohort. A school narrows this later; a
+      // dev environment wants the whole bank reachable.
+      const chapters = await prisma.topic.findMany({
+        where: {
+          subject: { academicYearId: year.id, board: cohort.board, grade: cohort.grade },
+        },
+        select: { id: true },
+      });
+      await prisma.tenantChapterOffering.createMany({
+        data: chapters.map((chapter) => ({ tenantId: tenant.id, topicId: chapter.id })),
+        skipDuplicates: true,
+      });
+
+      for (const section of cohort.sections) {
+        const code = classroomCode(cohort.board, cohort.grade, section);
+        const classroom = await prisma.classroom.upsert({
+          where: {
+            tenantId_academicYearId_code: {
+              tenantId: tenant.id,
+              academicYearId: year.id,
+              code,
+            },
+          },
+          create: {
+            tenantId: tenant.id,
+            academicYearId: year.id,
+            code,
+            name: classroomName(cohort.board, cohort.grade, section),
+            board: cohort.board,
+            grade: cohort.grade,
+            section,
+          },
+          update: {},
+          select: { id: true },
+        });
+
+        // Students of this cohort join the FIRST section. A real import names
+        // the section per row; there is nothing to name it here.
+        if (section === cohort.sections[0]) {
+          const students = await prisma.tenantMembership.findMany({
+            where: {
+              tenantId: tenant.id,
+              role: 'STUDENT',
+              studentProfile: { board: cohort.board, grade: cohort.grade },
+            },
+            select: { id: true },
+          });
+          await prisma.classroomEnrollment.createMany({
+            data: students.map((student) => ({
+              classroomId: classroom.id,
+              membershipId: student.id,
+              tenantId: tenant.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+
+        // Every teacher in the workspace takes Mathematics here, for all units.
+        // `unitId: null` is the whole subject on purpose — see the model.
+        const subject = await findSubject(cohort.board, cohort.grade, 'Mathematics');
+        const teachers = await prisma.tenantMembership.findMany({
+          where: { tenantId: tenant.id, role: 'TEACHER', status: 'ACTIVE' },
+          select: { id: true },
+        });
+        for (const teacher of teachers) {
+          await prisma.classroomTeacher.upsert({
+            where: {
+              classroomId_membershipId: {
+                classroomId: classroom.id,
+                membershipId: teacher.id,
+              },
+            },
+            create: {
+              classroomId: classroom.id,
+              membershipId: teacher.id,
+              tenantId: tenant.id,
+            },
+            update: {},
+          });
+          // Not an upsert: Postgres treats NULLs as distinct, so the unique
+          // index does not constrain the whole-subject row and Prisma will not
+          // accept a null in a compound unique lookup. Find-then-create is the
+          // honest version of what that index cannot express.
+          const existingScope = await prisma.classroomTeacherScope.findFirst({
+            where: {
+              classroomId: classroom.id,
+              membershipId: teacher.id,
+              subjectId: subject.id,
+              unitId: null,
+            },
+            select: { id: true },
+          });
+          if (!existingScope) {
+            await prisma.classroomTeacherScope.create({
+              data: {
+                tenantId: tenant.id,
+                classroomId: classroom.id,
+                membershipId: teacher.id,
+                subjectId: subject.id,
+                unitId: null,
+              },
+            });
+          }
+        }
+      }
+    }
+    console.log(`  ${setup.slug}: ${setup.cohorts.length} cohort(s) offered.`);
+  }
 }
 
 // ── Past-year board papers (PYQ): prisma/data/pyq/<board>-<grade>-<range>.json ──
@@ -176,10 +391,8 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
   for (const c of CURRICULUM) {
     const s = c.subjects[0];
     const key = keyFor(c, s.name);
-    const subject = await prisma.subject.findUniqueOrThrow({
-      where: { name_board_grade: { name: s.name, board: c.board, grade: c.grade } },
-    });
-    const { exact, firstOfChapter } = subtopicLookup(c, s.name);
+    const subject = await findSubject(c.board, c.grade, s.name);
+    const lookup = await loadAnchors(subject.id);
     const prefix = `${c.board.toLowerCase()}-${c.grade.toLowerCase()}-`;
     const files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
     if (files.length === 0) continue;
@@ -197,13 +410,14 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
         const year = yr.year;
         const rows = yr.questions
           .map((q, i) => {
-            const subId = exact.get(`${q.chapter}||${q.subtopic}`) ?? firstOfChapter.get(q.chapter);
-            if (!subId) return null;
+            const anchor = anchorFor(lookup, q.chapter, q.subtopic);
+            if (!anchor) return null;
             const type = asQuestionType(q.type);
             return {
               id: `qy_${key}_${year}_${i}`,
               data: {
-                subtopicId: subId,
+                subtopicId: anchor.id,
+                conceptKey: anchor.conceptKey,
                 board: c.board,
                 grade: c.grade,
                 type,
@@ -277,19 +491,33 @@ const SUBJECT_SHELLS = [
   'Science',
 ];
 
-async function seedSubjectShells(): Promise<number> {
+async function seedSubjectShells(year: { id: string; slug: string }): Promise<number> {
   let n = 0;
   for (const c of CURRICULUM) {
-    for (const name of SUBJECT_SHELLS) {
-      await prisma.subject.upsert({
-        where: { name_board_grade: { name, board: c.board, grade: c.grade } },
-        update: {},
-        create: { name, board: c.board, grade: c.grade, languageCode: 'en' },
-      });
-      n++;
-    }
+    // A shell is a subject with no units yet. It goes through the same
+    // `syncCurriculum` as a fully authored one so its key and conceptKey are
+    // derived by the same rule — a shell built by hand here would be the second
+    // implementation of that rule, and the one that gets it wrong.
+    await syncCurriculum(prisma, year, {
+      board: c.board,
+      grade: c.grade,
+      subjects: SUBJECT_SHELLS.map((name) => ({ name, units: [] })),
+    });
+    n += SUBJECT_SHELLS.length;
   }
   return n;
+}
+
+/** A subject by its natural key, for the year being seeded. */
+async function findSubject(
+  board: Board,
+  grade: Grade,
+  name: string,
+): Promise<{ id: string }> {
+  return prisma.subject.findFirstOrThrow({
+    where: { board, grade, slug: curriculumSlug(name), academicYear: { isActive: true } },
+    select: { id: true },
+  });
 }
 
 // ── Flagship hand-authored content: Grade 10 · CBSE · Mathematics ──
@@ -458,16 +686,16 @@ const FLAGSHIP_PAPER = {
 };
 
 async function seedFlagship(createdBy: string): Promise<void> {
-  const cbse10MathId = (
-    await prisma.subject.findUniqueOrThrow({
-      where: { name_board_grade: { name: 'Mathematics', board: Board.CBSE, grade: Grade.TEN } },
-    })
-  ).id;
+  const cbse10Math = await findSubject(Board.CBSE, Grade.TEN, 'Mathematics');
+  const cbse10MathId = cbse10Math.id;
+  const lookup = await loadAnchors(cbse10MathId);
 
   for (const q of FLAGSHIP) {
-    const subId = resolveSubtopicId(Board.CBSE, Grade.TEN, 'Mathematics', q.topic, q.subtopic);
+    const anchor = anchorFor(lookup, q.topic, q.subtopic);
+    if (!anchor) throw new Error(`Flagship question ${q.id} has no chapter: ${q.topic}`);
     const data = {
-      subtopicId: subId,
+      subtopicId: anchor.id,
+      conceptKey: anchor.conceptKey,
       board: Board.CBSE,
       grade: Grade.TEN,
       type: QuestionType.MCQ,
@@ -523,13 +751,9 @@ async function seedFlagship(createdBy: string): Promise<void> {
     },
   });
 
-  const scaffoldSubId = resolveSubtopicId(
-    Board.CBSE,
-    Grade.TEN,
-    'Mathematics',
-    'Quadratic Equations',
-    'Solution by Factorisation',
-  );
+  const scaffold = anchorFor(lookup, 'Quadratic Equations', 'Solution by Factorisation');
+  if (!scaffold) throw new Error('Scaffold demo has no anchor chapter.');
+  const scaffoldSubId = scaffold.id;
   const levels = [
     {
       level: 0,
@@ -582,9 +806,20 @@ async function main(): Promise<void> {
 
   const createdBy = await resolveCreatedBy();
 
-  const shells = await seedSubjectShells();
+  // The academic year every seeded node belongs to. Its slug is a segment of
+  // every key below it, so it has to exist before anything else is written.
+  let year = { id: '', slug: '' };
+  for (const spec of ACADEMIC_YEARS) {
+    const row = await ensureAcademicYear(prisma, spec.label, spec.isActive);
+    if (spec.isActive) year = { id: row.id, slug: row.slug };
+  }
+  if (!year.id) throw new Error('No active academic year in ACADEMIC_YEARS.');
+  console.log(`Academic year ${year.slug} ready.`);
+
+  const shells = await seedSubjectShells(year);
   console.log(`Ensured ${shells} subject shell(s) across boards/grades.`);
 
+  let nUnits = 0;
   let nTopics = 0;
   let nSubtopics = 0;
   let nQuestions = 0;
@@ -593,44 +828,19 @@ async function main(): Promise<void> {
     const s = c.subjects[0]; // Mathematics
     const key = keyFor(c, s.name);
 
-    const subject = await prisma.subject.upsert({
-      where: { name_board_grade: { name: s.name, board: c.board, grade: c.grade } },
-      update: {},
-      create: { name: s.name, board: c.board, grade: c.grade, languageCode: 'en' },
+    // The whole subject → unit → chapter → subtopic subtree, upserted on the
+    // dotted key of each node. Re-running this converges rather than
+    // duplicating, and inserting a chapter no longer shifts what every question
+    // after it is attached to.
+    const counts = await syncCurriculum(prisma, year, {
+      board: c.board,
+      grade: c.grade,
+      subjects: [{ name: s.name, units: s.units }],
     });
-
-    // Topics + subtopics. `order` is the curriculum sequence, which is simply
-    // the authored array index — Scaffold Mode's "previous chapters" concept
-    // reads it, and the old repo had to backfill it from createdAt.
-    const topicRows = s.topics.map((t, ti) => ({
-      id: topicId(key, ti),
-      name: t.name,
-      order: ti,
-      subjectId: subject.id,
-    }));
-    const subtopicRows = s.topics.flatMap((t, ti) =>
-      t.subtopics.map((st, si) => ({
-        id: subtopicId(key, ti, si),
-        name: st,
-        topicId: topicId(key, ti),
-      })),
-    );
-    await inChunks(topicRows, 25, (t) =>
-      prisma.topic.upsert({
-        where: { id: t.id },
-        update: { name: t.name, order: t.order, subjectId: t.subjectId },
-        create: t,
-      }),
-    );
-    await inChunks(subtopicRows, 25, (st) =>
-      prisma.subTopic.upsert({
-        where: { id: st.id },
-        update: { name: st.name, topicId: st.topicId },
-        create: st,
-      }),
-    );
-    nTopics += topicRows.length;
-    nSubtopics += subtopicRows.length;
+    const subject = await findSubject(c.board, c.grade, s.name);
+    nUnits += counts.units;
+    nTopics += counts.chapters;
+    nSubtopics += counts.subtopics;
 
     // Idempotency: drop ALL previously-seeded authored questions for this
     // board·grade — both thin `q_` and full `qm_` — before re-inserting. This is
@@ -652,7 +862,7 @@ async function main(): Promise<void> {
       continue;
     }
     const bank = JSON.parse(fs.readFileSync(file, 'utf8')) as Bank;
-    const { exact, firstOfChapter } = subtopicLookup(c, s.name);
+    const lookup = await loadAnchors(subject.id);
 
     let unmatched = 0;
     const paperIds: string[] = [];
@@ -660,8 +870,8 @@ async function main(): Promise<void> {
 
     const rows = bank.questions
       .map((q, i) => {
-        const subId = exact.get(`${q.chapter}||${q.subtopic}`) ?? firstOfChapter.get(q.chapter);
-        if (!subId) {
+        const anchor = anchorFor(lookup, q.chapter, q.subtopic);
+        if (!anchor) {
           unmatched++;
           return null;
         }
@@ -675,7 +885,8 @@ async function main(): Promise<void> {
         return {
           id,
           data: {
-            subtopicId: subId,
+            subtopicId: anchor.id,
+            conceptKey: anchor.conceptKey,
             board: c.board,
             grade: c.grade,
             type,
@@ -734,11 +945,14 @@ async function main(): Promise<void> {
 
   await seedFlagship(createdBy);
 
+  console.log('Seeding workspace curriculum selection and classrooms…');
+  await seedTenantSetup(year);
+
   console.log('Seeding past-year board papers (PYQ)…');
   const pyq = await seedPyq(createdBy);
 
   console.log(
-    `\nDone.\n  topics:    ${nTopics}\n  subtopics: ${nSubtopics}\n` +
+    `\nDone.\n  units:     ${nUnits}\n  chapters:  ${nTopics}\n  subtopics: ${nSubtopics}\n` +
       `  questions: ${nQuestions} (tagged, full-detail) + ${FLAGSHIP.length} flagship + ${pyq.questions} PYQ\n` +
       `  papers:    ${CURRICULUM.length} subject + 1 flagship mock + ${pyq.papers} past-year papers\n`,
   );

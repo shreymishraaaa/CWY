@@ -3,9 +3,10 @@
 // sit in a contextual tab row instead of competing in the primary navigation.
 //
 // The chrome itself lives in components/SidebarShell — this file is now just the
-// student's configuration of it, plus the streak pill and role guard that are
-// genuinely student-only.
-import { Navigate, useLocation } from 'react-router-dom';
+// student's configuration of it, plus the streak pill that is genuinely
+// student-only. Keeping staff out is RequireSurface's job in the route table, not
+// this file's.
+import { useLocation } from 'react-router-dom';
 import { boardGradeLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
 import { Icon } from '@/components/garden';
@@ -54,15 +55,6 @@ export function GardenShell() {
   const location = useLocation();
 
   const claims = useClaims();
-  // Staff have no student dashboard to render — every query here is scoped to
-  // the caller's own board and grade, which they do not have.
-  if (
-    claims?.role === 'TEACHER' ||
-    claims?.role === 'COUNSELLOR' ||
-    claims?.role === 'SCHOOL_ADMIN'
-  ) {
-    return <Navigate to="/teacher" replace />;
-  }
 
   const section = sectionFor(location.pathname);
 

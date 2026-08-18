@@ -11,8 +11,17 @@ import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { slugifyTenantName, isValidTenantSlug, SIGNUP_POLICIES } from '@cwy/config/contracts';
 import type { SignupPolicy } from '@cwy/config/contracts';
-import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
+import { SchoolEditPanel } from '@/components/admin/SchoolEditPanel';
 
 interface TenantRow {
   id: string;
@@ -56,6 +65,8 @@ export function PlatformSchoolsPage() {
   const [adminEmail, setAdminEmail] = useState('');
   const [error, setError] = useState('');
   const [created, setCreated] = useState<{ result: CreatedTenant; email: string } | null>(null);
+  /** Which school's edit panel is open. One at a time — this is a list, not a form. */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const createTenant = useMutation({
     mutationFn: () =>
@@ -96,7 +107,11 @@ export function PlatformSchoolsPage() {
 
   const slugValid = slug.length === 0 || isValidTenantSlug(slug);
   const canSubmit = Boolean(
-    name.trim().length >= 2 && slugValid && slug.length > 0 && adminName.trim() && adminEmail.trim(),
+    name.trim().length >= 2 &&
+    slugValid &&
+    slug.length > 0 &&
+    adminName.trim() &&
+    adminEmail.trim(),
   );
 
   const submit = (event: FormEvent) => {
@@ -267,6 +282,14 @@ export function PlatformSchoolsPage() {
                   </a>
                   <Button
                     variant="secondary"
+                    onClick={() =>
+                      setEditing((current) => (current === tenant.id ? null : tenant.id))
+                    }
+                  >
+                    {editing === tenant.id ? 'Close' : 'Edit'}
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={setStatus.isPending}
                     onClick={() => {
                       // Suspension locks every member out immediately and
@@ -286,6 +309,12 @@ export function PlatformSchoolsPage() {
                 </div>
               )}
             </div>
+
+            {editing === tenant.id && (
+              <div className="mt-3">
+                <SchoolEditPanel tenantId={tenant.id} onDone={() => setEditing(null)} />
+              </div>
+            )}
           </Card>
         ))}
       </div>

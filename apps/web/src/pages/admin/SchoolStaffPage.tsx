@@ -12,7 +12,15 @@ import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type { MembershipRole } from '@cwy/config/contracts';
-import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
 
@@ -49,6 +57,7 @@ export function SchoolStaffPage() {
   const [role, setRole] = useState<(typeof STAFF_ROLES)[number]>('TEACHER');
   const [error, setError] = useState('');
   const [created, setCreated] = useState<{ result: CreatedStaff; email: string } | null>(null);
+  const [reset, setReset] = useState<{ email: string; secret: string } | null>(null);
 
   const createStaff = useMutation({
     mutationFn: () =>
@@ -75,6 +84,19 @@ export function SchoolStaffPage() {
     onError: (err: Error) => setError(err.message),
   });
 
+  const resetPassword = useMutation({
+    mutationFn: (member: StaffRow) =>
+      apiPost<{ temporaryPassword: string }>(
+        `/tenant-admin/staff/${member.membershipId}/reset-password`,
+        { reason: 'Reset by a school admin' },
+      ),
+    onSuccess: (result, member) => {
+      setReset({ email: member.email, secret: result.temporaryPassword });
+      void queryClient.invalidateQueries({ queryKey: ['tenant-admin', 'staff'] });
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError('');
@@ -92,6 +114,15 @@ export function SchoolStaffPage() {
           </Button>
         }
       />
+
+      {reset && (
+        <SecretReveal
+          title="New temporary password"
+          identifier={reset.email}
+          secret={reset.secret}
+          onDismiss={() => setReset(null)}
+        />
+      )}
 
       {created &&
         (created.result.temporaryPassword ? (
@@ -181,60 +212,85 @@ export function SchoolStaffPage() {
         isEmpty={staff.data?.length === 0}
         empty={<p className="text-sm text-ink-soft">No staff yet.</p>}
       >
-      <div className="flex flex-col gap-2.5">
-        {staff.data?.map((member) => (
-          <Card key={member.membershipId} padding="13px 16px">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-bold text-ink">{member.name}</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-                    {MEMBERSHIP_ROLE_LABEL[member.role]}
-                  </span>
-                  {member.status !== 'ACTIVE' && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--bin-pink-bg)', color: 'var(--bin-pink-deep)' }}
-                    >
-                      {member.status === 'SUSPENDED' ? 'Suspended' : 'Left'}
+        <div className="flex flex-col gap-2.5">
+          {staff.data?.map((member) => (
+            <Card key={member.membershipId} padding="13px 16px">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-bold text-ink">{member.name}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                      {MEMBERSHIP_ROLE_LABEL[member.role]}
                     </span>
-                  )}
-                  {member.pendingPasswordChange && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--bin-orange-bg)', color: 'var(--bin-orange-deep)' }}
-                    >
-                      Not signed in yet
-                    </span>
-                  )}
+                    {member.status !== 'ACTIVE' && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{ background: 'var(--bin-pink-bg)', color: 'var(--bin-pink-deep)' }}
+                      >
+                        {member.status === 'SUSPENDED' ? 'Suspended' : 'Left'}
+                      </span>
+                    )}
+                    {member.pendingPasswordChange && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          background: 'var(--bin-orange-bg)',
+                          color: 'var(--bin-orange-deep)',
+                        }}
+                      >
+                        Not signed in yet
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-ink-soft">
+                    {member.email}
+                    {member.subjects.length > 0 && ` · ${member.subjects.join(', ')}`}
+                    {member.classroomCount > 0 && ` · ${member.classroomCount} classes`}
+                  </p>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-ink-soft">
-                  {member.email}
-                  {member.subjects.length > 0 && ` · ${member.subjects.join(', ')}`}
-                  {member.classroomCount > 0 && ` · ${member.classroomCount} classes`}
-                </p>
-              </div>
 
-              <Button
-                variant="secondary"
-                disabled={setStatus.isPending}
-                onClick={() => {
-                  const next = member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-                  const message =
-                    next === 'SUSPENDED'
-                      ? `Suspend ${member.name}? They are signed out immediately and lose access to their classes. Their account and history are kept.`
-                      : `Restore access for ${member.name}?`;
-                  if (window.confirm(message)) {
-                    setStatus.mutate({ membershipId: member.membershipId, status: next });
-                  }
-                }}
-              >
-                {member.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </div>
+                <div className="flex flex-none items-center gap-2">
+                  {/* Teachers and counsellors only. A fellow admin is a peer, and the
+                  endpoint refuses one — offering the button would be a dead end. */}
+                  {(member.role === 'TEACHER' || member.role === 'COUNSELLOR') && (
+                    <Button
+                      variant="secondary"
+                      disabled={resetPassword.isPending}
+                      onClick={() => {
+                        setError('');
+                        if (
+                          window.confirm(
+                            `Reset ${member.name}'s password? They are signed out immediately and must set a new one before doing anything else.`,
+                          )
+                        ) {
+                          resetPassword.mutate(member);
+                        }
+                      }}
+                    >
+                      Reset password
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    disabled={setStatus.isPending}
+                    onClick={() => {
+                      const next = member.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+                      const message =
+                        next === 'SUSPENDED'
+                          ? `Suspend ${member.name}? They are signed out immediately and lose access to their classes. Their account and history are kept.`
+                          : `Restore access for ${member.name}?`;
+                      if (window.confirm(message)) {
+                        setStatus.mutate({ membershipId: member.membershipId, status: next });
+                      }
+                    }}
+                  >
+                    {member.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
       </QueryState>
     </StudentPage>
   );

@@ -9,6 +9,7 @@
  */
 import { authClient } from '@/lib/authClient';
 import { clearAccount } from '@/lib/auth';
+import { LOGIN_PATH, currentSurface, tenantPath } from '@/lib/tenant';
 import { resetIdentityQueries } from '@/hooks/useSession';
 
 export interface Credentials {
@@ -55,16 +56,21 @@ export async function signIn({ email, password }: Credentials): Promise<void> {
 }
 
 /**
- * Sign out, then hard-navigate.
+ * Sign out, then hard-navigate to the login this person came in through.
  *
  * The full page load is deliberate: it is the simplest way to guarantee no
  * react-query cache entry from the previous user survives into the next session.
+ *
+ * The destination is the CURRENT surface and the CURRENT workspace, not `/login`.
+ * A hard-coded student path sent a school admin from their own console to the
+ * first-party student sign-in — a different login, in a different tenant, from the
+ * one they were using a moment ago.
  */
 export async function signOut(): Promise<void> {
   await authClient.signOut().catch(() => undefined);
   clearAccount();
   resetIdentityQueries();
-  window.location.assign('/login');
+  window.location.assign(tenantPath(LOGIN_PATH[currentSurface()]));
 }
 
 /** Re-send the verification email. */

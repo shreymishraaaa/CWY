@@ -296,7 +296,7 @@ model User {
   // platform super admin through an audited break-glass flow). TENANT_MANAGED
   // means the school named by credentialManagerTenantId issues and resets it —
   // the roster student who may have no email address at all.
-  credentialMode           CredentialMode @default(SELF_MANAGED)
+  credentialMode            CredentialMode @default(SELF_MANAGED)
   credentialManagerTenantId String?
 
   // Set when a temporary password is issued. The web app blocks every other
@@ -322,11 +322,11 @@ model User {
   sessions Session[]
   accounts Account[]
 
-  credentialManager Tenant?             @relation("CredentialManager", fields: [credentialManagerTenantId], references: [id], onDelete: Restrict)
+  credentialManager Tenant?                 @relation("CredentialManager", fields: [credentialManagerTenantId], references: [id], onDelete: Restrict)
   memberships       TenantMembership[]
   loginIdentifiers  TenantLoginIdentifier[]
-  auditActorEvents  TenantAuditLog[]    @relation("AuditActor")
-  auditTargetEvents TenantAuditLog[]    @relation("AuditTarget")
+  auditActorEvents  TenantAuditLog[]        @relation("AuditActor")
+  auditTargetEvents TenantAuditLog[]        @relation("AuditTarget")
 
   // Student-owned data. These relations are the foreign keys the old schema
   // could not have.
@@ -339,10 +339,10 @@ model User {
   questionReports   QuestionReport[]
   dailyStudyPlans   DailyStudyPlan[]
   weeklySheets      WeeklySheet[]
-  studentHomework   Homework[]           @relation("HomeworkStudent")
-  teacherHomework   Homework[]           @relation("HomeworkTeacher")
-  studentPtmReports PTMReport[]          @relation("PTMReportStudent")
-  teacherPtmReports PTMReport[]          @relation("PTMReportTeacher")
+  studentHomework   Homework[]       @relation("HomeworkStudent")
+  teacherHomework   Homework[]       @relation("HomeworkTeacher")
+  studentPtmReports PTMReport[]      @relation("PTMReportStudent")
+  teacherPtmReports PTMReport[]      @relation("PTMReportTeacher")
   customPapers      CustomPaper[]
   jobs              Job[]
 
@@ -490,26 +490,37 @@ model Tenant {
   memberships        TenantMembership[]
   loginIdentifiers   TenantLoginIdentifier[]
   classrooms         Classroom[]
+  classroomScope     ClassroomTeacherScope[]
   auditLogs          TenantAuditLog[]
   scopePeriods       StudentScopePeriod[]
-  managedCredentials User[]                 @relation("CredentialManager")
+  managedCredentials User[]                  @relation("CredentialManager")
 
-  ownedQuestions   Question[]
-  ownedPapers      Paper[]
-  studentPapers    StudentPaper[]
-  taskCards        TaskCard[]
-  confidenceBands  ConfidenceBand[]
-  practiceResults  PracticeResult[]
-  jobs             Job[]
-  notifications    Notification[]
-  gardenStates     GardenState[]
-  dailyStudyPlans  DailyStudyPlan[]
-  weeklySheets     WeeklySheet[]
-  peerPairs        PeerPair[]
-  homework         Homework[]
-  ptmReports       PTMReport[]
-  customPapers     CustomPaper[]
-  questionReports  QuestionReport[]
+  gradeOfferings   TenantGradeOffering[]
+  chapterOfferings TenantChapterOffering[]
+
+  // Always empty today — the curriculum is CWY-maintained and a school selects
+  // from it. Present so school-authored curriculum is a policy change later.
+  ownedSubjects  Subject[]
+  ownedUnits     Unit[]
+  ownedTopics    Topic[]
+  ownedSubTopics SubTopic[]
+
+  ownedQuestions  Question[]
+  ownedPapers     Paper[]
+  studentPapers   StudentPaper[]
+  taskCards       TaskCard[]
+  confidenceBands ConfidenceBand[]
+  practiceResults PracticeResult[]
+  jobs            Job[]
+  notifications   Notification[]
+  gardenStates    GardenState[]
+  dailyStudyPlans DailyStudyPlan[]
+  weeklySheets    WeeklySheet[]
+  peerPairs       PeerPair[]
+  homework        Homework[]
+  ptmReports      PTMReport[]
+  customPapers    CustomPaper[]
+  questionReports QuestionReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -565,8 +576,8 @@ model TenantMembership {
   created   TenantMembership[] @relation("MembershipCreator")
 
   studentProfile      StudentMembershipProfile?
-  teacherAssignments  TeacherAssignment[]
   classroomTeaching   ClassroomTeacher[]
+  classroomScope      ClassroomTeacherScope[]
   classroomEnrollment ClassroomEnrollment[]
   scopePeriods        StudentScopePeriod[]
   auditEvents         TenantAuditLog[]          @relation("AuditActorMembership")
@@ -592,7 +603,7 @@ model StudentMembershipProfile {
   board Board
   grade Grade
 
-  section String?
+  section         String?
   // School-local roster numbers. Unique within a tenant only — see the partial
   // unique indexes in the migration, which skip NULLs so an unnumbered student
   // does not collide with every other unnumbered student.
@@ -613,55 +624,52 @@ model StudentMembershipProfile {
   @@index([tenantId, rollNumber])
 }
 
-// A teacher's subject scope, as a real relation rather than the old
-// `User.teacherSubject` free-text name. A teacher may hold several.
-model TeacherAssignment {
-  id           String @id @default(cuid())
-  membershipId String
-  tenantId     String
-  subjectId    String
-
-  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
-  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@unique([membershipId, subjectId])
-  @@index([tenantId, subjectId])
-  @@index([membershipId])
-}
-
 // A class within a school. Classroom enrollment — not paper history — is what
 // makes a student a teacher's student.
 model Classroom {
-  id       String @id @default(cuid())
-  tenantId String
-  name     String
-  board    Board
-  grade    Grade
-  section  String?
-  // e.g. "2026-27". Free text because Indian academic years are not calendar
-  // years and schools label them inconsistently.
-  academicYear String?
+  id             String @id @default(cuid())
+  tenantId       String
+  academicYearId String
+
+  // Roster-facing identity: `grade-10_a`, or `grade-10` where the tenant has no
+  // sections (the first-party workspace). This — not the cuid — is what a bulk
+  // import names, so it has to be something an admin can type from a
+  // spreadsheet, and it is derived once by `classroomCode()` in @cwy/config
+  // rather than assembled at each call site.
+  code    String
+  name    String
+  board   Board
+  grade   Grade
+  // Optional because schools label sections inconsistently and some do not
+  // stream at all. Free text for the same reason: 'A', '1', 'Blue' are all real.
+  section String?
 
   archivedAt DateTime?
 
-  tenant      Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  teachers    ClassroomTeacher[]
-  enrollments ClassroomEnrollment[]
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  teachers     ClassroomTeacher[]
+  teacherScope ClassroomTeacherScope[]
+  enrollments  ClassroomEnrollment[]
+  papers       Paper[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([tenantId, name, academicYear])
+  // The code is the import key, so it must be unambiguous within the workspace
+  // for the year — two 'grade-10_a' rows would make an import row mean two
+  // different classes.
+  @@unique([tenantId, academicYearId, code])
+  @@unique([tenantId, academicYearId, name])
   @@index([tenantId, board, grade])
+  @@index([tenantId, academicYearId])
 }
 
 model ClassroomTeacher {
-  id           String @id @default(cuid())
-  classroomId  String
-  membershipId String
-  tenantId     String
+  id             String @id @default(cuid())
+  classroomId    String
+  membershipId   String
+  tenantId       String
   // 'CLASS_TEACHER' | 'SUBJECT_TEACHER' | 'COUNSELLOR'
   assignmentType String @default("SUBJECT_TEACHER")
 
@@ -673,6 +681,41 @@ model ClassroomTeacher {
   @@unique([classroomId, membershipId])
   @@index([membershipId])
   @@index([tenantId])
+}
+
+// WHAT a teacher teaches in ONE classroom. This replaces the tenant-wide
+// `TeacherAssignment`, which could only say "Priya teaches Mathematics
+// somewhere in this school" — never "Priya teaches Algebra to 10-A while Rahul
+// takes Geometry", which is the split Indian schools actually run from Class 9
+// upward, and which decides who may set a paper and who may read its results.
+//
+// A null `unitId` means the whole subject. It is not the same as a row per
+// unit: "all of Mathematics" has to keep meaning all of it when next year's
+// curriculum adds a unit, and an enumerated set would silently not.
+model ClassroomTeacherScope {
+  id           String  @id @default(cuid())
+  tenantId     String
+  classroomId  String
+  membershipId String
+  subjectId    String
+  unitId       String?
+
+  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  // Postgres treats NULLs as distinct in a unique index, so this constrains the
+  // per-unit rows only; the "whole subject" row is kept single by the
+  // replace-in-full write in the route, which is also what keeps the two kinds
+  // from coexisting for one subject.
+  @@unique([classroomId, membershipId, subjectId, unitId])
+  @@index([tenantId, classroomId])
+  @@index([membershipId])
+  @@index([subjectId])
 }
 
 model ClassroomEnrollment {
@@ -692,6 +735,48 @@ model ClassroomEnrollment {
   @@unique([classroomId, membershipId])
   @@index([membershipId])
   @@index([tenantId])
+}
+
+// WHICH of CWY's curriculum a tenant actually runs.
+//
+// Selection, not authorship: the tree belongs to the platform and these two
+// tables are a school ticking boxes against it. They are what every
+// tenant-facing dropdown reads, so a school that does not offer Class 12 cannot
+// create a Class 12 classroom, assign a teacher to it, or import a student into
+// one — the absence propagates instead of being re-checked per screen.
+//
+// Subject and unit selection are DERIVED, not stored: a subject is offered when
+// any chapter beneath it is. One less table to keep consistent, at the cost of
+// not being able to offer a subject with no chapters — which is not a thing.
+model TenantGradeOffering {
+  id             String @id @default(cuid())
+  tenantId       String
+  academicYearId String
+  board          Board
+  grade          Grade
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, academicYearId, board, grade])
+  @@index([tenantId, academicYearId])
+}
+
+model TenantChapterOffering {
+  id       String @id @default(cuid())
+  tenantId String
+  topicId  String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  topic  Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, topicId])
+  @@index([tenantId])
+  @@index([topicId])
 }
 
 // How a school-local login ID resolves to a person.
@@ -740,7 +825,7 @@ model TenantAuditLog {
   targetMembershipId String?
   targetResourceId   String?
 
-  metadata Json?
+  metadata  Json?
   // Ties an audit row back to the request that produced it.
   requestId String?
 
@@ -759,63 +844,203 @@ model TenantAuditLog {
 
 // ─────────────────────────── Curriculum ───────────────────────────
 
-model Subject {
-  id           String @id @default(cuid())
-  name         String
-  languageCode String @default("en")
-  board        Board
-  grade        Grade
+// ───────────────────────── Curriculum ─────────────────────────
+//
+// Six levels, and every one of them addressable by a dotted key:
+//
+//   Board · AcademicYear · Grade · Subject · Unit · Chapter(Topic) · SubTopic
+//   cbse  · 2026-27      · 10    · maths   · algebra · quadratic-equations · nature-of-roots
+//
+// TWO keys per node, and the difference between them is what makes a syllabus
+// roll-over cheap:
+//
+//   `key`        the full path INCLUDING the year. Globally unique. This is the
+//                upsert key — seeding, an import, or an admin re-running the
+//                same authoring step all land on the same row instead of
+//                creating a second copy, which is the whole reason it exists.
+//
+//   `conceptKey` the same path with the YEAR SEGMENT REMOVED. Stable across
+//                years, and therefore what content is tagged with. Cloning
+//                CBSE 10 Mathematics into 2027-28 mints new rows with new
+//                `key`s and the SAME `conceptKey`s, so every question already
+//                written against those chapters is carried into the new year by
+//                the tag it already has — no per-year link rows to duplicate,
+//                and nothing to re-tag when a chapter is genuinely new.
+//
+// Slugs are IMMUTABLE once created; `name` is the editable display label. A slug
+// is a path segment and the paths are baked into every question's conceptKey,
+// so renaming one would silently detach content — the same reasoning that makes
+// Tenant.slug immutable.
+//
+// `visibility` + `ownerTenantId` are present and, today, always GLOBAL/null:
+// the curriculum is CWY-maintained and a school SELECTS from it (see
+// TenantGradeOffering / TenantChapterOffering). They are here so that school-
+// authored units and chapters become a policy change rather than a migration,
+// and they carry the same agreement CHECK as Question.
 
-  topics      Topic[]
-  papers      Paper[]
-  assignments TeacherAssignment[]
+// One academic year of the curriculum. Free-text label because Indian academic
+// years are not calendar years and are written inconsistently ("2026-27",
+// "2026-2027"); `slug` is the normalized form that appears in a node key.
+model AcademicYear {
+  id    String @id @default(cuid())
+  label String @unique
+  slug  String @unique
+
+  startsOn DateTime?
+  endsOn   DateTime?
+
+  // Exactly one row is current. Enforced by a partial unique index in the
+  // migration, not by convention, because "the active year" is read on every
+  // classroom create and two of them would be resolved arbitrarily.
+  isActive Boolean @default(false)
+
+  subjects   Subject[]
+  classrooms Classroom[]
+  offerings  TenantGradeOffering[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id             String @id @default(cuid())
+  academicYearId String
+  name           String
+  slug           String
+  key            String
+  conceptKey     String
+  languageCode   String @default("en")
+  board          Board
+  grade          Grade
+  order          Int    @default(0)
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  ownerTenant  Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  units        Unit[]
+  topics       Topic[]
+  papers       Paper[]
+  teacherScope ClassroomTeacherScope[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // One subject shell per (name, board, grade) combination.
-  @@unique([name, board, grade])
+  @@unique([key])
+  @@unique([academicYearId, board, grade, slug])
+  @@unique([academicYearId, board, grade, name])
   @@index([board, grade])
+  @@index([conceptKey])
+  @@index([academicYearId, board, grade])
 }
 
+// A syllabus unit — 'Algebra', 'Trigonometry'. New level: it is what a teacher
+// is actually assigned a slice of, since a school splitting Mathematics between
+// two teachers splits it by unit and never by chapter.
+model Unit {
+  id         String @id @default(cuid())
+  subjectId  String
+  name       String
+  slug       String
+  key        String
+  conceptKey String
+  order      Int    @default(0)
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  subject      Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  ownerTenant  Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  topics       Topic[]
+  teacherScope ClassroomTeacherScope[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([key])
+  @@unique([subjectId, slug])
+  @@index([subjectId, order])
+  @@index([conceptKey])
+}
+
+// A chapter. Named `Topic` in the schema because every attempt, band, task card
+// and report already joins through that name; 'Chapter' is what the UI says.
 model Topic {
   id        String @id @default(cuid())
+  unitId    String
+  // Denormalized from `unit.subjectId`. Kept because the dashboard, study plan,
+  // notifications, scaffold and diagnostic all group by subject and would
+  // otherwise pay a second join on every read. Written only by the curriculum
+  // service, which sets it from the unit it is creating under.
   subjectId String
-  name      String
+
+  name       String
+  slug       String
+  key        String
+  conceptKey String
   // Curriculum sequence within the subject (0-based). Powers Scaffold Mode's
   // "previous chapters" concept — topics with a lower order are candidate
   // prerequisites for a later one.
-  order     Int    @default(0)
+  order      Int    @default(0)
 
-  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  subtopics SubTopic[]
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  unit        Unit                    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  subject     Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  ownerTenant Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  subtopics   SubTopic[]
+  offerings   TenantChapterOffering[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([key])
+  @@unique([unitId, slug])
   @@index([subjectId])
   @@index([subjectId, order])
+  @@index([unitId, order])
+  @@index([conceptKey])
 }
 
 model SubTopic {
   id                    String  @id @default(cuid())
   topicId               String
   name                  String
+  slug                  String
+  key                   String
+  conceptKey            String
+  order                 Int     @default(0)
   scaffoldGroundZeroRef String?
 
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
   topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  ownerTenant    Tenant?         @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   questions      Question[]
   scaffoldLevels ScaffoldLevel[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([topicId])
+  @@unique([key])
+  @@unique([topicId, slug])
+  @@index([topicId, order])
+  @@index([conceptKey])
 }
 
 model Question {
   id         String       @id @default(cuid())
   subtopicId String
+  // The year-independent curriculum address this question teaches — the
+  // subtopic's `conceptKey`. `subtopicId` points at ONE year's row and is what
+  // cascades and what the exam/practice reads join through; `conceptKey` is what
+  // survives a syllabus roll-over and therefore what carries the question into
+  // next year's tree. Both are written together by the curriculum service, from
+  // the same subtopic, so they cannot disagree.
+  conceptKey String
   board      Board
   grade      Grade
   type       QuestionType
@@ -874,6 +1099,8 @@ model Question {
   @@index([board, grade, frequencyCount])
   @@index([ownerTenantId, board, grade])
   @@index([visibility, board, grade])
+  // Cross-year content resolution: "everything ever written for this chapter".
+  @@index([conceptKey])
 }
 
 model ScaffoldLevel {
@@ -926,8 +1153,16 @@ model Paper {
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
+  // The class this paper was set for. Null for seeded GLOBAL content, which
+  // reaches a cohort rather than a class. For a teacher upload it is the whole
+  // audience rule: who may sit it, and — with `subjectId` and `createdBy` —
+  // who may read its results, which is the author plus whoever else holds that
+  // subject in that classroom.
+  classroomId String?
+
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   ownerTenant   Tenant?        @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  classroom     Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
   studentPapers StudentPaper[]
 
   createdAt DateTime @default(now())
@@ -941,6 +1176,7 @@ model Paper {
   // school's" — one index per half of that union.
   @@index([visibility, board, grade, source])
   @@index([ownerTenantId, board, grade, source])
+  @@index([classroomId, createdAt])
 }
 
 // ─────────────────────── Attempts & assessment ───────────────────────

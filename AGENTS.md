@@ -185,14 +185,27 @@ createdb cwy
 
 Dev accounts, all with password `cwy-dev-password`:
 
-| Account                   | Where                                                        |
+| Account                   | Signs in at                                                  |
 | ------------------------- | ------------------------------------------------------------ |
-| `student@cwy.local`       | first-party student                                          |
-| `teacher@cwy.local`       | first-party teacher                                          |
+| `student@cwy.local`       | `/login`                                                     |
+| `teacher@cwy.local`       | `/staff`                                                     |
 | `schooladmin@cwy.local`   | `/school/dps-rkp/admin`                                      |
-| `schoolteacher@cwy.local` | `/school/dps-rkp/teacher`                                    |
+| `schoolteacher@cwy.local` | `/school/dps-rkp/staff`                                      |
 | `dual@cwy.local`          | student in BOTH — ICSE 10 at the root, CBSE 12 at the school |
-| roll `1234`               | the school student surface at `/school/dps-rkp`              |
+| roll `1234`               | `/school/dps-rkp`                                            |
+
+Three entrances per workspace, one per kind of person. A URL belonging to someone
+else answers "not found" rather than redirecting:
+
+| URL                       | Who                                                     |
+| ------------------------- | ------------------------------------------------------- |
+| `/login`, `/school/:slug` | students                                                |
+| `/staff`                  | teachers and counsellors; platform admins at the root   |
+| `/admin`                  | the super admin at the root, the school admin at a slug |
+
+A URL never carries a role, and neither does a form: `/staff` asks for an email and
+nothing else. A person holds exactly one role per workspace, `GET /me` reports it,
+and the console they land in comes from that membership.
 
 The platform super admin comes from `PLATFORM_SUPER_ADMIN_EMAIL` /
 `PLATFORM_SUPER_ADMIN_PASSWORD` and is reconciled into Better Auth on every API
