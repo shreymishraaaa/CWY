@@ -4,7 +4,7 @@
 // the two roles navigated differently for no reason anyone could name. Both now
 // render components/SidebarShell; this file is the staff configuration of it.
 import { Navigate } from 'react-router-dom';
-import { decodeClaims } from '@/lib/auth';
+import { decodeClaims, roleLabel } from '@/lib/auth';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 
 const NAV: ShellNavItem[] = [
@@ -24,7 +24,7 @@ export function AppShell() {
     <SidebarShell
       nav={NAV}
       homeTo="/teacher"
-      subtitle={claims?.role === 'ADMIN' ? 'Admin' : 'Teacher'}
+      subtitle={roleLabel(claims)}
       collapseKey="cwy-staff-sidebar-collapsed"
     />
   );

@@ -6,10 +6,16 @@
  *
  * The ladder a signed-in user climbs, in order:
  *
- *   no session          → /login
- *   email not verified  → /verify-email
- *   questionnaire open  → /onboarding
- *   otherwise           → the page they asked for
+ *   no session               → /login
+ *   email not verified       → /verify-email
+ *   temporary password held  → /change-password
+ *   questionnaire open       → /onboarding
+ *   otherwise                → the page they asked for
+ *
+ * The password rung sits above onboarding because a temporary password is only
+ * as private as the slip it was written on: until it is replaced, the account
+ * must not be usable for anything else — including answering a questionnaire
+ * that would write to it.
  *
  * Each stage stops the ladder at a different rung, which is what lets
  * /verify-email and /onboarding be reachable by exactly the people the later
@@ -21,7 +27,7 @@
  */
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { landingPathFor, setAccount } from '@/lib/auth';
+import { landingPathForAccount, setAccount } from '@/lib/auth';
 import { useAccount, useMyProfile, useSession } from '@/hooks/useSession';
 
 export type AuthStage =
@@ -71,7 +77,12 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
   }
 
   if (stage !== 'session' && !session!.user.emailVerified) {
-    return <Navigate to="/verify-email" replace />;
+    // A school-managed student's address is a reserved `.invalid` synthetic one
+    // that no verification mail can reach, so holding them here would be a dead
+    // end. Their equivalent gate is the forced password change below.
+    if (account.data?.email !== null) {
+      return <Navigate to="/verify-email" replace />;
+    }
   }
 
   // Every page below the `session` rung reads role/board/grade during render, so
@@ -79,13 +90,25 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
   if (stage !== 'session' && account.isPending) return <AuthSplash />;
 
   if (stage === 'app') {
+    if (account.data?.mustChangePassword) {
+      return <Navigate to="/change-password" replace />;
+    }
+
+    // No membership in this workspace. Someone following a stale `/school/:slug`
+    // link, or a person removed from a school. Offer the workspaces they DO have
+    // rather than a bare 403.
+    if (account.data && !account.data.membership) {
+      return <Navigate to="/choose-workspace" replace />;
+    }
+
     if (profile.isPending) return <AuthSplash />;
     // If the profile read failed, fall back to the account rather than trapping a
     // fully-onboarded student in the questionnaire over a blip.
     const complete = profile.data
       ? profile.data.onboardingComplete
       : account.data
-        ? account.data.role !== 'STUDENT' || Boolean(account.data.board && account.data.grade)
+        ? account.data.membership?.role !== 'STUDENT' ||
+          Boolean(account.data.membership?.board && account.data.membership?.grade)
         : true;
     if (!complete) return <Navigate to="/onboarding" replace />;
   }
@@ -108,7 +131,7 @@ export function GuestOnly({ children }: { children: ReactNode }) {
     // Wait for the role before choosing a landing path, or a teacher would be
     // sent to the student home for a frame.
     if (account.isPending) return <AuthSplash />;
-    return <Navigate to={landingPathFor(account.data?.role)} replace />;
+    return <Navigate to={landingPathForAccount(account.data)} replace />;
   }
   return <>{children}</>;
 }

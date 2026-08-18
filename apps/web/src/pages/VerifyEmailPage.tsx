@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Button } from '@/components/ds';
 import { AUTH_BUTTON_STYLE, AuthError, AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
-import { landingPathFor } from '@/lib/auth';
+import { landingPathForAccount } from '@/lib/auth';
 import { resendVerification } from '@/lib/session';
 import { useAccount, useSession } from '@/hooks/useSession';
 
@@ -58,7 +58,7 @@ export default function VerifyEmailPage() {
   // Reached by a bookmark or the back button after confirming. The route guard
   // cannot catch this one: it lets any signed-in user in, precisely so an
   // unverified one is not bounced away from the page that fixes that.
-  if (verified) return <Navigate to={landingPathFor(account.data?.role)} replace />;
+  if (verified) return <Navigate to={landingPathForAccount(account.data)} replace />;
 
   return (
     <AuthLayout>

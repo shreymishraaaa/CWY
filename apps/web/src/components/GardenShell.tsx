@@ -53,7 +53,13 @@ export function GardenShell() {
   const location = useLocation();
 
   const claims = decodeClaims();
-  if (claims?.role === 'TEACHER' || claims?.role === 'ADMIN') {
+  // Staff have no student dashboard to render — every query here is scoped to
+  // the caller's own board and grade, which they do not have.
+  if (
+    claims?.role === 'TEACHER' ||
+    claims?.role === 'COUNSELLOR' ||
+    claims?.role === 'SCHOOL_ADMIN'
+  ) {
     return <Navigate to="/teacher" replace />;
   }
 

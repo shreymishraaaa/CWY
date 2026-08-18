@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { tenant } from '@/lib/tenant';
 import { AppShell } from '@/components/AppShell';
+import { AdminShell } from '@/components/AdminShell';
 import { RoleShell } from '@/components/RoleShell';
 import { GardenShell } from '@/components/GardenShell';
 import { GuestOnly, RequireAuth } from '@/components/AuthGate';
@@ -34,6 +36,15 @@ import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
 import { DoubtPage } from '@/pages/DoubtPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
+import { SchoolLoginPage } from '@/pages/SchoolLoginPage';
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
+import { ChooseWorkspacePage } from '@/pages/ChooseWorkspacePage';
+import { PlatformSchoolsPage } from '@/pages/admin/PlatformSchoolsPage';
+import { SchoolRosterPage } from '@/pages/admin/SchoolRosterPage';
+import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
+import { SchoolClassesPage } from '@/pages/admin/SchoolClassesPage';
+import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
+import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
 
 function LegacyRedirect({ to }: { to: string }) {
   const { search } = useLocation();
@@ -52,7 +63,22 @@ function LegacyScaffoldRedirect() {
 
 export default function App() {
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    /*
+     * `basename` is what makes one route table serve every workspace.
+     *
+     * At a school URL the basename is `/school/<slug>`, so every route below
+     * resolves unchanged and every <Link to="/today"> renders as
+     * `/school/<slug>/today`. No route had to be duplicated for school tenants,
+     * and no page had to learn that workspaces exist.
+     *
+     * It is computed once at module load from the URL, so switching workspace is
+     * a full navigation — which is also what keeps two tabs on two workspaces
+     * genuinely independent.
+     */
+    <BrowserRouter
+      basename={tenant.basename}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
       <Routes>
         {/* ── Signed-out only. An active session never sits here; GuestOnly
             forwards it to /today or /teacher. ── */}
@@ -68,7 +94,28 @@ export default function App() {
           path="/login"
           element={
             <GuestOnly>
-              <LoginPage />
+              {/* A school workspace signs students in by local ID, so it gets a
+                  different form. The surface (/teacher, /admin) decides whether
+                  that form asks for an ID or an email. */}
+              {tenant.slug ? <SchoolLoginPage /> : <LoginPage />}
+            </GuestOnly>
+          }
+        />
+        {/* The role surfaces. Presentation only — the server refuses a session
+            whose membership role is not allowed on the surface. */}
+        <Route
+          path="/teacher/login"
+          element={
+            <GuestOnly>
+              <SchoolLoginPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/admin/login"
+          element={
+            <GuestOnly>
+              <SchoolLoginPage />
             </GuestOnly>
           }
         />
@@ -101,6 +148,12 @@ export default function App() {
             these is exempt from the very check it exists to satisfy. ── */}
         <Route element={<RequireAuth stage="session" />}>
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          {/* Exempt from the `app` rung by design: this is the ONE thing someone
+              holding a temporary password must be able to reach. */}
+          <Route path="/change-password" element={<ChangePasswordPage />} />
+          {/* Also exempt: a person with no membership in this workspace needs to
+              see the workspaces they do have, not a 403. */}
+          <Route path="/choose-workspace" element={<ChooseWorkspacePage />} />
         </Route>
         <Route element={<RequireAuth stage="verified" />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
@@ -151,6 +204,19 @@ export default function App() {
             <Route path="/scaffold" element={<LegacyRedirect to="/learn/basics" />} />
             <Route path="/scaffold/:subtopicId" element={<LegacyScaffoldRedirect />} />
             <Route path="/study" element={<Navigate to="/practice" replace />} />
+          </Route>
+
+          {/* Administration — the same sidebar shell, configured for admin. */}
+          <Route element={<AdminShell />}>
+            {/* One path, two consoles. At the root domain /admin is the platform
+                console; at a school URL it is that school's roster. AdminShell
+                picks the navigation to match. */}
+            <Route path="/admin" element={tenant.slug ? <SchoolRosterPage /> : <PlatformSchoolsPage />} />
+            <Route path="/admin/staff" element={<SchoolStaffPage />} />
+            <Route path="/admin/classes" element={<SchoolClassesPage />} />
+            <Route path="/admin/settings" element={<SchoolSettingsPage />} />
+            <Route path="/admin/audit" element={<SchoolAuditPage />} />
+            <Route path="/admin/operators" element={<PlatformSchoolsPage />} />
           </Route>
 
           {/* Teacher app — the top-bar app shell. */}

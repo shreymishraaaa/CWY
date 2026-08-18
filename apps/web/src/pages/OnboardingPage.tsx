@@ -1,8 +1,14 @@
 /**
  * Onboarding (/onboarding) — the two questions we cannot run the app without.
  *
- *   Step 1  name + school/organisation
+ *   Step 1  name
  *   Step 2  board + grade  →  /start
+ *
+ * The school question is gone. It used to ask a student to type their school so
+ * a slug could be matched against a teacher's, which meant spelling a name
+ * correctly was enough to see that school's content. A school's students are now
+ * provisioned BY the school and reach it through its own URL, so a self-reported
+ * school name has nothing left to decide.
  *
  * Reached only after the email is confirmed (see components/AuthGate). Each
  * step saves as it is completed rather than batching to the end, so a student
@@ -11,10 +17,10 @@
  * once everything is answered, is what stops the questionnaire reappearing on
  * later sign-ins.
  *
- * Board and grade have to reach the ACCESS TOKEN, not just the database:
- * authorization scopes every query by them. That is why the last save is
- * followed by a token refresh before routing on — skipping it would send the
- * student straight back here with a session that still has no curriculum.
+ * Board and grade are written to the student's membership profile in the current
+ * workspace — for a self-serve signup that is always the first-party tenant. The
+ * account query is invalidated after the last save so the synchronous claims
+ * cache picks up the new scope before the student is routed on.
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -46,7 +52,6 @@ export function OnboardingPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [school, setSchool] = useState('');
   const [board, setBoard] = useState<Board | null>(null);
   const [grade, setGrade] = useState<Grade | null>(null);
   const [touched, setTouched] = useState(false);
@@ -58,9 +63,6 @@ export function OnboardingPage() {
     if (hydrated || !profile.data) return;
     setFirstName(profile.data.firstName ?? '');
     setLastName(profile.data.lastName ?? '');
-    // The stored school is a slug ("dps-r-k-puram"); show it back as words so
-    // the student is not asked to edit machine text.
-    setSchool(profile.data.school ? profile.data.school.replace(/-/g, ' ') : '');
     setBoard(profile.data.board);
     setGrade(profile.data.grade);
     setHydrated(true);
@@ -71,7 +73,6 @@ export function OnboardingPage() {
       apiPut('/me/profile', {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        school: school.trim(),
       }),
     onSuccess: () => {
       invalidateProfile();
@@ -94,7 +95,7 @@ export function OnboardingPage() {
   });
 
   const detailsComplete =
-    firstName.trim().length > 0 && lastName.trim().length > 0 && school.trim().length > 0;
+    firstName.trim().length > 0 && lastName.trim().length > 0;
 
   if (profile.isPending) {
     return (
@@ -143,17 +144,6 @@ export function OnboardingPage() {
               containerStyle={{ flex: '1 1 160px' }}
             />
           </div>
-
-          <TextField
-            label="Your school or organisation"
-            required
-            maxLength={120}
-            placeholder="e.g. DPS R.K. Puram"
-            value={school}
-            onChange={(e) => setSchool(e.target.value)}
-            error={touched && !school.trim() ? 'Please enter your school or organisation.' : ''}
-            hint="Only students at the same school see a teacher's uploaded tests — this is how we match you to the right one."
-          />
 
           <div>
             <Button

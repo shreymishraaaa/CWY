@@ -1,33 +1,52 @@
 /**
- * Synchronous access to the signed-in account.
+ * Synchronous access to the signed-in account, in the current workspace.
  *
  * This module keeps its old name and its old shape deliberately: about twenty
- * components call `decodeClaims()` synchronously during render to read the user's
- * id, role, board and grade. What changed is where the answer comes from.
+ * components call `decodeClaims()` synchronously during render to read the
+ * user's id, role, board and grade. What changed is where the answer comes from,
+ * twice over.
  *
- * Before: the access token was pulled out of localStorage and decoded in the
- * browser — unverified, and one refresh behind the database. Board and grade were
- * mirrored onto token claims by the API, which is why a student who had just
- * finished onboarding could be sent straight back into it.
+ * Originally: the access token was pulled out of localStorage and decoded in the
+ * browser — unverified, and one refresh behind the database.
  *
- * Now: `AuthGate` fetches `GET /api/v1/me` and publishes the result here. The
- * cache is a plain module variable, so reads stay synchronous, but the value is
- * the server's answer read from the database. Nothing here is trusted for
- * authorization — every endpoint re-derives the caller from the session.
+ * Then: `AuthGate` fetched `GET /me` and published the server's answer here.
+ *
+ * Now: that answer is per-WORKSPACE. `role`, `board` and `grade` are properties
+ * of a membership, not of a person, so the values below describe the caller in
+ * the tenant this tab is in. Nothing here is trusted for authorization — every
+ * endpoint re-derives the caller from the session and the resolved tenant.
  */
-import type { AccountDTO, Board, Grade } from '@cwy/config/contracts';
+import type {
+  AccountDTO,
+  Board,
+  Grade,
+  MembershipRole,
+  PlatformRole,
+} from '@cwy/config/contracts';
+import { MEMBERSHIP_ROLE_LABEL, PLATFORM_ROLE_LABEL } from '@cwy/config/contracts';
 
 /** The shape the components already expect. `sub` is kept as the user id. */
 export interface Claims {
   sub: string;
-  role: AccountDTO['role'];
+  /** The caller's role IN THIS WORKSPACE. Null when they have no membership. */
+  role: MembershipRole | null;
+  /** Authority over the platform itself. 'USER' for everyone normal. */
+  platformRole: PlatformRole;
   email: string | null;
   emailVerified: boolean;
   name: string | null;
   board: Board | null;
   grade: Grade | null;
-  school: string | null;
-  subject: string | null;
+  /** Canonical subject names this teacher is assigned to. Empty for students. */
+  subjects: string[];
+  tenantSlug: string | null;
+  tenantName: string | null;
+  /** Blocks every screen but the password change until cleared. */
+  mustChangePassword: boolean;
+  /** True when this session was minted through the development bypass. */
+  viaDevelopmentBypass: boolean;
+  /** Every workspace this person can switch into. */
+  memberships: AccountDTO['memberships'];
 }
 
 let cached: Claims | null = null;
@@ -37,14 +56,19 @@ export function setAccount(account: AccountDTO | null): void {
   cached = account
     ? {
         sub: account.id,
-        role: account.role,
+        role: account.membership?.role ?? null,
+        platformRole: account.platformRole,
         email: account.email,
         emailVerified: account.emailVerified,
         name: account.name,
-        board: account.board,
-        grade: account.grade,
-        school: account.school,
-        subject: account.subject,
+        board: account.membership?.board ?? null,
+        grade: account.membership?.grade ?? null,
+        subjects: account.membership?.subjects ?? [],
+        tenantSlug: account.tenant?.slug ?? null,
+        tenantName: account.tenant?.name ?? null,
+        mustChangePassword: account.mustChangePassword,
+        viaDevelopmentBypass: account.viaDevelopmentBypass,
+        memberships: account.memberships,
       }
     : null;
 }
@@ -71,8 +95,46 @@ export function boardGradeLabel(claims: Claims | null): string {
   return `${claims.board} · Class ${GRADE_LABEL[claims.grade] ?? claims.grade}`;
 }
 
-/** Where a signed-in user should land, by role. */
-export function landingPathFor(role: string | null | undefined): string {
-  if (role === 'TEACHER' || role === 'ADMIN') return '/teacher';
+/**
+ * How to describe the signed-in person in the app chrome.
+ *
+ * Platform authority outranks any membership: a super admin acting inside a
+ * school should see "Super admin", because that is the authority their actions
+ * carry and the thing they need to be conscious of.
+ */
+export function roleLabel(claims: Claims | null): string {
+  if (!claims) return '';
+  if (claims.platformRole !== 'USER') return PLATFORM_ROLE_LABEL[claims.platformRole];
+  return claims.role ? MEMBERSHIP_ROLE_LABEL[claims.role] : 'No access';
+}
+
+/**
+ * The workspace line shown under the role.
+ *
+ * Names the school for a school member, and stays empty in the first-party
+ * tenant — a B2C student has no "workspace" worth naming, and labelling it would
+ * imply an affiliation they do not have.
+ */
+export function workspaceLabel(claims: Claims | null): string {
+  if (!claims?.tenantName) return '';
+  return claims.tenantSlug === 'cwy' ? '' : claims.tenantName;
+}
+
+/** Where a signed-in user should land, by role in the current workspace. */
+export function landingPathFor(claims: Claims | null): string {
+  if (!claims) return '/today';
+  if (claims.platformRole !== 'USER') return '/admin';
+  if (claims.role === 'SCHOOL_ADMIN') return '/admin';
+  if (claims.role === 'TEACHER' || claims.role === 'COUNSELLOR') return '/teacher';
+  return '/today';
+}
+
+/** The same decision, from a raw account rather than the cache. */
+export function landingPathForAccount(account: AccountDTO | null | undefined): string {
+  if (!account) return '/today';
+  if (account.platformRole !== 'USER') return '/admin';
+  const role = account.membership?.role;
+  if (role === 'SCHOOL_ADMIN') return '/admin';
+  if (role === 'TEACHER' || role === 'COUNSELLOR') return '/teacher';
   return '/today';
 }

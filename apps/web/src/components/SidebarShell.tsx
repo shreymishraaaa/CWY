@@ -12,6 +12,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Icon, type IconName } from '@/components/garden';
 import { ProfileMenu } from '@/components/ProfileMenu';
+import { RoleBadge } from '@/components/RoleBadge';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export interface ShellNavItem {
@@ -279,6 +280,11 @@ export function SidebarShell({
 
           <div className="ml-auto flex items-center gap-2.5">
             <span className="hidden text-xs font-semibold text-ink-soft sm:inline">{subtitle}</span>
+            {/* Always visible, never behind a click: which authority you are
+                acting with is the thing that should not be a surprise, and a
+                school admin who has forgotten they are an admin is exactly the
+                mistake this prevents. */}
+            <RoleBadge />
             {headerExtras}
             {/* After the bell, and in the shell rather than in each role's
                 headerExtras, so staff get the theme control too — the streak

@@ -5,7 +5,7 @@
 // lives in the app's own profile store (see SettingsPage for reads/writes).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { decodeClaims } from '@/lib/auth';
+import { decodeClaims, roleLabel, workspaceLabel } from '@/lib/auth';
 import { signOut } from '@/lib/session';
 
 interface ProfileMenuProps {
@@ -22,10 +22,12 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
   const ref = useRef<HTMLDivElement>(null);
 
   const claims = decodeClaims();
-  const email = claims?.email ?? '';
+  // A school-managed student has no real email — their identity is the roll or
+  // admission number they sign in with, so fall back to their name.
+  const email = claims?.email ?? claims?.name ?? '';
   const initial = (email[0] ?? 'U').toUpperCase();
-  const roleLabel =
-    claims?.role === 'TEACHER' ? 'Teacher' : claims?.role === 'ADMIN' ? 'Admin' : 'Student';
+  const role = roleLabel(claims);
+  const workspace = workspaceLabel(claims);
 
   useEffect(() => {
     if (!open) return;
@@ -105,8 +107,26 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
         >
           <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-default)' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-body)', wordBreak: 'break-all' }}>{email || 'Account'}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 2 }}>{roleLabel}</div>
+            {/* Role first, workspace second: which authority you are acting with
+                matters more than where, and a school admin who has forgotten they
+                are signed in as an admin is the mistake worth preventing. */}
+            <div style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 2 }}>{role}</div>
+            {workspace && (
+              <div style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 1 }}>
+                {workspace}
+              </div>
+            )}
           </div>
+          {claims && claims.memberships.length > 1 && (
+            <MenuItem
+              onClick={() => {
+                setOpen(false);
+                navigate('/choose-workspace');
+              }}
+            >
+              Switch workspace
+            </MenuItem>
+          )}
           <MenuItem
             onClick={() => {
               setOpen(false);

@@ -175,14 +175,15 @@ export function TeacherDashboardPage() {
           </button>
 
           <span className="ml-auto rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-            {claims?.subject ? `${claims.subject} · ` : ''}Grade {GRADE_LABEL[grade]} · {board}
+            {claims?.subjects.length ? `${claims.subjects.join(', ')} · ` : ''}Grade {GRADE_LABEL[grade]} ·{' '}
+            {board}
           </span>
         </div>
       </div>
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
         {/* Unlabeled account: uploads/publish are blocked until an admin assigns a subject. */}
-        {claims?.role === 'TEACHER' && !claims.subject && !subjectBannerDismissed && (
+        {claims?.role === 'TEACHER' && claims.subjects.length === 0 && !subjectBannerDismissed && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-sm text-amber-800">
               <span className="font-semibold">No subject assigned to your account.</span> You can view existing data, but

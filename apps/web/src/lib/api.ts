@@ -10,13 +10,32 @@
  * only sensible response is to send the user to sign in.
  */
 import axios from 'axios';
-import type { ApiEnvelope } from '@cwy/config/contracts';
+import { TENANT_HINT_HEADER, type ApiEnvelope } from '@cwy/config/contracts';
 import { apiOrigin } from '@/lib/apiOrigin';
+import { tenant, tenantPath } from '@/lib/tenant';
 
 export const api = axios.create({
   baseURL: `${apiOrigin}/api/v1`,
   timeout: 20_000,
   withCredentials: true,
+});
+
+/**
+ * Attach the workspace hint to every request.
+ *
+ * ONE interceptor, so no call site can forget it — and the browser and API are
+ * on different origins, so the `/school/:slug` path the user is on does not
+ * otherwise travel with the request.
+ *
+ * A hint, not authority: the API resolves it to a tenant and then checks the
+ * caller's membership and each resource's tenant foreign key. Sending a
+ * different slug gets you a 403, not another school's data.
+ */
+api.interceptors.request.use((config) => {
+  if (tenant.slug) {
+    config.headers.set(TENANT_HINT_HEADER, tenant.slug);
+  }
+  return config;
 });
 
 api.interceptors.response.use(
@@ -25,11 +44,17 @@ api.interceptors.response.use(
     const status = error.response?.status;
     // Never redirect away from the auth screens themselves, or a failed sign-in
     // attempt would bounce the user mid-typing.
-    const onAuthScreen = ['/login', '/signup', '/', '/verify-email'].includes(
-      window.location.pathname,
-    );
+    // Compared against the path WITHIN this workspace, so `/school/x/login` is
+    // recognised as the sign-in screen just as `/login` is.
+    const withinTenant =
+      tenant.basename === '/'
+        ? window.location.pathname
+        : window.location.pathname.slice(tenant.basename.length) || '/';
+    const onAuthScreen = ['/login', '/signup', '/', '/verify-email'].includes(withinTenant);
     if (status === 401 && !onAuthScreen) {
-      window.location.assign('/login');
+      // tenantPath keeps the workspace: a hard navigation bypasses the router,
+      // so a bare '/login' would silently drop a school user to the root domain.
+      window.location.assign(tenantPath('/login'));
     }
     return Promise.reject(error);
   },

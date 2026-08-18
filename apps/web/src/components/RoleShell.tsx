@@ -13,5 +13,10 @@ import { GardenShell } from '@/components/GardenShell';
  */
 export function RoleShell() {
   const role = decodeClaims()?.role;
-  return role === 'TEACHER' || role === 'ADMIN' ? <AppShell /> : <GardenShell />;
+  // SCHOOL_ADMIN and COUNSELLOR live in the staff shell alongside teachers.
+  return role === 'TEACHER' || role === 'COUNSELLOR' || role === 'SCHOOL_ADMIN' ? (
+    <AppShell />
+  ) : (
+    <GardenShell />
+  );
 }

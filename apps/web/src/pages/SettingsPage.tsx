@@ -8,31 +8,23 @@
 // along with a name edit.
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { decodeClaims } from '@/lib/auth';
+import { decodeClaims, roleLabel } from '@/lib/auth';
 import { apiGet, apiPatch, apiPut } from '@/lib/api';
 import { requestPasswordReset, signOut } from '@/lib/session';
 import { useSession } from '@/hooks/useSession';
-import type { Board, Grade } from '@/types';
+import type { Board, Grade, UserProfileDTO } from '@/types';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
 
-/** Shape returned by GET /me/profile. */
-interface Account {
-  id: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  board: Board | null;
-  grade: Grade | null;
-  school: string | null;
-}
+/**
+ * Shape returned by GET /me/profile.
+ *
+ * The server's own DTO, not a local copy. A hand-written mirror of a server
+ * shape is what let the two drift before — and `school`, which used to be a
+ * field here, no longer exists at all.
+ */
+type Account = UserProfileDTO;
 
 const GRADE_LABEL: Record<Grade, string> = { TEN: 'Grade 10', TWELVE: 'Grade 12' };
-
-function roleLabel(role: string | undefined): string {
-  if (role === 'ADMIN') return 'Admin';
-  if (role === 'TEACHER') return 'Teacher';
-  return 'Student';
-}
 
 /** Human-friendly message from an API error. */
 function messageFor(err: unknown, fallback: string): string {
@@ -64,8 +56,11 @@ export function SettingsPage() {
   // The session guard lives on the route (RequireAuth in components/AuthGate),
   // so anyone rendering here is signed in, verified and onboarded.
   const claimsForRole = decodeClaims();
-  const role = roleLabel(claimsForRole?.role);
-  const isStaff = role === 'Teacher' || role === 'Admin';
+  const membershipRole = claimsForRole?.role;
+  const isStaff =
+    membershipRole === 'TEACHER' ||
+    membershipRole === 'COUNSELLOR' ||
+    membershipRole === 'SCHOOL_ADMIN';
 
   // No page chrome and no back button: this renders inside the caller's own
   // shell (see components/RoleShell), so the sidebar is the way out.
@@ -82,7 +77,7 @@ export function SettingsPage() {
 
         {user && (
           <>
-            <ProfileCard user={user} role={role} onUpdated={setUser} />
+            <ProfileCard user={user} role={roleLabel(claimsForRole)} onUpdated={setUser} />
             <PasswordCard />
             {!isStaff && user.board && user.grade && (
               <AdvancedCard user={user} onUpdated={(u) => setUser({ ...user, ...u })} />
