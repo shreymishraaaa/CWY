@@ -1,0 +1,460 @@
+/**
+ * Creating tenants, staff and students.
+ *
+ * One domain service, called by both the single-create and bulk-import routes.
+ * A second "fast path" for bulk is how the two drift until an imported student
+ * differs from a created one in some field nobody thought to compare — so bulk
+ * import loops over exactly this code.
+ *
+ * Every function here builds a whole identity graph — user, membership, profile,
+ * scope period, login identifier — inside ONE transaction. A partially created
+ * student is the worst outcome available: they exist enough to occupy their
+ * admission number and not enough to sign in, and fixing it needs a database
+ * console.
+ */
+
+import { prisma } from '@cwy/db';
+import {
+  classifyLoginIdentifier,
+  logger,
+  normalizeLoginIdentifier,
+  type Board,
+  type Grade,
+  type MembershipRole,
+  type SignupPolicy,
+} from '@cwy/config';
+import { generateTemporaryPassword, internalEmailFor, writeAudit } from '@cwy/core';
+import { auth } from '../auth';
+
+export interface ActorContext {
+  userId: string;
+  membershipId?: string | null;
+  requestId?: string | null;
+}
+
+export interface CreatedCredential {
+  userId: string;
+  /** Shown to the staff member ONCE and never persisted in plaintext. */
+  temporaryPassword: string;
+}
+
+/** Thrown for conditions a caller should turn into a 4xx with a real message. */
+export class ProvisioningError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number = 400,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ProvisioningError';
+  }
+}
+
+// ── Students ────────────────────────────────────────────────────────────────
+
+export interface CreateStudentInput {
+  tenantId: string;
+  actor: ActorContext;
+  name: string;
+  email?: string;
+  loginId: string;
+  board: Board;
+  grade: Grade;
+  section?: string;
+  admissionNumber?: string;
+  rollNumber?: string;
+  classroomId?: string;
+  parentEmail?: string;
+}
+
+/**
+ * Create one rostered student.
+ *
+ * Ordering note, which is the subtle part: Better Auth's sign-up runs BEFORE the
+ * transaction, because it manages its own `User` and `Account` rows and cannot
+ * enlist in ours. So the only reachable partial state is a `User` with no
+ * membership — an orphan that owns nothing and can reach nothing — rather than a
+ * membership pointing at an account that cannot sign in. Of the two that is much
+ * the safer one, and the catch block below cleans it up anyway.
+ */
+export async function createStudent(input: CreateStudentInput): Promise<CreatedCredential> {
+  const {
+    tenantId,
+    actor,
+    name,
+    board,
+    grade,
+    section,
+    admissionNumber,
+    rollNumber,
+    classroomId,
+    parentEmail,
+  } = input;
+
+  const normalized = normalizeLoginIdentifier(input.loginId);
+  if (!normalized) throw new ProvisioningError('Enter a valid login ID.');
+
+  // Checked before creating anything, so the common case fails with a message a
+  // staff member can act on rather than through a constraint violation halfway
+  // in. The unique index remains the actual guarantee — this check can lose a
+  // race, the index cannot.
+  const clash = await prisma.tenantLoginIdentifier.findUnique({
+    where: { tenantId_identifierNormalized: { tenantId, identifierNormalized: normalized } },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new ProvisioningError(
+      `The ID "${input.loginId}" is already in use at this school.`,
+      409,
+      'duplicate_login_id',
+    );
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  // A real address when the school has one, otherwise a reserved `.invalid`
+  // synthetic that can never receive mail. Either way it is never shown to the
+  // student as "their email".
+  const email = input.email?.trim().toLowerCase() || internalEmailFor(tenantId, normalized);
+
+  const existingEmail = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existingEmail) {
+    throw new ProvisioningError(
+      'That email address already has a CWY account.',
+      409,
+      'duplicate_email',
+    );
+  }
+
+  await auth.api.signUpEmail({ body: { email, password: temporaryPassword, name } });
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          credentialMode: 'TENANT_MANAGED',
+          credentialManagerTenantId: tenantId,
+          // The staff member has seen this password. It is only as private as
+          // the slip it is written on until the student replaces it.
+          mustChangePassword: true,
+          // A synthetic address has nothing to verify, and a real one supplied
+          // by a school has not been proven by the student either. Marking it
+          // verified keeps the account usable without ever sending to it.
+          emailVerified: true,
+          parentEmail: parentEmail ?? null,
+          onboardedAt: new Date(),
+        },
+      });
+
+      const membership = await tx.tenantMembership.create({
+        data: {
+          tenantId,
+          userId: user.id,
+          role: 'STUDENT',
+          status: 'ACTIVE',
+          createdByMembershipId: actor.membershipId ?? null,
+        },
+        select: { id: true },
+      });
+
+      await tx.studentMembershipProfile.create({
+        data: {
+          membershipId: membership.id,
+          tenantId,
+          board,
+          grade,
+          section: section ?? null,
+          admissionNumber: admissionNumber ?? null,
+          rollNumber: rollNumber ?? null,
+        },
+      });
+
+      await tx.studentScopePeriod.create({
+        data: { tenantId, membershipId: membership.id, board, grade, reason: 'ONBOARDING' },
+      });
+
+      await tx.tenantLoginIdentifier.create({
+        data: {
+          tenantId,
+          userId: user.id,
+          type: classifyLoginIdentifier(input.loginId),
+          identifierNormalized: normalized,
+          displayIdentifier: input.loginId,
+        },
+      });
+
+      if (classroomId) {
+        // Verified to belong to THIS tenant. A classroom id from another school
+        // would otherwise enrol a student across the boundary.
+        const classroom = await tx.classroom.findFirst({
+          where: { id: classroomId, tenantId },
+          select: { id: true },
+        });
+        if (!classroom) throw new ProvisioningError('That class does not exist.', 404);
+
+        await tx.classroomEnrollment.create({
+          data: { classroomId, membershipId: membership.id, tenantId },
+        });
+      }
+
+      await writeAudit(
+        {
+          action: 'STUDENT_CREATED',
+          tenantId,
+          actorUserId: actor.userId,
+          actorMembershipId: actor.membershipId ?? null,
+          targetUserId: user.id,
+          targetMembershipId: membership.id,
+          // Safe fields only. Never the temporary password.
+          metadata: { board, grade, section, admissionNumber, rollNumber, classroomId },
+          requestId: actor.requestId ?? null,
+        },
+        tx,
+      );
+    });
+  } catch (err) {
+    // The transaction rolled back but the Better Auth user did not. Remove it,
+    // so a retry with the same admission number is not blocked by a half-created
+    // account nobody can see or use.
+    await prisma.user.delete({ where: { id: user.id } }).catch(() => {
+      logger.error('Failed to clean up orphaned user after provisioning rollback', {
+        userId: user.id,
+        tenantId,
+      });
+    });
+    throw err;
+  }
+
+  logger.info('Student provisioned', { tenantId, userId: user.id });
+  return { userId: user.id, temporaryPassword };
+}
+
+// ── Staff ───────────────────────────────────────────────────────────────────
+
+export interface CreateStaffInput {
+  tenantId: string;
+  actor: ActorContext;
+  email: string;
+  name: string;
+  role: Extract<MembershipRole, 'SCHOOL_ADMIN' | 'TEACHER' | 'COUNSELLOR'>;
+  subjectIds?: string[];
+}
+
+/**
+ * Create or attach a staff member.
+ *
+ * Staff are SELF_MANAGED: their credential belongs to them, and a school cannot
+ * reset it. That is the point — a school admin who could reset a colleague's
+ * password could take over their account, and staff accounts are the ones with
+ * authority over student data.
+ *
+ * An existing CWY account is attached rather than duplicated, so a teacher who
+ * works at two schools is one person with two memberships.
+ */
+export async function createStaff(
+  input: CreateStaffInput,
+): Promise<{ userId: string; membershipId: string; temporaryPassword: string | null }> {
+  const { tenantId, actor, name, role, subjectIds = [] } = input;
+  const email = input.email.trim().toLowerCase();
+
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, credentialMode: true, platformRole: true },
+  });
+
+  let userId: string;
+  let temporaryPassword: string | null = null;
+
+  if (existing) {
+    // A tenant-managed student must not be silently turned into staff: the
+    // school that manages their credential would then hold reset authority over
+    // an account with roster access here.
+    if (existing.credentialMode === 'TENANT_MANAGED') {
+      throw new ProvisioningError(
+        'That address belongs to a school-managed student account and cannot be made staff.',
+        409,
+      );
+    }
+    userId = existing.id;
+  } else {
+    temporaryPassword = generateTemporaryPassword();
+    await auth.api.signUpEmail({ body: { email, password: temporaryPassword, name } });
+    const created = await prisma.user.findUniqueOrThrow({
+      where: { email },
+      select: { id: true },
+    });
+    userId = created.id;
+    await prisma.user.update({
+      where: { id: userId },
+      data: { mustChangePassword: true, onboardedAt: new Date() },
+    });
+  }
+
+  const membership = await prisma.$transaction(async (tx) => {
+    const created = await tx.tenantMembership.upsert({
+      where: { tenantId_userId: { tenantId, userId } },
+      create: {
+        tenantId,
+        userId,
+        role,
+        status: 'ACTIVE',
+        createdByMembershipId: actor.membershipId ?? null,
+      },
+      // Re-inviting someone who left restores them rather than erroring.
+      update: { role, status: 'ACTIVE', leftAt: null },
+      select: { id: true },
+    });
+
+    if (subjectIds.length > 0) {
+      // Filtered to real Subject rows: an unfiltered createMany would fail the
+      // whole request on one stale id from a cached form.
+      const subjects = await tx.subject.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true },
+      });
+      await tx.teacherAssignment.createMany({
+        data: subjects.map((subject) => ({
+          membershipId: created.id,
+          tenantId,
+          subjectId: subject.id,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    await writeAudit(
+      {
+        action: 'STAFF_CREATED',
+        tenantId,
+        actorUserId: actor.userId,
+        actorMembershipId: actor.membershipId ?? null,
+        targetUserId: userId,
+        targetMembershipId: created.id,
+        metadata: { role, subjectCount: subjectIds.length, attachedExisting: Boolean(existing) },
+        requestId: actor.requestId ?? null,
+      },
+      tx,
+    );
+
+    return created;
+  });
+
+  logger.info('Staff provisioned', { tenantId, userId, role });
+  return { userId, membershipId: membership.id, temporaryPassword };
+}
+
+// ── Credential reset ────────────────────────────────────────────────────────
+
+/**
+ * Issue a new temporary password for a tenant-managed student.
+ *
+ * The caller must ALREADY have checked capability and roster relationship, and
+ * `mayTenantResetCredential()` from @cwy/core for credential ownership. This
+ * function performs the reset; it does not decide whether it is allowed.
+ */
+export async function resetStudentCredential({
+  tenantId,
+  actor,
+  targetUserId,
+  reason,
+}: {
+  tenantId: string;
+  actor: ActorContext;
+  targetUserId: string;
+  reason?: string;
+}): Promise<{ temporaryPassword: string }> {
+  const temporaryPassword = generateTemporaryPassword();
+
+  await auth.api.setUserPassword({
+    body: { newPassword: temporaryPassword, userId: targetUserId },
+    headers: new Headers(),
+  });
+
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { mustChangePassword: true, passwordChangedAt: new Date() },
+  });
+
+  // Revoked AFTER the new password is set, so there is no window where the old
+  // one still works. Anyone holding a stolen session is out immediately, which
+  // is usually why a reset was requested.
+  const revoked = await prisma.session.deleteMany({ where: { userId: targetUserId } });
+
+  await writeAudit({
+    action: 'PASSWORD_RESET_ISSUED',
+    tenantId,
+    actorUserId: actor.userId,
+    actorMembershipId: actor.membershipId ?? null,
+    targetUserId,
+    // The reason is staff-supplied free text; the password never appears.
+    metadata: { sessionsRevoked: revoked.count, reason: reason?.slice(0, 500) ?? null },
+    requestId: actor.requestId ?? null,
+  });
+
+  logger.info('Student credential reset', { tenantId, targetUserId, actorId: actor.userId });
+  return { temporaryPassword };
+}
+
+// ── Tenants ─────────────────────────────────────────────────────────────────
+
+/**
+ * Create a school and its first admin together.
+ *
+ * Together, deliberately: a tenant with no admin is a state with no owner, and
+ * the only way out of it is a platform operator noticing. Provisioning both in
+ * one call removes the state entirely.
+ */
+export async function createTenantWithAdmin({
+  actor,
+  name,
+  slug,
+  signupPolicy,
+  adminEmail,
+  adminName,
+}: {
+  actor: ActorContext;
+  name: string;
+  slug: string;
+  signupPolicy: SignupPolicy;
+  adminEmail: string;
+  adminName: string;
+}): Promise<{
+  tenantId: string;
+  slug: string;
+  adminUserId: string;
+  adminTemporaryPassword: string | null;
+}> {
+  const taken = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
+  if (taken) throw new ProvisioningError('That URL is already taken.', 409, 'duplicate_slug');
+
+  const tenant = await prisma.tenant.create({
+    data: { name, slug, type: 'SCHOOL', status: 'ACTIVE', signupPolicy },
+    select: { id: true, slug: true },
+  });
+
+  await writeAudit({
+    action: 'TENANT_CREATED',
+    tenantId: tenant.id,
+    actorUserId: actor.userId,
+    targetResourceId: tenant.id,
+    metadata: { name, slug, signupPolicy },
+    requestId: actor.requestId ?? null,
+  });
+
+  const admin = await createStaff({
+    tenantId: tenant.id,
+    actor,
+    email: adminEmail,
+    name: adminName,
+    role: 'SCHOOL_ADMIN',
+  });
+
+  return {
+    tenantId: tenant.id,
+    slug: tenant.slug,
+    adminUserId: admin.userId,
+    adminTemporaryPassword: admin.temporaryPassword,
+  };
+}

@@ -250,6 +250,11 @@ export function normalizeLoginIdentifier(raw: string | undefined | null): string
     .normalize('NFKC')
     // C0/C1 controls, zero-width joiners/spaces, BOM, and the bidi overrides —
     // all invisible, all able to disguise one identifier as another.
+    //
+    // Matching control characters is the entire purpose here: they must be
+    // stripped before an identifier is compared, or two visually identical roll
+    // numbers can coexist and one student can be locked out by another's.
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
     .trim()
     .replace(/\s+/g, ' ')

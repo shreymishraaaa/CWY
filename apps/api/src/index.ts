@@ -1,5 +1,21 @@
 import { env, logger } from '@cwy/config';
 import { createApp } from './app';
+import { ensureBootstrapSuperAdmin } from './lib/bootstrapAdmin';
+
+/**
+ * Reconcile the environment-backed super admin BEFORE binding the port.
+ *
+ * Before the service reports ready, deliberately: if the configured email has
+ * been taken over by another user, that is a configuration conflict an operator
+ * must resolve, and serving traffic in that state would mean running with no
+ * working platform access and no indication why.
+ */
+await ensureBootstrapSuperAdmin().catch((err: Error) => {
+  logger.error('Bootstrap super admin reconciliation failed; refusing to start', {
+    err: err.message,
+  });
+  process.exit(1);
+});
 
 const app = createApp();
 
