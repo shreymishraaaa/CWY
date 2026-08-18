@@ -42,6 +42,24 @@ function visibleToTenant(tenantId: string) {
   };
 }
 
+/**
+ * A `where` fragment for "papers this student is actually an audience for".
+ *
+ * A teacher's paper is set for ONE class. Tenant scoping alone would hand a
+ * paper written for 10-A to every Class 10 student in the school, which is not
+ * what the teacher did when they chose a classroom. A null classroom is seeded
+ * content, or an upload from before classrooms carried one, and reaches the
+ * cohort as it always did.
+ */
+function audienceOf(membershipId: string) {
+  return {
+    OR: [
+      { classroomId: null },
+      { classroom: { enrollments: { some: { membershipId, leftAt: null } } } },
+    ],
+  };
+}
+
 
 // ─────────────── Subjects / topics / subtopics ───────────────
 
@@ -381,6 +399,7 @@ questionsRouter.get(
           source: 'TEACHER_UPLOAD',
           visibility: 'TENANT',
           ownerTenantId: req.tenant!.id,
+          ...audienceOf(req.membership!.id),
         },
         select: {
           id: true,

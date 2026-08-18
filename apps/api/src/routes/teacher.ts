@@ -55,7 +55,7 @@ teacherRouter.use(requireCapability('read:assigned-students'));
 const REVIEWABLE = ['review', 'done'];
 
 const NO_SUBJECT_MSG =
-  'Your account has no subject assigned. Ask your school admin to assign one.';
+  'You are not assigned that subject in this class. Ask your school admin to assign it.';
 
 /**
  * The subjects this staff member may work in.
@@ -74,15 +74,41 @@ function assignedSubjects(req: Parameters<typeof requireAuth>[0]): string[] | nu
 }
 
 /**
+ * Does this staff member hold this subject in this classroom?
+ *
+ * The unit half of the scope deliberately does not participate: a teacher who
+ * takes only Algebra in 10-A still teaches 10-A Mathematics, and splitting a
+ * paper's audience by unit would mean a class whose two teachers can each see
+ * half of one exam's results.
+ */
+async function holdsSubjectInClassroom(
+  tenantId: string,
+  membershipId: string,
+  classroomId: string,
+  subjectId: string,
+): Promise<boolean> {
+  const scope = await prisma.classroomTeacherScope.findFirst({
+    where: { tenantId, membershipId, classroomId, subjectId },
+    select: { id: true },
+  });
+  return Boolean(scope);
+}
+
+/**
  * Load a paper only if this staff member may see its class data.
  *
- * Three independent conditions, all required:
+ * Conditions, all required:
  *   1. the paper belongs to this tenant (or is GLOBAL seeded content);
- *   2. the caller created it, unless they are a school admin;
- *   3. the paper's subject is one they are assigned to.
+ *   2. the caller is a school admin, OR created it, OR holds the paper's
+ *      subject in the classroom it was set for.
  *
- * The old version checked (2) and (3) but not (1), and treated ADMIN as "sees
- * every paper anywhere". Returns null → the caller 403s.
+ * (2)'s third branch is what makes a co-teacher work: a section split between
+ * two Mathematics teachers, or a colleague covering while one is on leave, both
+ * see the paper — and a Physics teacher in the same classroom does not, because
+ * the subject is part of the check rather than just the class.
+ *
+ * The old version required the caller to have CREATED the paper and treated
+ * ADMIN as "sees every paper anywhere". Returns null → the caller 403s.
  */
 async function loadTeacherPaper(
   req: Parameters<typeof requireAuth>[0],
@@ -99,26 +125,48 @@ async function loadTeacherPaper(
       title: true,
       questionIds: true,
       createdBy: true,
+      classroomId: true,
+      subjectId: true,
       subject: { select: { name: true } },
     },
   });
   if (!paper) return null;
 
-  const subjects = assignedSubjects(req);
-  if (req.membership!.role !== 'SCHOOL_ADMIN') {
-    if (paper.createdBy !== req.user!.id) return null;
-    if (subjects && !subjects.includes(paper.subject.name)) return null;
+  if (req.membership!.role === 'SCHOOL_ADMIN') return paper;
+  if (paper.createdBy === req.user!.id) return paper;
+
+  if (
+    paper.classroomId &&
+    (await holdsSubjectInClassroom(
+      tenantId,
+      req.membership!.id,
+      paper.classroomId,
+      paper.subjectId,
+    ))
+  ) {
+    return paper;
   }
-  return paper;
+
+  // Seeded GLOBAL content has no classroom to hold a subject in, so it falls
+  // back to the subject scope the caller holds anywhere in this school.
+  const subjects = assignedSubjects(req);
+  if (!paper.classroomId && subjects && subjects.includes(paper.subject.name)) return paper;
+
+  return null;
 }
 
 // ────────────────── Custom papers (PDF → AI solve) ──────────────────
 
+/**
+ * A teacher uploads a paper FOR a class, in a subject they hold there. Board and
+ * grade are not sent: they are the classroom's, and a second statement of them
+ * in the body would only create a way for the two to disagree.
+ */
 const uploadBody = z.object({
   s3Key: z.string().min(1).max(300),
   fileName: z.string().trim().min(1).max(255),
-  board: zBoard,
-  grade: zGrade,
+  classroomId: z.string().min(1),
+  subjectId: z.string().min(1),
 });
 
 /**
@@ -137,50 +185,58 @@ teacherRouter.post(
     if (!parsed.success) {
       return fail(res, 400, 's3Key, fileName, board and grade are required.');
     }
-    const { s3Key, fileName, board, grade } = parsed.data;
+    const { s3Key, fileName, classroomId, subjectId } = parsed.data;
 
     // Ownership: the object must live under this teacher's own prefix.
     if (!isKeyOwnedBy(s3Key, req.tenant!.id, req.user!.id, 'papers')) {
       return fail(res, 403, 'Upload does not belong to you.');
     }
 
-    // Uploads are bound to the teacher's assigned subject. The school no longer
-    // needs asking for — it IS the resolved tenant, so an upload cannot end up
-    // unscoped the way it could when a teacher's school was an unset column.
-    const subjects = assignedSubjects(req);
-    if (req.membership!.role !== 'SCHOOL_ADMIN' && !subjects) {
-      return fail(res, 403, NO_SUBJECT_MSG);
-    }
+    // Tenant is part of the lookup, so a classroom id from another school is
+    // never found. The cohort comes from this row and nowhere else.
+    const classroom = await prisma.classroom.findFirst({
+      where: { id: classroomId, tenantId: req.tenant!.id, archivedAt: null },
+      select: { id: true, board: true, grade: true, academicYearId: true },
+    });
+    if (!classroom) return fail(res, 404, 'Not found');
 
-    let subjectId: string | null = null;
-    if (subjects) {
-      // The first assigned subject available for this board+grade. A teacher who
-      // holds several picks the paper's subject implicitly by the cohort they
-      // upload for.
-      const subject = await prisma.subject.findFirst({
-        where: { name: { in: subjects }, board, grade },
-      });
-      if (!subject) {
-        return fail(
-          res,
-          400,
-          `None of your subjects (${subjects.join(', ')}) are available for that board/grade.`,
-        );
-      }
-      subjectId = subject.id;
+    // The subject must belong to this classroom's own cohort AND be one the
+    // caller holds there. A school admin is unscoped within their own tenant.
+    const subject = await prisma.subject.findFirst({
+      where: {
+        id: subjectId,
+        academicYearId: classroom.academicYearId,
+        board: classroom.board,
+        grade: classroom.grade,
+      },
+      select: { id: true },
+    });
+    if (!subject) return fail(res, 400, 'That subject is not taught in this class.');
+
+    if (
+      req.membership!.role !== 'SCHOOL_ADMIN' &&
+      !(await holdsSubjectInClassroom(
+        req.tenant!.id,
+        req.membership!.id,
+        classroom.id,
+        subject.id,
+      ))
+    ) {
+      return fail(res, 403, NO_SUBJECT_MSG);
     }
 
     const paper = await prisma.customPaper.create({
       data: {
         tenantId: req.tenant!.id,
         teacherId: req.user!.id,
-        board,
-        grade,
+        classroomId: classroom.id,
+        board: classroom.board,
+        grade: classroom.grade,
         title: fileName.replace(/\.pdf$/i, ''),
         fileName,
         status: 'processing',
         s3Key,
-        subjectId,
+        subjectId: subject.id,
       },
     });
 
@@ -467,6 +523,10 @@ teacherRouter.post(
           mode: 'EXAM',
           source: 'TEACHER_UPLOAD',
           createdBy: req.user!.id,
+          // The audience, carried through from the upload. It is what decides
+          // who may sit this paper and — with the subject — who may read its
+          // results once they exist.
+          classroomId: cp.classroomId,
           // Replaces the `school` slug stamp. Discovery and the exam-start guard
           // now compare foreign keys instead of two self-reported strings.
           visibility: 'TENANT',

@@ -114,6 +114,21 @@ examRouter.post(
       return fail(res, 404, 'Paper not found.');
     }
 
+    // The same reasoning one level finer. A teacher's paper is set for one
+    // class; discovery already hides it from the rest of the school, and a
+    // paperId is guessable and shareable, so the audience is enforced here too.
+    if (paper.classroomId) {
+      const enrolled = await prisma.classroomEnrollment.findFirst({
+        where: {
+          classroomId: paper.classroomId,
+          membershipId: req.membership!.id,
+          leftAt: null,
+        },
+        select: { id: true },
+      });
+      if (!enrolled) return fail(res, 404, 'Paper not found.');
+    }
+
     // Resume instead of create: Start → reload → Start must land the student back
     // in the SAME session rather than forking a phantom one. A deliberate
     // re-attempt is still possible once the earlier session is submitted.

@@ -652,6 +652,7 @@ model Classroom {
   teacherScope ClassroomTeacherScope[]
   enrollments  ClassroomEnrollment[]
   papers       Paper[]
+  customPapers CustomPaper[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1654,18 +1655,25 @@ model CustomPaper {
   // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
   items            Json    @default("[]")
   error            String?
-  // Subject resolved from the teacher's assignment at upload.
+  // The class this paper is being set for, and the subject within it. Both are
+  // chosen at upload and both are checked against the teacher's scope in that
+  // classroom — an upload with no audience is a paper nobody can be given, and
+  // a subject the teacher does not hold there is one whose results they may not
+  // read once it is published.
+  classroomId      String?
   subjectId        String?
   // Paper id created at publish time; non-null guards double-publish.
   publishedPaperId String?
 
-  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  teacher   User       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classroom Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenantId, teacherId, createdAt])
+  @@index([classroomId])
   @@index([tenantId, contentHash])
   @@index([tenantId, board, grade])
 }
