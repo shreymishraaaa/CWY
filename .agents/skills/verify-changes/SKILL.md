@@ -93,10 +93,49 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:4000/api/v1/me               
 
 Then, for anything touching student or teacher data:
 
-- A teacher reading a student they **do not** teach → 403.
+- A teacher reading a student **not enrolled in one of their classrooms** → 403.
 - An object key under another user's prefix → 403.
 - The AI tutor on a question not in the caller's Pink bucket → 403.
 - A presign against an already-submitted session → rejected.
+
+## 4b. Tenant isolation — always, for anything touching product data
+
+The seeds give you two workspaces and one person in both, precisely so these are
+one command each. Sign in as each dev account (all `cwy-dev-password`) and check:
+
+```bash
+# A first-party teacher forging the school's tenant header.
+curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/teacher.txt \
+  -H 'x-cwy-tenant-slug: dps-rkp' 'localhost:4000/api/v1/teacher/papers?board=CBSE&grade=TEN'   # 403
+
+# A school admin reaching the platform console.
+curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/schooladmin.txt \
+  localhost:4000/api/v1/platform/tenants                                                        # 403
+
+# A platform SUPER ADMIN reading a school's roster. Managing tenants is not
+# access inside one — this must fail.
+curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/super.txt \
+  -H 'x-cwy-tenant-slug: dps-rkp' localhost:4000/api/v1/tenant-admin/students                   # 403
+
+# Conflicting host and header hints are rejected, never silently resolved.
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: dps-rkp.localhost' \
+  -H 'x-cwy-tenant-slug: cwy' 'localhost:4000/api/v1/tenant?slug=cwy'                           # 400
+```
+
+And the positive case that proves the model, using `dual@cwy.local` — one person,
+one session, two workspaces:
+
+```bash
+curl -s -b /tmp/dual.txt -H 'x-cwy-tenant-slug: dps-rkp' localhost:4000/api/v1/me   # CBSE TWELVE
+curl -s -b /tmp/dual.txt localhost:4000/api/v1/me                                   # ICSE TEN
+```
+
+If your change added a table, a cache key, a queue payload or an S3 key, also
+confirm no row can exist without a tenant:
+
+```bash
+psql -U postgres -h localhost -d cwy -c 'SELECT count(*) FROM "YourTable" WHERE "tenantId" IS NULL;'
+```
 
 ## 5. Report honestly
 

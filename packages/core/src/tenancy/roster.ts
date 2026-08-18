@@ -15,58 +15,15 @@
  *
  * A roster is an administrative fact. It has to be stated by someone with the
  * authority to state it, which is what ClassroomEnrollment records.
+ *
+ * Two predicates, deliberately — "is this student mine" and "is this class
+ * mine". List-shaped variants (roster ids, assigned classroom ids) were written
+ * first and never called: the routes that need a roster express it as a Prisma
+ * filter on the query they were already running, which avoids loading ids only
+ * to feed them back as an `in` clause.
  */
 
 import { prisma } from '@cwy/db';
-
-/**
- * The student membership ids a staff member may see.
- *
- * One query, returning ids rather than rows, so callers can use it as an `in`
- * filter on whatever they were already selecting instead of loading students
- * they may not need. Empty means no roster — and an empty roster must read as
- * "sees nothing", never as an unfiltered query.
- */
-export async function rosterMembershipIds(
-  tenantId: string,
-  staffMembershipId: string,
-): Promise<string[]> {
-  const rows = await prisma.classroomEnrollment.findMany({
-    where: {
-      tenantId,
-      leftAt: null,
-      classroom: {
-        tenantId,
-        archivedAt: null,
-        teachers: { some: { membershipId: staffMembershipId, tenantId } },
-      },
-      membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
-    },
-    select: { membershipId: true },
-  });
-  return [...new Set(rows.map((row) => row.membershipId))];
-}
-
-/** The same roster as user ids, for the many queries still keyed on studentId. */
-export async function rosterStudentIds(
-  tenantId: string,
-  staffMembershipId: string,
-): Promise<string[]> {
-  const rows = await prisma.classroomEnrollment.findMany({
-    where: {
-      tenantId,
-      leftAt: null,
-      classroom: {
-        tenantId,
-        archivedAt: null,
-        teachers: { some: { membershipId: staffMembershipId, tenantId } },
-      },
-      membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
-    },
-    select: { membership: { select: { userId: true } } },
-  });
-  return [...new Set(rows.map((row) => row.membership.userId))];
-}
 
 /**
  * Is this specific student on this staff member's roster?
@@ -101,18 +58,6 @@ export async function staffTeachesStudent(
   return link !== null;
 }
 
-/** The classroom ids a staff member is assigned to teach. */
-export async function assignedClassroomIds(
-  tenantId: string,
-  staffMembershipId: string,
-): Promise<string[]> {
-  const rows = await prisma.classroomTeacher.findMany({
-    where: { tenantId, membershipId: staffMembershipId, classroom: { archivedAt: null } },
-    select: { classroomId: true },
-  });
-  return rows.map((row) => row.classroomId);
-}
-
 /** Is this classroom one this staff member is assigned to? */
 export async function staffOwnsClassroom(
   tenantId: string,
@@ -124,16 +69,4 @@ export async function staffOwnsClassroom(
     select: { id: true },
   });
   return row !== null;
-}
-
-/** Canonical `Subject.name`s a teacher is assigned to. Empty means unassigned. */
-export async function assignedSubjectNames(
-  tenantId: string,
-  staffMembershipId: string,
-): Promise<string[]> {
-  const rows = await prisma.teacherAssignment.findMany({
-    where: { tenantId, membershipId: staffMembershipId },
-    select: { subject: { select: { name: true } } },
-  });
-  return [...new Set(rows.map((row) => row.subject.name))];
 }

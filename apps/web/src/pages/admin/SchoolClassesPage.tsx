@@ -13,6 +13,7 @@ import { queryClient } from '@/lib/queryClient';
 import { BOARDS, GRADES, GRADE_LABEL, MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type { Board, Grade, MembershipRole } from '@cwy/config/contracts';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import { QueryState } from '@/components/admin/QueryState';
 
 interface ClassroomRow {
   id: string;
@@ -199,16 +200,17 @@ export function SchoolClassesPage() {
         </Card>
       )}
 
-      {classrooms.isPending && <p className="text-ink-soft">Loading classes…</p>}
-      {classrooms.data?.length === 0 && (
-        <Card>
+      <QueryState
+        isPending={classrooms.isPending}
+        error={classrooms.error}
+        isEmpty={classrooms.data?.length === 0}
+        empty={
           <p className="text-sm text-ink-soft">
             No classes yet. Create one, then assign a teacher and enrol students — that is what
             gives a teacher access to their students&rsquo; work.
           </p>
-        </Card>
-      )}
-
+        }
+      >
       <div className="flex flex-col gap-2.5">
         {classrooms.data?.map((classroom) => {
           const isOpen = expanded === classroom.id;
@@ -362,6 +364,7 @@ export function SchoolClassesPage() {
           );
         })}
       </div>
+      </QueryState>
     </StudentPage>
   );
 }

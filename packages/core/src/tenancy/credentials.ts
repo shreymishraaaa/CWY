@@ -9,7 +9,7 @@
 
 import { randomBytes, randomInt } from 'node:crypto';
 import { prisma } from '@cwy/db';
-import { INTERNAL_EMAIL_DOMAIN, type CredentialMode } from '@cwy/config';
+import { INTERNAL_EMAIL_DOMAIN } from '@cwy/config';
 
 /**
  * A temporary password a staff member reads out or prints.
@@ -37,12 +37,6 @@ export function generateTemporaryPassword(): string {
   return groups.join('-');
 }
 
-/** A single-use roster activation code. Same transcription constraints. */
-export function generateActivationCode(): string {
-  let code = '';
-  for (let i = 0; i < 8; i += 1) code += TRANSCRIBABLE[randomInt(TRANSCRIBABLE.length)];
-  return code;
-}
 
 /**
  * A synthetic address for a student who has no email.
@@ -68,12 +62,6 @@ export function internalEmailFor(tenantId: string, normalizedIdentifier: string)
   return `${local}.${suffix}@${INTERNAL_EMAIL_DOMAIN}`.toLowerCase();
 }
 
-export interface CredentialOwnership {
-  userId: string;
-  credentialMode: CredentialMode;
-  credentialManagerTenantId: string | null;
-  platformRole: string;
-}
 
 /**
  * May staff of `tenantId` issue a new password for this user?

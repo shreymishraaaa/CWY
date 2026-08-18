@@ -12,12 +12,25 @@
 import { prisma, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 
+/**
+ * The actions the application actually writes.
+ *
+ * Deliberately narrower than the `AuditAction` database enum. The enum also
+ * carries MEMBERSHIP_CREATED, IDENTIFIER_CREATED, IDENTIFIER_DEACTIVATED and
+ * SUPPORT_ACCESS, which nothing writes yet: the first two are already covered by
+ * STAFF_CREATED / STUDENT_CREATED (whose metadata carries the roster numbers),
+ * and SUPPORT_ACCESS belongs to the audited support flow that is not built.
+ *
+ * They stay in the database enum because dropping a Postgres enum value means
+ * rebuilding the type, and widening this union again when the support flow lands
+ * costs nothing. They are kept out of THIS union so a caller cannot write an
+ * action the audit screen has no words for.
+ */
 export type AuditActionName =
   | 'TENANT_CREATED'
   | 'TENANT_UPDATED'
   | 'TENANT_SUSPENDED'
   | 'TENANT_ARCHIVED'
-  | 'MEMBERSHIP_CREATED'
   | 'MEMBERSHIP_ROLE_CHANGED'
   | 'MEMBERSHIP_STATUS_CHANGED'
   | 'STUDENT_CREATED'
@@ -26,14 +39,11 @@ export type AuditActionName =
   | 'CLASSROOM_CREATED'
   | 'CLASSROOM_ASSIGNED'
   | 'CLASSROOM_ENROLLED'
-  | 'IDENTIFIER_CREATED'
-  | 'IDENTIFIER_DEACTIVATED'
   | 'PASSWORD_RESET_ISSUED'
   | 'SESSIONS_REVOKED'
   | 'CREDENTIAL_MODE_CONVERTED'
   | 'BOOTSTRAP_ADMIN_RECONCILED'
-  | 'DEVELOPMENT_BYPASS_LOGIN'
-  | 'SUPPORT_ACCESS';
+  | 'DEVELOPMENT_BYPASS_LOGIN';
 
 export interface AuditEntry {
   action: AuditActionName;

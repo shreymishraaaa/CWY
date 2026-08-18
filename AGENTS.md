@@ -5,6 +5,11 @@ school students. **MVP scope is hard: Grades 10 and 12 only, boards ICSE and CBS
 only.** The `Grade` and `Board` Prisma enums enforce that at the database level,
 backed by redundant named CHECK constraints.
 
+The platform is **multi-tenant**. Every mutable product record belongs to a
+`Tenant`: either the one seeded `FIRST_PARTY` workspace (CWY's own B2C product at
+the root domain) or a `SCHOOL`. A URL selects a login surface and a tenant hint;
+it never grants a role. See `docs/MULTI_TENANT_ARCHITECTURE.md`.
+
 Design detail lives in `docs/ARCHITECTURE.md`; setup and troubleshooting in
 `docs/SETUP.md`; what was migrated and why in `docs/MIGRATION.md`.
 
@@ -13,14 +18,14 @@ Design detail lives in `docs/ARCHITECTURE.md`; setup and troubleshooting in
 Task-specific playbooks live in `.agents/skills/`. Load the matching one before
 starting — they carry the traps this file only summarises.
 
-| Skill | Use it when |
-|---|---|
-| `add-api-endpoint` | Adding or changing an HTTP route, or reviewing its authorization |
+| Skill                | Use it when                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `add-api-endpoint`   | Adding or changing an HTTP route, or reviewing its authorization                       |
 | `add-background-job` | Adding a queue, cron or worker consumer; debugging a job that runs twice or not at all |
-| `change-db-schema` | Touching `schema.prisma`, writing a migration, or a Prisma type error |
-| `work-on-ai` | Editing prompts, guardrails, grading, OCR, doubt, tutor or paper solve |
-| `add-web-feature` | Any page, component, hook or style in `apps/web` |
-| `verify-changes` | Before calling anything done |
+| `change-db-schema`   | Touching `schema.prisma`, writing a migration, or a Prisma type error                  |
+| `work-on-ai`         | Editing prompts, guardrails, grading, OCR, doubt, tutor or paper solve                 |
+| `add-web-feature`    | Any page, component, hook or style in `apps/web`                                       |
+| `verify-changes`     | Before calling anything done                                                           |
 
 ## Architecture
 
@@ -37,15 +42,15 @@ future mobile          ─┤
                         └──► BullMQ / Redis ──► apps/worker ──► Gemini · Resend · PostgreSQL / S3
 ```
 
-| Path | Role |
-|---|---|
-| `apps/api` | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 18 routers, 91 endpoints. |
-| `apps/worker` | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.** |
-| `apps/web` | React/Vite client. Port `3000`. A future mobile client uses the same contracts. |
-| `packages/config` | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`. |
-| `packages/db` | Prisma schema, migrations, shared client. |
-| `packages/core` | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading. |
-| `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status. |
+| Path                 | Role                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 18 routers, 91 endpoints. |
+| `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                           |
+| `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                              |
+| `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                      |
+| `packages/db`        | Prisma schema, migrations, shared client.                                                                                                    |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading.                                        |
+| `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                 |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
 
@@ -60,54 +65,81 @@ Violating any of these has broken something real.
    only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
    `stripQuestionAnswerFields()` from `@cwy/core`.
 
-2. **Authentication is not authorization.** Every path checks ownership and scope:
-   students reach their own rows only, teachers are scoped by subject and school,
-   report routes check paper access. All of it reads role/board/grade/school from
-   the server-side session, never from client input. Five teacher endpoints once
-   shipped without an ownership check — assume a new one is missing it until you
-   have looked.
+2. **Authentication is not authorization.** The session proves WHO someone is.
+   What they may do comes from their `TenantMembership` in the resolved tenant,
+   read fresh per request — never from the session's cached copy, because Better
+   Auth caches additional fields in a signed cookie for five minutes and a stale
+   `mustChangePassword` locked students on a screen they had already completed.
+
+   Ask `can(ctx, capability)` from `@cwy/core`; never compare roles in a router.
+   A capability is NECESSARY, NOT SUFFICIENT — pair it with the relationship
+   check for the resource (roster membership, subject assignment, ownership) and
+   re-load the row WITH `tenantId` in the query, so a leaked id from another
+   workspace is never found at all.
+
+   Two things that no longer exist, and must not come back: `role === 'ADMIN'`
+   as an all-data bypass, and `teacherTeachesStudent()`, which inferred a roster
+   from paper history. A platform super admin is **not** an implicit admin of
+   every school — tenant data requires an explicit audited support action.
+   Five teacher endpoints once shipped without an ownership check — assume a new
+   one is missing it until you have looked.
 
 3. **Assessment writes are idempotent.** Each has a natural unique key and upserts
    on it: `Attempt(studentPaperId, questionId, attemptIndex)`,
-   `QuestionResult(studentPaperId, questionId)`, `TaskCard(studentId, questionId)`,
-   `PracticeResult(sessionId, questionId)`, `Homework(paperId, studentId)`,
-   `Notification.dedupeKey`, `DailyStudyPlan(studentId, dayKey)`,
-   `WeeklySheet(studentId, weekKey)`. A retry, a double-click and a cron re-run
-   must all be safe.
+   `QuestionResult(studentPaperId, questionId)`,
+   `TaskCard(tenantId, studentId, questionId)`, `PracticeResult(sessionId,
+questionId)`, `Homework(tenantId, paperId, studentId)`,
+   `Notification.dedupeKey` (tenant-prefixed),
+   `DailyStudyPlan(tenantId, studentId, dayKey)`,
+   `WeeklySheet(tenantId, studentId, weekKey)`. A retry, a double-click and a
+   cron re-run must all be safe.
+
+   Keys that already carry a `studentPaperId` or `sessionId` need no tenant
+   component — those are globally unique cuids permanently bound to one
+   workspace. Keys built from a `studentId` do, because a person is not.
 
 4. **The worker is the system of record for assessment outcomes.** Finalization
    lives in `packages/core` and is called from the worker. A re-delivered job must
    short-circuit on already-done state — re-running `finalizeAttempt` resets the
    task card's SM-2 schedule and silently corrupts the student's review queue.
 
-5. **Express never proxies or base64-encodes a file body.** All transfer is
+5. **Tenancy is enforced in the data, not just the URL.** Unique keys carry the
+   tenant wherever the same student can act in two workspaces — most importantly
+   `TaskCard(tenantId, studentId, questionId)`, without which finalizing an
+   attempt in one workspace resets an SM-2 schedule earned in another. The same
+   applies to cache keys, notification dedupe keys, synthetic session ids and S3
+   prefixes. A key that omits the tenant is a cross-tenant read waiting to
+   happen: the teacher-overview cache, keyed on `paperId` alone, served one
+   school's roster to another for five minutes at a time.
+
+6. **Express never proxies or base64-encodes a file body.** All transfer is
    presigned URLs directly between client and S3. The API validates ownership,
    content type and size, then **chooses** the key — it never accepts one from the
    client. Keys are student-scoped (`scans/{userId}/…`) and the prefix check
    **is** the ownership check.
 
-6. **AI calls are bounded.** Input clamped before the prompt is built, output
+7. **AI calls are bounded.** Input clamped before the prompt is built, output
    tokens capped, retries finite, quota errors never retried. Guardrails run on
    both input and output, and a guardrail trip routes to manual review — it never
    fails a student. **System prompts are verbatim**: `guardrails.ts` fingerprints
    them, so rewording one silently disables a check.
 
-7. **Packages must not open sockets or start processes at import time.** Redis
+8. **Packages must not open sockets or start processes at import time.** Redis
    connections, BullMQ queues and the S3 client are lazy accessors. The old
    codebase violated this and a route file had to duplicate a helper rather than
    import it, purely to avoid dragging a queue construction along.
 
-8. **Prisma migrations only** — `pnpm db:migrate` locally, `pnpm db:deploy` in CI.
+9. **Prisma migrations only** — `pnpm db:migrate` locally, `pnpm db:deploy` in CI.
    No manual DDL. Migrations are expand/contract so a rolling deploy is safe.
 
-9. **No writes from `useEffect`.** StrictMode double-invokes effects, so a write
-   from one fires twice. Enforced by two `no-restricted-syntax` rules in
-   `eslint.config.mjs`.
+10. **No writes from `useEffect`.** StrictMode double-invokes effects, so a write
+    from one fires twice. Enforced by two `no-restricted-syntax` rules in
+    `eslint.config.mjs`.
 
-10. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
+11. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
     entry reads `env` and would pull secrets and Node built-ins into the bundle.
 
-11. **A rule, a table or a policy is defined once.** Not a style preference — in
+12. **A rule, a table or a policy is defined once.** Not a style preference — in
     this codebase the second copy is what breaks, because the copies drift and
     nothing fails loudly when they do. Before adding a constant, a MIME list, a
     threshold or a block of prompt text, grep for it; if it exists, import it or
@@ -151,8 +183,21 @@ brew services start postgresql@16 && brew services start redis
 createdb cwy
 ```
 
-Dev accounts (`docs/SETUP.md`): `student@` / `teacher@` / `admin@cwy.local`,
-password `cwy-dev-password`.
+Dev accounts, all with password `cwy-dev-password`:
+
+| Account                   | Where                                                        |
+| ------------------------- | ------------------------------------------------------------ |
+| `student@cwy.local`       | first-party student                                          |
+| `teacher@cwy.local`       | first-party teacher                                          |
+| `schooladmin@cwy.local`   | `/school/dps-rkp/admin`                                      |
+| `schoolteacher@cwy.local` | `/school/dps-rkp/teacher`                                    |
+| `dual@cwy.local`          | student in BOTH — ICSE 10 at the root, CBSE 12 at the school |
+| roll `1234`               | the school student surface at `/school/dps-rkp`              |
+
+The platform super admin comes from `PLATFORM_SUPER_ADMIN_EMAIL` /
+`PLATFORM_SUPER_ADMIN_PASSWORD` and is reconciled into Better Auth on every API
+startup — there is no seed command for it, and rotating the secret plus a restart
+is the whole rotation procedure. It signs in at `/admin`.
 
 ## Conventions
 

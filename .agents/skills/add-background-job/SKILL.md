@@ -72,9 +72,37 @@ queue.
 
 Existing natural keys to respect: `Attempt(studentPaperId, questionId,
 attemptIndex)`, `QuestionResult(studentPaperId, questionId)`,
-`TaskCard(studentId, questionId)`, `PracticeResult(sessionId, questionId)`,
-`Homework(paperId, studentId)`, `Notification.dedupeKey`,
-`DailyStudyPlan(studentId, dayKey)`, `WeeklySheet(studentId, weekKey)`.
+`TaskCard(tenantId, studentId, questionId)`,
+`PracticeResult(sessionId, questionId)`, `Homework(tenantId, paperId, studentId)`,
+`Notification.dedupeKey` (tenant-prefixed),
+`DailyStudyPlan(tenantId, studentId, dayKey)`,
+`WeeklySheet(tenantId, studentId, weekKey)`.
+
+## Tenancy
+
+**Every job payload carries `tenantId`, and the consumer checks it before doing
+any paid or destructive work:**
+
+```ts
+if (session.tenantId !== tenantId) throw new Error('Tenant mismatch');
+```
+
+A payload is data that has been sitting in Redis. A replay, a hand-crafted
+enqueue or a producer bug could present a tenant that is not the record's, and
+grading would then finalize an attempt and write a TaskCard into a workspace the
+work does not belong to. Throw rather than return — a mismatch is never a
+legitimate state.
+
+Job IDs need no tenant component when they are built from a `studentPaperId` or
+`customPaperId`: those are globally unique cuids permanently bound to one
+workspace. IDs built from a `studentId` do, because a person is not.
+
+Cron batches iterate **(tenant, student) pairs**, not students. A student
+enrolled at a school and also using CWY personally has two card decks and needs
+two plans — see `processDailyStudyPlans`. Notification dedupe keys are
+tenant-prefixed, or the second workspace's message is silently swallowed as a
+duplicate of the first. And a roster student's `.invalid` synthetic address is
+never an email-delivery target — check `isInternalEmail()`.
 
 ## Crons
 

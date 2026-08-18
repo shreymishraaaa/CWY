@@ -14,7 +14,6 @@ import {
   type Grade,
   type MembershipRole,
   type MembershipStatus,
-  type PlatformRole,
   type SignupPolicy,
   type TenantStatus,
   type TenantType,
@@ -86,6 +85,39 @@ export async function findTenantByHostname(hostname: string): Promise<ResolvedTe
   if (!domain?.verifiedAt) return null;
   if (domain.tenant.status !== 'ACTIVE') return null;
   return domain.tenant;
+}
+
+/**
+ * Create the first-party workspace if it is missing.
+ *
+ * Called at API startup, before the port binds, and by the development seed.
+ * Idempotent, so every boot is safe.
+ *
+ * This exists because the first-party tenant is not optional: with no row, the
+ * root domain resolves to no workspace and every request fails with "no
+ * workspace selected" — a freshly migrated deployment would simply be down. It
+ * used to be created only by `seed:users`, which deliberately refuses to run in
+ * production, so production had no way to get one at all.
+ *
+ * `signupPolicy` is OPEN_APPROVAL because this workspace IS the public product;
+ * anyone may sign themselves up here, which is the one place that is true.
+ */
+export async function ensureFirstPartyTenant(): Promise<ResolvedTenant> {
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: FIRST_PARTY_TENANT_SLUG },
+    create: {
+      slug: FIRST_PARTY_TENANT_SLUG,
+      name: 'Compete With Yourself',
+      type: 'FIRST_PARTY',
+      status: 'ACTIVE',
+      signupPolicy: 'OPEN_APPROVAL',
+    },
+    // Never overwrite an existing row: its name and branding may have been
+    // edited, and a partial unique index already guarantees there is only one.
+    update: {},
+    select: TENANT_SELECT,
+  });
+  return tenant;
 }
 
 /** CWY's own B2C workspace. Resolved by the one shared slug constant. */
@@ -173,9 +205,4 @@ export async function scopeOfStudentInTenant(
   if (!membership || membership.status !== 'ACTIVE') return null;
   const profile = membership.studentProfile;
   return profile ? { board: profile.board, grade: profile.grade } : null;
-}
-
-export interface PlatformIdentity {
-  userId: string;
-  platformRole: PlatformRole;
 }

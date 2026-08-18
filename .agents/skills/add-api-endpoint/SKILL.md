@@ -39,22 +39,48 @@ convention, not by framework magic, so the surrounding file is the specification
    - Error messages are shown to students and teachers. Write them as such, and
      never leak an internal message or a stack trace.
 
-3. **Add the authorization guard.** Authentication is not authorization. Pick the
-   narrowest that fits:
+3. **Add the authorization guards.** Authentication is not authorization, and
+   the platform is multi-tenant — so almost every route needs BOTH a tenant
+   guard and a capability guard.
 
    | Need | Use |
    |---|---|
    | Signed in | `requireAuth` |
-   | A specific role | `requireRole('TEACHER', 'ADMIN')` |
+   | An active membership in the resolved tenant | `requireTenantContext` |
+   | Permission to do a kind of thing | `requireCapability('create:student')` |
+   | A platform-only surface (`/admin` at the root) | `requirePlatformOperator` / `requirePlatformRole(…)` |
    | Verified email (anything that costs money or writes assessment data) | `requireVerified` |
    | The caller's own board/grade scope | `studentScope(req)` from `../lib/access` |
    | Reading a student's data | `canAccessStudent(req, studentId)` |
    | Reading an exam session's reports | `canAccessPaper(req, spId)` |
    | Touching a teacher's paper | `loadTeacherPaper(req, paperId)` in the teacher router |
+   | Is this student on my roster? | `staffTeachesStudent(tenantId, membershipId, userId)` |
+
+   **Never compare roles in a router.** `requireRole` is gone. Ask
+   `can(ctx, capability)` — the whole table lives in
+   `packages/core/src/tenancy/capabilities.ts`, so a policy question has one
+   answer instead of nine.
+
+   **A capability is necessary, never sufficient.** It says "this ROLE may do
+   this kind of thing here". It says nothing about the specific row named in the
+   request. Always pair it with:
+
+   ```ts
+   // Tenant is part of the LOOKUP, not a check applied afterwards.
+   const row = await prisma.thing.findFirst({ where: { id, tenantId: req.tenant!.id } });
+   if (!row) return fail(res, 404, 'Not found');
+   ```
+
+   Finding the row first and comparing tenants second means it was already read
+   out of the database before you established the caller was entitled to it.
 
    For a resource that does not belong to the caller, return **404, not 403**,
    when the existence of the resource is itself not theirs to learn — another
-   student's session or grading job, for example.
+   student's session, another school's classroom, a grading job.
+
+   Never accept `tenantId`, `role`, `board`, `grade` or a classroom id from a
+   request body as authority. An id in a request selects a CANDIDATE; the
+   server-side relation decides access.
 
 4. **Mount it** in `apps/api/src/app.ts` under its own prefix.
 

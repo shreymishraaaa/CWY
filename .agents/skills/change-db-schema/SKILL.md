@@ -66,6 +66,27 @@ Two things stay plain strings, and should:
 - `Paper.createdBy` — an audit stamp; seeded papers may have no user row.
 - `PeerPair.helpStudentIds` — a scalar list cannot carry an FK.
 
+## Tenancy
+
+**Every new mutable product table needs `tenantId`** with a real FK to `Tenant`,
+plus an index leading with it. Content that can be global or school-authored
+takes `visibility` + `ownerTenantId` instead, guarded by a CHECK that the pair
+agrees — see `question_visibility_owner_chk`.
+
+**Put the tenant in the unique key** wherever the same student can perform the
+same activity in more than one workspace. `TaskCard(tenantId, studentId,
+questionId)` is the one to remember: without the tenant, finalizing an attempt in
+one workspace finds the OTHER workspace's card and resets an SM-2 schedule earned
+there — silently, with no error anywhere.
+
+A key built from a `studentPaperId` or `sessionId` needs no tenant component
+(globally unique cuids, permanently bound to one workspace). A key built from a
+`studentId` does, because a person is not.
+
+Ownership that is contextual — a student's board and grade, a teacher's subject —
+belongs on `TenantMembership` and its profile rows, never on `User`. The same
+person legitimately has different answers in different workspaces.
+
 ## TypeScript traps
 
 **Enum as a value vs a type.** Prisma generates both a runtime object and a type

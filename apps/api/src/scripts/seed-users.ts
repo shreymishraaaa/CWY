@@ -29,6 +29,7 @@ import {
   logger,
   normalizeLoginIdentifier,
 } from '@cwy/config';
+import { ensureFirstPartyTenant } from '@cwy/core';
 import { auth } from '../auth';
 
 interface DevMembership {
@@ -111,18 +112,10 @@ const ACCOUNTS: DevAccount[] = [
 
 /** The two workspaces every dev environment gets. */
 async function ensureTenants(): Promise<void> {
-  await prisma.tenant.upsert({
-    where: { slug: FIRST_PARTY_TENANT_SLUG },
-    create: {
-      slug: FIRST_PARTY_TENANT_SLUG,
-      name: 'Compete With Yourself',
-      type: 'FIRST_PARTY',
-      status: 'ACTIVE',
-      // B2C sign-up is public at the root domain.
-      signupPolicy: 'OPEN_APPROVAL',
-    },
-    update: {},
-  });
+  // The same function the API runs at startup — one implementation, so a dev
+  // environment and a deployment cannot end up with differently-configured
+  // first-party workspaces.
+  await ensureFirstPartyTenant();
 
   await prisma.tenant.upsert({
     where: { slug: SCHOOL_SLUG },

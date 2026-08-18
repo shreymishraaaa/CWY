@@ -27,7 +27,6 @@ interface AuditEntry {
 /** Plain-English descriptions. An enum name is not a sentence an admin reads. */
 const ACTION_LABEL: Record<string, string> = {
   TENANT_UPDATED: 'changed school settings',
-  MEMBERSHIP_CREATED: 'added a member',
   MEMBERSHIP_ROLE_CHANGED: 'changed a role',
   MEMBERSHIP_STATUS_CHANGED: 'changed access',
   STUDENT_CREATED: 'added a student',
@@ -36,12 +35,10 @@ const ACTION_LABEL: Record<string, string> = {
   CLASSROOM_CREATED: 'created a class',
   CLASSROOM_ASSIGNED: 'assigned teachers to a class',
   CLASSROOM_ENROLLED: 'enrolled students',
-  IDENTIFIER_CREATED: 'issued a login ID',
   PASSWORD_RESET_ISSUED: 'reset a password',
   SESSIONS_REVOKED: 'signed someone out everywhere',
   CREDENTIAL_MODE_CONVERTED: 'moved to a self-managed account',
   DEVELOPMENT_BYPASS_LOGIN: 'signed in using the development bypass',
-  SUPPORT_ACCESS: 'opened a support session',
 };
 
 function describe(entry: AuditEntry): string {
@@ -73,10 +70,10 @@ export function SchoolAuditPage() {
       >
       <div className="flex flex-col gap-1.5">
         {audit.data?.entries.map((entry) => {
+          // Credential and bypass events are the ones a school should notice.
           const notable =
             entry.action === 'PASSWORD_RESET_ISSUED' ||
-            entry.action === 'DEVELOPMENT_BYPASS_LOGIN' ||
-            entry.action === 'SUPPORT_ACCESS';
+            entry.action === 'DEVELOPMENT_BYPASS_LOGIN';
           return (
             <Card key={entry.id} padding="10px 14px">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

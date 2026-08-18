@@ -51,15 +51,23 @@ needs a comparably good reason.
 ## Auth on the client
 
 - `useSession()` — Better Auth's cookie-backed session. Signed in or not.
-- `useAccount()` — `GET /me`: role, board, grade, school, teacher subject. Read
-  from the database, not a token claim.
+- `useAccount()` — `GET /me`: platform role, the caller's membership in the
+  CURRENT workspace (role, board, grade, subjects), and every workspace they can
+  switch into. Read from the database, not a token claim.
 - `decodeClaims()` from `@/lib/auth` — a **synchronous** read of a module-level
   cache that `AuthGate` publishes. It no longer decodes anything; the name is kept
   because ~20 components call it during render.
+- `useClaims()` from `@/hooks/useSession` — the REACTIVE version. **Use this in
+  app chrome** (shells, badges, nav). A shell renders in the same commit as the
+  guard that publishes the synchronous cache, so `decodeClaims()` returns null
+  there and never re-renders — that is what once left the platform console
+  showing a school sidebar and no role badge. Both share one
+  `claimsFromAccount()` mapping.
 - `signIn` / `signUp` / `signOut` / `requestPasswordReset` from `@/lib/session`.
 
-`AuthGate` owns the three-rung ladder: no session → `/login`, unverified →
-`/verify-email`, questionnaire open → `/onboarding`. Route protection belongs
+`AuthGate` owns the ladder: no session → `/login`, unverified → `/verify-email`,
+temporary password → `/change-password`, no membership here →
+`/choose-workspace`, questionnaire open → `/onboarding`. Route protection belongs
 there, not in a page.
 
 ## Live exam progress
@@ -72,6 +80,27 @@ const job = useGradingPoller(jobId);
 SSE is primary; the poller is the bounded fallback and reads the same
 authoritative `Job` row, so the two cannot disagree. `degraded` goes true after
 repeated stream failures — lean on the poller then.
+
+## Tenancy on the client
+
+`tenant` in `@/lib/tenant` is resolved ONCE at module load from the URL and is
+immutable for the tab. Switching workspace is a full navigation, which is also
+what lets two tabs hold two workspaces without interfering.
+
+The router `basename` does the heavy lifting: at `/school/:slug` it is
+`/school/<slug>`, so every existing route resolves unchanged and every
+`<Link to="/today">` renders as `/school/<slug>/today`. **You almost never need
+to think about workspaces when adding a page.** Two exceptions:
+
+- a hard `window.location.assign()` bypasses the router — wrap the path in
+  `tenantPath()` or you drop a school user to the root domain;
+- anything that writes session state the Better Auth client does not observe
+  (school login, password change) must hard-navigate afterwards. A router push
+  reaches the guard before the new state lands and bounces the user back to the
+  page they just completed.
+
+One axios interceptor attaches the tenant hint to every request, so no call site
+has to remember it.
 
 ## Uploads
 

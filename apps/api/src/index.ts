@@ -1,19 +1,30 @@
 import { env, logger } from '@cwy/config';
 import { createApp } from './app';
+import { ensureFirstPartyTenant } from '@cwy/core';
 import { ensureBootstrapSuperAdmin } from './lib/bootstrapAdmin';
 
 /**
- * Reconcile the environment-backed super admin BEFORE binding the port.
+ * Reconcile the two singletons this installation cannot run without, BEFORE
+ * binding the port.
  *
- * Before the service reports ready, deliberately: if the configured email has
- * been taken over by another user, that is a configuration conflict an operator
- * must resolve, and serving traffic in that state would mean running with no
- * working platform access and no indication why.
+ * Both are idempotent, so every boot is safe, and both must exist before the
+ * first request:
+ *
+ *   - the first-party workspace, or the root domain resolves to nothing and
+ *     every request fails;
+ *   - the environment-backed super admin, or nobody can reach /admin to create
+ *     the first school.
+ *
+ * Failing here rather than after binding is deliberate: a configuration
+ * conflict (say, the configured admin email already belongs to someone else)
+ * should stop the deploy, not serve traffic in a state nobody can administer.
  */
-await ensureBootstrapSuperAdmin().catch((err: Error) => {
-  logger.error('Bootstrap super admin reconciliation failed; refusing to start', {
-    err: err.message,
-  });
+await (async () => {
+  const tenant = await ensureFirstPartyTenant();
+  logger.info('First-party workspace ready', { tenantId: tenant.id, slug: tenant.slug });
+  await ensureBootstrapSuperAdmin();
+})().catch((err: Error) => {
+  logger.error('Startup reconciliation failed; refusing to start', { err: err.message });
   process.exit(1);
 });
 

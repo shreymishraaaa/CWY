@@ -11,39 +11,27 @@ export * from './tenancy';
  * `constants.ts`, which imports nothing, so re-exporting them here is safe and
  * keeps the client and server sharing one definition rather than the client
  * hard-coding its own copy of a header name or a slug.
+ *
+ * Deliberately only what the browser actually imports. The role and status
+ * ARRAYS stay server-side: the browser wants the string-union TYPES they define
+ * and the label maps, not the arrays themselves.
  */
 export {
   BOARDS,
   GRADES,
-  BIN_COLORS,
-  PLATFORM_ROLES,
-  MEMBERSHIP_ROLES,
-  MEMBERSHIP_STATUSES,
-  TENANT_TYPES,
-  TENANT_STATUSES,
-  CREDENTIAL_MODES,
   SIGNUP_POLICIES,
-  LOGIN_IDENTIFIER_TYPES,
-  LOGIN_SURFACES,
-  SURFACE_ROLES,
+  MEMBERSHIP_ROLES,
   MEMBERSHIP_ROLE_LABEL,
   PLATFORM_ROLE_LABEL,
   FIRST_PARTY_TENANT_SLUG,
-  RESERVED_TENANT_SLUGS,
   TENANT_HINT_HEADER,
   GRADE_LABEL,
   isValidTenantSlug,
   slugifyTenantName,
-  normalizeLoginIdentifier,
-  classifyLoginIdentifier,
-  isInternalEmail,
   type PlatformRole,
   type MembershipRole,
   type MembershipStatus,
   type TenantType,
-  type TenantStatus,
-  type CredentialMode,
   type SignupPolicy,
-  type LoginIdentifierType,
   type LoginSurface,
 } from '../constants';

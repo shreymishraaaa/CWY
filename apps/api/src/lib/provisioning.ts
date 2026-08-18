@@ -39,12 +39,17 @@ export interface CreatedCredential {
   temporaryPassword: string;
 }
 
-/** Thrown for conditions a caller should turn into a 4xx with a real message. */
+/**
+ * Thrown for conditions a caller should turn into a 4xx with a real message.
+ *
+ * The message is the contract — routes pass it straight to the staff member, so
+ * it has to read as something they can act on ("that ID is already in use at
+ * this school"), not as an error code they have to look up.
+ */
 export class ProvisioningError extends Error {
   constructor(
     message: string,
     public readonly status: number = 400,
-    public readonly code?: string,
   ) {
     super(message);
     this.name = 'ProvisioningError';
@@ -107,7 +112,6 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     throw new ProvisioningError(
       `The ID "${input.loginId}" is already in use at this school.`,
       409,
-      'duplicate_login_id',
     );
   }
 
@@ -122,7 +126,6 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     throw new ProvisioningError(
       'That email address already has a CWY account.',
       409,
-      'duplicate_email',
     );
   }
 
@@ -228,7 +231,9 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     throw err;
   }
 
-  logger.info('Student provisioned', { tenantId, userId: user.id });
+  // No per-student log line: a 500-row import calls this 500 times, and the
+  // route already logs the summary while every student gets an audit row. The
+  // audit trail is the record here; the log is for operators watching a process.
   return { userId: user.id, temporaryPassword };
 }
 
@@ -425,7 +430,7 @@ export async function createTenantWithAdmin({
   adminTemporaryPassword: string | null;
 }> {
   const taken = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
-  if (taken) throw new ProvisioningError('That URL is already taken.', 409, 'duplicate_slug');
+  if (taken) throw new ProvisioningError('That URL is already taken.', 409);
 
   const tenant = await prisma.tenant.create({
     data: { name, slug, type: 'SCHOOL', status: 'ACTIVE', signupPolicy },

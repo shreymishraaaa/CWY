@@ -61,13 +61,6 @@ export type LoginIdentifierType = (typeof LOGIN_IDENTIFIER_TYPES)[number];
 export const LOGIN_SURFACES = ['STUDENT', 'TEACHER', 'ADMIN'] as const;
 export type LoginSurface = (typeof LOGIN_SURFACES)[number];
 
-/** Membership roles allowed to sign in through each surface. */
-export const SURFACE_ROLES: Record<LoginSurface, readonly MembershipRole[]> = {
-  STUDENT: ['STUDENT'],
-  TEACHER: ['TEACHER', 'COUNSELLOR'],
-  ADMIN: ['SCHOOL_ADMIN'],
-};
-
 /** Human labels for the role indicator in the app chrome. */
 export const MEMBERSHIP_ROLE_LABEL: Record<MembershipRole, string> = {
   SCHOOL_ADMIN: 'School admin',
@@ -146,55 +139,6 @@ export const GRADE_LABEL: Record<Grade, string> = {
   TEN: '10',
   TWELVE: '12',
 };
-
-// ── Teacher subject binding ──────────────────────────────────────────────────
-//
-// A teacher account is bound to exactly one subject. Under Keycloak this was a
-// user attribute; it is now a column on the Better Auth `user` table. The value
-// resolves to a canonical `Subject.name` rather than an id, because Subject rows
-// are unique per (name, board, grade) and the concrete row is looked up at
-// use-time from the name plus the board/grade in play.
-
-/** Slug → canonical `Subject.name`. Accepts common variants by convention. */
-export const SUBJECT_SLUGS: Record<string, string> = {
-  maths: 'Mathematics',
-  math: 'Mathematics',
-  mathematics: 'Mathematics',
-  physics: 'Physics',
-  chemistry: 'Chemistry',
-  biology: 'Biology',
-  bio: 'Biology',
-  ai: 'AI',
-  cs: 'Computer Science',
-  'computer-science': 'Computer Science',
-  computerscience: 'Computer Science',
-  science: 'Science',
-};
-
-/** Every canonical subject name the platform supports. */
-export const SUBJECT_NAMES: string[] = [...new Set(Object.values(SUBJECT_SLUGS))];
-
-/**
- * Resolve a stored teacher subject to the canonical subject name
- * (e.g. "maths" → "Mathematics").
- *
- * Load-bearing, not cosmetic: teacher scoping looks the value up as
- * `Subject.name`, so a raw slug fails with "Subject is not available for that
- * board/grade" and locks the teacher out of their own content. Accepts either a
- * slug or an already-canonical name, since whoever provisions the account will
- * reasonably type either.
- */
-export function subjectFromSlug(value: string | undefined | null): string | null {
-  if (!value) return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-
-  const bySlug = SUBJECT_SLUGS[trimmed.toLowerCase()];
-  if (bySlug) return bySlug;
-
-  const canonical = SUBJECT_NAMES.find((name) => name.toLowerCase() === trimmed.toLowerCase());
-  return canonical ?? null;
-}
 
 /**
  * Normalize a school name into a candidate URL slug.

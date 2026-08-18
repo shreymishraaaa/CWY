@@ -10,6 +10,14 @@
  * The load-bearing idea: a URL selects a login surface and a tenant HINT. It
  * never grants a role. Signing in through `/teacher` does not make anyone a
  * teacher — the resolved membership has to say so.
+ *
+ * Surface enforcement itself is a CLIENT concern, and deliberately so: the API's
+ * own paths are `/api/v1/*`, so a request carries no evidence of which surface
+ * the person came through. The shells redirect a caller to the surface their
+ * membership actually fits (a student reaching `/teacher` lands on `/today`),
+ * which is the "redirect to the correct surface" half of the rule. Every
+ * endpoint behind that redirect is capability-gated regardless, so the redirect
+ * is a courtesy rather than the boundary.
  */
 
 import type { NextFunction, Request, Response } from 'express';
@@ -18,8 +26,6 @@ import {
   env,
   logger,
   TENANT_HINT_HEADER,
-  SURFACE_ROLES,
-  type LoginSurface,
   type PlatformRole,
 } from '@cwy/config';
 import { prisma } from '@cwy/db';
@@ -67,8 +73,6 @@ declare global {
       tenant?: ResolvedTenant;
       /** The caller's membership in `req.tenant`. Absent when they have none. */
       membership?: ResolvedMembership;
-      /** Which login surface the URL selected. */
-      surface?: LoginSurface;
       /** True only inside an explicit, audited platform support action. */
       supportAccess?: boolean;
     }
@@ -224,15 +228,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-/** Attach the user when a session exists, but never reject. */
-export async function attachUser(req: Request, _res: Response, next: NextFunction): Promise<void> {
-  try {
-    req.user = (await resolveUser(req)) ?? undefined;
-  } catch {
-    req.user = undefined;
-  }
-  next();
-}
 
 /**
  * Give a brand-new self-serve sign-up its first-party membership.
@@ -318,6 +313,23 @@ export async function requireTenantContext(
       status: membership?.status ?? 'none',
     });
     fail(res, 403, 'Forbidden');
+    return;
+  }
+
+  /*
+   * An outstanding temporary credential blocks everything else.
+   *
+   * Enforced HERE rather than as a separate guard, because "every tenant-scoped
+   * route" is exactly the set that must be blocked, and a guard each route has
+   * to remember to add is a guard some route will not have. The web app also
+   * redirects to /change-password, but that is a courtesy — this is the boundary,
+   * and without it a direct API call skips the whole gate.
+   *
+   * The password-change and credential-conversion routes deliberately use only
+   * `requireAuth`, so they stay reachable: they are the way out of this state.
+   */
+  if (user.mustChangePassword) {
+    fail(res, 403, 'Please choose a new password to continue.');
     return;
   }
 
@@ -432,44 +444,7 @@ export function requireVerified(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-/**
- * Block every route except the password change itself while a temporary
- * credential is outstanding.
- *
- * A temporary password is read aloud across a desk or printed on a slip. Until
- * it is replaced, the account is only as private as that slip, so it must not
- * be usable for anything but replacing it.
- */
-export function blockUntilPasswordChanged(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (req.user?.mustChangePassword) {
-    fail(res, 403, 'Please choose a new password to continue.');
-    return;
-  }
-  next();
-}
 
-/**
- * Reject a caller whose membership role is not valid for the login surface.
- *
- * Rule 9 from the architecture doc: role routes are presentation only. This
- * enforces the other half of that — a real teacher who signs in at the student
- * URL is refused rather than quietly given the student view.
- */
-export function requireSurface(surface: LoginSurface) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const role = req.membership?.role;
-    if (!role || !SURFACE_ROLES[surface].includes(role)) {
-      fail(res, 403, 'Forbidden');
-      return;
-    }
-    req.surface = surface;
-    next();
-  };
-}
 
 /**
  * The board+grade scope for a request.

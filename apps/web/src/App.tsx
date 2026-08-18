@@ -40,6 +40,7 @@ import { SchoolLoginPage } from '@/pages/SchoolLoginPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { ChooseWorkspacePage } from '@/pages/ChooseWorkspacePage';
 import { PlatformSchoolsPage } from '@/pages/admin/PlatformSchoolsPage';
+import { PlatformOperatorsPage } from '@/pages/admin/PlatformOperatorsPage';
 import { SchoolRosterPage } from '@/pages/admin/SchoolRosterPage';
 import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
 import { SchoolClassesPage } from '@/pages/admin/SchoolClassesPage';
@@ -216,7 +217,7 @@ export default function App() {
             <Route path="/admin/classes" element={<SchoolClassesPage />} />
             <Route path="/admin/settings" element={<SchoolSettingsPage />} />
             <Route path="/admin/audit" element={<SchoolAuditPage />} />
-            <Route path="/admin/operators" element={<PlatformSchoolsPage />} />
+            <Route path="/admin/operators" element={<PlatformOperatorsPage />} />
           </Route>
 
           {/* Teacher app — the top-bar app shell. */}

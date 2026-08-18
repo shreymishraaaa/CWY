@@ -58,22 +58,48 @@ entry reads `env` and would pull secrets and Node built-ins into the bundle.
 Better Auth owns users, credentials, verification, resets and sessions, all in
 PostgreSQL, with Resend delivering authentication email.
 
-Identity is **one table**. `User` carries Better Auth's own columns plus the
-application's: `role`, `firstName`, `lastName`, `board`, `grade`, `school`,
-`teacherSubject`, `phone`, `parentEmail`, `onboardedAt`. Authorization therefore
-reads role and scope from the same row the session already resolves — no second
-query, and nothing to drift. The previous design mirrored board/grade/school onto
-provider token claims, and the claim copy lagged a refresh behind a profile save,
-which is what made onboarding re-prompt students who had already completed it.
+Identity and authorization are **separate**, and that split is the core of the
+multi-tenant design.
+
+`User` is who someone IS: Better Auth's columns plus `platformRole`,
+`firstName`, `lastName`, `phone`, `parentEmail`, `credentialMode`,
+`mustChangePassword`. `TenantMembership` is what they may DO, in ONE workspace:
+role, status, academic profile (`board`, `grade`, section, roll number) and
+subject assignments. The same person can be a Grade 12 student at their school
+and a Grade 10 student in the first-party tenant, and neither answer is "their"
+board.
+
+The session proves identity; every authorization input is re-read per request
+from the live `User` row and the resolved membership. Nothing mutable is trusted
+from the session's cached copy — Better Auth caches additional fields in a signed
+cookie for five minutes, which is long enough for a student who has just replaced
+a temporary password to keep being sent back to that screen. The same shape of
+bug existed before, when provider token claims lagged a profile save and
+re-prompted students who had already finished onboarding.
 
 Every route enforces, beyond authentication:
 
+- **Tenant** — the request resolves exactly one tenant, from the `/school/:slug`
+  path or the `X-CWY-Tenant-Slug` header (a hint, never authority; conflicting
+  hints are rejected rather than silently resolved). Every resource is re-loaded
+  with `tenantId` in the query, so another workspace's row is not found at all.
+- **Capability** — routers ask `can(ctx, capability)` from `@cwy/core`; they do
+  not compare roles. A capability is necessary, never sufficient.
 - **Ownership** — students reach their own rows only.
-- **Relationship** — a teacher may see a student only if that student has sat one
-  of the teacher's papers (`teacherTeachesStudent`).
-- **Subject and school scope** — a teacher's uploads and reads are bound to their
-  assigned subject, and a published paper is discoverable only by students at the
-  same school.
+- **Relationship** — a teacher may see a student who is enrolled in a classroom
+  they are assigned to (`staffTeachesStudent`). This replaced inferring the
+  relationship from paper history, which granted access the school never gave —
+  any student who opened a published paper became reportable — and withheld
+  access it did, leaving a newly assigned teacher with an empty roster.
+- **Subject scope** — a teacher's uploads and reads are bound to their assigned
+  subjects, and a published paper is `TENANT`-owned, so it is discoverable only
+  inside the school that produced it.
+
+A **platform** operator (`PLATFORM_ADMIN` / `PLATFORM_SUPER_ADMIN`) manages
+tenants and has no view inside one. Reaching a school's data requires an explicit
+audited support action; there is no role that reads every student on the
+platform. The bootstrap super admin is environment-backed and reconciled into
+Better Auth on every API startup.
 
 Browser sessions use secure HTTP-only cookies. The bearer plugin is enabled for a
 future native client.
@@ -82,7 +108,8 @@ future native client.
 
 The API validates ownership, content type and size, then **chooses** the object
 key and returns a short-lived presigned URL. It never accepts a key from the
-client, which is what makes the `{S3_ENV}/scans/{userId}/…` prefix a real
+client, which is what makes the `{S3_ENV}/tenants/{tenantId}/{category}/{userId}/…`
+prefix a real
 ownership boundary rather than a convention.
 
 Clients upload and download directly from S3. **Express never proxies or
