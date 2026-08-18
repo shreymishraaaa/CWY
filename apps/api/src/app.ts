@@ -10,6 +10,7 @@ import { resolveTenant } from './middleware/tenant';
 import { tenantAuthRouter } from './routes/tenantAuth';
 import { platformRouter } from './routes/platform';
 import { tenantAdminRouter } from './routes/tenantAdmin';
+import { curriculumRouter } from './routes/curriculum';
 import { eventsRouter } from './routes/events';
 import { profileRouter } from './routes/profile';
 import { gardenRouter } from './routes/garden';
@@ -105,6 +106,7 @@ export function createApp(): Express {
   app.use('/api/v1/platform', platformRouter);
   // School administration, inside the resolved tenant.
   app.use('/api/v1/tenant-admin', tenantAdminRouter);
+  app.use('/api/v1/curriculum', curriculumRouter);
 
   app.use('/api/v1/events', eventsRouter);
   app.use('/api/v1/me', profileRouter);

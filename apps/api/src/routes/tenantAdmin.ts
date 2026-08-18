@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { getActiveAcademicYear, prisma } from '@cwy/db';
-import { classroomCode, classroomName, logger } from '@cwy/config';
+import { classroomCode, classroomName, logger, normalizeClassroomCode } from '@cwy/config';
 import {
   auditLogQuery,
   bulkImportStudentsBody,
   classroomEnrollBody,
-  classroomTeachersBody,
+  classroomTeacherScopeBody,
   createClassroomBody,
+  curriculumSelectionBody,
   createStaffBody,
   createStudentBody,
   resetStudentCredentialBody,
@@ -356,20 +357,27 @@ tenantAdminRouter.post(
     // class in the school.
     if (
       req.membership!.role === 'TEACHER' &&
-      parsed.data.classroomId &&
       !(await staffOwnsClassroom(req.tenant!.id, req.membership!.id, parsed.data.classroomId))
     ) {
       return fail(res, 403, 'You can only add students to your own classes.');
     }
-    if (req.membership!.role === 'TEACHER' && !parsed.data.classroomId) {
-      return fail(res, 400, 'Choose one of your classes for this student.');
-    }
+
+    // Tenant is part of the lookup: a classroom id from another school is not
+    // found, rather than found and then rejected.
+    const classroom = await prisma.classroom.findFirst({
+      where: { id: parsed.data.classroomId, tenantId: req.tenant!.id, archivedAt: null },
+      select: { id: true, board: true, grade: true, section: true },
+    });
+    if (!classroom) return fail(res, 404, 'Not found');
 
     try {
       const created = await createStudent({
         tenantId: req.tenant!.id,
         actor: actorOf(req),
         ...parsed.data,
+        board: classroom.board,
+        grade: classroom.grade,
+        section: classroom.section ?? undefined,
       });
       ok(res, created, 201);
     } catch (err) {
@@ -399,37 +407,79 @@ tenantAdminRouter.post(
       return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid import.');
     }
 
-    const { students, classroomId } = parsed.data;
-    if (
-      req.membership!.role === 'TEACHER' &&
-      (!classroomId || !(await staffOwnsClassroom(req.tenant!.id, req.membership!.id, classroomId)))
-    ) {
-      return fail(res, 403, 'You can only import into your own classes.');
-    }
+    const tenantId = req.tenant!.id;
+    const year = await getActiveAcademicYear(prisma);
 
-    const created: { row: number; name: string; loginId: string; temporaryPassword: string }[] = [];
+    // Every classroom the import names, resolved once. The code is matched
+    // case-insensitively because it was retyped from a spreadsheet, and the
+    // lookup is scoped to this tenant and year, so a code copied from another
+    // school's sheet resolves to nothing rather than to their class.
+    const codes = [
+      ...new Set(parsed.data.students.map((row) => normalizeClassroomCode(row.classroomCode))),
+    ];
+    const classrooms = await prisma.classroom.findMany({
+      where: { tenantId, academicYearId: year.id, code: { in: codes }, archivedAt: null },
+      select: { id: true, code: true, board: true, grade: true, section: true },
+    });
+    const byCode = new Map(classrooms.map((classroom) => [classroom.code, classroom]));
+
+    // A teacher may import only into their own classes. The capability said
+    // "teachers here may create students"; this says "and only in your class".
+    const teacherOwned =
+      req.membership!.role === 'TEACHER'
+        ? new Set(
+            (
+              await prisma.classroomTeacher.findMany({
+                where: { tenantId, membershipId: req.membership!.id },
+                select: { classroomId: true },
+              })
+            ).map((row) => row.classroomId),
+          )
+        : null;
+
+    const created: { row: number; name: string; loginId: string; classroomCode: string }[] = [];
     const failed: { row: number; loginId: string; error: string }[] = [];
 
-    for (const [index, student] of students.entries()) {
+    for (const [index, student] of parsed.data.students.entries()) {
+      const row = index + 1;
+      const classroom = byCode.get(normalizeClassroomCode(student.classroomCode));
+      if (!classroom) {
+        failed.push({ row, loginId: student.loginId, error: 'No class with that code.' });
+        continue;
+      }
+      if (teacherOwned && !teacherOwned.has(classroom.id)) {
+        failed.push({ row, loginId: student.loginId, error: 'Not one of your classes.' });
+        continue;
+      }
+
       try {
-        const result = await createStudent({
-          tenantId: req.tenant!.id,
+        await createStudent({
+          tenantId,
           actor: actorOf(req),
-          ...student,
-          classroomId: student.classroomId ?? classroomId,
-        });
-        created.push({
-          row: index + 1,
           name: student.name,
           loginId: student.loginId,
-          temporaryPassword: result.temporaryPassword,
+          password: student.password,
+          // Read from the classroom, never from the row. The classroom is the
+          // one place a student's cohort is stated, so it is the only place it
+          // can be wrong.
+          board: classroom.board,
+          grade: classroom.grade,
+          section: classroom.section ?? undefined,
+          rollNumber: student.loginId,
+          classroomId: classroom.id,
+        });
+        created.push({
+          row,
+          name: student.name,
+          loginId: student.loginId,
+          classroomCode: classroom.code,
         });
       } catch (err) {
         // Idempotent in effect: re-running an import after fixing three rows
         // re-reports the already-created ones as duplicates rather than
         // producing a second copy of each.
         failed.push({
-          row: index + 1,
+          row,
           loginId: student.loginId,
           error: err instanceof ProvisioningError ? err.message : 'Could not create this student.',
         });
@@ -438,17 +488,24 @@ tenantAdminRouter.post(
 
     await writeAudit({
       action: 'STUDENT_BULK_IMPORTED',
-      tenantId: req.tenant!.id,
+      tenantId,
       actorUserId: req.user!.id,
       actorMembershipId: req.membership!.id,
-      metadata: { attempted: students.length, created: created.length, failed: failed.length },
+      metadata: {
+        attempted: parsed.data.students.length,
+        created: created.length,
+        failed: failed.length,
+      },
     });
 
     logger.info('Roster import complete', {
-      tenantId: req.tenant!.id,
+      tenantId,
       created: created.length,
       failed: failed.length,
     });
+    // Deliberately no passwords in the response: the admin chose them and
+    // already has them. Echoing them back would put every credential in the
+    // school into a browser tab and a response log.
     ok(res, { created, failed }, 201);
   }),
 );
@@ -648,6 +705,119 @@ tenantAdminRouter.post(
   }),
 );
 
+// ── Curriculum selection ────────────────────────────────────────────────────
+//
+// A school does not author curriculum, it selects from CWY's. These two routes
+// are what every other tenant-facing dropdown reads: a board·grade the school
+// has not selected cannot be given a classroom, a teacher or a student, and the
+// absence propagates instead of being re-checked on each screen.
+
+/** GET /api/v1/tenant-admin/curriculum — what this school currently runs. */
+tenantAdminRouter.get(
+  '/curriculum',
+  asyncHandler(async (req, res) => {
+    const tenantId = req.tenant!.id;
+    const year = await getActiveAcademicYear(prisma);
+
+    const [grades, chapters] = await Promise.all([
+      prisma.tenantGradeOffering.findMany({
+        where: { tenantId, academicYearId: year.id },
+        select: { board: true, grade: true },
+        orderBy: [{ board: 'asc' }, { grade: 'asc' }],
+      }),
+      prisma.tenantChapterOffering.findMany({
+        where: { tenantId, topic: { subject: { academicYearId: year.id } } },
+        select: { topicId: true },
+      }),
+    ]);
+
+    ok(res, {
+      academicYear: year,
+      grades,
+      chapterIds: chapters.map((chapter) => chapter.topicId),
+    });
+  }),
+);
+
+/**
+ * PUT /api/v1/tenant-admin/curriculum — replace the selection.
+ *
+ * Replace-in-full, like every other "the form knows the whole answer" write
+ * here. Scoped to the active year on both sides, so submitting this year's
+ * selection cannot clear last year's record of what the school taught.
+ */
+tenantAdminRouter.put(
+  '/curriculum',
+  requireCapability('select:curriculum'),
+  asyncHandler(async (req, res) => {
+    const parsed = curriculumSelectionBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Invalid curriculum selection.');
+
+    const tenantId = req.tenant!.id;
+    const year = await getActiveAcademicYear(prisma);
+
+    // Chapters are filtered to ones that actually exist in this year's tree. An
+    // unfiltered createMany would fail the whole request on a single stale id
+    // from a form left open across a syllabus edit.
+    const chapters = await prisma.topic.findMany({
+      where: {
+        id: { in: parsed.data.chapterIds },
+        subject: { academicYearId: year.id },
+      },
+      select: { id: true, subject: { select: { board: true, grade: true } } },
+    });
+
+    // A chapter can only be offered inside a board·grade the school also
+    // offers. Otherwise unticking a grade would leave its chapters selected and
+    // silently reachable through a query that only joins on the chapter.
+    const offeredCohorts = new Set(
+      parsed.data.grades.map((entry) => `${entry.board}:${entry.grade}`),
+    );
+    const keptChapters = chapters.filter((chapter) =>
+      offeredCohorts.has(`${chapter.subject.board}:${chapter.subject.grade}`),
+    );
+
+    await prisma.$transaction(async (tx) => {
+      await tx.tenantGradeOffering.deleteMany({ where: { tenantId, academicYearId: year.id } });
+      if (parsed.data.grades.length > 0) {
+        await tx.tenantGradeOffering.createMany({
+          data: parsed.data.grades.map((entry) => ({
+            tenantId,
+            academicYearId: year.id,
+            board: entry.board,
+            grade: entry.grade,
+          })),
+          skipDuplicates: true,
+        });
+      }
+
+      await tx.tenantChapterOffering.deleteMany({
+        where: { tenantId, topic: { subject: { academicYearId: year.id } } },
+      });
+      if (keptChapters.length > 0) {
+        await tx.tenantChapterOffering.createMany({
+          data: keptChapters.map((chapter) => ({ tenantId, topicId: chapter.id })),
+          skipDuplicates: true,
+        });
+      }
+    });
+
+    await writeAudit({
+      action: 'TENANT_UPDATED',
+      tenantId,
+      actorUserId: req.user!.id,
+      actorMembershipId: req.membership!.id,
+      metadata: {
+        academicYear: year.label,
+        gradeCount: parsed.data.grades.length,
+        chapterCount: keptChapters.length,
+      },
+    });
+
+    ok(res, { gradeCount: parsed.data.grades.length, chapterCount: keptChapters.length });
+  }),
+);
+
 // ── Classrooms ──────────────────────────────────────────────────────────────
 
 /** GET /api/v1/tenant-admin/classrooms */
@@ -667,16 +837,23 @@ tenantAdminRouter.get(
       orderBy: [{ grade: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
+        code: true,
         name: true,
         board: true,
         grade: true,
         section: true,
-        academicYear: true,
-        _count: { select: { enrollments: true, teachers: true } },
-        teachers: {
+        academicYear: { select: { id: true, label: true } },
+        _count: { select: { enrollments: true } },
+        // The scope rows ARE the teacher list: a teacher is on this class
+        // because they hold a subject in it, not as a separate fact.
+        teacherScope: {
           select: {
-            assignmentType: true,
-            membership: { select: { id: true, user: { select: { name: true } } } },
+            membershipId: true,
+            subjectId: true,
+            unitId: true,
+            subject: { select: { name: true } },
+            unit: { select: { name: true } },
+            membership: { select: { user: { select: { name: true } } } },
           },
         },
       },
@@ -686,16 +863,23 @@ tenantAdminRouter.get(
       res,
       classrooms.map((classroom) => ({
         id: classroom.id,
+        code: classroom.code,
         name: classroom.name,
         board: classroom.board,
         grade: classroom.grade,
         section: classroom.section,
         academicYear: classroom.academicYear,
         studentCount: classroom._count.enrollments,
-        teachers: classroom.teachers.map((t) => ({
-          membershipId: t.membership.id,
-          name: t.membership.user.name,
-          assignmentType: t.assignmentType,
+        teacherCount: new Set(classroom.teacherScope.map((s) => s.membershipId)).size,
+        scope: classroom.teacherScope.map((s) => ({
+          membershipId: s.membershipId,
+          teacherName: s.membership.user.name,
+          subjectId: s.subjectId,
+          subjectName: s.subject.name,
+          unitId: s.unitId,
+          // Null unit is the whole subject — the UI says so rather than
+          // showing a blank cell.
+          unitName: s.unit?.name ?? null,
         })),
       })),
     );
@@ -772,18 +956,32 @@ tenantAdminRouter.post(
   }),
 );
 
-/** PUT /api/v1/tenant-admin/classrooms/:classroomId/teachers */
+/**
+ * PUT /api/v1/tenant-admin/classrooms/:classroomId/teachers
+ *
+ * Who teaches this class, and WHAT. One row per (teacher, subject, unit); a null
+ * unit means the whole subject, which is not the same as listing every unit —
+ * "all of Mathematics" has to keep meaning all of it when next year's syllabus
+ * adds one.
+ *
+ * Replace-in-full rather than diff: the form submits the complete intended set,
+ * and a diff would need the client's view of current state to be fresh, which on
+ * a page someone left open it is not.
+ */
 tenantAdminRouter.put(
   '/classrooms/:classroomId/teachers',
   requireCapability('manage:classrooms'),
   asyncHandler(async (req, res) => {
-    const parsed = classroomTeachersBody.safeParse(req.body);
+    const parsed = classroomTeacherScopeBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid assignment.');
 
     const classroomId = param(req, 'classroomId');
+    const tenantId = req.tenant!.id;
+    // Tenant is part of the lookup, not a check afterwards: a classroom id from
+    // another school is never found at all.
     const classroom = await prisma.classroom.findFirst({
-      where: { id: classroomId, tenantId: req.tenant!.id },
-      select: { id: true },
+      where: { id: classroomId, tenantId },
+      select: { id: true, board: true, grade: true, academicYearId: true },
     });
     if (!classroom) return fail(res, 404, 'Not found');
 
@@ -792,24 +990,72 @@ tenantAdminRouter.put(
     // another school — which would hand them this school's entire roster.
     const staff = await prisma.tenantMembership.findMany({
       where: {
-        id: { in: parsed.data.membershipIds },
-        tenantId: req.tenant!.id,
+        id: { in: parsed.data.scopes.map((scope) => scope.membershipId) },
+        tenantId,
         role: { in: ['TEACHER', 'COUNSELLOR'] },
         status: 'ACTIVE',
       },
       select: { id: true },
     });
+    const staffIds = new Set(staff.map((member) => member.id));
+
+    // A subject must belong to this classroom's own cohort and year. Without
+    // this a teacher could be scoped to Class 12 Mathematics inside a Class 10
+    // classroom, and every downstream "may they read this paper" check would
+    // agree with it.
+    const subjects = await prisma.subject.findMany({
+      where: {
+        id: { in: parsed.data.scopes.map((scope) => scope.subjectId) },
+        academicYearId: classroom.academicYearId,
+        board: classroom.board,
+        grade: classroom.grade,
+      },
+      select: { id: true },
+    });
+    const subjectIds = new Set(subjects.map((subject) => subject.id));
+
+    // A unit must sit under the subject it is paired with, for the same reason.
+    const unitIds = parsed.data.scopes
+      .map((scope) => scope.unitId)
+      .filter((unitId): unitId is string => Boolean(unitId));
+    const units = await prisma.unit.findMany({
+      where: { id: { in: unitIds }, subjectId: { in: [...subjectIds] } },
+      select: { id: true, subjectId: true },
+    });
+    const unitSubject = new Map(units.map((unit) => [unit.id, unit.subjectId]));
+
+    const rows = parsed.data.scopes.filter(
+      (scope) =>
+        staffIds.has(scope.membershipId) &&
+        subjectIds.has(scope.subjectId) &&
+        (scope.unitId === null || unitSubject.get(scope.unitId) === scope.subjectId),
+    );
 
     await prisma.$transaction(async (tx) => {
-      await tx.classroomTeacher.deleteMany({ where: { classroomId } });
-      if (staff.length > 0) {
-        await tx.classroomTeacher.createMany({
-          data: staff.map((member) => ({
+      await tx.classroomTeacherScope.deleteMany({ where: { classroomId } });
+      if (rows.length > 0) {
+        await tx.classroomTeacherScope.createMany({
+          data: rows.map((scope) => ({
+            tenantId,
             classroomId,
-            membershipId: member.id,
-            tenantId: req.tenant!.id,
-            assignmentType: parsed.data.assignmentType,
+            membershipId: scope.membershipId,
+            subjectId: scope.subjectId,
+            unitId: scope.unitId,
           })),
+          skipDuplicates: true,
+        });
+      }
+
+      // ClassroomTeacher is the coarse "is on this class at all" row that
+      // roster reads join through. It is DERIVED from the scope above rather
+      // than sent separately, so the two cannot disagree about who teaches here.
+      const assigned = [...new Set(rows.map((scope) => scope.membershipId))];
+      await tx.classroomTeacher.deleteMany({
+        where: { classroomId, membershipId: { notIn: assigned.length > 0 ? assigned : [''] } },
+      });
+      if (assigned.length > 0) {
+        await tx.classroomTeacher.createMany({
+          data: assigned.map((membershipId) => ({ classroomId, membershipId, tenantId })),
           skipDuplicates: true,
         });
       }
@@ -817,14 +1063,18 @@ tenantAdminRouter.put(
 
     await writeAudit({
       action: 'CLASSROOM_ASSIGNED',
-      tenantId: req.tenant!.id,
+      tenantId,
       actorUserId: req.user!.id,
       actorMembershipId: req.membership!.id,
       targetResourceId: classroomId,
-      metadata: { teacherCount: staff.length, assignmentType: parsed.data.assignmentType },
+      metadata: {
+        teacherCount: new Set(rows.map((scope) => scope.membershipId)).size,
+        scopeCount: rows.length,
+        rejected: parsed.data.scopes.length - rows.length,
+      },
     });
 
-    ok(res, { teacherCount: staff.length });
+    ok(res, { scopeCount: rows.length, rejected: parsed.data.scopes.length - rows.length });
   }),
 );
 

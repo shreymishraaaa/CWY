@@ -37,7 +37,11 @@ export type Capability =
   | 'manage:platform'
   | 'manage:tenants'
   | 'manage:platform-staff'
+  // The CWY-maintained curriculum tree. Platform-only: a school SELECTS from
+  // the tree, which is a different verb and a different capability.
+  | 'manage:curriculum'
   // Tenant administration
+  | 'select:curriculum'
   | 'manage:tenant-settings'
   | 'read:audit-log'
   | 'create:staff'
@@ -73,6 +77,10 @@ type Grant = 'direct' | 'policy' | 'supportOnly';
 const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability, Grant>>> = {
   SCHOOL_ADMIN: {
     'manage:tenant-settings': 'direct',
+    // Choosing which of CWY's boards, grades and chapters the school runs.
+    // Everything else a school admin sees — classrooms, staff scope, the roster
+    // import — reads that selection, so it is the first thing they do.
+    'select:curriculum': 'direct',
     'read:audit-log': 'direct',
     'create:staff': 'direct',
     'manage:memberships': 'direct',
@@ -119,6 +127,7 @@ const PLATFORM_CAPABILITIES: Record<PlatformRole, Partial<Record<Capability, Gra
   USER: {},
   PLATFORM_ADMIN: {
     'manage:tenants': 'direct',
+    'manage:curriculum': 'direct',
     // Everything INSIDE a tenant stays behind the support flow. A platform
     // admin who needs to see a school's data enters through it and is audited.
     'manage:tenant-settings': 'supportOnly',
@@ -130,12 +139,14 @@ const PLATFORM_CAPABILITIES: Record<PlatformRole, Partial<Record<Capability, Gra
   PLATFORM_SUPER_ADMIN: {
     'manage:platform': 'direct',
     'manage:tenants': 'direct',
+    'manage:curriculum': 'direct',
     'manage:platform-staff': 'direct',
     'manage:tenant-settings': 'supportOnly',
     'read:audit-log': 'supportOnly',
     'create:staff': 'supportOnly',
     'manage:memberships': 'supportOnly',
     'manage:classrooms': 'supportOnly',
+    'select:curriculum': 'supportOnly',
     'create:student': 'supportOnly',
     'update:student': 'supportOnly',
     'reset:student-credential': 'supportOnly',

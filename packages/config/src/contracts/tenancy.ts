@@ -186,13 +186,14 @@ export const createStudentBody = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(255).optional(),
   loginId: zLoginIdentifier,
-  board: zBoard,
-  grade: zGrade,
-  section: z.string().trim().max(20).optional(),
+  // The classroom states the cohort. Board, grade and section are read from it
+  // rather than sent alongside, because two statements of the same fact in one
+  // request need a rule for which wins, and nobody writes that rule down.
+  classroomId: z.string().min(1),
   admissionNumber: z.string().trim().max(64).optional(),
   rollNumber: z.string().trim().max(64).optional(),
-  classroomId: z.string().min(1).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
+  password: zPassword.optional(),
 });
 export type CreateStudentBody = z.infer<typeof createStudentBody>;
 
@@ -204,9 +205,30 @@ export type CreateStudentBody = z.infer<typeof createStudentBody>;
  * imported student differs from a created one in some field nobody compares.
  * Capped so one request cannot hold a transaction open indefinitely.
  */
+/**
+ * Roster import — one line per student, four comma-separated fields:
+ *
+ *   Priya Sharma, cbse-grade-10_a, 1234, first-pass-2026
+ *
+ * The classroom CODE, not an id: an admin is retyping from a spreadsheet, and a
+ * cuid is not something anyone types. Board, grade and section are read from the
+ * classroom the code names rather than repeated per row — a row that disagreed
+ * with its own classroom would have to be resolved by a rule nobody wrote down.
+ *
+ * The password is the school's, not generated. It is a temporary credential in
+ * the only sense that matters: `mustChangePassword` is set, and the student
+ * replaces it at first sign-in.
+ */
+export const importStudentRow = z.object({
+  name: z.string().trim().min(1).max(120),
+  classroomCode: z.string().trim().min(1).max(80),
+  loginId: zLoginIdentifier,
+  password: zPassword,
+});
+export type ImportStudentRow = z.infer<typeof importStudentRow>;
+
 export const bulkImportStudentsBody = z.object({
-  students: z.array(createStudentBody).min(1).max(500),
-  classroomId: z.string().min(1).optional(),
+  students: z.array(importStudentRow).min(1).max(500),
 });
 export type BulkImportStudentsBody = z.infer<typeof bulkImportStudentsBody>;
 
@@ -256,14 +278,6 @@ export const classroomTeacherScopeBody = z.object({
     .max(200),
 });
 export type ClassroomTeacherScopeBody = z.infer<typeof classroomTeacherScopeBody>;
-
-export const classroomTeachersBody = z.object({
-  membershipIds: z.array(z.string().min(1)).max(50),
-  assignmentType: z
-    .enum(['CLASS_TEACHER', 'SUBJECT_TEACHER', 'COUNSELLOR'])
-    .default('SUBJECT_TEACHER'),
-});
-export type ClassroomTeachersBody = z.infer<typeof classroomTeachersBody>;
 
 export const classroomEnrollBody = z.object({
   membershipIds: z.array(z.string().min(1)).min(1).max(500),
@@ -333,3 +347,68 @@ export const auditLogQuery = z.object({
   cursor: z.string().max(64).optional(),
 });
 export type AuditLogQuery = z.infer<typeof auditLogQuery>;
+
+// ── Curriculum ──────────────────────────────────────────────────────────────
+//
+// Two audiences, deliberately different verbs. The platform AUTHORS the tree
+// (`manage:curriculum`); a school SELECTS from it (`select:curriculum`). None of
+// these accept a key or a slug for an existing node — a key is derived from the
+// path by the server, never sent, or a client could tag content against a node
+// that does not exist.
+
+export const curriculumTreeQuery = z.object({
+  board: zBoard.optional(),
+  grade: zGrade.optional(),
+  /** Defaults to the active year. */
+  academicYearId: z.string().min(1).optional(),
+});
+export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
+
+export const createAcademicYearBody = z.object({
+  label: z.string().trim().min(4).max(20),
+  /** Copy an existing year's whole tree into the new one. */
+  cloneFromYearId: z.string().min(1).optional(),
+});
+export type CreateAcademicYearBody = z.infer<typeof createAcademicYearBody>;
+
+/**
+ * Create a node. `parentId` is read against `level`, so a chapter cannot be
+ * hung off a subject by passing the wrong id — the server loads the parent at
+ * the level it claims and 404s otherwise.
+ *
+ * A subject's parent is the academic year, and it additionally needs a board
+ * and grade; the enums are the MVP scope boundary and are not negotiable here.
+ */
+export const CURRICULUM_LEVELS = ['SUBJECT', 'UNIT', 'CHAPTER', 'SUBTOPIC'] as const;
+export type CurriculumLevel = (typeof CURRICULUM_LEVELS)[number];
+
+export const createCurriculumNodeBody = z.object({
+  level: z.enum(CURRICULUM_LEVELS),
+  parentId: z.string().min(1),
+  name: z.string().trim().min(1).max(160),
+  board: zBoard.optional(),
+  grade: zGrade.optional(),
+});
+export type CreateCurriculumNodeBody = z.infer<typeof createCurriculumNodeBody>;
+
+/**
+ * Rename a node. Only the display name — a slug is a path segment baked into
+ * every descendant's key and into the conceptKey of every question beneath it,
+ * so renaming one would silently detach content.
+ */
+export const renameCurriculumNodeBody = z.object({
+  level: z.enum(CURRICULUM_LEVELS),
+  name: z.string().trim().min(1).max(160),
+});
+export type RenameCurriculumNodeBody = z.infer<typeof renameCurriculumNodeBody>;
+
+/**
+ * What a school runs. Sent as the COMPLETE intended selection rather than a
+ * diff: the form knows what it means, and a diff would depend on the client's
+ * view of current state being fresh — which, on a page left open, it is not.
+ */
+export const curriculumSelectionBody = z.object({
+  grades: z.array(z.object({ board: zBoard, grade: zGrade })).max(40),
+  chapterIds: z.array(z.string().min(1)).max(2000),
+});
+export type CurriculumSelectionBody = z.infer<typeof curriculumSelectionBody>;
