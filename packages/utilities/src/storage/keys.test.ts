@@ -4,30 +4,55 @@
  * The prefix check IS the ownership check for uploads: a client hands the API an
  * `s3Key` it claims to own, and this is the only thing standing between that
  * claim and reading another student's scanned answer.
+ *
+ * With tenancy the prefix carries two independent facts — the workspace and the
+ * user — and both have to hold. The cross-tenant cases below are the ones that
+ * did not exist before: a student who leaves one school for another keeps their
+ * user id, so a key from the old workspace would otherwise still validate.
  */
 
 import { describe, expect, it } from 'vitest';
 import { doubtKey, isKeyOwnedBy, paperKey, presignPut, S3_ENV, scanKey } from './index';
 
+const TENANT = 'tnt_school1';
+const OTHER_TENANT = 'tnt_school2';
 const USER = 'user_abc123';
 const OTHER = 'user_xyz789';
 
 describe('key construction', () => {
-  it('scopes a scan key to the user, paper and question', () => {
+  it('scopes a scan key to the tenant, user, paper and question', () => {
     const key = scanKey({
+      tenantId: TENANT,
       userId: USER,
       studentPaperId: 'sp1',
       questionId: 'q1',
       contentType: 'image/jpeg',
     });
     expect(key).toMatch(
-      new RegExp(`^${S3_ENV}/scans/${USER}/sp1/q1/[0-9a-f-]{36}\\.jpg$`),
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/scans/${USER}/sp1/q1/[0-9a-f-]{36}\\.jpg$`),
     );
+  });
+
+  it('puts the tenant above the category so one prefix bounds a workspace', () => {
+    // A per-tenant export or deletion has to be expressible as a single prefix
+    // operation rather than a bucket scan.
+    const scan = scanKey({
+      tenantId: TENANT,
+      userId: USER,
+      studentPaperId: 'sp1',
+      questionId: 'q1',
+      contentType: 'image/png',
+    });
+    const doubt = doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/png' });
+    const paper = paperKey({ tenantId: TENANT, teacherId: USER });
+    for (const key of [scan, doubt, paper]) {
+      expect(key.startsWith(`${S3_ENV}/tenants/${TENANT}/`)).toBe(true);
+    }
   });
 
   it('maps each allowed content type to its extension', () => {
     const of = (contentType: string): string =>
-      doubtKey({ userId: USER, contentType }).split('.').pop()!;
+      doubtKey({ tenantId: TENANT, userId: USER, contentType }).split('.').pop()!;
     expect(of('image/jpeg')).toBe('jpg');
     expect(of('image/png')).toBe('png');
     expect(of('image/webp')).toBe('webp');
@@ -35,30 +60,52 @@ describe('key construction', () => {
   });
 
   it('refuses a content type outside the allowlist', () => {
-    expect(() => doubtKey({ userId: USER, contentType: 'image/gif' })).toThrow(
-      /Unsupported content type/,
-    );
+    expect(() =>
+      doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/gif' }),
+    ).toThrow(/Unsupported content type/);
     // An SVG upload would be an XSS vector served from the bucket origin.
-    expect(() => doubtKey({ userId: USER, contentType: 'image/svg+xml' })).toThrow();
+    expect(() =>
+      doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/svg+xml' }),
+    ).toThrow();
   });
 
   it('generates unique keys for repeated uploads', () => {
-    const a = doubtKey({ userId: USER, contentType: 'image/png' });
-    const b = doubtKey({ userId: USER, contentType: 'image/png' });
+    const a = doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/png' });
+    const b = doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/png' });
     expect(a).not.toBe(b);
   });
 
-  it('scopes a paper key to the teacher', () => {
-    expect(paperKey({ teacherId: USER })).toMatch(
-      new RegExp(`^${S3_ENV}/papers/${USER}/[0-9a-f-]{36}\\.pdf$`),
+  it('scopes a paper key to the tenant and teacher', () => {
+    expect(paperKey({ tenantId: TENANT, teacherId: USER })).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/papers/${USER}/[0-9a-f-]{36}\\.pdf$`),
     );
+  });
+
+  it('round-trips: every generated key validates under its own owner', () => {
+    // The builder and the validator derive from one prefix function, and this is
+    // the property that guarantees it stays that way — a divergence produces an
+    // upload that succeeds and can then never be read back.
+    const scan = scanKey({
+      tenantId: TENANT,
+      userId: USER,
+      studentPaperId: 'sp1',
+      questionId: 'q1',
+      contentType: 'image/jpeg',
+    });
+    expect(isKeyOwnedBy(scan, TENANT, USER, 'scans')).toBe(true);
+
+    const doubt = doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/png' });
+    expect(isKeyOwnedBy(doubt, TENANT, USER, 'doubts')).toBe(true);
+
+    const paper = paperKey({ tenantId: TENANT, teacherId: USER });
+    expect(isKeyOwnedBy(paper, TENANT, USER, 'papers')).toBe(true);
   });
 });
 
 describe('presigned uploads', () => {
   it('signs every new object with the public-read ACL', async () => {
     const uploadUrl = await presignPut(
-      `${S3_ENV}/doubts/${USER}/public-read-test.png`,
+      `${S3_ENV}/tenants/${TENANT}/doubts/${USER}/public-read-test.png`,
       'image/png',
     );
 
@@ -67,51 +114,113 @@ describe('presigned uploads', () => {
 });
 
 describe('isKeyOwnedBy', () => {
-  it('accepts a key under the user’s own prefix', () => {
-    expect(isKeyOwnedBy(`${S3_ENV}/scans/${USER}/sp1/q1/a.jpg`, USER, 'scans')).toBe(
-      true,
-    );
-    expect(isKeyOwnedBy(`${S3_ENV}/doubts/${USER}/a.png`, USER, 'doubts')).toBe(true);
+  it('accepts a key under the caller’s own tenant and user prefix', () => {
+    expect(
+      isKeyOwnedBy(`${S3_ENV}/tenants/${TENANT}/scans/${USER}/sp1/q1/a.jpg`, TENANT, USER, 'scans'),
+    ).toBe(true);
+    expect(
+      isKeyOwnedBy(`${S3_ENV}/tenants/${TENANT}/doubts/${USER}/a.png`, TENANT, USER, 'doubts'),
+    ).toBe(true);
   });
 
-  it('rejects another user’s key', () => {
-    expect(isKeyOwnedBy(`${S3_ENV}/scans/${OTHER}/sp1/q1/a.jpg`, USER, 'scans')).toBe(
-      false,
-    );
+  it('rejects another user’s key within the same tenant', () => {
+    expect(
+      isKeyOwnedBy(`${S3_ENV}/tenants/${TENANT}/scans/${OTHER}/sp1/q1/a.jpg`, TENANT, USER, 'scans'),
+    ).toBe(false);
   });
 
-  it('rejects a mismatched prefix even for the right user', () => {
+  // The case tenancy introduced: same person, different workspace.
+  it('rejects the SAME user’s key from another tenant', () => {
+    expect(
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${OTHER_TENANT}/scans/${USER}/sp1/q1/a.jpg`,
+        TENANT,
+        USER,
+        'scans',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects a tenant id that is merely a string prefix of another', () => {
+    expect(
+      isKeyOwnedBy(`${S3_ENV}/tenants/${TENANT}/scans/${USER}/a.jpg`, 'tnt_school', USER, 'scans'),
+    ).toBe(false);
+  });
+
+  it('rejects a mismatched category even for the right tenant and user', () => {
     // A doubt key must not be accepted where a scan key is expected.
-    expect(isKeyOwnedBy(`${S3_ENV}/doubts/${USER}/a.png`, USER, 'scans')).toBe(false);
+    expect(
+      isKeyOwnedBy(`${S3_ENV}/tenants/${TENANT}/doubts/${USER}/a.png`, TENANT, USER, 'scans'),
+    ).toBe(false);
   });
 
   it('rejects traversal attempts', () => {
     expect(
-      isKeyOwnedBy(`${S3_ENV}/scans/${USER}/../${OTHER}/a.jpg`, USER, 'scans'),
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${TENANT}/scans/${USER}/../${OTHER}/a.jpg`,
+        TENANT,
+        USER,
+        'scans',
+      ),
     ).toBe(false);
-    expect(isKeyOwnedBy(`/${S3_ENV}/scans/${USER}/a.jpg`, USER, 'scans')).toBe(false);
+    // Traversal out of the tenant segment specifically.
+    expect(
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${TENANT}/scans/${USER}/../../../${OTHER_TENANT}/scans/${USER}/a.jpg`,
+        TENANT,
+        USER,
+        'scans',
+      ),
+    ).toBe(false);
+    expect(
+      isKeyOwnedBy(`/${S3_ENV}/tenants/${TENANT}/scans/${USER}/a.jpg`, TENANT, USER, 'scans'),
+    ).toBe(false);
   });
 
   it('rejects a user-id prefix that is merely a string prefix of another', () => {
     // "user_abc" must not match a key belonging to "user_abc123".
     expect(
-      isKeyOwnedBy(`${S3_ENV}/scans/${USER}/sp1/q1/a.jpg`, 'user_abc', 'scans'),
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${TENANT}/scans/${USER}/sp1/q1/a.jpg`,
+        TENANT,
+        'user_abc',
+        'scans',
+      ),
     ).toBe(false);
   });
 
   it('rejects empty and nullish keys', () => {
-    expect(isKeyOwnedBy('', USER, 'scans')).toBe(false);
-    expect(isKeyOwnedBy(undefined as unknown as string, USER, 'scans')).toBe(false);
+    expect(isKeyOwnedBy('', TENANT, USER, 'scans')).toBe(false);
+    expect(isKeyOwnedBy(undefined as unknown as string, TENANT, USER, 'scans')).toBe(false);
   });
 
   it('rejects a key that only mentions the prefix later on', () => {
-    expect(isKeyOwnedBy(`public/${S3_ENV}/scans/${USER}/a.jpg`, USER, 'scans')).toBe(
-      false,
-    );
+    expect(
+      isKeyOwnedBy(
+        `public/${S3_ENV}/tenants/${TENANT}/scans/${USER}/a.jpg`,
+        TENANT,
+        USER,
+        'scans',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects a legacy pre-tenancy key', () => {
+    // No `tenants/` segment. New writes are tenant-rooted, and the old shape
+    // must not validate — accepting it would leave a permanent bypass of the
+    // tenant half of the check.
+    expect(isKeyOwnedBy(`${S3_ENV}/scans/${USER}/sp1/q1/a.jpg`, TENANT, USER, 'scans')).toBe(false);
   });
 
   it('rejects a key from another environment', () => {
     const anotherEnvironment = S3_ENV === 'production' ? 'development' : 'production';
-    expect(isKeyOwnedBy(`${anotherEnvironment}/scans/${USER}/a.jpg`, USER, 'scans')).toBe(false);
+    expect(
+      isKeyOwnedBy(
+        `${anotherEnvironment}/tenants/${TENANT}/scans/${USER}/a.jpg`,
+        TENANT,
+        USER,
+        'scans',
+      ),
+    ).toBe(false);
   });
 });

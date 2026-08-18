@@ -4,7 +4,7 @@ import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { boardGradeQuery, zBoard, zGrade } from '@cwy/config/contracts';
 import { stripQuestionForExam } from '@cwy/core';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -23,12 +23,31 @@ import { fail, ok } from '../lib/envelope';
  */
 export const questionsRouter: Router = Router();
 
+// Every route below is tenant-scoped: even global curriculum is filtered by the
+// caller's cohort, and TENANT-owned content must never cross a workspace. Gated
+// once here rather than per route, so a new route cannot be added without it.
+questionsRouter.use(requireAuth, requireTenantContext);
+
+/**
+ * A `where` clause matching content this tenant may see: everything GLOBAL,
+ * plus anything this workspace owns.
+ *
+ * Defined once and reused. Written out per route, the union is easy to get
+ * subtly wrong in the direction that leaks — omitting the visibility clause
+ * entirely still returns results, so the mistake looks like working code.
+ */
+function visibleToTenant(tenantId: string) {
+  return {
+    OR: [{ visibility: 'GLOBAL' as const }, { ownerTenantId: tenantId }],
+  };
+}
+
+
 // ─────────────── Subjects / topics / subtopics ───────────────
 
 /** GET /api/v1/subjects?board=&grade= */
 questionsRouter.get(
   '/subjects',
-  requireAuth,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.safeParse(req.query);
     if (!parsed.success) {
@@ -49,7 +68,6 @@ questionsRouter.get(
 /** GET /api/v1/topics?subjectId=&board=&grade= */
 questionsRouter.get(
   '/topics',
-  requireAuth,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ subjectId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
@@ -71,7 +89,6 @@ questionsRouter.get(
 /** GET /api/v1/subtopics?topicId=&board=&grade= */
 questionsRouter.get(
   '/subtopics',
-  requireAuth,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ topicId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
@@ -102,9 +119,10 @@ questionsRouter.get(
 /** GET /api/v1/questions/:id */
 questionsRouter.get(
   '/questions/:id',
-  requireAuth,
   asyncHandler(async (req, res) => {
-    const question = await prisma.question.findUnique({ where: { id: param(req, 'id') } });
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+    });
     if (!question) return fail(res, 404, 'Question not found.');
     ok(res, stripQuestionForExam(question as unknown as Record<string, unknown>));
   }),
@@ -121,10 +139,9 @@ questionsRouter.get(
  */
 questionsRouter.get(
   '/questions/:id/parent',
-  requireAuth,
   asyncHandler(async (req, res) => {
-    const companion = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
+    const companion = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
       select: { id: true, tags: true, board: true, grade: true },
     });
     if (!companion) return fail(res, 404, 'Question not found.');
@@ -178,7 +195,6 @@ const reportBody = z.object({
 
 questionsRouter.post(
   '/questions/:id/report',
-  requireAuth,
   rateLimit({ windowMs: 60_000, max: 10, label: 'report', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = reportBody.safeParse(req.body);
@@ -192,12 +208,13 @@ questionsRouter.post(
 
     const studentId = req.user!.id;
     const existing = await prisma.questionReport.findFirst({
-      where: { questionId: question.id, studentId, status: 'OPEN' },
+      where: { tenantId: req.tenant!.id, questionId: question.id, studentId, status: 'OPEN' },
     });
     if (existing) return ok(res, { reported: true, deduped: true });
 
     await prisma.questionReport.create({
       data: {
+        tenantId: req.tenant!.id,
         questionId: question.id,
         studentId,
         board: question.board,
@@ -221,10 +238,9 @@ questionsRouter.post(
  */
 questionsRouter.get(
   '/questions/:id/examples',
-  requireAuth,
   asyncHandler(async (req, res) => {
-    const question = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
       select: { subtopicId: true, workedExamples: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
@@ -270,8 +286,7 @@ const createPaperSchema = z.object({
 /** POST /api/v1/papers — teachers and admins only. */
 questionsRouter.post(
   '/papers',
-  requireAuth,
-  requireRole('TEACHER', 'ADMIN'),
+  requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = createPaperSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -289,9 +304,18 @@ questionsRouter.post(
       return fail(res, 400, 'Paper board/grade must match the subject board/grade.');
     }
 
-    // A subject-bound teacher may only author within their own subject.
-    if (req.user!.role === 'TEACHER' && req.user!.subject && subject.name !== req.user!.subject) {
-      return fail(res, 403, `Your account is limited to ${req.user!.subject} papers.`);
+    // A subject-assigned teacher may only author within their assigned subjects.
+    // `subjects` is now a list rather than a single bound name — a teacher can
+    // legitimately hold Physics and Chemistry — and an empty list means
+    // unassigned, which authors nothing rather than everything.
+    const assigned = req.membership!.subjects;
+    if (req.membership!.role === 'TEACHER') {
+      if (assigned.length === 0) {
+        return fail(res, 403, 'Your account has no subject assigned yet.');
+      }
+      if (!assigned.includes(subject.name)) {
+        return fail(res, 403, `Your account is limited to ${assigned.join(', ')}.`);
+      }
     }
 
     // Every referenced question must exist and share the paper's board+grade.
@@ -335,7 +359,6 @@ questionsRouter.post(
  */
 questionsRouter.get(
   '/papers',
-  requireAuth,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery
       .extend({
@@ -347,16 +370,18 @@ questionsRouter.get(
     const { board, grade, pyq, source } = parsed.data;
 
     if (source === 'teacher') {
-      // School-scoped: a teacher's uploaded paper is discoverable only by
-      // students at the SAME school. A student with no school set sees none
-      // rather than everything, and papers with no school stamped are excluded
-      // too — those remain reachable through Homework, which targets specific
-      // students directly.
-      const studentSchool = req.user!.school;
-      if (!studentSchool) return ok(res, []);
-
+      // Tenant-scoped: a teacher's uploaded paper is discoverable only inside
+      // the workspace that owns it. The old version compared two self-reported
+      // school slug strings; this is a foreign-key match, so a student cannot
+      // reach another school's content by typing its name at onboarding.
       const papers = await prisma.paper.findMany({
-        where: { board, grade, source: 'TEACHER_UPLOAD', school: studentSchool },
+        where: {
+          board,
+          grade,
+          source: 'TEACHER_UPLOAD',
+          visibility: 'TENANT',
+          ownerTenantId: req.tenant!.id,
+        },
         select: {
           id: true,
           title: true,
@@ -372,7 +397,11 @@ questionsRouter.get(
 
       // The caller's latest attempt per paper → Start / Resume / View report.
       const sessions = await prisma.studentPaper.findMany({
-        where: { studentId: req.user!.id, paperId: { in: papers.map((p) => p.id) } },
+        where: {
+          tenantId: req.tenant!.id,
+          studentId: req.user!.id,
+          paperId: { in: papers.map((p) => p.id) },
+        },
         orderBy: { startedAt: 'desc' },
         select: { id: true, paperId: true, status: true },
       });
@@ -434,9 +463,12 @@ questionsRouter.get(
 /** GET /api/v1/papers/:id — the paper plus its ordered questions. */
 questionsRouter.get(
   '/papers/:id',
-  requireAuth,
   asyncHandler(async (req, res) => {
-    const paper = await prisma.paper.findUnique({ where: { id: param(req, 'id') } });
+    // 404 rather than 403 for another tenant's paper: acknowledging that it
+    // exists would confirm which paper ids belong to which school.
+    const paper = await prisma.paper.findFirst({
+      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+    });
     if (!paper) return fail(res, 404, 'Paper not found.');
 
     const questions = await prisma.question.findMany({

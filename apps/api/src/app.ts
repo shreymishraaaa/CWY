@@ -6,6 +6,7 @@ import { auth } from './auth';
 import { fail, ok } from './lib/envelope';
 import { securityHeaders } from './middleware/securityHeaders';
 import { rateLimit } from './middleware/rateLimit';
+import { resolveTenant } from './middleware/tenant';
 import { eventsRouter } from './routes/events';
 import { profileRouter } from './routes/profile';
 import { gardenRouter } from './routes/garden';
@@ -85,6 +86,12 @@ export function createApp(): Express {
   // A global ceiling beneath the per-route limits, so an unauthenticated flood
   // cannot reach the routers at all.
   app.use('/api/v1', rateLimit({ windowMs: 60_000, max: 240, label: 'global' }));
+
+  // Tenant resolution runs ONCE, ahead of every router, so no route can forget
+  // it and none can implement its own variant. It only attaches `req.tenant`;
+  // the membership and capability checks are per-route, because a platform
+  // endpoint legitimately has no tenant while a student endpoint must have one.
+  app.use('/api/v1', resolveTenant);
 
   app.use('/api/v1/events', eventsRouter);
   app.use('/api/v1/me', profileRouter);

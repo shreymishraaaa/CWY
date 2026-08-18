@@ -7,7 +7,7 @@ import {
   scanPresignBody,
 } from '@cwy/config/contracts';
 import { doubtKey, paperKey, presignPut, scanKey } from '@cwy/utilities';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -25,7 +25,9 @@ import { fail, ok } from '../lib/envelope';
  * than a convention.
  */
 export const uploadsRouter: Router = Router();
-uploadsRouter.use(requireAuth);
+// Every upload key is tenant-rooted, so the tenant must be resolved before any
+// route here can choose one.
+uploadsRouter.use(requireAuth, requireTenantContext);
 
 /** POST /api/v1/uploads/presign — a PUT URL for an exam answer scan. */
 uploadsRouter.post(
@@ -56,6 +58,7 @@ uploadsRouter.post(
     }
 
     const s3Key = scanKey({
+      tenantId: req.tenant!.id,
       userId: req.user!.id,
       studentPaperId,
       questionId,
@@ -77,7 +80,11 @@ uploadsRouter.post(
       return fail(res, 400, 'A supported contentType is required (JPEG, PNG, WEBP, HEIC).');
     }
 
-    const s3Key = doubtKey({ userId: req.user!.id, contentType: parsed.data.contentType });
+    const s3Key = doubtKey({
+      tenantId: req.tenant!.id,
+      userId: req.user!.id,
+      contentType: parsed.data.contentType,
+    });
     const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
 
     ok(res, { uploadUrl, s3Key });
@@ -95,7 +102,7 @@ uploadsRouter.post(
  */
 uploadsRouter.post(
   '/paper-presign',
-  requireRole('TEACHER', 'ADMIN'),
+  requireCapability('author:content'),
   rateLimit({ windowMs: 60_000, max: 5, label: 'upload-paper-presign', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = paperPresignBody.safeParse(req.body);
@@ -107,7 +114,7 @@ uploadsRouter.post(
       );
     }
 
-    const s3Key = paperKey({ teacherId: req.user!.id });
+    const s3Key = paperKey({ tenantId: req.tenant!.id, teacherId: req.user!.id });
     const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
 
     ok(res, { uploadUrl, s3Key });

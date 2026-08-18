@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
 import type { BinColor } from '@cwy/config';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 
 export const challengeRouter: Router = Router();
-challengeRouter.use(requireAuth);
+challengeRouter.use(requireAuth, requireTenantContext);
 
 type Bins = Record<BinColor, number>;
 const emptyBins = (): Bins => ({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 });

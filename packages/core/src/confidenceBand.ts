@@ -84,14 +84,18 @@ export function computeBand(results: BandInputResult[]): BandComputation {
  */
 /* istanbul ignore next */
 export async function recomputeConfidenceBands(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
 ): Promise<number> {
   // Pull every result for this student within the board+grade, with topic id.
+  // Scoped through StudentPaper.tenantId: a student active in two workspaces has
+  // two separate bodies of work, and mixing them would compute a band from
+  // papers the reader of that band never assigned.
   const results = await prisma.questionResult.findMany({
     where: {
-      studentPaper: { studentId },
+      studentPaper: { studentId, tenantId },
       question: { board, grade },
     },
     select: {
@@ -115,14 +119,23 @@ export async function recomputeConfidenceBands(
     const { band, papersCount } = computeBand(topicResults);
     await prisma.confidenceBand.upsert({
       where: {
-        studentId_topicId_board_grade: { studentId, topicId, board, grade },
+        tenantId_studentId_topicId_board_grade: { tenantId, studentId, topicId, board, grade },
       },
-      create: { studentId, topicId, board, grade, band, papersCount, computedAt: new Date() },
+      create: {
+        tenantId,
+        studentId,
+        topicId,
+        board,
+        grade,
+        band,
+        papersCount,
+        computedAt: new Date(),
+      },
       update: { band, papersCount, computedAt: new Date() },
     });
     upserts += 1;
   }
 
-  logger.info('Confidence bands recomputed', { studentId, board, grade, topics: upserts });
+  logger.info('Confidence bands recomputed', { tenantId, studentId, board, grade, topics: upserts });
   return upserts;
 }

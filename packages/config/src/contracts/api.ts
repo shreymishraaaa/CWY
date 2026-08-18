@@ -65,7 +65,9 @@ export const profileBody = z.object({
   // operation with different consequences — see academicScopeBody.
   board: zBoard.optional(),
   grade: zGrade.optional(),
-  school: z.string().trim().max(120).optional(),
+  // `school` is gone. It was free text the student typed, slugified, and then
+  // compared as an authorization key — so spelling a school's name correctly
+  // joined it. The workspace now comes from the URL and is a foreign key.
   phone: z.string().trim().max(20).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
 });

@@ -11,6 +11,7 @@
  * instead — run `pnpm seed:users` first.
  */
 import { BinColor, prisma } from '../src/index';
+import { FIRST_PARTY_TENANT_SLUG } from '@cwy/config';
 
 const STUDENT_EMAIL = 'student@cwy.local';
 const BOARD = 'CBSE' as const;
@@ -62,15 +63,33 @@ async function main(): Promise<void> {
   }
   const studentId = student.id;
 
-  // 1. Clean prior demo state for this student.
-  const oldPapers = await prisma.studentPaper.findMany({ where: { studentId }, select: { id: true } });
+  // The demo student's FIRST-PARTY membership. Every row below is written into
+  // that one workspace: painting a dashboard across two would demo a state no
+  // real student is ever in, and the widened unique keys would silently accept
+  // it.
+  const membership = await prisma.tenantMembership.findFirst({
+    where: { userId: studentId, tenant: { slug: FIRST_PARTY_TENANT_SLUG }, status: 'ACTIVE' },
+    select: { id: true, tenantId: true },
+  });
+  if (!membership) {
+    throw new Error(
+      `No first-party membership for ${STUDENT_EMAIL}. Run \`pnpm seed:users\` first.`,
+    );
+  }
+  const tenantId = membership.tenantId;
+
+  // 1. Clean prior demo state for this student, in this workspace only.
+  const oldPapers = await prisma.studentPaper.findMany({
+    where: { tenantId, studentId },
+    select: { id: true },
+  });
   if (oldPapers.length) {
     const ids = oldPapers.map((p) => p.id);
     await prisma.questionResult.deleteMany({ where: { studentPaperId: { in: ids } } });
     await prisma.attempt.deleteMany({ where: { studentPaperId: { in: ids } } });
     await prisma.studentPaper.deleteMany({ where: { id: { in: ids } } });
   }
-  await prisma.taskCard.deleteMany({ where: { studentId } });
+  await prisma.taskCard.deleteMany({ where: { tenantId, studentId } });
 
   // 2. Garden: a 12-day streak, today partly watered, two weeks of activity.
   const activeDays = Array.from({ length: 14 }, (_, i) => istDayKey(now - i * DAY)).reverse();
@@ -84,9 +103,9 @@ async function main(): Promise<void> {
     freezeUsedOn: [],
   };
   await prisma.gardenState.upsert({
-    where: { studentId },
+    where: { tenantId_studentId: { tenantId, studentId } },
     update: garden,
-    create: { studentId, ...garden },
+    create: { tenantId, studentId, ...garden },
   });
 
   // 3. Question pool for this board/grade, grouped by topic for variety.
@@ -99,8 +118,13 @@ async function main(): Promise<void> {
   }
 
   // 4. TaskCards across the five sacks.
-  const cardRows: { studentId: string; questionId: string; currentBin: BinColor; dueDate: Date }[] =
-    [];
+  const cardRows: {
+    tenantId: string;
+    studentId: string;
+    questionId: string;
+    currentBin: BinColor;
+    dueDate: Date;
+  }[] = [];
   let cursor = 0;
   for (const bin of [
     BinColor.GREEN,
@@ -114,7 +138,13 @@ async function main(): Promise<void> {
       ? new Date(now - 2 * 3600 * 1000) // already due
       : new Date(now + (bin === BinColor.BLUE ? 1 : bin === BinColor.PURPLE ? 3 : 14) * DAY);
     for (let i = 0; i < n && cursor < pool.length; i += 1, cursor += 1) {
-      cardRows.push({ studentId, questionId: pool[cursor].id, currentBin: bin, dueDate: due });
+      cardRows.push({
+        tenantId,
+        studentId,
+        questionId: pool[cursor].id,
+        currentBin: bin,
+        dueDate: due,
+      });
     }
   }
   await prisma.taskCard.createMany({ data: cardRows });
@@ -137,6 +167,7 @@ async function main(): Promise<void> {
     await prisma.studentPaper.create({
       data: {
         id: spId,
+        tenantId,
         studentId,
         paperId: PAPER_ID,
         startedAt,

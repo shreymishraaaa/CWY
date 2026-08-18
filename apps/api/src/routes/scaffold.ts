@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { stripQuestionForExam } from '@cwy/core';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { studentScope } from '../lib/access';
@@ -14,7 +14,7 @@ import { fail, ok } from '../lib/envelope';
  * PracticeResult and NEVER assign exam bins.
  */
 export const scaffoldRouter: Router = Router();
-scaffoldRouter.use(requireAuth);
+scaffoldRouter.use(requireAuth, requireTenantContext);
 
 const MAX_LEVEL = 3;
 // GET /api/v1/scaffold/topics?subjectId=&fromTopicId=
@@ -172,10 +172,17 @@ scaffoldRouter.post(
     // Upsert on (sessionId, questionId): the scaffold pseudo-session persists
     // across levels, so a re-attempt (or a double-submit) overwrites with the
     // newest bin/level instead of stacking duplicate rows.
-    const scaffoldSessionId = `scaffold:${req.user!.id}:${param(req, 'subtopicId')}`;
+    // The tenant leads the pseudo-session id. PracticeResult is unique on
+    // (sessionId, questionId), and a real StudentPaper id is globally unique so
+    // it carries its workspace implicitly — this synthetic id does not. Without
+    // the tenant prefix, the same student practising the same subtopic in two
+    // workspaces would collide, and the second write would silently overwrite
+    // the first workspace's result.
+    const scaffoldSessionId = `scaffold:${req.tenant!.id}:${req.user!.id}:${param(req, 'subtopicId')}`;
     await prisma.practiceResult.upsert({
       where: { sessionId_questionId: { sessionId: scaffoldSessionId, questionId: question.id } },
       create: {
+        tenantId: req.tenant!.id,
         studentId: req.user!.id,
         questionId: question.id,
         sessionId: scaffoldSessionId,

@@ -9,7 +9,7 @@ import {
   generateDailyStudyPlan,
   scheduleCard,
 } from '@cwy/core';
-import { requireAuth, scopeFor } from '../middleware/auth';
+import { requireAuth, scopeFor, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { canAccessStudent, scopeOfStudent } from '../lib/access';
@@ -28,7 +28,7 @@ import { fail, ok } from '../lib/envelope';
  * ADMIN, or a teacher who actually teaches them.
  */
 export const dashboardRouter: Router = Router();
-dashboardRouter.use(requireAuth);
+dashboardRouter.use(requireAuth, requireTenantContext);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -314,10 +314,15 @@ dashboardRouter.post(
     // Recorded as a PracticeResult so it feeds the analytics breakdown, upserted
     // on (sessionId, questionId) like every other writer so a double-click cannot
     // duplicate rows.
-    const reattemptSessionId = `task-reattempt:${card.studentId}:${card.questionId}`;
+    // Tenant-prefixed for the same reason as the scaffold pseudo-session: this
+    // is a synthetic sessionId, so unlike a real StudentPaper id it does not
+    // carry its workspace implicitly, and PracticeResult is unique on
+    // (sessionId, questionId).
+    const reattemptSessionId = `task-reattempt:${card.tenantId}:${card.studentId}:${card.questionId}`;
     await prisma.practiceResult.upsert({
       where: { sessionId_questionId: { sessionId: reattemptSessionId, questionId: question.id } },
       create: {
+        tenantId: card.tenantId,
         studentId: card.studentId,
         questionId: question.id,
         sessionId: reattemptSessionId,
@@ -386,7 +391,7 @@ dashboardRouter.get(
     const scope = scopeFor(req, req.query);
     if (!scope) return fail(res, 400, 'board and grade are required.');
 
-    ok(res, await computeProgressTimeline(studentId, scope.board, scope.grade));
+    ok(res, await computeProgressTimeline(req.tenant!.id, studentId, scope.board, scope.grade));
   }),
 );
 
@@ -399,7 +404,7 @@ dashboardRouter.get(
     const scope = scopeFor(req, req.query);
     if (!scope) return fail(res, 400, 'board and grade are required.');
 
-    ok(res, await computeEffort(studentId, scope.board, scope.grade));
+    ok(res, await computeEffort(req.tenant!.id, studentId, scope.board, scope.grade));
   }),
 );
 
@@ -412,7 +417,7 @@ dashboardRouter.get(
     const scope = scopeFor(req, req.query);
     if (!scope) return fail(res, 400, 'board and grade are required.');
 
-    ok(res, await computeAnalyticsSummary(studentId, scope.board, scope.grade));
+    ok(res, await computeAnalyticsSummary(req.tenant!.id, studentId, scope.board, scope.grade));
   }),
 );
 
@@ -432,17 +437,18 @@ dashboardRouter.get(
     const scope = scopeFor(req, req.query);
     if (!scope) return fail(res, 400, 'board and grade are required.');
 
+    const tenantId = req.tenant!.id;
     const dayKey = istDayKey();
     let plan = await prisma.dailyStudyPlan.findUnique({
-      where: { studentId_dayKey: { studentId, dayKey } },
+      where: { tenantId_studentId_dayKey: { tenantId, studentId, dayKey } },
     });
-    // The unique key is (studentId, dayKey) — board and grade are stored but not
-    // part of it. A student who changes scope mid-day therefore still has the
-    // previous cohort's row sitting on today's key; serving it would show them a
-    // plan built from a syllabus they have left. Discarding it here lets the
-    // upsert below replace it.
+    // The unique key is (tenantId, studentId, dayKey) — board and grade are
+    // stored but not part of it. A student who changes scope mid-day therefore
+    // still has the previous cohort's row sitting on today's key; serving it
+    // would show them a plan built from a syllabus they have left. Discarding it
+    // here lets the upsert below replace it.
     if (plan && (plan.board !== scope.board || plan.grade !== scope.grade)) plan = null;
-    plan ??= await generateDailyStudyPlan(studentId, scope.board, scope.grade);
+    plan ??= await generateDailyStudyPlan(tenantId, studentId, scope.board, scope.grade);
     ok(res, plan);
   }),
 );
@@ -466,9 +472,10 @@ dashboardRouter.get(
     if (!parsed.success) return fail(res, 400, 'Invalid weekKey.');
     const weekKey = parsed.data.weekKey ?? isoWeekKey();
 
-    const scope = await scopeOfStudent(studentId);
+    const tenantId = req.tenant!.id;
+    const scope = await scopeOfStudent(tenantId, studentId);
     const sheet = await prisma.weeklySheet.findUnique({
-      where: { studentId_weekKey: { studentId, weekKey } },
+      where: { tenantId_studentId_weekKey: { tenantId, studentId, weekKey } },
     });
 
     // Same (studentId, weekKey) collision as the daily plan, but this route

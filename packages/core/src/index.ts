@@ -22,3 +22,4 @@ export * from './garden';
 export * from './studyPlan';
 export * from './analytics';
 export * from './teacherOverview';
+export * from './tenancy/index';

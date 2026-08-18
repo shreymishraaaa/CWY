@@ -65,7 +65,7 @@ function supportContent(
 }
 
 export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeResult> {
-  const { studentPaperId, questionId, attemptIndex, submittedAnswer, answerMethod, s3Key } =
+  const { tenantId, studentPaperId, questionId, attemptIndex, submittedAnswer, answerMethod, s3Key } =
     job.data;
 
   const [session, question, attempt] = await Promise.all([
@@ -79,6 +79,29 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
   ]);
   if (!session) throw new Error(`StudentPaper ${studentPaperId} not found for grade job`);
   if (!question) throw new Error(`Question ${questionId} not found for grade job`);
+
+  /**
+   * The payload's tenant must match the root record's.
+   *
+   * Checked BEFORE the model call and before any write. A job payload is data
+   * that has been sitting in Redis — a replay, a hand-crafted enqueue or a
+   * producer bug could present a tenant that is not the session's, and grading
+   * would then finalize an attempt and write a TaskCard into a workspace the
+   * work does not belong to.
+   *
+   * Thrown rather than returned: a mismatch is never a legitimate state, so it
+   * should be loud and land on the failed queue, not be recorded as a grading
+   * outcome.
+   */
+  if (session.tenantId !== tenantId) {
+    logger.error('ai-grade: tenant mismatch; refusing to process', {
+      jobId: job.id,
+      studentPaperId,
+      payloadTenantId: tenantId,
+      recordTenantId: session.tenantId,
+    });
+    throw new Error('Tenant mismatch between grade job payload and StudentPaper');
+  }
 
   /**
    * Already graded? A job re-delivered after a crash, or a duplicate enqueue.
@@ -211,6 +234,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
   const secondsTaken = attempt?.secondsTaken ?? question.allocatedSeconds;
 
   const outcome = await finalizeAttempt({
+    tenantId: session.tenantId,
     studentPaperId,
     studentId: session.studentId,
     questionId,

@@ -40,6 +40,7 @@ function describeError(entry: unknown): string {
 }
 
 export async function computeAnalyticsSummary(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
@@ -71,7 +72,7 @@ export async function computeAnalyticsSummary(
 
   const [examResults, practiceResults] = await Promise.all([
     prisma.questionResult.findMany({
-      where: { studentPaper: { studentId }, question: { board, grade } },
+      where: { studentPaper: { tenantId, studentId }, question: { board, grade } },
       select: {
         finalBin: true,
         question: {
@@ -85,7 +86,7 @@ export async function computeAnalyticsSummary(
       },
     }),
     prisma.practiceResult.findMany({
-      where: { studentId, board, grade },
+      where: { tenantId, studentId, board, grade },
       select: { bin: true, questionId: true },
     }),
   ]);
@@ -215,6 +216,7 @@ export function dominantBinOf(counts: Record<BinColor, number>): BinColor {
 
 /** Paper-by-paper bin counts per topic, for the progress timeline. */
 export async function computeProgressTimeline(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
@@ -231,7 +233,7 @@ export async function computeProgressTimeline(
   }>
 > {
   const results = await prisma.questionResult.findMany({
-    where: { studentPaper: { studentId }, question: { board, grade } },
+    where: { studentPaper: { tenantId, studentId }, question: { board, grade } },
     select: {
       finalBin: true,
       studentPaperId: true,
@@ -287,6 +289,7 @@ export async function computeProgressTimeline(
  * fold last year's Grade 10 sessions into this year's effort average.
  */
 export async function computeEffort(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
@@ -296,7 +299,7 @@ export async function computeEffort(
   daysPerWeek: number;
 }> {
   const sessions = await prisma.studentPaper.findMany({
-    where: { studentId, paper: { board, grade } },
+    where: { tenantId, studentId, paper: { board, grade } },
     select: { totalTimeOnTask: true, startedAt: true },
   });
 

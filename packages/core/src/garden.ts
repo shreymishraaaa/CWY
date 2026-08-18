@@ -144,25 +144,37 @@ export function applyWatering(
   return { streak, longestStreak, todayXP, activeDays, freezeCredits, freezeUsedOn };
 }
 
-/** Read the student's garden state. */
-export async function getGardenState(studentId: string): Promise<GardenDTO> {
-  const row = await prisma.gardenState.findUnique({ where: { studentId } });
+/**
+ * Read the student's garden state for one workspace.
+ *
+ * A streak is earned inside a workspace and does not travel: a student who
+ * studies daily at school has not thereby watered their personal B2C garden.
+ * Keying on studentId alone would have merged the two into whichever was
+ * written last.
+ */
+export async function getGardenState(tenantId: string, studentId: string): Promise<GardenDTO> {
+  const row = await prisma.gardenState.findUnique({
+    where: { tenantId_studentId: { tenantId, studentId } },
+  });
   return toGardenDTO(row);
 }
 
 /** Record a completed set: advance the streak and add XP. */
 export async function waterGarden(
+  tenantId: string,
   studentId: string,
   xp: number,
   now: Date = new Date(),
 ): Promise<GardenDTO> {
-  const prev = await prisma.gardenState.findUnique({ where: { studentId } });
+  const prev = await prisma.gardenState.findUnique({
+    where: { tenantId_studentId: { tenantId, studentId } },
+  });
   const next = applyWatering(prev, xp, now);
 
   const row = await prisma.gardenState.upsert({
-    where: { studentId },
+    where: { tenantId_studentId: { tenantId, studentId } },
     update: { ...next, lastActive: now },
-    create: { studentId, ...next, lastActive: now },
+    create: { tenantId, studentId, ...next, lastActive: now },
   });
   return toGardenDTO(row);
 }

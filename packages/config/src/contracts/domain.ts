@@ -10,7 +10,17 @@
  * `ProgressPaperSummary`.
  */
 
-import type { Board, Grade, BinColor } from '../constants';
+import type {
+  Board,
+  Grade,
+  BinColor,
+  PlatformRole,
+  MembershipRole,
+  MembershipStatus,
+  TenantType,
+  SignupPolicy,
+  LoginSurface,
+} from '../constants';
 
 export type { Board, Grade, BinColor };
 
@@ -707,29 +717,87 @@ export interface WeeklySheetDTO {
 
 export interface UserProfileDTO {
   id: string;
+  /** Null for a school student who signs in with a roll or admission number. */
   email: string | null;
   firstName: string | null;
   lastName: string | null;
+  /** From the student's profile in the ACTIVE tenant, not from the person. */
   board: Board | null;
   grade: Grade | null;
-  school: string | null;
   phone: string | null;
   parentEmail: string | null;
   onboardedAt: string | null;
   onboardingComplete: boolean;
+  /** Which fields this tenant's policy lets the person edit themselves. */
+  canEditName: boolean;
+  canEditScope: boolean;
 }
 
+/** Safe, public tenant metadata for rendering a login page. Never rostered data. */
+export interface TenantPublicDTO {
+  slug: string;
+  name: string;
+  type: TenantType;
+  signupPolicy: SignupPolicy;
+  logoUrl: string | null;
+  themeColor: string | null;
+  /** Which login surfaces this tenant actually offers. */
+  surfaces: LoginSurface[];
+  /** Whether the student surface accepts a school-local ID rather than an email. */
+  acceptsLocalIdentifier: boolean;
+}
+
+export interface MembershipSummaryDTO {
+  membershipId: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  tenantType: TenantType;
+  role: MembershipRole;
+  status: MembershipStatus;
+  board: Board | null;
+  grade: Grade | null;
+}
+
+/**
+ * Who the caller is for ONE request, in ONE tenant.
+ *
+ * Replaces the old flat AccountDTO, whose `role`, `school`, `board` and `grade`
+ * were properties of the person. They are properties of a membership: the same
+ * person can be a teacher in one workspace and a student in another, and the
+ * old shape had no way to say so.
+ */
 export interface AccountDTO {
   id: string;
-  role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   email: string | null;
   emailVerified: boolean;
   name: string | null;
-  board: Board | null;
-  grade: Grade | null;
-  school: string | null;
-  /** Canonical `Subject.name` a teacher is bound to; null for students. */
-  subject: string | null;
+
+  /** Authority over the PLATFORM. 'USER' for everyone normal. */
+  platformRole: PlatformRole;
+
+  /** The resolved tenant for this request; null on platform-only surfaces. */
+  tenant: { id: string; slug: string; name: string; type: TenantType } | null;
+
+  /** The caller's membership in that tenant; null if they have none. */
+  membership: {
+    id: string;
+    role: MembershipRole;
+    status: MembershipStatus;
+    board: Board | null;
+    grade: Grade | null;
+    /** Canonical `Subject.name`s this teacher is assigned to. Empty for students. */
+    subjects: string[];
+  } | null;
+
+  /** Blocks every other managed-account route until the person picks a password. */
+  mustChangePassword: boolean;
+
+  /** True when this session was minted through the development bypass. */
+  viaDevelopmentBypass: boolean;
+
+  /** Every workspace this person can switch into. */
+  memberships: MembershipSummaryDTO[];
 }
 
 export interface GardenStateDTO {

@@ -1,0 +1,181 @@
+/**
+ * Tenant lookup and the shape of a resolved request context.
+ *
+ * One implementation. The URL forms (`/`, `/school/:slug`, `:slug.domain.com`)
+ * are aliases and MUST resolve to the same `Tenant.id` with the same
+ * authorization — which they only do if they all funnel through here rather
+ * than each parsing what it needs.
+ */
+
+import { prisma } from '@cwy/db';
+import {
+  FIRST_PARTY_TENANT_SLUG,
+  type Board,
+  type Grade,
+  type MembershipRole,
+  type MembershipStatus,
+  type PlatformRole,
+  type SignupPolicy,
+  type TenantStatus,
+  type TenantType,
+} from '@cwy/config';
+
+export interface ResolvedTenant {
+  id: string;
+  slug: string;
+  name: string;
+  type: TenantType;
+  status: TenantStatus;
+  signupPolicy: SignupPolicy;
+  teachersMayCreateStudents: boolean;
+  teachersMayResetStudents: boolean;
+  studentsMayEditOwnName: boolean;
+  logoUrl: string | null;
+  themeColor: string | null;
+}
+
+export interface ResolvedMembership {
+  id: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+  board: Board | null;
+  grade: Grade | null;
+  /** Canonical `Subject.name`s. Empty for students and unassigned teachers. */
+  subjects: string[];
+}
+
+const TENANT_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  type: true,
+  status: true,
+  signupPolicy: true,
+  teachersMayCreateStudents: true,
+  teachersMayResetStudents: true,
+  studentsMayEditOwnName: true,
+  logoUrl: true,
+  themeColor: true,
+} as const;
+
+/**
+ * Find an ACTIVE tenant by slug.
+ *
+ * Suspended and archived tenants deliberately do not resolve. A suspended
+ * school's URL has to stop working entirely rather than render a login page
+ * that then rejects everyone — the second behaviour looks like an outage and
+ * generates support load for a decision that was intentional.
+ */
+export async function findTenantBySlug(slug: string): Promise<ResolvedTenant | null> {
+  const tenant = await prisma.tenant.findUnique({
+    where: { slug },
+    select: TENANT_SELECT,
+  });
+  if (!tenant || tenant.status !== 'ACTIVE') return null;
+  return tenant;
+}
+
+/** Find an active tenant by a VERIFIED custom hostname. Unverified never resolves. */
+export async function findTenantByHostname(hostname: string): Promise<ResolvedTenant | null> {
+  const domain = await prisma.tenantDomain.findUnique({
+    where: { hostname: hostname.toLowerCase() },
+    select: { verifiedAt: true, tenant: { select: TENANT_SELECT } },
+  });
+  // An unverified hostname is one anybody could have pointed at us. Honouring it
+  // would let whoever controls that DNS record serve a tenant's login page.
+  if (!domain?.verifiedAt) return null;
+  if (domain.tenant.status !== 'ACTIVE') return null;
+  return domain.tenant;
+}
+
+/** CWY's own B2C workspace. Resolved by the one shared slug constant. */
+export async function findFirstPartyTenant(): Promise<ResolvedTenant | null> {
+  return findTenantBySlug(FIRST_PARTY_TENANT_SLUG);
+}
+
+/**
+ * The caller's membership in one tenant, with the academic and subject scope
+ * that membership carries.
+ *
+ * Returns the row whatever its status, so a caller can tell "suspended" from
+ * "never a member" for logging. Authorization must still require ACTIVE — see
+ * `can()` in ./capabilities, which refuses anything else.
+ */
+export async function findMembership(
+  tenantId: string,
+  userId: string,
+): Promise<ResolvedMembership | null> {
+  const membership = await prisma.tenantMembership.findUnique({
+    where: { tenantId_userId: { tenantId, userId } },
+    select: {
+      id: true,
+      role: true,
+      status: true,
+      studentProfile: { select: { board: true, grade: true } },
+      teacherAssignments: { select: { subject: { select: { name: true } } } },
+    },
+  });
+  if (!membership) return null;
+
+  return {
+    id: membership.id,
+    role: membership.role,
+    status: membership.status,
+    board: membership.studentProfile?.board ?? null,
+    grade: membership.studentProfile?.grade ?? null,
+    subjects: [...new Set(membership.teacherAssignments.map((a) => a.subject.name))],
+  };
+}
+
+/** Every workspace a person can switch into. Drives the membership chooser. */
+export async function listMemberships(userId: string) {
+  const rows = await prisma.tenantMembership.findMany({
+    where: { userId, status: 'ACTIVE', tenant: { status: 'ACTIVE' } },
+    select: {
+      id: true,
+      role: true,
+      status: true,
+      tenant: { select: { id: true, slug: true, name: true, type: true } },
+      studentProfile: { select: { board: true, grade: true } },
+    },
+    orderBy: { joinedAt: 'asc' },
+  });
+
+  return rows.map((row) => ({
+    membershipId: row.id,
+    tenantId: row.tenant.id,
+    tenantSlug: row.tenant.slug,
+    tenantName: row.tenant.name,
+    tenantType: row.tenant.type,
+    role: row.role,
+    status: row.status,
+    board: row.studentProfile?.board ?? null,
+    grade: row.studentProfile?.grade ?? null,
+  }));
+}
+
+/**
+ * The board+grade a student is currently in, WITHIN one tenant.
+ *
+ * Replaces the old `scopeOfStudent()`, which read `User.board`/`User.grade` and
+ * so returned one answer for a person who might legitimately have two — a Grade
+ * 12 student at their school and a Grade 10 student in the first-party tenant
+ * would have had one silently overwrite the other.
+ */
+export async function scopeOfStudentInTenant(
+  tenantId: string,
+  studentUserId: string,
+): Promise<{ board: Board; grade: Grade } | null> {
+  const membership = await prisma.tenantMembership.findUnique({
+    where: { tenantId_userId: { tenantId, userId: studentUserId } },
+    select: { status: true, studentProfile: { select: { board: true, grade: true } } },
+  });
+  if (!membership || membership.status !== 'ACTIVE') return null;
+  const profile = membership.studentProfile;
+  return profile ? { board: profile.board, grade: profile.grade } : null;
+}
+
+export interface PlatformIdentity {
+  userId: string;
+  platformRole: PlatformRole;
+}

@@ -43,19 +43,12 @@ export async function resolveStudentNames(studentIds: string[]): Promise<Map<str
 }
 
 /**
- * Authorization helper: does this teacher have a relationship to this student?
+ * `teacherTeachesStudent()` used to live here.
  *
- * True iff the student has sat at least one paper the teacher created. This is
- * what scopes teacher access to PTM reports and student dashboards, preventing
- * cross-class and cross-school leakage.
+ * It answered "is this my student" with "has this student ever sat a paper I
+ * created", which granted access the school never gave and withheld access it
+ * did. Its replacement is `staffTeachesStudent()` in ./tenancy/roster, which
+ * reads ClassroomEnrollment — an administrative fact stated by someone with the
+ * authority to state it. Deliberately deleted rather than deprecated: leaving it
+ * importable is how the old rule survives in whichever caller nobody migrated.
  */
-export async function teacherTeachesStudent(
-  teacherId: string,
-  studentId: string,
-): Promise<boolean> {
-  const link = await prisma.studentPaper.findFirst({
-    where: { studentId, paper: { createdBy: teacherId } },
-    select: { id: true },
-  });
-  return link !== null;
-}

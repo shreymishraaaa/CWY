@@ -93,9 +93,18 @@ export async function putObject(key: string, body: Buffer, contentType: string):
 
 // ─────────────────────────── Object keys ───────────────────────────
 //
-// Keys are environment- and user-scoped, and the prefix check IS the ownership
-// check. Anything that accepts a client-supplied key must run it through
-// `assertKeyOwnedBy` before fetching.
+// Keys are environment-, TENANT- and user-scoped, and the prefix check IS the
+// ownership check. Anything that accepts a client-supplied key must run it
+// through `assertKeyOwnedBy` before fetching.
+//
+//     {environment}/tenants/{tenantId}/{category}/{userId}/…
+//
+// The tenant sits above the category so that a single prefix bounds everything
+// one workspace owns — which is what makes a per-tenant lifecycle rule, export
+// or deletion expressible as one S3 prefix operation rather than a scan.
+//
+// The API chooses every key. It never accepts one from the client; a key is
+// only ever handed back to be uploaded to, then re-validated on the way in.
 
 export type UploadContentType = keyof typeof UPLOAD_CONTENT_TYPES;
 
@@ -105,55 +114,90 @@ function extensionFor(contentType: string): string {
   return ext;
 }
 
-/** `{environment}/scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
+export type ObjectCategory = 'scans' | 'doubts' | 'papers';
+
+/**
+ * The one place a key prefix is constructed.
+ *
+ * Every builder and the ownership check derive from this single function, so a
+ * key can never be written in a shape the validator does not recognise — the
+ * failure mode when the two were written out separately is an upload that
+ * succeeds and then can never be read back.
+ */
+function ownerPrefix(tenantId: string, category: ObjectCategory, userId: string): string {
+  return `${S3_ENV}/tenants/${tenantId}/${category}/${userId}/`;
+}
+
+/** `{env}/tenants/{tenantId}/scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
 export function scanKey({
+  tenantId,
   userId,
   studentPaperId,
   questionId,
   contentType,
 }: {
+  tenantId: string;
   userId: string;
   studentPaperId: string;
   questionId: string;
   contentType: string;
 }): string {
-  return `${S3_ENV}/scans/${userId}/${studentPaperId}/${questionId}/${randomUUID()}.${extensionFor(contentType)}`;
+  const name = `${randomUUID()}.${extensionFor(contentType)}`;
+  return `${ownerPrefix(tenantId, 'scans', userId)}${studentPaperId}/${questionId}/${name}`;
 }
 
-/** `{environment}/doubts/{userId}/{uuid}.{ext}` */
+/** `{env}/tenants/{tenantId}/doubts/{userId}/{uuid}.{ext}` */
 export function doubtKey({
+  tenantId,
   userId,
   contentType,
 }: {
+  tenantId: string;
   userId: string;
   contentType: string;
 }): string {
-  return `${S3_ENV}/doubts/${userId}/${randomUUID()}.${extensionFor(contentType)}`;
+  return `${ownerPrefix(tenantId, 'doubts', userId)}${randomUUID()}.${extensionFor(contentType)}`;
 }
 
-/** `{environment}/papers/{teacherId}/{uuid}.pdf` — teacher question-paper uploads. */
-export function paperKey({ teacherId }: { teacherId: string }): string {
-  return `${S3_ENV}/papers/${teacherId}/${randomUUID()}.pdf`;
+/** `{env}/tenants/{tenantId}/papers/{teacherId}/{uuid}.pdf` — teacher paper uploads. */
+export function paperKey({
+  tenantId,
+  teacherId,
+}: {
+  tenantId: string;
+  teacherId: string;
+}): string {
+  return `${ownerPrefix(tenantId, 'papers', teacherId)}${randomUUID()}.pdf`;
 }
 
 /**
- * True when `key` sits under a prefix owned by `userId`.
+ * True when `key` sits under a prefix owned by this tenant AND this user.
+ *
+ * Both halves matter. Tenant alone would let one student read a classmate's
+ * scan; user alone would let a student who moved schools present an old key and
+ * have it accepted in the new workspace.
  *
  * Rejects traversal and absolute-ish keys outright rather than trying to
  * normalize them — a key containing `..` has no legitimate use here.
  */
-export function isKeyOwnedBy(key: string, userId: string, prefix: 'scans' | 'doubts' | 'papers'): boolean {
+export function isKeyOwnedBy(
+  key: string,
+  tenantId: string,
+  userId: string,
+  category: ObjectCategory,
+): boolean {
   if (!key || key.includes('..') || key.startsWith('/')) return false;
-  return key.startsWith(`${S3_ENV}/${prefix}/${userId}/`);
+  return key.startsWith(ownerPrefix(tenantId, category, userId));
 }
 
 /** Throwing variant, for use directly in a route guard. */
 export function assertKeyOwnedBy(
   key: string,
+  tenantId: string,
   userId: string,
-  prefix: 'scans' | 'doubts' | 'papers',
+  category: ObjectCategory,
 ): void {
-  if (!isKeyOwnedBy(key, userId, prefix)) {
+  if (!isKeyOwnedBy(key, tenantId, userId, category)) {
     throw new Error('Object key does not belong to this user.');
   }
 }

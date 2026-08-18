@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getGardenState, waterGarden } from '@cwy/core';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -13,7 +13,7 @@ import { fail, ok } from '../lib/envelope';
  * router is only transport: authenticate, validate, delegate.
  */
 export const gardenRouter: Router = Router();
-gardenRouter.use(requireAuth);
+gardenRouter.use(requireAuth, requireTenantContext);
 
 const waterSchema = z.object({ xp: z.number().int().min(0).max(1000) });
 
@@ -21,7 +21,7 @@ const waterSchema = z.object({ xp: z.number().int().min(0).max(1000) });
 gardenRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    ok(res, await getGardenState(req.user!.id));
+    ok(res, await getGardenState(req.tenant!.id, req.user!.id));
   }),
 );
 
@@ -32,6 +32,6 @@ gardenRouter.post(
   asyncHandler(async (req, res) => {
     const parsed = waterSchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid watering payload.');
-    ok(res, await waterGarden(req.user!.id, parsed.data.xp));
+    ok(res, await waterGarden(req.tenant!.id, req.user!.id, parsed.data.xp));
   }),
 );

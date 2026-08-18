@@ -67,12 +67,16 @@ export interface QuestionPairing {
 }
 
 /* istanbul ignore next -- DB orchestration; pure logic is buildGroups (tested) */
-export async function generatePeerPairs(paperId: string, createdBy: string): Promise<QuestionPairing[]> {
+export async function generatePeerPairs(
+  tenantId: string,
+  paperId: string,
+  createdBy: string,
+): Promise<QuestionPairing[]> {
   const paper = await prisma.paper.findUnique({ where: { id: paperId } });
   if (!paper) throw new Error('Paper not found');
 
   const results = await prisma.questionResult.findMany({
-    where: { studentPaperId: { in: await submittedPaperIds(paperId) } },
+    where: { studentPaperId: { in: await submittedPaperIds(tenantId, paperId) } },
     select: {
       questionId: true,
       finalBin: true,
@@ -118,6 +122,7 @@ export async function generatePeerPairs(paperId: string, createdBy: string): Pro
     o.reteach
       ? []
       : o.built.groups.map((g) => ({
+          tenantId,
           paperId,
           questionId: o.questionId,
           board: paper.board,
@@ -129,14 +134,16 @@ export async function generatePeerPairs(paperId: string, createdBy: string): Pro
         })),
   );
   await prisma.$transaction(async (tx) => {
-    await tx.peerPair.deleteMany({ where: { paperId, status: PeerStatus.SUGGESTED } });
+    // Scoped to this tenant: the delete-then-recreate would otherwise wipe
+    // another school's suggested pairs for the same global paper.
+    await tx.peerPair.deleteMany({ where: { tenantId, paperId, status: PeerStatus.SUGGESTED } });
     if (rows.length > 0) await tx.peerPair.createMany({ data: rows });
   });
 
   const names = await resolveStudentNames([...allStudentIds]);
   const nm = (id: string) => ({ id, name: names.get(id) ?? id });
 
-  logger.info('Peer pairs generated', { paperId, questions: out.length });
+  logger.info('Peer pairs generated', { tenantId, paperId, questions: out.length });
 
   return out.map((o) => ({
     questionId: o.questionId,
@@ -148,7 +155,10 @@ export async function generatePeerPairs(paperId: string, createdBy: string): Pro
 }
 
 /* istanbul ignore next */
-async function submittedPaperIds(paperId: string): Promise<string[]> {
-  const sps = await prisma.studentPaper.findMany({ where: { paperId }, select: { id: true } });
+async function submittedPaperIds(tenantId: string, paperId: string): Promise<string[]> {
+  const sps = await prisma.studentPaper.findMany({
+    where: { paperId, tenantId },
+    select: { id: true },
+  });
   return sps.map((s) => s.id);
 }

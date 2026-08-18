@@ -93,10 +93,111 @@ enum Grade {
   TWELVE
 }
 
-enum Role {
-  STUDENT
+// ───────────────────────────── Tenancy ─────────────────────────────
+//
+// The global `Role` enum this replaces conflated two unrelated questions: what
+// a person may do to the PLATFORM, and what they may do INSIDE one school. That
+// is why `role === 'ADMIN'` worked as an all-data bypass — there was no third
+// value to mean "administers exactly one school". PlatformRole and
+// MembershipRole are deliberately disjoint, and nothing maps between them.
+
+enum TenantType {
+  // CWY's own B2C workspace at the root domain. Exactly one row, enforced by a
+  // partial unique index in the migration.
+  FIRST_PARTY
+  SCHOOL
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+// What a person may do to the platform itself. USER is everybody normal — the
+// overwhelming majority of rows — and grants nothing beyond their memberships.
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+  PLATFORM_SUPER_ADMIN
+}
+
+// What a person may do inside ONE tenant. Never a property of User.
+enum MembershipRole {
+  SCHOOL_ADMIN
+  COUNSELLOR
   TEACHER
-  ADMIN
+  STUDENT
+}
+
+// A suspended or left membership keeps its history; only ACTIVE authorizes.
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  LEFT
+}
+
+// Who owns recovery for a credential. TENANT_MANAGED is the school-issued
+// student who may have no email address at all; SELF_MANAGED is everyone whose
+// password only they can reset.
+enum CredentialMode {
+  SELF_MANAGED
+  TENANT_MANAGED
+}
+
+// What appears at a school's student URL. Knowing a school URL is not proof of
+// membership, so CLOSED — not OPEN_APPROVAL — is the default.
+enum SignupPolicy {
+  CLOSED
+  ROSTER_ACTIVATION
+  INVITE_CODE
+  OPEN_APPROVAL
+}
+
+// Curriculum and seeded papers are GLOBAL; anything a teacher authors is TENANT
+// and carries an ownerTenantId. A CHECK constraint in the migration enforces
+// that the two fields agree, because a GLOBAL row with an owner (or vice versa)
+// is invisible to every query written against either meaning.
+enum ContentVisibility {
+  GLOBAL
+  TENANT
+}
+
+// School-local login identifiers. EMAIL is the self-managed case; the other
+// three are unique only WITHIN a tenant, so "1234" may be a different student
+// at two schools.
+enum LoginIdentifierType {
+  EMAIL
+  USERNAME
+  ADMISSION_NUMBER
+  ROLL_NUMBER
+}
+
+// Append-only audit actions. Kept an enum so a typo cannot silently create a
+// new action nobody queries for.
+enum AuditAction {
+  TENANT_CREATED
+  TENANT_UPDATED
+  TENANT_SUSPENDED
+  TENANT_ARCHIVED
+  MEMBERSHIP_CREATED
+  MEMBERSHIP_ROLE_CHANGED
+  MEMBERSHIP_STATUS_CHANGED
+  STUDENT_CREATED
+  STUDENT_BULK_IMPORTED
+  STAFF_CREATED
+  CLASSROOM_CREATED
+  CLASSROOM_ASSIGNED
+  CLASSROOM_ENROLLED
+  IDENTIFIER_CREATED
+  IDENTIFIER_DEACTIVATED
+  PASSWORD_RESET_ISSUED
+  SESSIONS_REVOKED
+  CREDENTIAL_MODE_CONVERTED
+  BOOTSTRAP_ADMIN_RECONCILED
+  DEVELOPMENT_BYPASS_LOGIN
+  SUPPORT_ACCESS
 }
 
 // Why a student's board+grade changed. ONBOARDING stamps the first period;
@@ -173,30 +274,44 @@ model User {
   emailVerified Boolean @default(false)
   image         String?
 
-  // ── Application fields ──
-  role Role @default(STUDENT)
+  // ── Platform-level identity ──
+  //
+  // What remains on User is only what is true of the PERSON regardless of which
+  // workspace they are acting in. Role, board, grade, school and teacher subject
+  // all moved to TenantMembership and its profile rows, because every one of
+  // them is contextual: the same person can be a Grade 12 student in a school
+  // tenant and a Grade 10 student in the first-party tenant, and neither answer
+  // is "their" board.
+  platformRole PlatformRole @default(USER)
 
   firstName String?
   lastName  String?
 
-  // Students self-report board/grade/school at onboarding. A teacher's subject
-  // and school are assigned administratively, because a teacher's school
-  // controls who can discover their uploaded content, whereas a student's only
-  // narrows what that student themselves sees.
-  board          Board?
-  grade          Grade?
-  // Slugified for stable comparison — see slugifySchool() in @cwy/config.
-  school         String?
-  // Canonical Subject.name a teacher is bound to. Null for students.
-  teacherSubject String?
-
   phone       String?
   parentEmail String?
 
-  // Stamped once the sign-up questionnaire (name, school, board, grade) has
-  // been answered. This is the ONLY thing the router consults to decide whether
-  // to show onboarding, so a later edit in settings can never push a student
-  // back into the questionnaire.
+  // ── Credential ownership ──
+  //
+  // Who may reset this password. SELF_MANAGED means only the person (or a
+  // platform super admin through an audited break-glass flow). TENANT_MANAGED
+  // means the school named by credentialManagerTenantId issues and resets it —
+  // the roster student who may have no email address at all.
+  credentialMode           CredentialMode @default(SELF_MANAGED)
+  credentialManagerTenantId String?
+
+  // Set when a temporary password is issued. The web app blocks every other
+  // managed-account route until it is cleared.
+  mustChangePassword Boolean   @default(false)
+  passwordChangedAt  DateTime?
+
+  // True for the reserved bootstrap super admin reconciled from the environment
+  // on every API startup. The UI must refuse to edit, demote or delete this row;
+  // the environment, not the database, is authoritative for it.
+  isBootstrapAdmin Boolean @default(false)
+
+  // Stamped once the sign-up questionnaire has been answered. Only consulted for
+  // self-serve B2C signup — a school-provisioned student is onboarded by the
+  // staff member who created them, so their membership is ACTIVE from birth.
   onboardedAt DateTime?
 
   // Better Auth admin plugin.
@@ -207,12 +322,18 @@ model User {
   sessions Session[]
   accounts Account[]
 
+  credentialManager Tenant?             @relation("CredentialManager", fields: [credentialManagerTenantId], references: [id], onDelete: Restrict)
+  memberships       TenantMembership[]
+  loginIdentifiers  TenantLoginIdentifier[]
+  auditActorEvents  TenantAuditLog[]    @relation("AuditActor")
+  auditTargetEvents TenantAuditLog[]    @relation("AuditTarget")
+
   // Student-owned data. These relations are the foreign keys the old schema
   // could not have.
   studentPapers     StudentPaper[]
   taskCards         TaskCard[]
   confidenceBands   ConfidenceBand[]
-  gardenState       GardenState?
+  gardenStates      GardenState[]
   practiceResults   PracticeResult[]
   notifications     Notification[]
   questionReports   QuestionReport[]
@@ -224,49 +345,54 @@ model User {
   teacherPtmReports PTMReport[]          @relation("PTMReportTeacher")
   customPapers      CustomPaper[]
   jobs              Job[]
-  scopePeriods      StudentScopePeriod[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([role])
-  @@index([school])
-  @@index([board, grade])
+  @@index([platformRole])
+  @@index([credentialManagerTenantId])
 }
 
 // Every board+grade a student has ever been in, as a closed interval.
 //
-// `User.board`/`User.grade` remain the hot read for authorization and scoping —
-// nothing in the request path consults this table — but they only ever describe
-// *now*. Progression is an annual event (Grade 10 CBSE this year, Grade 12 next),
-// and without a period record a student's history collapses into one
-// undifferentiated pile keyed by studentId, with no way to tell a genuine
-// promotion from a fixed onboarding typo, and no way to label an archived report
-// with the cohort it was earned in.
+// Now owned by a MEMBERSHIP rather than a user. The same person can be a Grade
+// 12 CBSE student at their school and a Grade 10 ICSE student in the first-party
+// tenant, and those are two independent academic histories — keyed on studentId
+// alone they would interleave into one nonsensical sequence of promotions.
+//
+// StudentMembershipProfile.board/grade remain the hot read for scoping; nothing
+// in the request path consults this table. But those columns only ever describe
+// *now*, and without a period record a student's history collapses into one
+// undifferentiated pile with no way to tell a genuine promotion from a fixed
+// onboarding typo, and no way to label an archived report with the cohort it was
+// earned in.
 //
 // The open period (`endedAt IS NULL`) is the current one. Deliberately derived
 // rather than an `isCurrent` boolean, which would be a second source of truth
 // able to disagree with `endedAt`. A partial unique index in the migration
-// enforces at most one open period per student.
+// enforces at most one open period per MEMBERSHIP.
 //
 // (board, grade) alone cannot serve as the year key: a repeated grade or a
 // mid-year correction produces the same pair twice.
 model StudentScopePeriod {
-  id        String            @id @default(cuid())
-  studentId String
-  board     Board
-  grade     Grade
-  reason    ScopeChangeReason
+  id           String            @id @default(cuid())
+  tenantId     String
+  membershipId String
+  board        Board
+  grade        Grade
+  reason       ScopeChangeReason
 
   startedAt DateTime  @default(now())
   endedAt   DateTime?
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
-  @@index([studentId, startedAt])
-  @@index([studentId, endedAt])
+  @@index([membershipId, startedAt])
+  @@index([membershipId, endedAt])
+  @@index([tenantId])
 }
 
 model Session {
@@ -325,6 +451,312 @@ model Verification {
   @@index([identifier])
 }
 
+// ──────────────────────── Tenancy & membership ────────────────────────
+//
+// A tenant is the ownership boundary for every mutable product record. The
+// pre-tenancy code used `User.school`, a slugified free-text string the student
+// typed at onboarding, as if it were one — which meant a student could join a
+// school by spelling its name correctly. A slug is routing data; only a foreign
+// key is an authorization boundary.
+
+model Tenant {
+  id     String       @id @default(cuid())
+  type   TenantType   @default(SCHOOL)
+  status TenantStatus @default(ACTIVE)
+
+  name String
+  // Immutable after activation. Renaming a slug would silently hand an old
+  // school's bookmarks and audit trail to whoever claimed the name next; change
+  // `name` instead, or add an alias model if redirects ever become necessary.
+  slug String @unique
+
+  signupPolicy SignupPolicy @default(CLOSED)
+
+  // ── Policy ──
+  // Whether a teacher (not just an admin) may create students and issue
+  // password resets, and only ever within their own assigned classrooms. Both
+  // default off: the safe answer for a school that has not thought about it.
+  teachersMayCreateStudents Boolean @default(false)
+  teachersMayResetStudents  Boolean @default(false)
+  // Whether a school-managed student may edit their own display name.
+  studentsMayEditOwnName    Boolean @default(false)
+
+  // Branding actually consumed by the login surface. Anything the UI does not
+  // read does not belong here.
+  logoUrl    String?
+  themeColor String?
+
+  domains            TenantDomain[]
+  memberships        TenantMembership[]
+  loginIdentifiers   TenantLoginIdentifier[]
+  classrooms         Classroom[]
+  auditLogs          TenantAuditLog[]
+  scopePeriods       StudentScopePeriod[]
+  managedCredentials User[]                 @relation("CredentialManager")
+
+  ownedQuestions   Question[]
+  ownedPapers      Paper[]
+  studentPapers    StudentPaper[]
+  taskCards        TaskCard[]
+  confidenceBands  ConfidenceBand[]
+  practiceResults  PracticeResult[]
+  jobs             Job[]
+  notifications    Notification[]
+  gardenStates     GardenState[]
+  dailyStudyPlans  DailyStudyPlan[]
+  weeklySheets     WeeklySheet[]
+  peerPairs        PeerPair[]
+  homework         Homework[]
+  ptmReports       PTMReport[]
+  customPapers     CustomPaper[]
+  questionReports  QuestionReport[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([type, status])
+}
+
+// A custom hostname pointing at a tenant. The platform-controlled
+// `:slug.domain.com` form is derived from Tenant.slug and needs no row here —
+// this table exists only for schools bringing their own domain.
+//
+// `verifiedAt` is load-bearing: an unverified hostname must never resolve, or
+// anyone who can point DNS at the platform can claim a tenant's login page.
+model TenantDomain {
+  id       String @id @default(cuid())
+  tenantId String
+  // Normalized lowercase, no port, no trailing dot.
+  hostname String @unique
+
+  verifiedAt DateTime?
+  isPrimary  Boolean   @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+// A person's role and status inside ONE tenant. This is the row every
+// authorization decision reads; `User` alone can no longer answer "may they".
+model TenantMembership {
+  id       String           @id @default(cuid())
+  tenantId String
+  userId   String
+  role     MembershipRole
+  status   MembershipStatus @default(ACTIVE)
+
+  // Audit provenance: which membership provisioned this one. Null for the first
+  // admin of a tenant (created by a platform operator) and for self-serve B2C
+  // signups.
+  createdByMembershipId String?
+
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdBy TenantMembership?  @relation("MembershipCreator", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
+  created   TenantMembership[] @relation("MembershipCreator")
+
+  studentProfile      StudentMembershipProfile?
+  teacherAssignments  TeacherAssignment[]
+  classroomTeaching   ClassroomTeacher[]
+  classroomEnrollment ClassroomEnrollment[]
+  scopePeriods        StudentScopePeriod[]
+  auditEvents         TenantAuditLog[]          @relation("AuditActorMembership")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // One membership per person per tenant. A person who leaves and returns
+  // reuses this row (status LEFT → ACTIVE) rather than accumulating duplicates
+  // that would each answer "may they" differently.
+  @@unique([tenantId, userId])
+  @@index([tenantId, role, status])
+  @@index([userId, status])
+}
+
+// The academic identity of one student inside one tenant. Board and grade live
+// here, not on User: they are the answer to "what is this person studying HERE".
+model StudentMembershipProfile {
+  id           String @id @default(cuid())
+  membershipId String @unique
+  tenantId     String
+
+  board Board
+  grade Grade
+
+  section String?
+  // School-local roster numbers. Unique within a tenant only — see the partial
+  // unique indexes in the migration, which skip NULLs so an unnumbered student
+  // does not collide with every other unnumbered student.
+  admissionNumber String?
+  rollNumber      String?
+
+  // Set when a roster-created student first chooses their own password. Until
+  // then the account exists but has never been used by the student.
+  activatedAt DateTime?
+
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, board, grade])
+  @@index([tenantId, admissionNumber])
+  @@index([tenantId, rollNumber])
+}
+
+// A teacher's subject scope, as a real relation rather than the old
+// `User.teacherSubject` free-text name. A teacher may hold several.
+model TeacherAssignment {
+  id           String @id @default(cuid())
+  membershipId String
+  tenantId     String
+  subjectId    String
+
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([membershipId, subjectId])
+  @@index([tenantId, subjectId])
+  @@index([membershipId])
+}
+
+// A class within a school. Classroom enrollment — not paper history — is what
+// makes a student a teacher's student.
+model Classroom {
+  id       String @id @default(cuid())
+  tenantId String
+  name     String
+  board    Board
+  grade    Grade
+  section  String?
+  // e.g. "2026-27". Free text because Indian academic years are not calendar
+  // years and schools label them inconsistently.
+  academicYear String?
+
+  archivedAt DateTime?
+
+  tenant      Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  teachers    ClassroomTeacher[]
+  enrollments ClassroomEnrollment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name, academicYear])
+  @@index([tenantId, board, grade])
+}
+
+model ClassroomTeacher {
+  id           String @id @default(cuid())
+  classroomId  String
+  membershipId String
+  tenantId     String
+  // 'CLASS_TEACHER' | 'SUBJECT_TEACHER' | 'COUNSELLOR'
+  assignmentType String @default("SUBJECT_TEACHER")
+
+  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([classroomId, membershipId])
+  @@index([membershipId])
+  @@index([tenantId])
+}
+
+model ClassroomEnrollment {
+  id           String @id @default(cuid())
+  classroomId  String
+  membershipId String
+  tenantId     String
+
+  enrolledAt DateTime  @default(now())
+  leftAt     DateTime?
+
+  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([classroomId, membershipId])
+  @@index([membershipId])
+  @@index([tenantId])
+}
+
+// How a school-local login ID resolves to a person.
+//
+// The whole point of this table is that `identifierNormalized` is unique per
+// TENANT, not globally: admission number 1234 is a different student at two
+// schools, and both must be able to log in by typing 1234. Normalization is
+// defined once in packages/config and shared by creation and login — if the two
+// ever disagree, a student who was created successfully can never sign in.
+model TenantLoginIdentifier {
+  id       String              @id @default(cuid())
+  tenantId String
+  userId   String
+  type     LoginIdentifierType
+
+  identifierNormalized String
+  // What the school typed, preserved for display. Never used for lookup.
+  displayIdentifier    String
+
+  active Boolean @default(true)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, identifierNormalized])
+  @@index([userId, active])
+  @@index([tenantId, type])
+}
+
+// Append-only. Never records passwords, reset tokens, answer keys or raw
+// request bodies — `metadata` is assembled field by field at each call site,
+// never spread from an incoming body.
+model TenantAuditLog {
+  id       String  @id @default(cuid())
+  tenantId String?
+
+  action AuditAction
+
+  actorUserId       String?
+  actorMembershipId String?
+
+  targetUserId       String?
+  targetMembershipId String?
+  targetResourceId   String?
+
+  metadata Json?
+  // Ties an audit row back to the request that produced it.
+  requestId String?
+
+  tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actorUser       User?             @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUser      User?             @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  actorMembership TenantMembership? @relation("AuditActorMembership", fields: [actorMembershipId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+}
+
 // ─────────────────────────── Curriculum ───────────────────────────
 
 model Subject {
@@ -334,8 +766,9 @@ model Subject {
   board        Board
   grade        Grade
 
-  topics Topic[]
-  papers Paper[]
+  topics      Topic[]
+  papers      Paper[]
+  assignments TeacherAssignment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -418,7 +851,16 @@ model Question {
   boardYears     Int[]
   frequencyCount Int   @default(0)
 
+  // Seeded curriculum is GLOBAL and visible to every tenant in the board+grade.
+  // A question a teacher materializes belongs to their school alone. The CHECK
+  // constraint in the migration keeps the two columns agreeing — a GLOBAL row
+  // with an owner would be returned by the global query AND leak into one
+  // tenant's, which is exactly the bug the pair exists to prevent.
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
   subtopic        SubTopic         @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  ownerTenant     Tenant?          @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   taskCards       TaskCard[]
   questionResults QuestionResult[]
 
@@ -430,6 +872,8 @@ model Question {
   // Supports the `board+grade ORDER BY frequencyCount DESC` pick used by
   // practice, drills, homework generation and scaffold.
   @@index([board, grade, frequencyCount])
+  @@index([ownerTenantId, board, grade])
+  @@index([visibility, board, grade])
 }
 
 model ScaffoldLevel {
@@ -474,12 +918,16 @@ model Paper {
   createdBy    String
   // 'SEED' (seeded mocks/PYQ/mini-tests) | 'TEACHER_UPLOAD' (published CustomPaper).
   source       String    @default("SEED")
-  // Teacher's school slug, stamped from CustomPaper.school at publish time.
-  // Null for SEED papers (open to every student in the board+grade); callers
-  // must treat null as "unscoped", never as "matches every school".
-  school       String?
+
+  // Replaces the old `school` slug string. A SEED paper is GLOBAL and reaches
+  // every student in the board+grade; a published teacher upload is TENANT and
+  // reaches only that school. The old null-means-unscoped convention was the
+  // kind of rule a caller forgets — an enum plus a CHECK cannot be forgotten.
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
 
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  ownerTenant   Tenant?        @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   studentPapers StudentPaper[]
 
   createdAt DateTime @default(now())
@@ -488,16 +936,21 @@ model Paper {
   @@index([subjectId])
   @@index([board, grade])
   @@index([board, grade, source])
-  // teacherTeachesStudent() runs on every teacher dashboard/report/PTM request;
-  // without this it seq-scans Paper in the hot path.
   @@index([createdBy, board, grade])
-  @@index([board, grade, source, school])
+  // Student-facing discovery is "global content for my cohort, plus my own
+  // school's" — one index per half of that union.
+  @@index([visibility, board, grade, source])
+  @@index([ownerTenantId, board, grade, source])
 }
 
 // ─────────────────────── Attempts & assessment ───────────────────────
 
 model StudentPaper {
   id          String    @id @default(cuid())
+  // The workspace this sitting belongs to. Attempt, QuestionResult,
+  // QuestionTiming and IntegrityEvent derive their tenant through this row and
+  // must always be reached by joining it — never by bare id.
+  tenantId    String
   studentId   String
   paperId     String
   startedAt   DateTime  @default(now())
@@ -509,6 +962,7 @@ model StudentPaper {
   videoTimeSeconds  Int @default(0)
   theoryTimeSeconds Int @default(0)
 
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paper           Paper            @relation(fields: [paperId], references: [id], onDelete: Restrict)
   attempts        Attempt[]
@@ -517,10 +971,10 @@ model StudentPaper {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([studentId])
+  @@index([tenantId, studentId])
   @@index([paperId])
   // Resume-instead-of-create lookup on every exam start.
-  @@index([studentId, paperId, status])
+  @@index([tenantId, studentId, paperId, status])
   // Teacher paper view orders sessions by start time.
   @@index([paperId, startedAt])
 }
@@ -580,6 +1034,7 @@ model QuestionResult {
 // SM-2, implemented once in packages/core/src/sm2.ts.
 model TaskCard {
   id                    String    @id @default(cuid())
+  tenantId              String
   studentId             String
   questionId            String
   currentBin            BinColor
@@ -590,24 +1045,29 @@ model TaskCard {
   movedToGreenByStudent Boolean   @default(false)
   confirmedGreen        Boolean   @default(false)
 
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([studentId, questionId])
-  @@index([studentId, dueDate])
+  // Tenant is part of the key: the same person studying the same question in
+  // two workspaces has two independent SM-2 schedules. Without it, finalizing an
+  // attempt in one tenant would reset the review schedule earned in the other.
+  @@unique([tenantId, studentId, questionId])
+  @@index([tenantId, studentId, dueDate])
   @@index([questionId])
   // The nightly cross-student sweep filters on dueDate ALONE, which the
-  // ([studentId, dueDate]) index above cannot serve.
+  // ([tenantId, studentId, dueDate]) index above cannot serve.
   @@index([dueDate])
   // Drill/roster bucket queries filter by student + bin.
-  @@index([studentId, currentBin])
+  @@index([tenantId, studentId, currentBin])
 }
 
 model ConfidenceBand {
   id          String     @id @default(cuid())
+  tenantId    String
   studentId   String
   topicId     String
   board       Board
@@ -617,19 +1077,22 @@ model ConfidenceBand {
   papersCount Int        @default(0)
   computedAt  DateTime   @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   updatedAt DateTime @updatedAt
 
-  // A band is unique per (student, topic) WITHIN a board+grade combination.
-  @@unique([studentId, topicId, board, grade])
-  @@index([studentId, board, grade])
+  // A band is unique per (student, topic) within a board+grade combination —
+  // and within one tenant.
+  @@unique([tenantId, studentId, topicId, board, grade])
+  @@index([tenantId, studentId, board, grade])
 }
 
 // Practice / Scaffold results. Kept SEPARATE from QuestionResult so practice
 // NEVER affects Exam Mode bins.
 model PracticeResult {
   id         String   @id @default(cuid())
+  tenantId   String
   studentId  String
   questionId String
   sessionId  String // the practice StudentPaper id (or scaffold pseudo-session)
@@ -640,17 +1103,21 @@ model PracticeResult {
   source     String   @default("practice") // practice | scaffold | task_reattempt
   createdAt  DateTime @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   // Idempotency: one row per (session, question) — a double-submit or retry
   // upserts (latest verdict wins) instead of duplicating rows and skewing
   // mastery dashboards.
+  // sessionId is a StudentPaper id, which is globally unique and already
+  // tenant-owned, so the key needs no tenant component — but the column is
+  // still carried so a practice query never has to join to find its workspace.
   @@unique([sessionId, questionId])
-  @@index([studentId])
+  @@index([tenantId, studentId])
   @@index([sessionId])
   // Weekly digest filters practice results by bin within a date window.
   @@index([bin, createdAt])
-  @@index([studentId, questionId])
+  @@index([tenantId, studentId, questionId])
 }
 
 // Server-authoritative per-question timing for exam integrity. The attempt route
@@ -698,6 +1165,11 @@ model Job {
   type  JobType
   state JobState @default(waiting)
 
+  // Carried on the row as well as in the payload so the worker can compare the
+  // two before doing paid or destructive work — a replayed job whose payload
+  // tenant disagrees with its root record is rejected without processing.
+  tenantId String
+
   studentId      String?
   studentPaperId String?
   questionId     String?
@@ -706,21 +1178,23 @@ model Job {
   error    String?
   attempts Int     @default(0)
 
-  student User? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   completedAt DateTime?
 
   @@index([studentPaperId])
-  @@index([studentId])
-  @@index([state, createdAt])
+  @@index([tenantId, studentId])
+  @@index([tenantId, state, createdAt])
 }
 
 // ─────────────────────── Notifications & gamification ───────────────────────
 
 model Notification {
   id        String             @id @default(cuid())
+  tenantId  String
   studentId String
   subjectId String?
   type      NotificationType
@@ -734,24 +1208,30 @@ model Notification {
   grade     Grade
   status    NotificationStatus @default(SENT)
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: derived from WHAT the notification is (e.g.
-  // "daily-due:{studentId}:{subjectId}:{istDay}"), never when it was attempted.
+  // Idempotency: derived from WHAT the notification is, and now prefixed with
+  // the tenant (e.g. "{tenantId}:daily-due:{studentId}:{subjectId}:{istDay}"),
+  // never when it was attempted. Without the prefix a student active in two
+  // workspaces would have the second workspace's notification silently
+  // swallowed as a duplicate of the first.
   // Batch jobs insert-claim this key BEFORE dispatching, so a cron re-run or a
   // worker retry can never message the same student or parent twice.
   dedupeKey String? @unique
 
   createdAt DateTime @default(now())
 
-  @@index([studentId, createdAt])
+  @@index([tenantId, studentId, createdAt])
 }
 
 // Daily Garden gamification — one row per student. Tracks the streak loop and
 // daily "watering" XP. Authoritative server-side state; the web client mirrors
 // it locally for synchronous reads.
 model GardenState {
-  studentId     String    @id
+  id            String    @id @default(cuid())
+  tenantId      String
+  studentId     String
   streak        Int       @default(0)
   longestStreak Int       @default(0)
   lastActive    DateTime? // last IST day the garden was watered
@@ -763,10 +1243,16 @@ model GardenState {
   freezeCredits Int      @default(2)
   freezeUsedOn  String[] @default([]) // IST day-keys auto-frozen (audit / display)
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // studentId was the bare primary key before tenancy. A streak is earned in a
+  // workspace, so the key gains the tenant and the row gains a surrogate id.
+  @@unique([tenantId, studentId])
+  @@index([studentId])
 }
 
 // Personalized daily study plan — one row per (student, IST day), generated
@@ -774,6 +1260,7 @@ model GardenState {
 // remaining slots with the student's weakest topics.
 model DailyStudyPlan {
   id              String   @id @default(cuid())
+  tenantId        String
   studentId       String
   board           Board
   grade           Grade
@@ -783,17 +1270,19 @@ model DailyStudyPlan {
   estTotalSeconds Int      @default(0)
   generatedAt     DateTime @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one plan per student per IST day — a re-run of the nightly job
-  // (or an on-demand refresh) upserts in place.
-  @@unique([studentId, dayKey])
-  @@index([studentId])
+  // Idempotency: one plan per student per IST day per workspace — a re-run of
+  // the nightly job (or an on-demand refresh) upserts in place.
+  @@unique([tenantId, studentId, dayKey])
+  @@index([tenantId, studentId])
 }
 
 // Weekly cheat / revision / formula sheet — one row per (student, ISO week).
 model WeeklySheet {
   id          String   @id @default(cuid())
+  tenantId    String
   studentId   String
   board       Board
   grade       Grade
@@ -802,11 +1291,12 @@ model WeeklySheet {
   sections    Json[]
   generatedAt DateTime @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one sheet per student per ISO week.
-  @@unique([studentId, weekKey])
-  @@index([studentId])
+  // Idempotency: one sheet per student per ISO week per workspace.
+  @@unique([tenantId, studentId, weekKey])
+  @@index([tenantId, studentId])
 }
 
 // ─────────────────────────── Teacher surfaces ───────────────────────────
@@ -815,6 +1305,7 @@ model WeeklySheet {
 // (help). Group size never exceeds 4.
 model PeerPair {
   id             String     @id @default(cuid())
+  tenantId       String
   paperId        String
   questionId     String
   board          Board
@@ -826,17 +1317,20 @@ model PeerPair {
   status         PeerStatus @default(SUGGESTED)
   createdBy      String
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Regeneration replaces the whole SUGGESTED set atomically, so duplicates
   // cannot survive a retry or a double-click.
-  @@index([paperId])
-  @@index([paperId, status])
+  @@index([tenantId, paperId])
+  @@index([tenantId, paperId, status])
 }
 
 model Homework {
   id              String         @id @default(cuid())
+  tenantId        String
   studentId       String
   paperId         String
   teacherId       String
@@ -848,17 +1342,20 @@ model Homework {
   flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
   status          HomeworkStatus @default(PREVIEW)
 
-  student User @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  teacher User @relation("HomeworkTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User   @relation("HomeworkTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
 
   createdAt DateTime  @default(now())
   sentAt    DateTime?
 
-  // Idempotency: one homework per student per source paper — a generate retry
-  // or double-click upserts (replaces the preview) instead of duplicating.
-  @@unique([paperId, studentId])
-  @@index([paperId])
-  @@index([studentId])
+  // Idempotency: one homework per student per source paper per workspace — a
+  // generate retry or double-click upserts (replaces the preview) instead of
+  // duplicating. The tenant belongs in the key because a SEED paper is global,
+  // so (paperId, studentId) alone is not unique across workspaces.
+  @@unique([tenantId, paperId, studentId])
+  @@index([tenantId, paperId])
+  @@index([tenantId, studentId])
 }
 
 // Teacher-only Parent-Teacher-Meeting report. Never exposed to students or
@@ -866,6 +1363,7 @@ model Homework {
 // retired with the migration.
 model PTMReport {
   id        String   @id @default(cuid())
+  tenantId  String
   studentId String
   teacherId String
   board     Board
@@ -879,16 +1377,17 @@ model PTMReport {
   growthTopics   String[]
   nextSteps      String[]
 
-  student User @relation("PTMReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  teacher User @relation("PTMReportTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation("PTMReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User   @relation("PTMReportTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
-  // Idempotency: one report per (student, teacher, term window) — regeneration
-  // upserts in place instead of stacking duplicates.
-  @@unique([studentId, teacherId, termStart, termEnd])
-  @@index([teacherId])
-  @@index([studentId])
+  // Idempotency: one report per (student, teacher, term window) within a
+  // workspace — regeneration upserts in place instead of stacking duplicates.
+  @@unique([tenantId, studentId, teacherId, termStart, termEnd])
+  @@index([tenantId, teacherId])
+  @@index([tenantId, studentId])
 }
 
 // Teacher "custom paper" upload → AI solve. The teacher presigns and uploads a
@@ -897,6 +1396,7 @@ model PTMReport {
 // a real Paper.
 model CustomPaper {
   id               String  @id @default(cuid())
+  tenantId         String
   teacherId        String
   board            Board
   grade            Grade
@@ -918,28 +1418,27 @@ model CustomPaper {
   // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
   items            Json    @default("[]")
   error            String?
-  // Subject resolved from the teacher's bound subject at upload.
+  // Subject resolved from the teacher's assignment at upload.
   subjectId        String?
-  // Teacher's school, stamped at upload and copied onto the materialized Paper
-  // at publish so student-facing discovery can scope by school without a join.
-  school           String?
   // Paper id created at publish time; non-null guards double-publish.
   publishedPaperId String?
 
-  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([teacherId, createdAt])
-  @@index([teacherId, contentHash])
-  @@index([board, grade])
+  @@index([tenantId, teacherId, createdAt])
+  @@index([tenantId, contentHash])
+  @@index([tenantId, board, grade])
 }
 
 // Student-flagged quality reports → teacher/admin moderation queue.
 // One OPEN report per (question, student) is enforced in application code.
 model QuestionReport {
   id             String       @id @default(cuid())
+  tenantId       String
   questionId     String
   studentId      String
   board          Board
@@ -950,12 +1449,13 @@ model QuestionReport {
   resolvedBy     String?
   resolutionNote String?
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
 
-  @@index([status, createdAt])
+  @@index([tenantId, status, createdAt])
   @@index([questionId])
-  @@index([studentId])
+  @@index([tenantId, studentId])
 }

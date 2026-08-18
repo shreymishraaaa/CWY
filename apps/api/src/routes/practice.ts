@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger, type BinColor } from '@cwy/config';
 import { assignBin, revealSupportContent, stripQuestionForExam } from '@cwy/core';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { studentScope } from '../lib/access';
@@ -19,7 +19,7 @@ import { fail, ok } from '../lib/envelope';
  * Everything is scoped to the student's own board and grade.
  */
 export const practiceRouter: Router = Router();
-practiceRouter.use(requireAuth);
+practiceRouter.use(requireAuth, requireTenantContext);
 
 const FAIL_BINS: BinColor[] = ['ORANGE', 'PINK'];
 /** GET /api/v1/practice/topics */
@@ -121,7 +121,7 @@ practiceRouter.post(
     });
 
     const session = await prisma.studentPaper.create({
-      data: { studentId: req.user!.id, paperId: paper.id },
+      data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
     });
 
     // Same projection as exams: hints, theory and video never ship up front.
@@ -179,6 +179,7 @@ practiceRouter.post(
     await prisma.practiceResult.upsert({
       where: { sessionId_questionId: { sessionId: session.id, questionId: question.id } },
       create: {
+        tenantId: req.tenant!.id,
         studentId: req.user!.id,
         questionId: question.id,
         sessionId: session.id,

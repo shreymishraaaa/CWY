@@ -19,12 +19,31 @@ export type ReportType =
   | 'time-analysis'
   | 'progress-dashboard';
 
+/**
+ * `scopeId` must already identify the tenant.
+ *
+ * Per-paper reports pass a `studentPaperId`, which is globally unique and bound
+ * to one workspace, so it carries the tenant implicitly. The progress dashboard
+ * passes `{tenantId}:{studentId}:{board}:{grade}` explicitly, because
+ * `studentId` alone does NOT imply a workspace.
+ */
 function reportKey(scopeId: string, type: ReportType): string {
   return `report:${scopeId}:${type}`;
 }
 
-export function teacherOverviewKey(paperId: string): string {
-  return `teacher-overview:${paperId}`;
+/**
+ * The teacher overview cache key.
+ *
+ * The tenant is not optional here, and this is the one cache key where omitting
+ * it was an outright data leak rather than a stale read. A SEED paper is GLOBAL:
+ * two different schools can both set the same past-year paper, and both
+ * overviews were previously stored under `teacher-overview:{paperId}`. Whichever
+ * school computed first populated the entry, and the second school's teacher was
+ * served it — a roster of another school's students, with their names and bins,
+ * for five minutes at a time.
+ */
+export function teacherOverviewKey(tenantId: string, paperId: string): string {
+  return `teacher-overview:${tenantId}:${paperId}`;
 }
 
 /** Generic get-or-compute with a TTL. */
@@ -56,18 +75,20 @@ export async function getOrSetReport<T>(
 }
 
 export async function getOrSetTeacherOverview<T>(
+  tenantId: string,
   paperId: string,
   compute: () => Promise<T>,
 ): Promise<T> {
-  return getOrSet(teacherOverviewKey(paperId), TEACHER_OVERVIEW_TTL_SECONDS, compute);
+  return getOrSet(teacherOverviewKey(tenantId, paperId), TEACHER_OVERVIEW_TTL_SECONDS, compute);
 }
 
 /** Invalidate the teacher overview — call when a new student submits the paper. */
-export async function invalidateTeacherOverview(paperId: string): Promise<void> {
+export async function invalidateTeacherOverview(tenantId: string, paperId: string): Promise<void> {
   try {
-    await getRedis().del(teacherOverviewKey(paperId));
+    await getRedis().del(teacherOverviewKey(tenantId, paperId));
   } catch (err) {
     logger.warn('Teacher overview invalidation failed', {
+      tenantId,
       paperId,
       err: (err as Error).message,
     });
@@ -181,6 +202,12 @@ export async function consumeRateLimit({
 /**
  * Per-day counter for the tutor caps. Separate from the window limiter because
  * the key must survive to the end of the IST day rather than a rolling window.
+ *
+ * Deliberately NOT tenant-scoped, unlike the caches above. This is a spend
+ * control on a paid model, and the thing being controlled is one PERSON's daily
+ * consumption. Adding the tenant would hand a student with memberships in two
+ * workspaces twice the daily budget — and unlike a cache key, this one holds no
+ * data, so a shared key leaks nothing.
  */
 export async function consumeDailyQuota({
   scope,

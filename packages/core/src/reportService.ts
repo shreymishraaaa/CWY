@@ -381,12 +381,13 @@ export class ReportService {
    * pass on papers the student cannot see.
    */
   async generateProgressDashboard(
+    tenantId: string,
     studentId: string,
     board: Board,
     grade: Grade,
   ): Promise<ProgressDashboard> {
     const submitted = await prisma.studentPaper.findMany({
-      where: { studentId, status: 'submitted', paper: { board, grade } },
+      where: { tenantId, studentId, status: 'submitted', paper: { board, grade } },
       orderBy: { submittedAt: 'asc' },
     });
 
@@ -395,7 +396,7 @@ export class ReportService {
         eligible: false,
         papers: [],
         confidenceBands: [],
-        effortMetrics: await this.effort(studentId, board, grade),
+        effortMetrics: await this.effort(tenantId, studentId, board, grade),
       };
     }
 
@@ -469,13 +470,18 @@ export class ReportService {
       eligible: true,
       papers,
       confidenceBands,
-      effortMetrics: await this.effort(studentId, board, grade),
+      effortMetrics: await this.effort(tenantId, studentId, board, grade),
     };
   }
 
-  private async effort(studentId: string, board: Board, grade: Grade): Promise<EffortMetrics> {
+  private async effort(
+    tenantId: string,
+    studentId: string,
+    board: Board,
+    grade: Grade,
+  ): Promise<EffortMetrics> {
     const sessions = await prisma.studentPaper.findMany({
-      where: { studentId, paper: { board, grade } },
+      where: { tenantId, studentId, paper: { board, grade } },
       select: { totalTimeOnTask: true, startedAt: true },
     });
     const totalSeconds = sessions.reduce((a, s) => a + s.totalTimeOnTask, 0);

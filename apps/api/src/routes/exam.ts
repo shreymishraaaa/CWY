@@ -17,7 +17,7 @@ import {
   publishExamEvent,
   recordJobQueued,
 } from '@cwy/utilities';
-import { requireAuth, requireVerified } from '../middleware/auth';
+import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -37,8 +37,11 @@ import { fail, ok } from '../lib/envelope';
 export const examRouter: Router = Router();
 
 /** Load a StudentPaper and assert it belongs to the calling student. */
-async function loadOwnedSession(spId: string, studentId: string) {
-  const session = await prisma.studentPaper.findUnique({ where: { id: spId } });
+async function loadOwnedSession(spId: string, tenantId: string, studentId: string) {
+  // Tenant is part of the LOOKUP, not a check applied afterwards. Finding the
+  // row first and comparing second would mean the row had already been read out
+  // of the database before we established the caller was entitled to it.
+  const session = await prisma.studentPaper.findFirst({ where: { id: spId, tenantId } });
   // 404, never 403: the existence of another student's session is not ours to
   // confirm.
   if (!session || session.studentId !== studentId) return null;
@@ -80,6 +83,10 @@ async function resolveSecondsTaken(
   return Math.min(Math.max(0, serverSeconds), cap);
 }
 
+// Exam delivery is a student surface and is always tenant-scoped: a sitting
+// belongs to a workspace, and so do the task cards and results it produces.
+examRouter.use(requireAuth, requireTenantContext);
+
 // ───────────────────────── Start / read session ─────────────────────────
 
 const startSchema = z.object({ paperId: z.string().min(1) });
@@ -96,28 +103,27 @@ examRouter.post(
     const paper = await prisma.paper.findUnique({ where: { id: parsed.data.paperId } });
     if (!paper) return fail(res, 404, 'Paper not found.');
 
-    // Defence in depth for school-scoped teacher content. Discovery already hides
+    // Defence in depth for tenant-owned teacher content. Discovery already hides
     // another school's papers, but a paperId is guessable and shareable, so the
-    // same boundary is enforced here. Seeded papers carry no school and are
-    // unaffected — this blocks only a genuine cross-school mismatch.
-    if (
-      req.user!.role === 'STUDENT' &&
-      paper.source === 'TEACHER_UPLOAD' &&
-      paper.school &&
-      paper.school !== req.user!.school
-    ) {
-      return fail(
-        res,
-        403,
-        "This paper is only available to students at the uploading teacher's school.",
-      );
+    // same boundary is enforced here. GLOBAL papers (seeded mocks and PYQs) are
+    // unaffected — this blocks only a genuine cross-tenant mismatch.
+    //
+    // The old version compared `paper.school` to `user.school`, two self-reported
+    // slug strings. This compares foreign keys.
+    if (paper.visibility === 'TENANT' && paper.ownerTenantId !== req.tenant!.id) {
+      return fail(res, 404, 'Paper not found.');
     }
 
     // Resume instead of create: Start → reload → Start must land the student back
     // in the SAME session rather than forking a phantom one. A deliberate
     // re-attempt is still possible once the earlier session is submitted.
     const existing = await prisma.studentPaper.findFirst({
-      where: { studentId: req.user!.id, paperId: paper.id, status: 'in_progress' },
+      where: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        status: 'in_progress',
+      },
     });
     if (existing) {
       logger.info('StudentPaper resumed', { studentPaperId: existing.id, paperId: paper.id });
@@ -125,7 +131,7 @@ examRouter.post(
     }
 
     const session = await prisma.studentPaper.create({
-      data: { studentId: req.user!.id, paperId: paper.id },
+      data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
     });
     logger.info('StudentPaper started', { studentPaperId: session.id, paperId: paper.id });
     ok(res, session, 201);
@@ -137,7 +143,7 @@ examRouter.get(
   '/student-papers/:spId',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
 
     const [attempts, results] = await Promise.all([
@@ -163,7 +169,7 @@ examRouter.get(
   '/student-papers/:spId/support/:questionId',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
     const questionId = param(req, 'questionId');
 
@@ -214,7 +220,7 @@ examRouter.post(
   '/student-papers/:spId/questions/:questionId/start',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
 
     const now = new Date();
@@ -261,7 +267,7 @@ examRouter.post(
     const parsed = integritySchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid integrity event.');
 
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
 
     await prisma.integrityEvent.create({
@@ -297,7 +303,7 @@ examRouter.patch(
     const parsed = timeSchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid effort metrics payload.');
 
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
     if (session.status !== 'in_progress') return fail(res, 409, 'Session already submitted.');
 
@@ -322,7 +328,7 @@ examRouter.post(
   requireAuth,
   rateLimit({ windowMs: 60_000, max: 20, label: 'submit', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
     if (session.status === 'submitted') return ok(res, session);
 
@@ -338,19 +344,24 @@ examRouter.post(
     await recordJobQueued({
       id: session.id,
       type: 'REPORT_GENERATION',
+      tenantId: session.tenantId,
       studentId: req.user!.id,
       studentPaperId: session.id,
     });
-    await enqueueReportGeneration({ studentPaperId: session.id, studentId: req.user!.id });
+    await enqueueReportGeneration({
+      tenantId: session.tenantId,
+      studentPaperId: session.id,
+      studentId: req.user!.id,
+    });
 
     // A new submission changes class-wide stats.
-    void invalidateTeacherOverview(session.paperId);
+    void invalidateTeacherOverview(session.tenantId, session.paperId);
 
     // Recompute confidence bands off the request path: the student is waiting on
     // a redirect, not on this.
-    const { board, grade } = req.user!;
+    const { board, grade } = req.membership!;
     if (board && grade) {
-      void recomputeConfidenceBands(req.user!.id, board, grade).catch((err) =>
+      void recomputeConfidenceBands(req.tenant!.id, req.user!.id, board, grade).catch((err) =>
         logger.error('Confidence band recompute failed', {
           studentPaperId: session.id,
           err: (err as Error).message,
@@ -384,11 +395,11 @@ examRouter.post(
 
     // Ownership: a submitted scan key MUST live under this student's prefix.
     // Without this, a student could point an attempt at another student's upload.
-    if (body.s3Key && !isKeyOwnedBy(body.s3Key, req.user!.id, 'scans')) {
+    if (body.s3Key && !isKeyOwnedBy(body.s3Key, req.tenant!.id, req.user!.id, 'scans')) {
       return fail(res, 403, 'Scan key does not belong to you.');
     }
 
-    const session = await loadOwnedSession(param(req, 'spId'), req.user!.id);
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
     if (session.status !== 'in_progress') {
       return fail(res, 409, 'Session is locked; no further attempts allowed.');
@@ -443,6 +454,7 @@ examRouter.post(
     // The student is explicitly closing the ladder without another guess.
     if (body.answerMethod === 'SKIPPED') {
       const { result } = await finalizeAttempt({
+        tenantId: session.tenantId,
         studentPaperId: session.id,
         studentId: session.studentId,
         questionId: body.questionId,
@@ -505,6 +517,7 @@ examRouter.post(
       });
 
       const jobId = await enqueueAiGrade({
+        tenantId: session.tenantId,
         studentPaperId: session.id,
         questionId: body.questionId,
         attemptIndex: body.attemptIndex,
@@ -515,6 +528,7 @@ examRouter.post(
       await recordJobQueued({
         id: jobId,
         type: 'AI_GRADE',
+        tenantId: session.tenantId,
         studentId: req.user!.id,
         studentPaperId: session.id,
         questionId: body.questionId,
@@ -540,6 +554,7 @@ examRouter.post(
 
     // The same ladder and persistence the AI worker uses.
     const { decision, result } = await finalizeAttempt({
+      tenantId: session.tenantId,
       studentPaperId: session.id,
       studentId: session.studentId,
       questionId: body.questionId,

@@ -20,6 +20,14 @@ import { createSubscriber, getRedis } from './redis';
 export interface JobRecordInput {
   id: string;
   type: JobType;
+  /**
+   * The workspace the job's root record belongs to.
+   *
+   * Required, not optional. The worker compares this against the tenant of the
+   * row it loads before doing any paid or destructive work, so a job that
+   * cannot state its tenant is a job that cannot be safely consumed.
+   */
+  tenantId: string;
   studentId?: string | null;
   studentPaperId?: string | null;
   questionId?: string | null;
@@ -33,6 +41,7 @@ export async function recordJobQueued(input: JobRecordInput): Promise<void> {
       id: input.id,
       type: input.type,
       state: 'waiting',
+      tenantId: input.tenantId,
       studentId: input.studentId ?? null,
       studentPaperId: input.studentPaperId ?? null,
       questionId: input.questionId ?? null,
@@ -81,6 +90,7 @@ export interface JobStatusRow {
   state: JobState;
   result: unknown;
   error: string | null;
+  tenantId: string;
   studentId: string | null;
   studentPaperId: string | null;
 }
@@ -94,6 +104,7 @@ export async function getJobStatus(id: string): Promise<JobStatusRow | null> {
     state: job.state,
     result: job.result,
     error: job.error,
+    tenantId: job.tenantId,
     studentId: job.studentId,
     studentPaperId: job.studentPaperId,
   };

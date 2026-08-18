@@ -4,7 +4,7 @@ import { env, istDayKey, logger } from '@cwy/config';
 import { tutorSessionBody, tutorTopicBody } from '@cwy/config/contracts';
 import { GeminiNotConfigured, GeminiQuotaExhausted, tutorReply } from '@cwy/core/ai';
 import { consumeDailyQuota } from '@cwy/utilities';
-import { requireAuth, requireVerified } from '../middleware/auth';
+import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -28,7 +28,7 @@ import { fail, ok } from '../lib/envelope';
  * indefinitely.
  */
 export const tutorRouter: Router = Router();
-tutorRouter.use(requireAuth);
+tutorRouter.use(requireAuth, requireTenantContext);
 
 function tutorError(res: Parameters<typeof fail>[0], err: unknown): void {
   if (err instanceof GeminiNotConfigured) {
@@ -56,10 +56,10 @@ tutorRouter.post(
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 10, label: 'tutor', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    if (req.user!.role !== 'STUDENT') {
+    if (req.membership!.role !== 'STUDENT') {
       return fail(res, 403, 'The AI Tutor is only available to students.');
     }
-    const { board, grade } = req.user!;
+    const { board, grade } = req.membership!;
     if (!board || !grade) {
       return fail(res, 400, 'Finish onboarding to set your board and grade first.');
     }
@@ -74,7 +74,13 @@ tutorRouter.post(
     // may not be now, and this is what makes "Pink bucket only" a server rule
     // rather than a UI convention a client could bypass.
     const card = await prisma.taskCard.findUnique({
-      where: { studentId_questionId: { studentId: req.user!.id, questionId } },
+      where: {
+        tenantId_studentId_questionId: {
+          tenantId: req.tenant!.id,
+          studentId: req.user!.id,
+          questionId,
+        },
+      },
       select: { currentBin: true },
     });
     if (!card || card.currentBin !== 'PINK') {
@@ -105,10 +111,10 @@ tutorRouter.post(
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 10, label: 'tutor-topic', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    if (req.user!.role !== 'STUDENT') {
+    if (req.membership!.role !== 'STUDENT') {
       return fail(res, 403, 'The AI Tutor is only available to students.');
     }
-    const { board, grade } = req.user!;
+    const { board, grade } = req.membership!;
     if (!board || !grade) {
       return fail(res, 400, 'Finish onboarding to set your board and grade first.');
     }

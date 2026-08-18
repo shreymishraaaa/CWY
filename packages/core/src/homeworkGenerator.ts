@@ -124,6 +124,7 @@ export interface HomeworkPreview {
 
 /* istanbul ignore next -- DB orchestration; pure logic is buildHomeworkItems */
 export async function generateHomework(
+  tenantId: string,
   paperId: string,
   teacherId: string,
   timeCap: number = DEFAULT_TIME_CAP,
@@ -131,7 +132,14 @@ export async function generateHomework(
   const paper = await prisma.paper.findUnique({ where: { id: paperId } });
   if (!paper) throw new Error('Paper not found');
 
-  const studentPapers = await prisma.studentPaper.findMany({ where: { paperId }, select: { id: true, studentId: true } });
+  // Scoped to the calling teacher's workspace. A SEED paper is global, so
+  // without this filter a teacher generating homework from a past-year paper
+  // would sweep in every sitting by every student on the platform — and then
+  // create a Homework row for each of them.
+  const studentPapers = await prisma.studentPaper.findMany({
+    where: { paperId, tenantId },
+    select: { id: true, studentId: true },
+  });
   const spToStudent = new Map(studentPapers.map((s) => [s.id, s.studentId]));
 
   const results = await prisma.questionResult.findMany({
@@ -177,12 +185,13 @@ export async function generateHomework(
   const previews: HomeworkPreview[] = [];
   for (const [studentId, studentResults] of byStudent) {
     const build = buildHomeworkItems(studentResults, candidatesBySubtopic, timeCap);
-    // Upsert on (paperId, studentId): a double-click or retry replays the same
-    // preview instead of duplicating rows; a deliberate regenerate replaces the
-    // previous homework (back to PREVIEW, so it must be re-sent).
+    // Upsert on (tenantId, paperId, studentId): a double-click or retry replays
+    // the same preview instead of duplicating rows; a deliberate regenerate
+    // replaces the previous homework (back to PREVIEW, so it must be re-sent).
     const hw = await prisma.homework.upsert({
-      where: { paperId_studentId: { paperId, studentId } },
+      where: { tenantId_paperId_studentId: { tenantId, paperId, studentId } },
       create: {
+        tenantId,
         studentId,
         paperId,
         teacherId,

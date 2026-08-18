@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getOrSetReport } from '@cwy/utilities';
 import { computeEffort, reportService } from '@cwy/core';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { canAccessPaper, canAccessStudent, scopeOfStudent } from '../lib/access';
@@ -16,7 +16,7 @@ import { fail, ok } from '../lib/envelope';
  * student usually sees them instantly.
  */
 export const reportsRouter: Router = Router();
-reportsRouter.use(requireAuth);
+reportsRouter.use(requireAuth, requireTenantContext);
 
 /** GET /api/v1/reports/:spId/marks-breakdown */
 reportsRouter.get(
@@ -72,7 +72,7 @@ reportsRouter.get(
 // ── Student-level reports, mounted at /api/v1/students ──
 
 export const studentReportsRouter: Router = Router();
-studentReportsRouter.use(requireAuth);
+studentReportsRouter.use(requireAuth, requireTenantContext);
 
 /** GET /api/v1/students/:studentId/progress-dashboard */
 studentReportsRouter.get(
@@ -81,18 +81,21 @@ studentReportsRouter.get(
     const studentId = param(req, 'studentId');
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
 
-    const scope = await scopeOfStudent(studentId);
+    const tenantId = req.tenant!.id;
+    const scope = await scopeOfStudent(tenantId, studentId);
     if (!scope) return fail(res, 400, 'This student has not finished setting up their profile.');
 
     ok(
       res,
-      // The scope is part of the cache key, not just the query. Keyed by
+      // Tenant AND scope are part of the cache key, not just the query. Keyed by
       // studentId alone, a scope change would serve the previous cohort's
-      // dashboard for the rest of the hour-long TTL.
+      // dashboard for the rest of the hour-long TTL — and, now, one workspace's
+      // dashboard would be served to the same student in another.
       await getOrSetReport(
-        `${studentId}:${scope.board}:${scope.grade}`,
+        `${tenantId}:${studentId}:${scope.board}:${scope.grade}`,
         'progress-dashboard',
-        () => reportService.generateProgressDashboard(studentId, scope.board, scope.grade),
+        () =>
+          reportService.generateProgressDashboard(tenantId, studentId, scope.board, scope.grade),
       ),
     );
   }),
@@ -104,11 +107,12 @@ studentReportsRouter.get(
   asyncHandler(async (req, res) => {
     const studentId = param(req, 'studentId');
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
-    const scope = await scopeOfStudent(studentId);
+    const tenantId = req.tenant!.id;
+    const scope = await scopeOfStudent(tenantId, studentId);
     if (!scope) return fail(res, 400, 'This student has not finished setting up their profile.');
 
     // Computed directly rather than by generating the whole progress dashboard
     // and discarding the rest of it, which is what the old route did.
-    ok(res, await computeEffort(studentId, scope.board, scope.grade));
+    ok(res, await computeEffort(tenantId, studentId, scope.board, scope.grade));
   }),
 );

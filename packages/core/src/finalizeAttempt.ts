@@ -12,6 +12,16 @@ import { assignBin, type BinDecision } from './binAssignment';
  * does the persistence.
  */
 export interface FinalizeAttemptInput {
+  /**
+   * The workspace this sitting belongs to.
+   *
+   * Load-bearing for the TaskCard upsert below. A student studying the same
+   * question in two workspaces has two independent SM-2 schedules, and without
+   * the tenant in the key, finalizing here would find the OTHER workspace's card
+   * and reset a review schedule that was earned elsewhere — silently, and in a
+   * way no error would ever report.
+   */
+  tenantId: string;
   studentPaperId: string;
   studentId: string;
   questionId: string;
@@ -126,8 +136,20 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
 
     const dueDate = new Date(Date.now() + (decision.dueOffsetMs ?? 0));
     await tx.taskCard.upsert({
-      where: { studentId_questionId: { studentId: input.studentId, questionId: input.questionId } },
-      create: { studentId: input.studentId, questionId: input.questionId, currentBin: bin, dueDate },
+      where: {
+        tenantId_studentId_questionId: {
+          tenantId: input.tenantId,
+          studentId: input.studentId,
+          questionId: input.questionId,
+        },
+      },
+      create: {
+        tenantId: input.tenantId,
+        studentId: input.studentId,
+        questionId: input.questionId,
+        currentBin: bin,
+        dueDate,
+      },
       update: { currentBin: bin, dueDate },
     });
 

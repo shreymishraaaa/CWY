@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 export const diagnosticRouter: Router = Router();
-diagnosticRouter.use(requireAuth);
+diagnosticRouter.use(requireAuth, requireTenantContext);
 
 const MAX_QUESTIONS = 15;
 const paperIdFor = (board: Board, grade: Grade): string => `diagnostic_${board}_${grade}`.toLowerCase();
@@ -64,7 +64,7 @@ diagnosticRouter.post(
       update: { questionIds: data.questionIds, totalMarks: data.totalMarks, totalSeconds: data.totalSeconds, title: data.title },
       create: { id, ...data },
     });
-    const session = await prisma.studentPaper.create({ data: { studentId: req.user!.id, paperId: paper.id } });
+    const session = await prisma.studentPaper.create({ data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id } });
     return ok(res, { studentPaperId: session.id, paperId: paper.id, questionCount: picks.length }, 201);
   }),
 );

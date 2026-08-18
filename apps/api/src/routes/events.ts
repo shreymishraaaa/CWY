@@ -3,7 +3,7 @@ import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import type { SseMessage } from '@cwy/config/contracts';
 import { subscribeExamEvents } from '@cwy/utilities';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail } from '../lib/envelope';
@@ -27,7 +27,7 @@ import { fail } from '../lib/envelope';
  * `GET /jobs/:jobId`, which reads the same authoritative status from PostgreSQL.
  */
 export const eventsRouter: Router = Router();
-eventsRouter.use(requireAuth);
+eventsRouter.use(requireAuth, requireTenantContext);
 
 /** Comment frames keep intermediaries from closing an idle connection. */
 const HEARTBEAT_MS = 15_000;
@@ -72,18 +72,20 @@ eventsRouter.get(
     const spId = param(req, 'spId');
     const user = req.user!;
 
-    // Ownership: a student may only stream their own session. Checked here rather
-    // than trusting the id in the path, which is the whole point.
-    const session = await prisma.studentPaper.findUnique({
-      where: { id: spId },
+    // Ownership: a student may only stream their own session. The tenant is part
+    // of the lookup, so a session id from another workspace is not found at all.
+    //
+    // The old check ended `|| user.role === 'ADMIN'`, which let any admin
+    // subscribe to any student's live grading stream anywhere on the platform.
+    // There is no such role now, and an SSE stream is not a surface that needs
+    // a support override — a platform operator investigating a stuck job reads
+    // the Job row.
+    const session = await prisma.studentPaper.findFirst({
+      where: { id: spId, tenantId: req.tenant!.id },
       select: { studentId: true },
     });
-    if (!session) {
+    if (!session || session.studentId !== user.id) {
       fail(res, 404, 'Session not found.');
-      return;
-    }
-    if (session.studentId !== user.id && user.role !== 'ADMIN') {
-      fail(res, 403, 'Forbidden.');
       return;
     }
 

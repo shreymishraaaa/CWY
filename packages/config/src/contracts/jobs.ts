@@ -35,7 +35,20 @@ export const JOB_RETENTION = {
   removeOnFail: { age: 86_400 },
 } as const;
 
+/**
+ * Every payload carries its tenant.
+ *
+ * Not for convenience — the consumer loads the job's ROOT RECORD and compares
+ * that record's tenant against this field before doing any paid or destructive
+ * work, rejecting a mismatch without processing. A payload that could not state
+ * its tenant would leave the worker with nothing to compare against, and a
+ * replayed or hand-crafted job could then be made to finalize an attempt in a
+ * workspace it does not belong to.
+ */
+const tenantScoped = { tenantId: z.string().min(1) };
+
 export const aiGradeJobSchema = z.object({
+  ...tenantScoped,
   studentPaperId: z.string().min(1),
   questionId: z.string().min(1),
   attemptIndex: z.number().int().min(1).max(3),
@@ -46,12 +59,14 @@ export const aiGradeJobSchema = z.object({
 export type AiGradeJobData = z.infer<typeof aiGradeJobSchema>;
 
 export const reportJobSchema = z.object({
+  ...tenantScoped,
   studentPaperId: z.string().min(1),
   studentId: z.string().min(1),
 });
 export type ReportJobData = z.infer<typeof reportJobSchema>;
 
 export const customPaperExtractJobSchema = z.object({
+  ...tenantScoped,
   customPaperId: z.string().min(1),
 });
 export type CustomPaperExtractJobData = z.infer<typeof customPaperExtractJobSchema>;

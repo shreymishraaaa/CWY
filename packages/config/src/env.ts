@@ -66,6 +66,41 @@ const schema = z.object({
   PARENT_DIGEST_CRON: z.string().default('0 18 * * 0'),
   WEEKLY_SHEET_CRON: z.string().default('0 6 * * 1'),
   STUDY_PLAN_CRON: z.string().default('0 3 * * *'),
+
+  // ── Multi-tenancy ──
+  //
+  // The primary hostname the root surfaces live on. Tenant resolution needs it
+  // to tell "/admin on the platform host" from "/admin on a school host".
+  PRIMARY_HOST: z.string().default('localhost'),
+
+  // ── Bootstrap platform super admin ──
+  //
+  // The one identity that is NOT provisioned through the UI. The API reconciles
+  // it into Better Auth on every startup, so rotating the password here and
+  // restarting is the whole rotation procedure — there is no seed command and
+  // no database edit. Optional only so a contributor can run the stack without
+  // one; `ensureBootstrapSuperAdmin()` skips reconciliation when unset and logs
+  // that it did.
+  PLATFORM_SUPER_ADMIN_EMAIL: z.string().email().optional(),
+  PLATFORM_SUPER_ADMIN_PASSWORD: z.string().min(12).optional(),
+
+  // ── Development-only universal bypass ──
+  //
+  // Lets a developer authenticate AS a target account using a shared secret
+  // instead of that account's password, to troubleshoot a student's or
+  // teacher's exact view. It does not elevate the target, skip membership
+  // checks, or apply to anything but login.
+  //
+  // AGENTS.md records why this is fenced this hard: the pre-migration codebase
+  // shipped a `/auth/dev-session` endpoint that was found ENABLED IN
+  // PRODUCTION, where it minted admin tokens for anyone who knew the URL. The
+  // refinement below makes the same outcome impossible to reach by
+  // configuration mistake rather than by review.
+  PLATFORM_BYPASS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  PLATFORM_BYPASS_PASSWORD: z.string().min(16).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -77,7 +112,38 @@ function parseEnv(): Env {
     const lines = result.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
     throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
   }
-  return result.data;
+  const parsed = result.data;
+
+  // Refuse to boot rather than serve a single request with the bypass live in
+  // production. This is the control that makes the old `/auth/dev-session`
+  // incident unrepeatable: that endpoint reached production because nothing
+  // stopped it, and a flag nobody checks is not a control.
+  if (parsed.PLATFORM_BYPASS_ENABLED && parsed.NODE_ENV === 'production') {
+    throw new Error(
+      'PLATFORM_BYPASS_ENABLED must never be true in production. ' +
+        'Refusing to start. Use the audited impersonation flow for support access.',
+    );
+  }
+
+  // An enabled bypass with no secret would otherwise compare against undefined.
+  if (parsed.PLATFORM_BYPASS_ENABLED && !parsed.PLATFORM_BYPASS_PASSWORD) {
+    throw new Error(
+      'PLATFORM_BYPASS_ENABLED is true but PLATFORM_BYPASS_PASSWORD is unset or shorter than 16 characters.',
+    );
+  }
+
+  // Half a bootstrap configuration is a typo, not an intention — and silently
+  // skipping reconciliation would leave an installation with no super admin and
+  // no message saying why.
+  const hasEmail = !!parsed.PLATFORM_SUPER_ADMIN_EMAIL;
+  const hasPassword = !!parsed.PLATFORM_SUPER_ADMIN_PASSWORD;
+  if (hasEmail !== hasPassword) {
+    throw new Error(
+      'PLATFORM_SUPER_ADMIN_EMAIL and PLATFORM_SUPER_ADMIN_PASSWORD must be set together.',
+    );
+  }
+
+  return parsed;
 }
 
 /**

@@ -61,6 +61,13 @@ export async function closeQueues(): Promise<void> {
  * with that id is removed first, so a genuine re-attempt at the same index (a
  * retry after a failure) can be re-queued while a duplicate submit cannot create
  * a second in-flight job.
+ *
+ * No tenant component in the job id, deliberately: `studentPaperId` is a cuid
+ * that is globally unique and permanently bound to one workspace, so it already
+ * implies the tenant. Adding one would widen the key without making it any more
+ * unique, and two ids for the same work is how a double-grade happens. The
+ * tenant travels in the PAYLOAD instead, where the consumer checks it against
+ * the loaded row.
  */
 export async function enqueueAiGrade(data: AiGradeJobData): Promise<string> {
   const payload = aiGradeJobSchema.parse(data);

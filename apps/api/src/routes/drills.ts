@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import type { Board, BinColor, Grade } from '@cwy/config';
 import { stripQuestionForExam } from '@cwy/core';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 export const drillsRouter: Router = Router();
-drillsRouter.use(requireAuth);
+drillsRouter.use(requireAuth, requireTenantContext);
 
 const WEAK_BINS: BinColor[] = ['ORANGE', 'PINK'];
 /** Structural/bookkeeping tags that aren't "concepts" to drill on. */
@@ -118,7 +118,7 @@ drillsRouter.post(
       update: { questionIds: data.questionIds, totalMarks: data.totalMarks, totalSeconds: data.totalSeconds, title: data.title },
       create: { id, ...data },
     });
-    const session = await prisma.studentPaper.create({ data: { studentId: req.user!.id, paperId: paper.id } });
+    const session = await prisma.studentPaper.create({ data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id } });
 
     // Reuses POST /practice/sessions/:sessionId/attempts for grading, which
     // reveals the hint after a wrong attempt — so strip assist fields here too.

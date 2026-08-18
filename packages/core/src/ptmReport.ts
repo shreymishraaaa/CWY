@@ -81,30 +81,39 @@ export function composeNextSteps(growth: PTMTopicProgress[], strengths: { name: 
 
 /* istanbul ignore next -- DB orchestration; pure logic is composeNextSteps/renderPtmHtml */
 export async function generatePtmReport(
+  tenantId: string,
   studentId: string,
   teacherId: string,
   termStart: Date,
   termEnd: Date,
 ): Promise<PTMReportDTO> {
-  const [student, papers, reviews, results] = await Promise.all([
+  const [student, profile, papers, reviews, results] = await Promise.all([
     // The student's real identity row. Long ago this was a hard-coded synthetic
     // student (always CBSE/Grade 10, name "Student a1b2c3") because the real data
     // sat in the identity provider behind an API nothing called — so every PTM
     // report a parent received showed the wrong board and grade.
     prisma.user.findUnique({
       where: { id: studentId },
-      select: { id: true, firstName: true, lastName: true, board: true, grade: true },
+      select: { id: true, firstName: true, lastName: true },
+    }),
+    // Board and grade are properties of the student's membership in THIS
+    // school, not of the person — the same student may sit a different cohort
+    // in the first-party tenant, and a report addressed to a parent must state
+    // the one the school actually teaches.
+    prisma.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId, userId: studentId } },
+      select: { studentProfile: { select: { board: true, grade: true } } },
     }),
     prisma.studentPaper.findMany({
-      where: { studentId, startedAt: { gte: termStart, lte: termEnd } },
+      where: { tenantId, studentId, startedAt: { gte: termStart, lte: termEnd } },
       select: { id: true, totalTimeOnTask: true, startedAt: true },
     }),
     prisma.taskCard.findMany({
-      where: { studentId, lastReviewedAt: { gte: termStart, lte: termEnd } },
+      where: { tenantId, studentId, lastReviewedAt: { gte: termStart, lte: termEnd } },
       select: { lastReviewedAt: true },
     }),
     prisma.questionResult.findMany({
-      where: { studentPaper: { studentId, startedAt: { gte: termStart, lte: termEnd } } },
+      where: { studentPaper: { tenantId, studentId, startedAt: { gte: termStart, lte: termEnd } } },
       select: {
         finalBin: true,
         studentPaperId: true,
@@ -130,8 +139,8 @@ export async function generatePtmReport(
     byPaper: Map<string, { date: Date; bins: BinColor[] }>;
   }
   const topics = new Map<string, TopicAgg>();
-  let board: Board = student?.board ?? Board.CBSE;
-  let grade: Grade = student?.grade ?? Grade.TEN;
+  let board: Board = profile?.studentProfile?.board ?? Board.CBSE;
+  let grade: Grade = profile?.studentProfile?.grade ?? Grade.TEN;
   for (const r of results) {
     board = r.question.board;
     grade = r.question.grade;
@@ -190,9 +199,16 @@ export async function generatePtmReport(
   // or retry regenerates the same report in place instead of duplicating it.
   const saved = await prisma.pTMReport.upsert({
     where: {
-      studentId_teacherId_termStart_termEnd: { studentId, teacherId, termStart, termEnd },
+      tenantId_studentId_teacherId_termStart_termEnd: {
+        tenantId,
+        studentId,
+        teacherId,
+        termStart,
+        termEnd,
+      },
     },
     create: {
+      tenantId,
       studentId,
       teacherId,
       board,

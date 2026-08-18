@@ -37,10 +37,13 @@ export interface StudyPlanItem {
 /**
  * Generate (or regenerate) today's plan for one student.
  *
- * Idempotent: upserts on (studentId, dayKey), so a re-run mid-day — the nightly
- * job, or an on-demand refresh — replaces the plan rather than duplicating it.
+ * Idempotent: upserts on (tenantId, studentId, dayKey), so a re-run mid-day —
+ * the nightly job, or an on-demand refresh — replaces the plan rather than
+ * duplicating it. The tenant belongs in that key because a student active in two
+ * workspaces has a plan in each, and they are not the same plan.
  */
 export async function generateDailyStudyPlan(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
@@ -52,7 +55,7 @@ export async function generateDailyStudyPlan(
   // 1. Due-today spaced-repetition reviews. Highest priority because the
   //    scheduling is already earned (the SM-2 due date), not a fresh guess.
   const dueCards = await db.taskCard.findMany({
-    where: { studentId, dueDate: { lte: new Date() }, question: { board, grade } },
+    where: { tenantId, studentId, dueDate: { lte: new Date() }, question: { board, grade } },
     orderBy: { dueDate: 'asc' },
     take: MAX_ITEMS,
     select: {
@@ -79,7 +82,7 @@ export async function generateDailyStudyPlan(
   //    results never leak into the exam-mastery picture.
   if (items.length < MAX_ITEMS) {
     const results = await db.questionResult.findMany({
-      where: { studentPaper: { studentId }, question: { board, grade } },
+      where: { studentPaper: { tenantId, studentId }, question: { board, grade } },
       select: {
         finalBin: true,
         question: {
@@ -122,8 +125,9 @@ export async function generateDailyStudyPlan(
   const focusTopics = [...new Set(items.slice(0, 3).map((item) => item.label))];
 
   return db.dailyStudyPlan.upsert({
-    where: { studentId_dayKey: { studentId, dayKey } },
+    where: { tenantId_studentId_dayKey: { tenantId, studentId, dayKey } },
     create: {
+      tenantId,
       studentId,
       board,
       grade,
@@ -148,27 +152,41 @@ export async function generateDailyStudyPlan(
   });
 }
 
-/** Nightly batch: every distinct student with at least one TaskCard. */
+/**
+ * Nightly batch: every distinct (workspace, student) with at least one TaskCard.
+ *
+ * The pair — not the student — is the unit of work. A student enrolled at a
+ * school and also using CWY personally has two card decks and needs two plans;
+ * iterating students alone would generate one plan from whichever tenant's
+ * cards happened to be sampled and leave the other workspace with none.
+ */
 export async function processDailyStudyPlans(db: PrismaClient = prisma): Promise<number> {
-  const distinctStudents = await db.taskCard.findMany({
-    select: { studentId: true },
-    distinct: ['studentId'],
+  const pairs = await db.taskCard.findMany({
+    select: { tenantId: true, studentId: true },
+    distinct: ['tenantId', 'studentId'],
   });
 
   let count = 0;
-  for (const { studentId } of distinctStudents) {
-    // A student's board/grade is fixed at onboarding, and any one of their task
-    // cards' questions carries it — cheaper than a separate identity lookup.
-    const sample = await db.taskCard.findFirst({
-      where: { studentId },
-      select: { question: { select: { board: true, grade: true } } },
+  for (const { tenantId, studentId } of pairs) {
+    // The student's board/grade within THIS workspace. Read from the membership
+    // profile rather than sampled from a card's question: a card can outlive a
+    // promotion, so the question's cohort is the one the card was created in,
+    // not the one the student is in tonight.
+    const membership = await db.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId, userId: studentId } },
+      select: { status: true, studentProfile: { select: { board: true, grade: true } } },
     });
-    if (!sample) continue;
+    const profile = membership?.studentProfile;
+    // A suspended or departed student keeps their history but stops receiving
+    // nightly work.
+    if (!profile || membership.status !== 'ACTIVE') continue;
+
     try {
-      await generateDailyStudyPlan(studentId, sample.question.board, sample.question.grade, db);
+      await generateDailyStudyPlan(tenantId, studentId, profile.board, profile.grade, db);
       count += 1;
     } catch (err) {
       logger.error('Daily study plan generation failed', {
+        tenantId,
         studentId,
         err: (err as Error).message,
       });

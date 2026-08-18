@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, bearer } from 'better-auth/plugins';
 import { prisma } from '@cwy/db';
+import { FIRST_PARTY_TENANT_SLUG } from '@cwy/config';
 import { env, isProduction, logger } from '@cwy/config';
 import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
 
@@ -15,10 +16,14 @@ import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
  *   - There is now a working "Forgot password?" flow. The old app had none; the
  *     only recovery path was the Keycloak account console.
  *
- * The application's own columns (role, board, grade, school, teacherSubject, …)
- * live on the same `User` row rather than in a separate profile table, so
- * authorization reads them from the session lookup with no second query. See the
- * schema header in packages/db/prisma/schema.prisma.
+ * What Better Auth owns here is IDENTITY ONLY. Authorization does not live on
+ * the session: role, board, grade and subject scope are properties of a
+ * TenantMembership, resolved per request against the tenant the URL selected.
+ * Putting them back on the user row would recreate the bug tenancy exists to
+ * fix — one person, one role, one school, forever.
+ *
+ * `platformRole` is the exception and belongs here, because it genuinely is a
+ * property of the person rather than of any workspace.
  */
 export const auth = betterAuth({
   appName: 'Compete With Yourself',
@@ -53,21 +58,81 @@ export const auth = betterAuth({
 
   user: {
     additionalFields: {
-      role: { type: 'string', required: false, defaultValue: 'STUDENT', input: false },
+      // `input: false` on every privileged field. Without it these are settable
+      // from the sign-up payload, and `platformRole` in particular would let
+      // anyone register themselves as a platform operator.
+      platformRole: { type: 'string', required: false, defaultValue: 'USER', input: false },
       firstName: { type: 'string', required: false },
       lastName: { type: 'string', required: false },
-      // Self-reported by students at onboarding. `input: false` keeps them out
-      // of the sign-up payload — they are written through PUT /me/profile, which
-      // slugifies the school and stamps onboardedAt.
-      board: { type: 'string', required: false, input: false },
-      grade: { type: 'string', required: false, input: false },
-      school: { type: 'string', required: false, input: false },
-      // Assigned administratively. A teacher's subject and school decide who can
-      // discover their uploaded content, so they must never be self-settable.
-      teacherSubject: { type: 'string', required: false, input: false },
       phone: { type: 'string', required: false, input: false },
       parentEmail: { type: 'string', required: false, input: false },
       onboardedAt: { type: 'date', required: false, input: false },
+      // Credential ownership. Decides who may reset this password; a
+      // self-settable value here would let a school claim reset authority over
+      // an account it does not manage.
+      credentialMode: {
+        type: 'string',
+        required: false,
+        defaultValue: 'SELF_MANAGED',
+        input: false,
+      },
+      credentialManagerTenantId: { type: 'string', required: false, input: false },
+      mustChangePassword: { type: 'boolean', required: false, defaultValue: false, input: false },
+      isBootstrapAdmin: { type: 'boolean', required: false, defaultValue: false, input: false },
+    },
+  },
+
+  databaseHooks: {
+    user: {
+      create: {
+        /**
+         * Give every self-serve sign-up a membership in the first-party tenant.
+         *
+         * Public sign-up is B2C by definition — it happens at the root domain,
+         * which resolves to CWY's own workspace. Creating the membership HERE,
+         * rather than in the onboarding route, means there is no window in which
+         * a signed-in person has no membership and every tenant-scoped route
+         * 403s at them with nothing they can do about it.
+         *
+         * School students are never created this way: staff provision them
+         * through the roster service, which builds the membership, profile and
+         * login identifier in one transaction.
+         *
+         * Deliberately non-fatal. If the first-party tenant is missing (a fresh
+         * database that has not been seeded), sign-up still succeeds and the
+         * person is told to finish onboarding — failing the sign-up instead
+         * would present as "registration is broken" for a seeding mistake.
+         */
+        after: async (user) => {
+          try {
+            const tenant = await prisma.tenant.findUnique({
+              where: { slug: FIRST_PARTY_TENANT_SLUG },
+              select: { id: true, status: true },
+            });
+            if (!tenant || tenant.status !== 'ACTIVE') {
+              logger.error('First-party tenant missing; sign-up has no membership', {
+                userId: user.id,
+              });
+              return;
+            }
+            await prisma.tenantMembership.upsert({
+              where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+              create: {
+                tenantId: tenant.id,
+                userId: user.id,
+                role: 'STUDENT',
+                status: 'ACTIVE',
+              },
+              update: {},
+            });
+          } catch (err) {
+            logger.error('Failed to create first-party membership on sign-up', {
+              userId: user.id,
+              err: (err as Error).message,
+            });
+          }
+        },
+      },
     },
   },
 
@@ -89,11 +154,26 @@ export const auth = betterAuth({
   },
 
   plugins: [
-    // Role management. `adminRoles` is what may administer others; the app's own
-    // route guards still enforce STUDENT/TEACHER/ADMIN per endpoint.
+    // Better Auth's own admin plugin, used for its user-management and session
+    // -revocation server APIs (and, later, impersonation).
+    //
+    // `adminRoles` deliberately lists ONLY the platform roles. A SCHOOL_ADMIN
+    // must never appear here: Better Auth's admin role is global, so granting it
+    // to a school administrator would hand them authority over every user in
+    // every tenant — precisely the all-data bypass this migration removes.
     admin({
-      defaultRole: 'STUDENT',
-      adminRoles: ['ADMIN'],
+      defaultRole: 'USER',
+      adminRoles: ['PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'],
+      // The plugin calls its column `role`; ours is `platformRole`. Remapped
+      // rather than adding a second column, because two role columns is exactly
+      // the "one rule, two copies" failure AGENTS.md warns about — they would
+      // drift, and the one the plugin read would not be the one the capability
+      // module read.
+      schema: {
+        user: {
+          fields: { role: 'platformRole' },
+        },
+      },
     }),
     // Bearer tokens alongside cookies, so a future native client can
     // authenticate without a cookie jar.

@@ -5,14 +5,18 @@ import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
 import { generateMcqHints } from '@cwy/core/ai';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 
 export const contentRouter: Router = Router();
 contentRouter.use(requireAuth);
-contentRouter.use(requireRole('TEACHER', 'ADMIN'));
+// Every content route is tenant-scoped and needs authoring rights. The old
+// gate was `requireRole('TEACHER','ADMIN')`, where ADMIN meant "any admin
+// anywhere" — a platform-wide bypass into every school's content.
+contentRouter.use(requireTenantContext);
+contentRouter.use(requireCapability('author:content'));
 
 // ─────────────────────────── Moderation: reports ───────────────────────────
 

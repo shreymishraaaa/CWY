@@ -26,10 +26,21 @@ async function failPaper(id: string, error: string): Promise<void> {
 export async function processCustomPaperExtract(
   job: Job<CustomPaperExtractJobData>,
 ): Promise<void> {
-  const { customPaperId } = job.data;
+  const { tenantId, customPaperId } = job.data;
 
   const paper = await prisma.customPaper.findUnique({ where: { id: customPaperId } });
   if (!paper) throw new Error(`CustomPaper ${customPaperId} not found`);
+
+  // Verified before the paid solve, not after.
+  if (paper.tenantId !== tenantId) {
+    logger.error('custom-paper-extract: tenant mismatch; refusing to process', {
+      jobId: job.id,
+      customPaperId,
+      payloadTenantId: tenantId,
+      recordTenantId: paper.tenantId,
+    });
+    throw new Error('Tenant mismatch between extract job payload and CustomPaper');
+  }
 
   // Already processed? A re-delivered job or a duplicate enqueue. `rawText` is
   // nulled on success, so re-running would otherwise mis-mark a solved paper as

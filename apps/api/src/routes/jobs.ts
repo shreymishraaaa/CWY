@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getJobStatus } from '@cwy/utilities';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
@@ -15,7 +15,7 @@ import { fail, ok } from '../lib/envelope';
  * shape is unchanged, so the client's existing poller needs no edit.
  */
 export const jobsRouter: Router = Router();
-jobsRouter.use(requireAuth);
+jobsRouter.use(requireAuth, requireTenantContext);
 
 /** GET /api/v1/jobs/:jobId */
 jobsRouter.get(
@@ -28,7 +28,7 @@ jobsRouter.get(
 
     // Ownership. A 404 rather than a 403 for someone else's job: the existence of
     // another student's grading job is itself not theirs to learn.
-    if (!job || (job.studentId !== req.user!.id && req.user!.role !== 'ADMIN')) {
+    if (!job || job.studentId !== req.user!.id || job.tenantId !== req.tenant!.id) {
       return fail(res, 404, 'Job not found.');
     }
 

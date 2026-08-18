@@ -13,12 +13,12 @@ import {
   questionTypeFor,
   renderPtmHtml,
   resolveStudentNames,
-  teacherTeachesStudent,
+  staffTeachesStudent,
 } from '@cwy/core';
 import type { PaperSolveItem } from '@cwy/core/ai';
 import { enqueueCustomPaperExtract, getOrSetTeacherOverview, isKeyOwnedBy, recordJobQueued } from '@cwy/utilities';
 import type { BinColor } from '@cwy/config';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -44,43 +44,56 @@ import { fail, ok } from '../lib/envelope';
  */
 export const teacherRouter: Router = Router();
 teacherRouter.use(requireAuth);
-teacherRouter.use(requireRole('TEACHER', 'ADMIN'));
+// Teacher surfaces read student learning data, so the gate is the roster
+// capability rather than a role name. A counsellor reaches the same reads; a
+// school admin reaches them through 'read:tenant-students' on the individual
+// routes that allow it.
+teacherRouter.use(requireTenantContext);
+teacherRouter.use(requireCapability('read:assigned-students'));
 
 /** Statuses awaiting review or publish. 'done' is the legacy pre-review value. */
 const REVIEWABLE = ['review', 'done'];
 
 const NO_SUBJECT_MSG =
-  'Your account has no subject assigned. Ask your admin to set the subject on your account.';
-const NO_SCHOOL_MSG =
-  'Your account has no school assigned. Ask your admin to set the school on your account.';
+  'Your account has no subject assigned. Ask your school admin to assign one.';
 
 /**
- * The teacher's canonical subject name. ADMINs are unscoped (null). An unassigned
- * TEACHER is also null — callers decide whether that blocks (uploads, publish) or
- * merely skips scoping (reads).
- */
-function teacherSubjectName(req: Parameters<typeof requireAuth>[0]): string | null {
-  if (req.user?.role === 'ADMIN') return null;
-  return req.user?.subject ?? null;
-}
-
-function teacherSchoolName(req: Parameters<typeof requireAuth>[0]): string | null {
-  if (req.user?.role === 'ADMIN') return null;
-  return req.user?.school ?? null;
-}
-
-/**
- * Load a paper only if this teacher may see its class data.
+ * The subjects this staff member may work in.
  *
- * ADMINs see all. A teacher must own the paper, and when subject-bound, the
- * paper's subject must match. Returns null → the caller 403s.
+ * A list, not a single name: a teacher can legitimately hold Physics and
+ * Chemistry, which the old single `teacherSubject` string could not express.
+ *
+ * A school admin is unscoped WITHIN THEIR OWN TENANT — which is a much narrower
+ * statement than the ADMIN branch this replaces, where "unscoped" meant every
+ * school on the platform. Tenant scoping is applied separately and always.
+ */
+function assignedSubjects(req: Parameters<typeof requireAuth>[0]): string[] | null {
+  if (req.membership?.role === 'SCHOOL_ADMIN') return null;
+  const subjects = req.membership?.subjects ?? [];
+  return subjects.length > 0 ? subjects : null;
+}
+
+/**
+ * Load a paper only if this staff member may see its class data.
+ *
+ * Three independent conditions, all required:
+ *   1. the paper belongs to this tenant (or is GLOBAL seeded content);
+ *   2. the caller created it, unless they are a school admin;
+ *   3. the paper's subject is one they are assigned to.
+ *
+ * The old version checked (2) and (3) but not (1), and treated ADMIN as "sees
+ * every paper anywhere". Returns null → the caller 403s.
  */
 async function loadTeacherPaper(
   req: Parameters<typeof requireAuth>[0],
   paperId: string,
 ): Promise<{ id: string; title: string; questionIds: string[] } | null> {
-  const paper = await prisma.paper.findUnique({
-    where: { id: paperId },
+  const tenantId = req.tenant!.id;
+  const paper = await prisma.paper.findFirst({
+    where: {
+      id: paperId,
+      OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }],
+    },
     select: {
       id: true,
       title: true,
@@ -90,10 +103,11 @@ async function loadTeacherPaper(
     },
   });
   if (!paper) return null;
-  if (req.user!.role !== 'ADMIN') {
+
+  const subjects = assignedSubjects(req);
+  if (req.membership!.role !== 'SCHOOL_ADMIN') {
     if (paper.createdBy !== req.user!.id) return null;
-    const subjectName = teacherSubjectName(req);
-    if (subjectName && paper.subject.name !== subjectName) return null;
+    if (subjects && !subjects.includes(paper.subject.name)) return null;
   }
   return paper;
 }
@@ -126,31 +140,39 @@ teacherRouter.post(
     const { s3Key, fileName, board, grade } = parsed.data;
 
     // Ownership: the object must live under this teacher's own prefix.
-    if (!isKeyOwnedBy(s3Key, req.user!.id, 'papers')) {
+    if (!isKeyOwnedBy(s3Key, req.tenant!.id, req.user!.id, 'papers')) {
       return fail(res, 403, 'Upload does not belong to you.');
     }
 
-    // Uploads are bound to the teacher's assigned subject and school. Without a
-    // school a published paper cannot be scoped to one school's students, which
-    // is what the discovery and start guards rely on.
-    const subjectName = teacherSubjectName(req);
-    if (req.user!.role !== 'ADMIN' && !subjectName) return fail(res, 403, NO_SUBJECT_MSG);
-    const schoolSlug = teacherSchoolName(req);
-    if (req.user!.role !== 'ADMIN' && !schoolSlug) return fail(res, 403, NO_SCHOOL_MSG);
+    // Uploads are bound to the teacher's assigned subject. The school no longer
+    // needs asking for — it IS the resolved tenant, so an upload cannot end up
+    // unscoped the way it could when a teacher's school was an unset column.
+    const subjects = assignedSubjects(req);
+    if (req.membership!.role !== 'SCHOOL_ADMIN' && !subjects) {
+      return fail(res, 403, NO_SUBJECT_MSG);
+    }
 
     let subjectId: string | null = null;
-    if (subjectName) {
-      const subject = await prisma.subject.findUnique({
-        where: { name_board_grade: { name: subjectName, board, grade } },
+    if (subjects) {
+      // The first assigned subject available for this board+grade. A teacher who
+      // holds several picks the paper's subject implicitly by the cohort they
+      // upload for.
+      const subject = await prisma.subject.findFirst({
+        where: { name: { in: subjects }, board, grade },
       });
       if (!subject) {
-        return fail(res, 400, `Subject "${subjectName}" is not available for that board/grade.`);
+        return fail(
+          res,
+          400,
+          `None of your subjects (${subjects.join(', ')}) are available for that board/grade.`,
+        );
       }
       subjectId = subject.id;
     }
 
     const paper = await prisma.customPaper.create({
       data: {
+        tenantId: req.tenant!.id,
         teacherId: req.user!.id,
         board,
         grade,
@@ -159,14 +181,14 @@ teacherRouter.post(
         status: 'processing',
         s3Key,
         subjectId,
-        school: schoolSlug,
       },
     });
 
-    await enqueueCustomPaperExtract({ customPaperId: paper.id });
+    await enqueueCustomPaperExtract({ tenantId: paper.tenantId, customPaperId: paper.id });
     await recordJobQueued({
       id: paper.id,
       type: 'CUSTOM_PAPER_EXTRACT',
+      tenantId: req.tenant!.id,
       studentId: req.user!.id,
     });
 
@@ -319,37 +341,41 @@ teacherRouter.patch(
 teacherRouter.post(
   '/custom-papers/:id/publish',
   asyncHandler(async (req, res) => {
-    const cp = await prisma.customPaper.findUnique({ where: { id: param(req, 'id') } });
+    const cp = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id },
+    });
     if (!cp || cp.teacherId !== req.user!.id) return fail(res, 404, 'Paper not found.');
     if (cp.publishedPaperId) return fail(res, 409, 'This paper is already published.');
     if (!REVIEWABLE.includes(cp.status)) {
       return fail(res, 409, 'This paper is not ready to publish yet.');
     }
 
-    const subjectName = teacherSubjectName(req);
-    if (req.user!.role !== 'ADMIN' && !subjectName) return fail(res, 403, NO_SUBJECT_MSG);
+    const subjects = assignedSubjects(req);
+    if (req.membership!.role !== 'SCHOOL_ADMIN' && !subjects) {
+      return fail(res, 403, NO_SUBJECT_MSG);
+    }
 
     let subjectId = cp.subjectId;
     if (!subjectId) {
-      if (!subjectName) {
-        return fail(res, 400, 'This upload has no subject; re-upload from a subject-assigned account.');
+      if (!subjects) {
+        return fail(
+          res,
+          400,
+          'This upload has no subject; re-upload from a subject-assigned account.',
+        );
       }
-      const subject = await prisma.subject.findUnique({
-        where: { name_board_grade: { name: subjectName, board: cp.board, grade: cp.grade } },
+      const subject = await prisma.subject.findFirst({
+        where: { name: { in: subjects }, board: cp.board, grade: cp.grade },
       });
       if (!subject) {
         return fail(
           res,
           400,
-          `Subject "${subjectName}" is not available for ${cp.board} grade ${cp.grade}.`,
+          `None of your subjects are available for ${cp.board} grade ${cp.grade}.`,
         );
       }
       subjectId = subject.id;
     }
-
-    const schoolSlug = teacherSchoolName(req);
-    if (req.user!.role !== 'ADMIN' && !schoolSlug) return fail(res, 403, NO_SCHOOL_MSG);
-    const school = cp.school ?? schoolSlug ?? null;
 
     const items = ((cp.items as unknown as PaperSolveItem[]) ?? [])
       .slice()
@@ -402,6 +428,10 @@ teacherRouter.post(
         const question = await tx.question.create({
           data: {
             subtopicId: subtopicIdByName.get(concept)!,
+            // Teacher-authored, so TENANT-owned: visible only inside this
+            // school. The CHECK constraint requires the pair to agree.
+            visibility: 'TENANT',
+            ownerTenantId: cp.tenantId,
             board: cp.board,
             grade: cp.grade,
             type,
@@ -440,7 +470,10 @@ teacherRouter.post(
           mode: 'EXAM',
           source: 'TEACHER_UPLOAD',
           createdBy: req.user!.id,
-          school,
+          // Replaces the `school` slug stamp. Discovery and the exam-start guard
+          // now compare foreign keys instead of two self-reported strings.
+          visibility: 'TENANT',
+          ownerTenantId: cp.tenantId,
         },
       });
 
@@ -450,7 +483,6 @@ teacherRouter.post(
           status: 'published',
           publishedPaperId: paper.id,
           subjectId: subjectId!,
-          school,
         },
       });
 
@@ -485,8 +517,8 @@ teacherRouter.get(
     const parsed = z.object({ board: zBoard, grade: zGrade }).safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
 
-    // A subject-bound teacher sees only their own subject's papers.
-    const subjectName = teacherSubjectName(req);
+    // A subject-assigned teacher sees only their own subjects' papers.
+    const subjects = assignedSubjects(req);
     ok(
       res,
       await prisma.paper.findMany({
@@ -494,7 +526,11 @@ teacherRouter.get(
           board: parsed.data.board,
           grade: parsed.data.grade,
           createdBy: req.user!.id,
-          ...(subjectName ? { subject: { name: subjectName } } : {}),
+          // Bounded to this workspace as well as this creator. `createdBy` alone
+          // was never a tenant boundary — AGENTS.md rule 2.
+          visibility: 'TENANT',
+          ownerTenantId: req.tenant!.id,
+          ...(subjects ? { subject: { name: { in: subjects } } } : {}),
         },
         orderBy: { createdAt: 'desc' },
         select: { id: true, title: true, board: true, grade: true, mode: true, totalMarks: true },
@@ -525,9 +561,13 @@ teacherRouter.get(
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
     const { board, grade } = parsed.data;
 
-    const paperFilter = req.user!.role === 'ADMIN' ? {} : { createdBy: req.user!.id };
+    // A school admin sees every sitting in their OWN tenant; a teacher sees
+    // only sittings of papers they created. Both are bounded by tenantId, which
+    // the previous `role === 'ADMIN' ? {} : …` was not.
+    const paperFilter =
+      req.membership!.role === 'SCHOOL_ADMIN' ? {} : { createdBy: req.user!.id };
     const sessions = await prisma.studentPaper.findMany({
-      where: { paper: { board, grade, ...paperFilter } },
+      where: { tenantId: req.tenant!.id, paper: { board, grade, ...paperFilter } },
       select: { studentId: true },
       distinct: ['studentId'],
     });
@@ -610,7 +650,7 @@ teacherRouter.get(
     const paper = await loadTeacherPaper(req, paperId);
     if (!paper) return fail(res, 403, 'You do not have access to this paper.');
 
-    ok(res, await getOrSetTeacherOverview(paperId, () => computeOverview(paperId)));
+    ok(res, await getOrSetTeacherOverview(req.tenant!.id, paperId, () => computeOverview(paperId)));
   }),
 );
 
@@ -699,7 +739,7 @@ teacherRouter.post(
     if (!(await loadTeacherPaper(req, paperId))) {
       return fail(res, 403, 'You do not have access to this paper.');
     }
-    ok(res, await generatePeerPairs(paperId, req.user!.id));
+    ok(res, await generatePeerPairs(req.tenant!.id, paperId, req.user!.id));
   }),
 );
 
@@ -801,6 +841,7 @@ teacherRouter.post(
     ok(
       res,
       await generateHomework(
+        req.tenant!.id,
         parsed.data.paperId,
         req.user!.id,
         parsed.data.timeCap ?? DEFAULT_TIME_CAP,
@@ -813,11 +854,11 @@ teacherRouter.post(
 teacherRouter.get(
   '/homework/:homeworkId',
   asyncHandler(async (req, res) => {
-    const homework = await prisma.homework.findUnique({
-      where: { id: param(req, 'homeworkId') },
+    const homework = await prisma.homework.findFirst({
+      where: { id: param(req, 'homeworkId'), tenantId: req.tenant!.id },
     });
     if (!homework) return fail(res, 404, 'Homework not found.');
-    if (homework.teacherId !== req.user!.id && req.user!.role !== 'ADMIN') {
+    if (homework.teacherId !== req.user!.id && req.membership!.role !== 'SCHOOL_ADMIN') {
       return fail(res, 403, 'Forbidden.');
     }
     ok(res, homework);
@@ -828,11 +869,11 @@ teacherRouter.get(
 teacherRouter.post(
   '/homework/:homeworkId/send',
   asyncHandler(async (req, res) => {
-    const homework = await prisma.homework.findUnique({
-      where: { id: param(req, 'homeworkId') },
+    const homework = await prisma.homework.findFirst({
+      where: { id: param(req, 'homeworkId'), tenantId: req.tenant!.id },
     });
     if (!homework) return fail(res, 404, 'Homework not found.');
-    if (homework.teacherId !== req.user!.id && req.user!.role !== 'ADMIN') {
+    if (homework.teacherId !== req.user!.id && req.membership!.role !== 'SCHOOL_ADMIN') {
       return fail(res, 403, 'Forbidden.');
     }
 
@@ -900,17 +941,21 @@ teacherRouter.post(
       );
     }
 
-    // A teacher may only report on students who sat one of their papers.
+    // A teacher may only report on students ENROLLED IN THEIR CLASSROOMS.
+    // Previously this was "students who sat one of their papers", which meant
+    // publishing a paper that a stranger opened made that stranger reportable —
+    // and a PTM report is the single most sensitive document the product makes.
     if (
-      req.user!.role !== 'ADMIN' &&
-      !(await teacherTeachesStudent(req.user!.id, parsed.data.studentId))
+      req.membership!.role !== 'SCHOOL_ADMIN' &&
+      !(await staffTeachesStudent(req.tenant!.id, req.membership!.id, parsed.data.studentId))
     ) {
-      return fail(res, 403, 'You can only generate reports for your own students.');
+      return fail(res, 403, 'You can only generate reports for students in your classes.');
     }
 
     ok(
       res,
       await generatePtmReport(
+        req.tenant!.id,
         parsed.data.studentId,
         req.user!.id,
         new Date(parsed.data.termStart),
@@ -923,9 +968,11 @@ teacherRouter.post(
 
 /** Strict guard: the TEACHER role AND the owner. Never students or parents. */
 async function loadOwnedReport(req: Parameters<typeof requireAuth>[0], reportId: string) {
-  const report = await prisma.pTMReport.findUnique({ where: { id: reportId } });
+  const report = await prisma.pTMReport.findFirst({
+    where: { id: reportId, tenantId: req.tenant!.id },
+  });
   if (!report) return { error: 404 as const };
-  if (req.user?.role !== 'TEACHER' || req.user.id !== report.teacherId) {
+  if (req.membership?.role !== 'TEACHER' || req.user?.id !== report.teacherId) {
     return { error: 403 as const };
   }
   return { report };

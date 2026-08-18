@@ -18,7 +18,7 @@ import {
   releaseInFlight,
   setCachedResult,
 } from '@cwy/utilities';
-import { requireAuth, requireVerified } from '../middleware/auth';
+import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -37,7 +37,7 @@ import { fail, ok } from '../lib/envelope';
  * to the Gemini-only policy and called GPT-4o for vision.
  */
 export const doubtRouter: Router = Router();
-doubtRouter.use(requireAuth);
+doubtRouter.use(requireAuth, requireTenantContext);
 
 /**
  * Same doubt → same key: identical photo or text from one student within the TTL.
@@ -45,8 +45,14 @@ doubtRouter.use(requireAuth);
  * Board and grade are in the key because they shape the prompt — the answer is
  * not the same answer across a scope change, and a cached one would otherwise
  * replay under the old syllabus for the rest of the TTL.
+ *
+ * The tenant is in the key for the same reason: the same person asking the same
+ * question in two workspaces is asking within two different cohorts, and a
+ * cached answer must not cross between them. It also keeps the key honest if
+ * tenant-specific context is ever added to the prompt.
  */
 function dedupeKey(
+  tenantId: string,
   userId: string,
   board: Board,
   grade: Grade,
@@ -56,7 +62,7 @@ function dedupeKey(
   const normalized = (text ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
   const hash = crypto
     .createHash('sha256')
-    .update(`${userId}|${board}|${grade}|${s3Key ?? ''}|${normalized}`)
+    .update(`${tenantId}|${userId}|${board}|${grade}|${s3Key ?? ''}|${normalized}`)
     .digest('hex');
   return `doubt:${hash}`;
 }
@@ -74,11 +80,11 @@ doubtRouter.post(
     const { s3Key, text } = parsed.data;
 
     // Ownership: a doubt photo must live under this student's own prefix.
-    if (s3Key && !isKeyOwnedBy(s3Key, req.user!.id, 'doubts')) {
+    if (s3Key && !isKeyOwnedBy(s3Key, req.tenant!.id, req.user!.id, 'doubts')) {
       return fail(res, 403, 'Upload does not belong to you.');
     }
 
-    const { board, grade } = req.user!;
+    const { board, grade } = req.membership!;
     if (!board || !grade) {
       return fail(res, 400, 'Finish onboarding to set your board and grade first.');
     }
@@ -86,7 +92,7 @@ doubtRouter.post(
     // Dedupe: a reload or double-tap of the same doubt must not pay for a second
     // model call. A stored answer is replayed; an in-flight one gets a 409.
     // Redis being down disables dedupe only — the solve itself still works.
-    const key = dedupeKey(req.user!.id, board, grade, s3Key, text);
+    const key = dedupeKey(req.tenant!.id, req.user!.id, board, grade, s3Key, text);
     const cached = await getCachedResult<DoubtResponse>(key);
     if (cached) return ok(res, cached);
 
