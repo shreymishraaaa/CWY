@@ -138,6 +138,32 @@
   --bin-blue-text: var(--blue-text);
   --bin-orange-text: var(--orange-text);
   --bin-pink-text: var(--pink-text);
+
+  /* The other two stops of each bin. The design system says every bin has
+     -bg / -border / -text / -deep, and inline styles across the app were
+     already written against all four — but only `-text` and the bare name were
+     ever aliased, so `var(--bin-green-bg)` resolved to nothing and the
+     declaration was simply dropped. That fails silently and looks like a
+     missing style rather than a missing token: the Secret reveal card lost its
+     green ground, and the role badge and the curriculum browser lost their
+     selected state. */
+  --bin-green-bg: var(--green-bg);
+  --bin-purple-bg: var(--purple-bg);
+  --bin-blue-bg: var(--blue-bg);
+  --bin-orange-bg: var(--orange-bg);
+  --bin-pink-bg: var(--pink-bg);
+
+  --bin-green-border: var(--green-border);
+  --bin-purple-border: var(--purple-border);
+  --bin-blue-border: var(--blue-border);
+  --bin-orange-border: var(--orange-border);
+  --bin-pink-border: var(--pink-border);
+
+  --bin-green-deep: var(--green-deep);
+  --bin-purple-deep: var(--purple-deep);
+  --bin-blue-deep: var(--blue-deep);
+  --bin-orange-deep: var(--orange-deep);
+  --bin-pink-deep: var(--pink-deep);
 }
 
 html,

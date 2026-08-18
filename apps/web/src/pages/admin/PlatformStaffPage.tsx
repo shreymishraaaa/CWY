@@ -201,7 +201,7 @@ export function PlatformStaffPage() {
               <p className="text-xs text-ink-soft">
                 They sign in at <span className="font-semibold">/staff</span> with a temporary
                 password shown once here, and must change it before anything else. Assign their
-                subjects afterwards from this list.
+                subjects afterwards on each classroom they take.
               </p>
             )}
             <div>
@@ -250,7 +250,7 @@ export function PlatformStaffPage() {
                   <p className="mt-0.5 truncate text-xs text-ink-soft">
                     {row.email}
                     {row.subjects.length > 0 && ` · ${row.subjects.join(', ')}`}
-                    {row.kind === 'TENANT' && row.subjects.length === 0 && ' · no subjects yet'}
+                    {row.kind === 'TENANT' && row.subjects.length === 0 && ' · no classes yet'}
                   </p>
                 </div>
 

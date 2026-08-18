@@ -43,7 +43,8 @@ import { PlatformSchoolsPage } from '@/pages/admin/PlatformSchoolsPage';
 import { PlatformStaffPage } from '@/pages/admin/PlatformStaffPage';
 import { SchoolRosterPage } from '@/pages/admin/SchoolRosterPage';
 import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
-import { SchoolClassesPage } from '@/pages/admin/SchoolClassesPage';
+import { SchoolClassroomsPage } from '@/pages/admin/SchoolClassroomsPage';
+import { CurriculumPage } from '@/pages/admin/CurriculumPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
 
@@ -219,7 +220,7 @@ export default function App() {
               <Route
                 path="/admin"
                 element={
-                  <Navigate to={tenant.slug ? '/admin/students' : '/admin/schools'} replace />
+                  <Navigate to={tenant.slug ? '/admin/curriculum' : '/admin/schools'} replace />
                 }
               />
               {/* One path, two consoles, twice over. At the root domain these are
@@ -233,6 +234,11 @@ export default function App() {
                 path="/admin/students"
                 element={tenant.slug ? <SchoolRosterPage /> : <NotFoundPage />}
               />
+              {/* The one admin screen that renders on BOTH consoles, because it
+                  is one tree: the platform authors it, a school selects from it.
+                  CurriculumPage picks which controls to draw; the server decides
+                  which it will accept. */}
+              <Route path="/admin/curriculum" element={<CurriculumPage />} />
               <Route
                 path="/admin/staff"
                 element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
@@ -242,8 +248,8 @@ export default function App() {
                   rather than render — "not found" is the honest answer, and it
                   matches what /admin/students already says. */}
               <Route
-                path="/admin/classes"
-                element={tenant.slug ? <SchoolClassesPage /> : <NotFoundPage />}
+                path="/admin/classrooms"
+                element={tenant.slug ? <SchoolClassroomsPage /> : <NotFoundPage />}
               />
               <Route
                 path="/admin/settings"

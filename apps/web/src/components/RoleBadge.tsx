@@ -30,7 +30,7 @@ function toneFor(platformRole: string, role: string | null): { bg: string; fg: s
     return { bg: 'var(--bin-purple-bg)', fg: 'var(--bin-purple-deep)' };
   }
   if (role === 'TEACHER' || role === 'COUNSELLOR') {
-    return { bg: 'var(--bin-blue-bg)', fg: 'var(--bin-blue-deep)' };
+    return { bg: 'var(--blue-bg)', fg: 'var(--blue-deep)' };
   }
   return { bg: 'var(--surface-sunken)', fg: 'var(--text-hint)' };
 }

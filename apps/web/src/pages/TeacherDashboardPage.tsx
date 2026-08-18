@@ -1,5 +1,10 @@
-// (6) Teacher dashboard. Class/section selector sets the active (board, grade)
-// context; the question list is shown Pink-first (action-oriented).
+// (6) Teacher dashboard.
+//
+// The classroom selector is the context for everything else: a paper is set FOR
+// a class, in a subject the teacher holds there, and board and grade are read
+// from the class rather than chosen separately — picking a cohort that did not
+// match the class you are teaching was a way to produce a paper nobody could
+// sit. The question list is shown Pink-first (action-oriented).
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,20 +22,42 @@ import { Select } from '@/components/ds';
 const GRADE_LABEL: Record<Grade, string> = { TEN: '10', TWELVE: '12' };
 type Panel = 'none' | 'peers' | 'homework' | 'minitest' | 'custom' | 'students';
 
+/** One of the caller's own classes, with the subjects THEY hold in it. */
+interface TeacherClassroom {
+  id: string;
+  code: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  studentCount: number;
+  subjects: { id: string; name: string; units: (string | null)[] | null }[];
+}
+
 export function TeacherDashboardPage() {
   const claims = useMemo(() => decodeClaims(), []);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { paperId } = useParams();
 
-  const [board, setBoard] = useState<Board>(claims?.board ?? 'CBSE');
-  const [grade, setGrade] = useState<Grade>(claims?.grade ?? 'TEN');
+  const [classroomId, setClassroomId] = useState('');
   const [panel, setPanel] = useState<Panel>('none');
   // Dismissible "no subject assigned" banner for unlabeled teacher accounts.
   const [subjectBannerDismissed, setSubjectBannerDismissed] = useState(false);
   const [previews, setPreviews] = useState<HomeworkPreview[] | null>(null);
   const [miniSubtopics, setMiniSubtopics] = useState<Set<string>>(new Set());
   const [miniCount, setMiniCount] = useState(3);
+
+  const classroomsQuery = useQuery({
+    queryKey: ['teacher-classrooms'],
+    queryFn: () => apiGet<TeacherClassroom[]>('/teacher/classrooms'),
+  });
+
+  // The first of the teacher's own classes until they choose another. Board and
+  // grade follow from it — they are the class's, not a separate choice.
+  const classrooms = classroomsQuery.data ?? [];
+  const classroom = classrooms.find((row) => row.id === classroomId) ?? classrooms[0] ?? null;
+  const board: Board = classroom?.board ?? claims?.board ?? 'CBSE';
+  const grade: Grade = classroom?.grade ?? claims?.grade ?? 'TEN';
 
   const papersQuery = useQuery({
     queryKey: ['teacher-papers', board, grade],
@@ -89,9 +116,15 @@ export function TeacherDashboardPage() {
 
       await uploadToS3(uploadUrl, file, 'application/pdf');
 
+      if (!classroom) throw new Error('Choose a class before uploading a paper.');
+      const subject = classroom.subjects[0];
+      if (!subject) {
+        throw new Error('You are not assigned a subject in this class yet.');
+      }
+
       const { customPaperId: newId } = await apiPost<{ customPaperId: string; status: string }>(
         '/teacher/custom-upload',
-        { s3Key, fileName: file.name, board, grade },
+        { s3Key, fileName: file.name, classroomId: classroom.id, subjectId: subject.id },
       );
 
       // Open the assessment panel on the new paper; it polls until the AI is done.
@@ -136,13 +169,20 @@ export function TeacherDashboardPage() {
       <div className="sticky top-0 z-30 border-b border-slate-200 bg-card/95 px-4 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-2 text-base font-bold text-ink">Teacher</h1>
-          <Select controlSize="sm" value={board} onChange={(e) => setBoard(e.target.value as Board)} style={{ width: 'auto' }}>
-            <option value="ICSE">ICSE</option>
-            <option value="CBSE">CBSE</option>
-          </Select>
-          <Select controlSize="sm" value={grade} onChange={(e) => setGrade(e.target.value as Grade)} style={{ width: 'auto' }}>
-            <option value="TEN">Grade 10</option>
-            <option value="TWELVE">Grade 12</option>
+          <Select
+            controlSize="sm"
+            value={classroom?.id ?? ''}
+            onChange={(e) => setClassroomId(e.target.value)}
+            style={{ width: 'auto', minWidth: '9rem' }}
+          >
+            <option value="" disabled>
+              {classrooms.length === 0 ? 'No classes yet' : 'Select a class…'}
+            </option>
+            {classrooms.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
           </Select>
           <Select
             controlSize="sm"
@@ -162,7 +202,13 @@ export function TeacherDashboardPage() {
 
           <label className="ml-2 cursor-pointer rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800">
             {uploading ? 'Uploading...' : '+ Upload Paper'}
-            <input type="file" className="hidden" accept="application/pdf,.pdf" disabled={uploading} onChange={handleUploadCustomPaper} />
+            <input
+              type="file"
+              className="hidden"
+              accept="application/pdf,.pdf"
+              disabled={uploading || !classroom}
+              onChange={handleUploadCustomPaper}
+            />
           </label>
 
           <button
@@ -175,8 +221,10 @@ export function TeacherDashboardPage() {
           </button>
 
           <span className="ml-auto rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-            {claims?.subjects.length ? `${claims.subjects.join(', ')} · ` : ''}Grade {GRADE_LABEL[grade]} ·{' '}
-            {board}
+            {classroom?.subjects.length
+              ? `${classroom.subjects.map((s) => s.name).join(', ')} · `
+              : ''}
+            Grade {GRADE_LABEL[grade]} · {board}
           </span>
         </div>
       </div>

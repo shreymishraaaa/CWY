@@ -710,9 +710,9 @@ model ClassroomTeacherScope {
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
   // Postgres treats NULLs as distinct in a unique index, so this constrains the
-  // per-unit rows only; the "whole subject" row is kept single by the
-  // replace-in-full write in the route, which is also what keeps the two kinds
-  // from coexisting for one subject.
+  // per-unit rows only. The "whole subject" row is kept single, and kept from
+  // coexisting with per-unit rows for the same subject, by the replace-in-full
+  // write in the route — neither is something a unique index can say.
   @@unique([classroomId, membershipId, subjectId, unitId])
   @@index([tenantId, classroomId])
   @@index([membershipId])

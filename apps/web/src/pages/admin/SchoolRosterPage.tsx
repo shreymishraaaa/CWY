@@ -13,7 +13,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { BOARDS, GRADES, GRADE_LABEL } from '@cwy/config/contracts';
+import { GRADE_LABEL } from '@cwy/config/contracts';
 import type { Board, Grade } from '@cwy/config/contracts';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
@@ -38,6 +38,7 @@ interface StudentRow {
 
 interface ClassroomRow {
   id: string;
+  code: string;
   name: string;
   board: Board;
   grade: Grade;
@@ -45,30 +46,41 @@ interface ClassroomRow {
 }
 
 interface ImportResult {
-  created: { row: number; name: string; loginId: string; temporaryPassword: string }[];
+  created: { row: number; name: string; loginId: string; classroomCode: string }[];
   failed: { row: number; loginId: string; error: string }[];
 }
 
+interface ImportRow {
+  name: string;
+  classroomCode: string;
+  loginId: string;
+  password: string;
+}
+
 /**
- * Parse pasted roster rows.
+ * Parse pasted roster rows: `Name, class code, roll number, password`.
  *
- * `Name, loginId, section?` per line — comma or tab separated, so a paste
- * straight out of a spreadsheet works without anyone exporting a CSV. Blank
- * lines and an obvious header row are skipped, because both are what actually
- * arrives when someone selects a column range in Excel.
+ * Comma or tab separated, so a paste straight out of a spreadsheet works without
+ * anyone exporting a CSV. Blank lines and an obvious header row are skipped,
+ * because both are what actually arrives when someone selects a range in Excel.
+ *
+ * The password is the school's own, not generated. An admin pasting 400 rows has
+ * already written them on the slips they are about to hand out; asking them to
+ * transcribe 400 generated ones back is the step that does not happen.
  */
-function parseRoster(text: string): { name: string; loginId: string; section?: string }[] {
+function parseRoster(text: string): ImportRow[] {
   return text
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line) => line.split(/[\t,]/).map((cell) => cell.trim()))
-    .filter((cells) => cells.length >= 2 && cells[0] && cells[1])
+    .filter((cells) => cells.length >= 4 && cells.slice(0, 4).every(Boolean))
     .filter(([first]) => !/^(name|student|full name)$/i.test(first!))
-    .map(([name, loginId, section]) => ({
+    .map(([name, classroomCode, loginId, password]) => ({
       name: name!,
+      classroomCode: classroomCode!,
       loginId: loginId!,
-      ...(section ? { section } : {}),
+      password: password!,
     }));
 }
 
@@ -87,37 +99,29 @@ export function SchoolRosterPage() {
   const [reveal, setReveal] = useState<{ identifier: string; secret: string } | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
-  // Single create
+  // Single create. Board, grade and section come from the classroom — a student
+  // stating a cohort that disagreed with their own class would need a rule for
+  // which one wins, and nobody writes that rule down.
   const [name, setName] = useState('');
   const [loginId, setLoginId] = useState('');
-  const [board, setBoard] = useState<Board>('CBSE');
-  const [grade, setGrade] = useState<Grade>('TEN');
-  const [section, setSection] = useState('');
   const [classroomId, setClassroomId] = useState('');
 
   // Bulk
   const [paste, setPaste] = useState('');
-  const [bulkBoard, setBulkBoard] = useState<Board>('CBSE');
-  const [bulkGrade, setBulkGrade] = useState<Grade>('TEN');
-  const [bulkClassroomId, setBulkClassroomId] = useState('');
 
   const createStudent = useMutation({
     mutationFn: () =>
       apiPost<{ userId: string; temporaryPassword: string }>('/tenant-admin/students', {
         name: name.trim(),
         loginId: loginId.trim(),
-        board,
-        grade,
-        ...(section.trim() ? { section: section.trim() } : {}),
+        classroomId,
         ...(loginId.trim() ? { admissionNumber: loginId.trim() } : {}),
-        ...(classroomId ? { classroomId } : {}),
       }),
     onSuccess: (result) => {
       setReveal({ identifier: loginId.trim(), secret: result.temporaryPassword });
       setMode('none');
       setName('');
       setLoginId('');
-      setSection('');
       void queryClient.invalidateQueries({ queryKey: ['tenant-admin', 'students'] });
     },
     onError: (err: Error) => setError(err.message),
@@ -126,13 +130,7 @@ export function SchoolRosterPage() {
   const importStudents = useMutation({
     mutationFn: () =>
       apiPost<ImportResult>('/tenant-admin/students/import', {
-        students: parseRoster(paste).map((row) => ({
-          ...row,
-          board: bulkBoard,
-          grade: bulkGrade,
-          admissionNumber: row.loginId,
-        })),
-        ...(bulkClassroomId ? { classroomId: bulkClassroomId } : {}),
+        students: parseRoster(paste),
       }),
     onSuccess: (result) => {
       setImportResult(result);
@@ -160,7 +158,7 @@ export function SchoolRosterPage() {
   const submitOne = (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    if (name.trim() && loginId.trim()) createStudent.mutate();
+    if (name.trim() && loginId.trim() && classroomId) createStudent.mutate();
   };
 
   return (
@@ -210,7 +208,8 @@ export function SchoolRosterPage() {
           {importResult.created.length > 0 && (
             <>
               <p className="mb-2 text-sm text-ink-soft">
-                Print or copy these now — the passwords are not shown again.
+                These students can sign in now, with the passwords you set. Each is asked to choose
+                their own the first time they use it.
               </p>
               <div style={{ overflowX: 'auto' }}>
                 <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
@@ -218,7 +217,7 @@ export function SchoolRosterPage() {
                     <tr style={{ borderBottom: '1px solid var(--border-default)' }}>
                       <th className="py-1.5 text-left font-semibold">Name</th>
                       <th className="py-1.5 text-left font-semibold">ID</th>
-                      <th className="py-1.5 text-left font-semibold">Password</th>
+                      <th className="py-1.5 text-left font-semibold">Class</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -228,8 +227,8 @@ export function SchoolRosterPage() {
                         <td className="py-1.5" data-numeric="">
                           {row.loginId}
                         </td>
-                        <td className="py-1.5 font-bold" data-numeric="">
-                          {row.temporaryPassword}
+                        <td className="py-1.5" data-numeric="">
+                          {row.classroomCode}
                         </td>
                       </tr>
                     ))}
@@ -283,46 +282,14 @@ export function SchoolRosterPage() {
               </Field>
             </div>
 
-            <div className="flex flex-wrap gap-3">
-              <Field label="Board" className="min-w-[130px] flex-1">
-                {({ id }) => (
-                  <Select id={id} value={board} onChange={(e) => setBoard(e.target.value as Board)}>
-                    {BOARDS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Grade" className="min-w-[130px] flex-1">
-                {({ id }) => (
-                  <Select id={id} value={grade} onChange={(e) => setGrade(e.target.value as Grade)}>
-                    {GRADES.map((value) => (
-                      <option key={value} value={value}>
-                        Grade {GRADE_LABEL[value]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Section" className="min-w-[110px] flex-1">
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    value={section}
-                    maxLength={20}
-                    placeholder="A"
-                    onChange={(e) => setSection(e.target.value)}
-                  />
-                )}
-              </Field>
-            </div>
-
-            <Field label="Class" hint="Teachers see the students in their own classes.">
+            <Field
+              label="Class"
+              required
+              hint="The class sets the student’s board, grade and section, and is what gives their teachers access."
+            >
               {({ id }) => (
                 <Select id={id} value={classroomId} onChange={(e) => setClassroomId(e.target.value)}>
-                  <option value="">No class yet</option>
+                  <option value="">Choose a class…</option>
                   {classrooms.data?.map((classroom) => (
                     <option key={classroom.id} value={classroom.id}>
                       {classroom.name}
@@ -346,7 +313,7 @@ export function SchoolRosterPage() {
           <div className="flex flex-col gap-4">
             <Field
               label="Paste one student per line"
-              hint="Name, then their roll or admission number, separated by a comma or a tab. You can paste two columns straight from a spreadsheet."
+              hint="Name, class code, roll number, password — one student per line, separated by commas or tabs. The password is the one you hand out; the student is asked to change it at first sign-in."
             >
               {({ id }) => (
                 <textarea
@@ -354,7 +321,11 @@ export function SchoolRosterPage() {
                   data-control=""
                   rows={8}
                   value={paste}
-                  placeholder={'Aarav Sharma, 1201\nDiya Nair, 1202\nKabir Singh, 1203'}
+                  placeholder={
+                    'Aarav Sharma, cbse-grade-10_a, 1201, first-term-2026\n' +
+                    'Diya Nair, cbse-grade-10_a, 1202, first-term-2026\n' +
+                    'Kabir Singh, cbse-grade-10_b, 1203, first-term-2026'
+                  }
                   onChange={(e) => setPaste(e.target.value)}
                   style={{
                     width: '100%',
@@ -372,54 +343,25 @@ export function SchoolRosterPage() {
               )}
             </Field>
 
-            <div className="flex flex-wrap gap-3">
-              <Field label="Board" className="min-w-[130px] flex-1">
-                {({ id }) => (
-                  <Select
-                    id={id}
-                    value={bulkBoard}
-                    onChange={(e) => setBulkBoard(e.target.value as Board)}
-                  >
-                    {BOARDS.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Grade" className="min-w-[130px] flex-1">
-                {({ id }) => (
-                  <Select
-                    id={id}
-                    value={bulkGrade}
-                    onChange={(e) => setBulkGrade(e.target.value as Grade)}
-                  >
-                    {GRADES.map((value) => (
-                      <option key={value} value={value}>
-                        Grade {GRADE_LABEL[value]}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Class" className="min-w-[180px] flex-1">
-                {({ id }) => (
-                  <Select
-                    id={id}
-                    value={bulkClassroomId}
-                    onChange={(e) => setBulkClassroomId(e.target.value)}
-                  >
-                    <option value="">No class yet</option>
-                    {classrooms.data?.map((classroom) => (
-                      <option key={classroom.id} value={classroom.id}>
-                        {classroom.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </div>
+            {/* The class codes an admin can type. Shown rather than described,
+                because the code is the one field of the paste that cannot be
+                guessed from the spreadsheet they already have. */}
+            {(classrooms.data?.length ?? 0) > 0 && (
+              <div className="rounded-lg border border-line px-3 py-2.5">
+                <p className="mb-1.5 text-xs font-semibold text-ink">Class codes</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {classrooms.data?.map((classroom) => (
+                    <code
+                      key={classroom.id}
+                      className="rounded bg-paper-dim px-1.5 py-0.5 text-[11.5px] font-semibold text-forest"
+                      title={classroom.name}
+                    >
+                      {classroom.code}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-3">
               <Button
@@ -479,7 +421,7 @@ export function SchoolRosterPage() {
                   {student.credentialMode === 'SELF_MANAGED' && (
                     <span
                       className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--bin-blue-bg)', color: 'var(--bin-blue-deep)' }}
+                      style={{ background: 'var(--blue-bg)', color: 'var(--blue-deep)' }}
                       title="This student manages their own password. Your school can no longer reset it."
                     >
                       Own account

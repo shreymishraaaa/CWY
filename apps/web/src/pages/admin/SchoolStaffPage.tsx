@@ -1,7 +1,9 @@
 /**
  * School admin → Staff.
  *
- * Adds admins, teachers and counsellors, and assigns subjects. Staff credentials
+ * Adds admins, teachers and counsellors. What a teacher teaches is decided on
+ * the classroom, not here — 'teaches Mathematics' does not answer whose work
+ * they may see. Staff credentials
  * are self-managed, which is why there is no "reset password" here: a school
  * admin who could reset a colleague's password could take over the account, and
  * staff accounts are the ones with authority over student data.
@@ -65,7 +67,6 @@ export function SchoolStaffPage() {
         name: name.trim(),
         email: email.trim(),
         role,
-        subjectIds: [],
       }),
     onSuccess: (result) => {
       setCreated({ result, email: email.trim() });
@@ -244,7 +245,11 @@ export function SchoolStaffPage() {
                   </div>
                   <p className="mt-0.5 truncate text-xs text-ink-soft">
                     {member.email}
-                    {member.subjects.length > 0 && ` · ${member.subjects.join(', ')}`}
+                    {member.subjects.length > 0
+                      ? ` · ${member.subjects.join(', ')}`
+                      : member.role === 'TEACHER'
+                        ? ' · no classes yet'
+                        : ''}
                     {member.classroomCount > 0 && ` · ${member.classroomCount} classes`}
                   </p>
                 </div>

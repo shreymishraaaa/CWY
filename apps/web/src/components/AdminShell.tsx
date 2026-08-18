@@ -13,7 +13,9 @@
 // forward to the first nav entry when signed in.
 //
 // A platform operator has no roster, staff list or settings to show, because
-// managing tenants gives them no view inside one.
+// managing tenants gives them no view inside one. Curriculum is the exception
+// and not a leak: the tree is CWY's own, and authoring it is what a platform
+// operator is for.
 import { roleLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
@@ -21,13 +23,18 @@ import { isFirstParty } from '@/lib/tenant';
 
 const PLATFORM_NAV: ShellNavItem[] = [
   { to: '/admin/schools', label: 'Schools', icon: 'layers' },
+  { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
   { to: '/admin/staff', label: 'Staff', icon: 'users' },
 ];
 
+// Ordered the way a new school is actually set up: choose what you teach, add
+// the people who teach it, put them in classrooms, then bring the students in.
+// Each step reads the one above it, so the order is not a preference.
 const SCHOOL_NAV: ShellNavItem[] = [
-  { to: '/admin/students', label: 'Students', icon: 'users' },
+  { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
   { to: '/admin/staff', label: 'Staff', icon: 'user' },
-  { to: '/admin/classes', label: 'Classes', icon: 'layers' },
+  { to: '/admin/classrooms', label: 'Classrooms', icon: 'layers' },
+  { to: '/admin/students', label: 'Students', icon: 'users' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
   { to: '/admin/audit', label: 'Activity', icon: 'file-text' },
 ];

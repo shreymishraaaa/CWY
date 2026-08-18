@@ -1024,12 +1024,41 @@ tenantAdminRouter.put(
     });
     const unitSubject = new Map(units.map((unit) => [unit.id, unit.subjectId]));
 
-    const rows = parsed.data.scopes.filter(
+    const valid = parsed.data.scopes.filter(
       (scope) =>
         staffIds.has(scope.membershipId) &&
         subjectIds.has(scope.subjectId) &&
         (scope.unitId === null || unitSubject.get(scope.unitId) === scope.subjectId),
     );
+
+    // "All of Mathematics" absorbs "Algebra". Holding both says nothing the
+    // first does not, and the pair reads as a narrower scope than it is — the
+    // unit rows look like the answer to "which parts", when the null row has
+    // already answered "all of them". Normalized here rather than in the form,
+    // because the API is what the next client will call too.
+    const wholeSubject = new Set(
+      valid
+        .filter((scope) => scope.unitId === null)
+        .map((scope) => `${scope.membershipId}:${scope.subjectId}`),
+    );
+    // Deduplicated here as well, and not by `skipDuplicates`: the unique index
+    // does not constrain the whole-subject rows at all, because Postgres treats
+    // their NULL unit as distinct from every other NULL. Two identical
+    // "all of Mathematics" rows would both insert and both render.
+    const rows = [
+      ...new Map(
+        valid
+          .filter(
+            (scope) =>
+              scope.unitId === null ||
+              !wholeSubject.has(`${scope.membershipId}:${scope.subjectId}`),
+          )
+          .map((scope) => [
+            `${scope.membershipId}:${scope.subjectId}:${scope.unitId ?? 'ALL'}`,
+            scope,
+          ]),
+      ).values(),
+    ];
 
     await prisma.$transaction(async (tx) => {
       await tx.classroomTeacherScope.deleteMany({ where: { classroomId } });
@@ -1070,11 +1099,12 @@ tenantAdminRouter.put(
       metadata: {
         teacherCount: new Set(rows.map((scope) => scope.membershipId)).size,
         scopeCount: rows.length,
-        rejected: parsed.data.scopes.length - rows.length,
+        rejected: parsed.data.scopes.length - valid.length,
+        absorbed: valid.length - rows.length,
       },
     });
 
-    ok(res, { scopeCount: rows.length, rejected: parsed.data.scopes.length - rows.length });
+    ok(res, { scopeCount: rows.length, rejected: parsed.data.scopes.length - valid.length });
   }),
 );
 

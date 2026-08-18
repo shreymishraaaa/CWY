@@ -155,6 +155,104 @@ async function loadTeacherPaper(
   return null;
 }
 
+/**
+ * GET /api/v1/teacher/classrooms
+ *
+ * The caller's own classes, each with the subjects THEY hold in it — not the
+ * classroom's full scope, which would tell a Mathematics teacher exactly what
+ * their colleagues take. It is also the list a paper upload picks from, so the
+ * shape is "what may I set a paper for", answered once on the server.
+ *
+ * A school admin holds no scope rows and would see nothing, so they get every
+ * classroom in their own tenant with the subjects that classroom's cohort
+ * offers — which is what "unscoped within your own school" means here.
+ */
+teacherRouter.get(
+  '/classrooms',
+  asyncHandler(async (req, res) => {
+    const tenantId = req.tenant!.id;
+    const isAdmin = req.membership!.role === 'SCHOOL_ADMIN';
+
+    const classrooms = await prisma.classroom.findMany({
+      where: {
+        tenantId,
+        archivedAt: null,
+        ...(isAdmin ? {} : { teacherScope: { some: { membershipId: req.membership!.id } } }),
+      },
+      orderBy: [{ grade: 'asc' }, { code: 'asc' }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        board: true,
+        grade: true,
+        academicYearId: true,
+        _count: { select: { enrollments: true } },
+        teacherScope: {
+          where: isAdmin ? {} : { membershipId: req.membership!.id },
+          select: {
+            subjectId: true,
+            unitId: true,
+            subject: { select: { name: true } },
+            unit: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    // An admin's classrooms carry no scope rows of their own, so their subject
+    // list comes from the cohort instead.
+    const adminSubjects = isAdmin
+      ? await prisma.subject.findMany({
+          where: {
+            OR: classrooms.map((classroom) => ({
+              academicYearId: classroom.academicYearId,
+              board: classroom.board,
+              grade: classroom.grade,
+            })),
+          },
+          select: { id: true, name: true, board: true, grade: true, academicYearId: true },
+        })
+      : [];
+
+    ok(
+      res,
+      classrooms.map((classroom) => ({
+        id: classroom.id,
+        code: classroom.code,
+        name: classroom.name,
+        board: classroom.board,
+        grade: classroom.grade,
+        studentCount: classroom._count.enrollments,
+        subjects: isAdmin
+          ? adminSubjects
+              .filter(
+                (subject) =>
+                  subject.board === classroom.board &&
+                  subject.grade === classroom.grade &&
+                  subject.academicYearId === classroom.academicYearId,
+              )
+              .map((subject) => ({ id: subject.id, name: subject.name, units: null }))
+          : [
+              ...new Map(
+                classroom.teacherScope.map((scope) => [
+                  scope.subjectId,
+                  {
+                    id: scope.subjectId,
+                    name: scope.subject.name,
+                    // Null anywhere in the list means the whole subject.
+                    units: classroom.teacherScope
+                      .filter((each) => each.subjectId === scope.subjectId)
+                      .map((each) => each.unit?.name ?? null),
+                  },
+                ]),
+              ).values(),
+            ],
+      })),
+    );
+  }),
+);
+
 // ────────────────── Custom papers (PDF → AI solve) ──────────────────
 
 /**
