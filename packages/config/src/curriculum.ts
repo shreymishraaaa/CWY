@@ -82,12 +82,9 @@ function tail(path: CurriculumPath): string[] {
 
 /** Year-specific node identity. The upsert key. */
 export function curriculumKey(path: CurriculumPath & { yearSlug: string }): string {
-  return [
-    path.board.toLowerCase(),
-    path.yearSlug,
-    GRADE_LABEL[path.grade],
-    ...tail(path),
-  ].join(CURRICULUM_KEY_SEPARATOR);
+  return [path.board.toLowerCase(), path.yearSlug, GRADE_LABEL[path.grade], ...tail(path)].join(
+    CURRICULUM_KEY_SEPARATOR,
+  );
 }
 
 /** Year-independent identity. What content is tagged with. */

@@ -75,14 +75,24 @@ contentRouter.patch(
         resolvedAt: new Date(),
       },
     });
-    logger.info('Question report resolved', { reportId: report.id, status: updated.status, by: req.user!.id });
+    logger.info('Question report resolved', {
+      reportId: report.id,
+      status: updated.status,
+      by: req.user!.id,
+    });
     return ok(res, updated);
   }),
 );
 
 // ─────────────────────────────── Authoring ───────────────────────────────
 
-const ASSIGN_SECONDS_DEFAULT = { MCQ: 60, SHORT_DESC: 120, MEDIUM_DESC: 240, LONG_DESC: 480, AUDIO: 120 };
+const ASSIGN_SECONDS_DEFAULT = {
+  MCQ: 60,
+  SHORT_DESC: 120,
+  MEDIUM_DESC: 240,
+  LONG_DESC: 480,
+  AUDIO: 120,
+};
 
 const createBody = z
   .object({
@@ -115,7 +125,10 @@ const createBody = z
         ctx.addIssue({ code: 'custom', message: 'correctOptionIdx is out of range.' });
       }
     } else if (!d.correctAnswer || d.correctAnswer.trim().length === 0) {
-      ctx.addIssue({ code: 'custom', message: 'A descriptive question needs a model answer (correctAnswer).' });
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A descriptive question needs a model answer (correctAnswer).',
+      });
     }
   });
 
@@ -124,7 +137,8 @@ contentRouter.post(
   '/questions',
   asyncHandler(async (req, res) => {
     const parsed = createBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
+    if (!parsed.success)
+      return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
     const d = parsed.data;
 
     const sub = await prisma.subTopic.findFirst({
@@ -196,7 +210,8 @@ contentRouter.patch(
   '/questions/:id',
   asyncHandler(async (req, res) => {
     const parsed = editBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
+    if (!parsed.success)
+      return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
     const d = parsed.data;
 
     const q = await prisma.question.findUnique({ where: { id: param(req, 'id') } });
@@ -205,7 +220,8 @@ contentRouter.patch(
     // Keep MCQ answer-key consistent if the index/options are being changed.
     if (d.correctOptionIdx !== undefined && q.type === 'MCQ') {
       const opts = (d.options ?? (q.options as unknown as string[] | null) ?? []) as string[];
-      if (d.correctOptionIdx >= opts.length) return fail(res, 400, 'correctOptionIdx is out of range.');
+      if (d.correctOptionIdx >= opts.length)
+        return fail(res, 400, 'correctOptionIdx is out of range.');
     }
 
     const updated = await prisma.question.update({
@@ -232,7 +248,12 @@ contentRouter.get(
   '/questions',
   asyncHandler(async (req, res) => {
     const parsed = z
-      .object({ board: zBoard, grade: zGrade, subtopicId: z.string().optional(), authoredOnly: z.string().optional() })
+      .object({
+        board: zBoard,
+        grade: zGrade,
+        subtopicId: z.string().optional(),
+        authoredOnly: z.string().optional(),
+      })
       .safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
     const { board, grade, subtopicId, authoredOnly } = parsed.data;

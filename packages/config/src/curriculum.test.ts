@@ -43,9 +43,9 @@ describe('curriculum keys', () => {
   });
 
   it('addresses a node at any depth with the same shape', () => {
-    expect(curriculumKey({ ...path, unit: undefined, chapter: undefined, subtopic: undefined })).toBe(
-      'cbse.2026-27.10.mathematics',
-    );
+    expect(
+      curriculumKey({ ...path, unit: undefined, chapter: undefined, subtopic: undefined }),
+    ).toBe('cbse.2026-27.10.mathematics');
   });
 
   it('stops at a gap rather than closing it', () => {

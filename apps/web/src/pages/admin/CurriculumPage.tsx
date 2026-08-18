@@ -326,7 +326,10 @@ export function CurriculumPage() {
         }
         action={
           selectable ? (
-            <Button disabled={!dirty || saveSelection.isPending} onClick={() => saveSelection.mutate()}>
+            <Button
+              disabled={!dirty || saveSelection.isPending}
+              onClick={() => saveSelection.mutate()}
+            >
               {saveSelection.isPending ? 'Saving…' : dirty ? 'Save selection' : 'Saved'}
             </Button>
           ) : authoring ? (
@@ -389,7 +392,9 @@ export function CurriculumPage() {
                 setUnitId(null);
                 setChapterId(null);
               }}
-              onToggle={selectable ? (id) => toggleCohort(cohortKey(board, id as Grade)) : undefined}
+              onToggle={
+                selectable ? (id) => toggleCohort(cohortKey(board, id as Grade)) : undefined
+              }
             />
             <FinderColumn
               title="Subject"

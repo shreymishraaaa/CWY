@@ -456,8 +456,12 @@ examRouter.post(
     const question = await prisma.question.findUnique({ where: { id: body.questionId } });
     if (!question) return fail(res, 404, 'Question not found.');
 
-    const paper = await prisma.paper.findUnique({ where: { id: session.paperId }, select: { questionIds: true } });
-    if (!paper?.questionIds.includes(question.id)) return fail(res, 404, 'Question not found in this paper.');
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(question.id))
+      return fail(res, 404, 'Question not found in this paper.');
 
     const secondsTaken = await resolveSecondsTaken(
       session.id,

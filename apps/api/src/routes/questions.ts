@@ -60,7 +60,6 @@ function audienceOf(membershipId: string) {
   };
 }
 
-
 // ─────────────── Subjects / topics / subtopics ───────────────
 
 /** GET /api/v1/subjects?board=&grade= */
@@ -76,10 +75,7 @@ questionsRouter.get(
       );
     }
     const { board, grade } = parsed.data;
-    ok(
-      res,
-      await prisma.subject.findMany({ where: { board, grade }, orderBy: { name: 'asc' } }),
-    );
+    ok(res, await prisma.subject.findMany({ where: { board, grade }, orderBy: { name: 'asc' } }));
   }),
 );
 

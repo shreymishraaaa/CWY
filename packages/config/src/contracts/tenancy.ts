@@ -171,7 +171,6 @@ export const updateMembershipBody = z.object({
 });
 export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
 
-
 // ── Tenant: students ────────────────────────────────────────────────────────
 
 /**

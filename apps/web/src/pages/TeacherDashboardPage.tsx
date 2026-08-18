@@ -88,7 +88,11 @@ export function TeacherDashboardPage() {
 
   const miniTest = useMutation({
     mutationFn: () =>
-      apiPost('/teacher/mini-tests', { paperId, subtopicIds: [...miniSubtopics], questionCount: miniCount }),
+      apiPost('/teacher/mini-tests', {
+        paperId,
+        subtopicIds: [...miniSubtopics],
+        questionCount: miniCount,
+      }),
     onSuccess: () => {
       setMiniSubtopics(new Set());
       setPanel('none');
@@ -145,7 +149,8 @@ export function TeacherDashboardPage() {
   const sortedStats = useMemo(() => {
     if (!overview) return [];
     return [...overview.questionStats].sort(
-      (a, b) => b.binCounts.PINK * 2 + b.binCounts.ORANGE - (a.binCounts.PINK * 2 + a.binCounts.ORANGE),
+      (a, b) =>
+        b.binCounts.PINK * 2 + b.binCounts.ORANGE - (a.binCounts.PINK * 2 + a.binCounts.ORANGE),
     );
   }, [overview]);
 
@@ -214,7 +219,9 @@ export function TeacherDashboardPage() {
           <button
             onClick={() => setPanel((p) => (p === 'custom' ? 'none' : 'custom'))}
             className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-              panel === 'custom' ? 'bg-forest/10 text-forest ring-1 ring-forest/30' : 'text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+              panel === 'custom'
+                ? 'bg-forest/10 text-forest ring-1 ring-forest/30'
+                : 'text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
             }`}
           >
             AI Answers
@@ -234,9 +241,10 @@ export function TeacherDashboardPage() {
         {claims?.role === 'TEACHER' && claims.subjects.length === 0 && !subjectBannerDismissed && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-sm text-amber-800">
-              <span className="font-semibold">No subject assigned to your account.</span> You can view existing data, but
-              uploading or publishing papers is disabled. Ask your admin to add a subject label (e.g.{' '}
-              <code className="rounded bg-amber-100 px-1">physics</code>) to your account in Keycloak.
+              <span className="font-semibold">No subject assigned to your account.</span> You can
+              view existing data, but uploading or publishing papers is disabled. Ask your admin to
+              add a subject label (e.g. <code className="rounded bg-amber-100 px-1">physics</code>)
+              to your account in Keycloak.
             </p>
             <button
               onClick={() => setSubjectBannerDismissed(true)}
@@ -248,21 +256,32 @@ export function TeacherDashboardPage() {
         )}
 
         {/* Assessment view: uploaded papers solved by AI (independent of analytics). */}
-        {panel === 'custom' && <CustomPaperPanel selectedId={customPaperId} onSelect={setCustomPaperId} />}
+        {panel === 'custom' && (
+          <CustomPaperPanel selectedId={customPaperId} onSelect={setCustomPaperId} />
+        )}
 
         {!paperId ? (
-          <p className="py-10 text-center text-slate-500">Select a paper to view class analytics.</p>
+          <p className="py-10 text-center text-slate-500">
+            Select a paper to view class analytics.
+          </p>
         ) : overviewQuery.isLoading ? (
           <div className="h-24 animate-pulse rounded-2xl bg-slate-200" />
         ) : !overview ? (
           <p className="py-10 text-center text-slate-500">Couldn't load this paper's overview.</p>
         ) : (
           <>
-            <ClassStatsBar overview={overview} ageMinutes={ageMinutes} onRefresh={() => overviewQuery.refetch()} />
+            <ClassStatsBar
+              overview={overview}
+              ageMinutes={ageMinutes}
+              onRefresh={() => overviewQuery.refetch()}
+            />
 
             {/* Actions panel */}
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => setPanel('peers')} className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              <button
+                onClick={() => setPanel('peers')}
+                className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              >
                 Generate Peer Pairs
               </button>
               <button
@@ -272,13 +291,18 @@ export function TeacherDashboardPage() {
               >
                 {homeworkGen.isPending ? 'Generating…' : 'Auto-generate Homework'}
               </button>
-              <button onClick={() => setPanel('minitest')} className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              <button
+                onClick={() => setPanel('minitest')}
+                className="rounded-xl bg-card px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              >
                 Create Mini Test
               </button>
               <button
                 onClick={() => setPanel((p) => (p === 'students' ? 'none' : 'students'))}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  panel === 'students' ? 'bg-forest/10 text-forest ring-1 ring-forest/30' : 'bg-card text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+                  panel === 'students'
+                    ? 'bg-forest/10 text-forest ring-1 ring-forest/30'
+                    : 'bg-card text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
                 }`}
               >
                 Student results
@@ -312,7 +336,11 @@ export function TeacherDashboardPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="text-sm text-slate-600">Questions:</label>
-                  <select value={miniCount} onChange={(e) => setMiniCount(Number(e.target.value))} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">
+                  <select
+                    value={miniCount}
+                    onChange={(e) => setMiniCount(Number(e.target.value))}
+                    className="rounded-lg border border-slate-200 px-2 py-1 text-sm"
+                  >
                     {[3, 4, 5].map((n) => (
                       <option key={n} value={n}>
                         {n}
@@ -333,7 +361,12 @@ export function TeacherDashboardPage() {
             {/* Question list (Pink-first) */}
             <div className="space-y-3">
               {sortedStats.map((stat, i) => (
-                <QuestionAnalysisCard key={stat.questionId} stat={stat} index={i} action={actionByQuestion.get(stat.questionId)} />
+                <QuestionAnalysisCard
+                  key={stat.questionId}
+                  stat={stat}
+                  index={i}
+                  action={actionByQuestion.get(stat.questionId)}
+                />
               ))}
             </div>
           </>

@@ -16,7 +16,12 @@ import {
   staffTeachesStudent,
 } from '@cwy/core';
 import type { PaperSolveItem } from '@cwy/core/ai';
-import { enqueueCustomPaperExtract, getOrSetTeacherOverview, isKeyOwnedBy, recordJobQueued } from '@cwy/utilities';
+import {
+  enqueueCustomPaperExtract,
+  getOrSetTeacherOverview,
+  isKeyOwnedBy,
+  recordJobQueued,
+} from '@cwy/utilities';
 import type { BinColor } from '@cwy/config';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -313,12 +318,7 @@ teacherRouter.post(
 
     if (
       req.membership!.role !== 'SCHOOL_ADMIN' &&
-      !(await holdsSubjectInClassroom(
-        req.tenant!.id,
-        req.membership!.id,
-        classroom.id,
-        subject.id,
-      ))
+      !(await holdsSubjectInClassroom(req.tenant!.id, req.membership!.id, classroom.id, subject.id))
     ) {
       return fail(res, 403, NO_SUBJECT_MSG);
     }
@@ -719,8 +719,7 @@ teacherRouter.get(
     // A school admin sees every sitting in their OWN tenant; a teacher sees
     // only sittings of papers they created. Both are bounded by tenantId, which
     // the previous `role === 'ADMIN' ? {} : …` was not.
-    const paperFilter =
-      req.membership!.role === 'SCHOOL_ADMIN' ? {} : { createdBy: req.user!.id };
+    const paperFilter = req.membership!.role === 'SCHOOL_ADMIN' ? {} : { createdBy: req.user!.id };
     const sessions = await prisma.studentPaper.findMany({
       where: { tenantId: req.tenant!.id, paper: { board, grade, ...paperFilter } },
       select: { studentId: true },
@@ -851,9 +850,7 @@ teacherRouter.get(
           },
         })
       : [];
-    const resultByKey = new Map(
-      results.map((r) => [`${r.studentPaperId}:${r.questionId}`, r]),
-    );
+    const resultByKey = new Map(results.map((r) => [`${r.studentPaperId}:${r.questionId}`, r]));
 
     const names = await resolveStudentNames([...latestByStudent.keys()]);
 

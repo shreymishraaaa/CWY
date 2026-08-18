@@ -97,8 +97,7 @@ profileRouter.get(
       onboardedAt: row?.onboardedAt ?? null,
       // The school's policy decides what a managed student may edit about
       // themselves. A self-managed B2C student owns all of it.
-      canEditName:
-        user.credentialMode === 'SELF_MANAGED' || req.tenant!.studentsMayEditOwnName,
+      canEditName: user.credentialMode === 'SELF_MANAGED' || req.tenant!.studentsMayEditOwnName,
       canEditScope: user.credentialMode === 'SELF_MANAGED',
     });
   }),

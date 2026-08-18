@@ -23,23 +23,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  Board,
-  Difficulty,
-  Grade,
-  PaperMode,
-  QuestionType,
-  TimerMode,
-  prisma,
-} from '../src/index';
+import { Board, Difficulty, Grade, PaperMode, QuestionType, TimerMode, prisma } from '../src/index';
 import { ACADEMIC_YEARS, CURRICULUM, type SeedCurriculum } from './curriculum';
 import { ensureAcademicYear, syncCurriculum } from '../src/curriculum';
-import {
-  FIRST_PARTY_TENANT_SLUG,
-  classroomCode,
-  classroomName,
-  curriculumSlug,
-} from '@cwy/config';
+import { FIRST_PARTY_TENANT_SLUG, classroomCode, classroomName, curriculumSlug } from '@cwy/config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -442,7 +429,11 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
           .filter((r): r is NonNullable<typeof r> => r !== null);
 
         await inChunks(rows, 25, (r) =>
-          prisma.question.upsert({ where: { id: r.id }, update: r.data, create: { id: r.id, ...r.data } }),
+          prisma.question.upsert({
+            where: { id: r.id },
+            update: r.data,
+            create: { id: r.id, ...r.data },
+          }),
         );
         nQ += rows.length;
 
@@ -509,11 +500,7 @@ async function seedSubjectShells(year: { id: string; slug: string }): Promise<nu
 }
 
 /** A subject by its natural key, for the year being seeded. */
-async function findSubject(
-  board: Board,
-  grade: Grade,
-  name: string,
-): Promise<{ id: string }> {
+async function findSubject(board: Board, grade: Grade, name: string): Promise<{ id: string }> {
   return prisma.subject.findFirstOrThrow({
     where: { board, grade, slug: curriculumSlug(name), academicYear: { isActive: true } },
     select: { id: true },
@@ -722,7 +709,11 @@ async function seedFlagship(createdBy: string): Promise<void> {
         { description: 'Skipping a method step (no marks for implied steps)', weight: 1 },
       ],
     };
-    await prisma.question.upsert({ where: { id: q.id }, update: data, create: { id: q.id, ...data } });
+    await prisma.question.upsert({
+      where: { id: q.id },
+      update: data,
+      create: { id: q.id, ...data },
+    });
   }
 
   const inPaper = FLAGSHIP.filter((q) => FLAGSHIP_PAPER.questionIds.includes(q.id));
@@ -770,7 +761,10 @@ async function seedFlagship(createdBy: string): Promise<void> {
       theoryNote:
         'Bridge: split the middle term and group, e.g. $x^2-5x+6 = x^2-2x-3x+6 = x(x-2)-3(x-2)$.',
     },
-    { level: 3, theoryNote: 'Target: solve a full quadratic by factorisation and state both roots.' },
+    {
+      level: 3,
+      theoryNote: 'Target: solve a full quadratic by factorisation and state both roots.',
+    },
   ];
   for (const l of levels) {
     await prisma.scaffoldLevel.upsert({
@@ -849,7 +843,11 @@ async function main(): Promise<void> {
     await prisma.question.deleteMany({ where: { id: { startsWith: `q_${key}_` } } });
     await prisma.question.deleteMany({ where: { id: { startsWith: `qm_${key}_` } } });
 
-    const file = path.join(here, 'data', `math-${c.board.toLowerCase()}-${c.grade.toLowerCase()}.json`);
+    const file = path.join(
+      here,
+      'data',
+      `math-${c.board.toLowerCase()}-${c.grade.toLowerCase()}.json`,
+    );
     if (!fs.existsSync(file)) {
       console.warn(
         `  ! no authored bank ${path.basename(file)} — ${c.board}·${c.grade} keeps only PYQ (+flagship) questions`,
@@ -911,11 +909,17 @@ async function main(): Promise<void> {
       .filter((r): r is NonNullable<typeof r> => r !== null);
 
     await inChunks(rows, 25, (r) =>
-      prisma.question.upsert({ where: { id: r.id }, update: r.data, create: { id: r.id, ...r.data } }),
+      prisma.question.upsert({
+        where: { id: r.id },
+        update: r.data,
+        create: { id: r.id, ...r.data },
+      }),
     );
     nQuestions += rows.length;
     if (unmatched) {
-      console.warn(`  ! ${unmatched} question(s) had no matching subtopic in ${c.board}·${c.grade}`);
+      console.warn(
+        `  ! ${unmatched} question(s) had no matching subtopic in ${c.board}·${c.grade}`,
+      );
     }
 
     // One EXAM paper per subject (one question per chapter).

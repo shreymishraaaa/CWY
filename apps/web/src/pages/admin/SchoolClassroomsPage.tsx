@@ -20,7 +20,15 @@ import { apiGet, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { GRADE_LABEL, classroomCode, classroomName } from '@cwy/config/contracts';
 import type { Board, Grade, MembershipRole } from '@cwy/config/contracts';
-import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 import { QueryState } from '@/components/admin/QueryState';
 
 interface ScopeRow {
@@ -90,7 +98,8 @@ export function SchoolClassroomsPage() {
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const chosen = offered.find((row) => `${row.board}:${row.grade}` === cohort) ?? offered[0] ?? null;
+  const chosen =
+    offered.find((row) => `${row.board}:${row.grade}` === cohort) ?? offered[0] ?? null;
 
   const createClassroom = useMutation({
     mutationFn: () =>
@@ -260,9 +269,7 @@ function TeacherScopeEditor({
   const tree = useQuery({
     queryKey: ['curriculum', 'tree', classroom.board, classroom.grade, null],
     queryFn: () =>
-      apiGet<CurriculumTree>(
-        `/curriculum/tree?board=${classroom.board}&grade=${classroom.grade}`,
-      ),
+      apiGet<CurriculumTree>(`/curriculum/tree?board=${classroom.board}&grade=${classroom.grade}`),
   });
 
   const [membershipId, setMembershipId] = useState('');

@@ -253,11 +253,17 @@ Move `StudentScopePeriod` from `studentId`-only ownership to membership/tenant o
 student can have a different academic history in a school tenant and the first-party tenant.
 Keep the existing one-open-period invariant, but enforce it per membership.
 
-`TeacherAssignment`
+`ClassroomTeacherScope`
 
-- `membershipId`, `subjectId`;
-- optionally a grade/classroom relationship rather than a free-form grade list;
-- unique assignment keys and indexes for roster checks.
+- `classroomId`, `membershipId`, `subjectId`, nullable `unitId`;
+- a null `unitId` means the whole subject, and is not the same as a row per unit;
+- unique on the four together, which constrains the per-unit rows only — Postgres
+  treats the null as distinct, so single-ing the whole-subject row is the
+  route's job.
+
+This superseded a tenant-wide `TeacherAssignment(membership, subject)`. That
+could say "Priya teaches Mathematics somewhere in this school" and no more,
+which does not answer who may set a paper for 10-A or read its results.
 
 The current `teacherSubject` string becomes a real assignment to `Subject`. A teacher may have
 more than one subject or grade assignment without changing their identity row.
@@ -566,9 +572,16 @@ tenant plan/settings and membership capability, not credential mode.
 
 ### Global records
 
-Keep board/grade curriculum global: `Subject`, curriculum `Topic`, `SubTopic`, global
-`ScaffoldLevel`, and seeded/platform questions and papers. They remain filtered by board and
-grade.
+Keep board/grade curriculum global: `AcademicYear`, `Subject`, `Unit`, `Topic`
+(the chapter), `SubTopic`, global `ScaffoldLevel`, and seeded/platform questions
+and papers. They remain filtered by board and grade.
+
+A tenant SELECTS from that tree rather than owning any of it —
+`TenantGradeOffering` and `TenantChapterOffering` are what every tenant-facing
+dropdown reads. Subject and unit selection are derived: a subject is offered when
+any chapter beneath it is. Every node already carries `visibility` +
+`ownerTenantId` (always GLOBAL/null today), so school-authored curriculum later
+is a policy change and not a migration.
 
 For content that can be either global or tenant-created, add `visibility` plus nullable
 `ownerTenantId`, with a database CHECK:

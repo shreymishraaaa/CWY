@@ -5,6 +5,15 @@ school students. **MVP scope is hard: Grades 10 and 12 only, boards ICSE and CBS
 only.** The `Grade` and `Board` Prisma enums enforce that at the database level,
 backed by redundant named CHECK constraints.
 
+The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
+Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
+Every node carries two dotted keys, and which one you want is the whole design:
+`key` includes the year and is what an upsert targets, so seeding or re-running
+an authoring step converges instead of duplicating; `conceptKey` omits it and is
+what content is tagged with, so cloning a year carries the question bank forward
+untouched. Both are built by `curriculumKey()`/`conceptKey()` in
+`@cwy/config`, and written by `syncCurriculum()` in `@cwy/db`. Nowhere else.
+
 The platform is **multi-tenant**. Every mutable product record belongs to a
 `Tenant`: either the one seeded `FIRST_PARTY` workspace (CWY's own B2C product at
 the root domain) or a `SCHOOL`. A URL selects a login surface and a tenant hint;
@@ -103,7 +112,25 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    short-circuit on already-done state — re-running `finalizeAttempt` resets the
    task card's SM-2 schedule and silently corrupts the student's review queue.
 
-5. **Tenancy is enforced in the data, not just the URL.** Unique keys carry the
+5. **A teacher's scope is per classroom, never school-wide.**
+   `ClassroomTeacherScope(classroom, membership, subject, unit?)` is the only
+   answer to what someone teaches. A null `unitId` means the whole subject, and
+   is deliberately not the same as a row per unit — "all of Mathematics" has to
+   keep meaning all of it when next year's syllabus adds one. Postgres treats
+   that NULL as distinct from every other NULL, so the unique index constrains
+   the per-unit rows ONLY: deduplicating whole-subject rows, and absorbing unit
+   rows into one, is the route's job and cannot be delegated to the index.
+
+   The rule this replaced, `TeacherAssignment(membership, subject)`, could only
+   say "Priya teaches Mathematics somewhere in this school", which does not
+   answer who may set a paper or read its results. Staff creation takes a name,
+   an address and a role — nothing about what they teach.
+
+   A paper is set FOR a classroom, and read by its author, that classroom's
+   teachers of that subject, and the school admin. Students see it only if they
+   are enrolled in that class.
+
+6. **Tenancy is enforced in the data, not just the URL.** Unique keys carry the
    tenant wherever the same student can act in two workspaces — most importantly
    `TaskCard(tenantId, studentId, questionId)`, without which finalizing an
    attempt in one workspace resets an SM-2 schedule earned in another. The same
@@ -112,34 +139,34 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    happen: the teacher-overview cache, keyed on `paperId` alone, served one
    school's roster to another for five minutes at a time.
 
-6. **Express never proxies or base64-encodes a file body.** All transfer is
+7. **Express never proxies or base64-encodes a file body.** All transfer is
    presigned URLs directly between client and S3. The API validates ownership,
    content type and size, then **chooses** the key — it never accepts one from the
    client. Keys are student-scoped (`scans/{userId}/…`) and the prefix check
    **is** the ownership check.
 
-7. **AI calls are bounded.** Input clamped before the prompt is built, output
+8. **AI calls are bounded.** Input clamped before the prompt is built, output
    tokens capped, retries finite, quota errors never retried. Guardrails run on
    both input and output, and a guardrail trip routes to manual review — it never
    fails a student. **System prompts are verbatim**: `guardrails.ts` fingerprints
    them, so rewording one silently disables a check.
 
-8. **Packages must not open sockets or start processes at import time.** Redis
+9. **Packages must not open sockets or start processes at import time.** Redis
    connections, BullMQ queues and the S3 client are lazy accessors. The old
    codebase violated this and a route file had to duplicate a helper rather than
    import it, purely to avoid dragging a queue construction along.
 
-9. **Prisma migrations only** — `pnpm db:migrate` locally, `pnpm db:deploy` in CI.
-   No manual DDL. Migrations are expand/contract so a rolling deploy is safe.
+10. **Prisma migrations only** — `pnpm db:migrate` locally, `pnpm db:deploy` in CI.
+    No manual DDL. Migrations are expand/contract so a rolling deploy is safe.
 
-10. **No writes from `useEffect`.** StrictMode double-invokes effects, so a write
+11. **No writes from `useEffect`.** StrictMode double-invokes effects, so a write
     from one fires twice. Enforced by two `no-restricted-syntax` rules in
     `eslint.config.mjs`.
 
-11. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
+12. **The browser imports `@cwy/config/contracts`, never `@cwy/config`.** The root
     entry reads `env` and would pull secrets and Node built-ins into the bundle.
 
-12. **A rule, a table or a policy is defined once.** Not a style preference — in
+13. **A rule, a table or a policy is defined once.** Not a style preference — in
     this codebase the second copy is what breaks, because the copies drift and
     nothing fails loudly when they do. Before adding a constant, a MIME list, a
     threshold or a block of prompt text, grep for it; if it exists, import it or
@@ -151,8 +178,9 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
     - Every injection guard is built by `injectionGuard()` in `ai/prompts.ts`, so
       each ends in one fingerprinted sentence. They were once written out per
       surface; the paper guard got reworded to say "contained in the PDF" and
-      silently fell out of the `guardrails.ts` leak check — the exact failure rule
-      6 warns about. A parity test now asserts every prompt carries it.
+      silently fell out of the `guardrails.ts` leak check — the exact failure the
+      verbatim-prompts rule above warns about. A parity test now asserts every
+      prompt carries it.
     - What separates a light hint from a strong one is defined once in
       `HINT_LADDER_RULES`, shared by the grader, the paper solver and the MCQ
       backfill. A student can meet all three on consecutive rungs of one question,
@@ -202,6 +230,13 @@ else answers "not found" rather than redirecting:
 | `/login`, `/school/:slug` | students                                                |
 | `/staff`                  | teachers and counsellors; platform admins at the root   |
 | `/admin`                  | the super admin at the root, the school admin at a slug |
+
+The school console is ordered the way a school is actually set up, because each
+step reads the one above it: **Curriculum** (tick what you run) → **Staff** (add
+the people) → **Classrooms** (board · grade · section, and which subjects each
+teacher takes here) → **Students** (import `name, class code, roll number,
+password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
+carries the board because a workspace can run two.
 
 A URL never carries a role, and neither does a form: `/staff` asks for an email and
 nothing else. A person holds exactly one role per workspace, `GET /me` reports it,

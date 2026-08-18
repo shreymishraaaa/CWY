@@ -15,7 +15,15 @@ import { apiGet, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { GRADE_LABEL } from '@cwy/config/contracts';
 import type { Board, Grade } from '@cwy/config/contracts';
-import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
 
@@ -288,7 +296,11 @@ export function SchoolRosterPage() {
               hint="The class sets the student’s board, grade and section, and is what gives their teachers access."
             >
               {({ id }) => (
-                <Select id={id} value={classroomId} onChange={(e) => setClassroomId(e.target.value)}>
+                <Select
+                  id={id}
+                  value={classroomId}
+                  onChange={(e) => setClassroomId(e.target.value)}
+                >
                   <option value="">Choose a class…</option>
                   {classrooms.data?.map((classroom) => (
                     <option key={classroom.id} value={classroom.id}>
@@ -395,74 +407,77 @@ export function SchoolRosterPage() {
           </p>
         }
       >
-      <div className="flex flex-col gap-2">
-        {students.data?.map((student) => (
-          <Card key={student.membershipId} padding="12px 16px">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-bold text-ink">{student.name}</span>
-                  {student.loginId && (
-                    <code
-                      data-numeric=""
-                      className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft"
-                    >
-                      {student.loginId}
-                    </code>
-                  )}
-                  {student.pendingPasswordChange && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--bin-orange-bg)', color: 'var(--bin-orange-deep)' }}
-                    >
-                      Temporary password
-                    </span>
-                  )}
-                  {student.credentialMode === 'SELF_MANAGED' && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--blue-bg)', color: 'var(--blue-deep)' }}
-                      title="This student manages their own password. Your school can no longer reset it."
-                    >
-                      Own account
-                    </span>
-                  )}
+        <div className="flex flex-col gap-2">
+          {students.data?.map((student) => (
+            <Card key={student.membershipId} padding="12px 16px">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-bold text-ink">{student.name}</span>
+                    {student.loginId && (
+                      <code
+                        data-numeric=""
+                        className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft"
+                      >
+                        {student.loginId}
+                      </code>
+                    )}
+                    {student.pendingPasswordChange && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          background: 'var(--bin-orange-bg)',
+                          color: 'var(--bin-orange-deep)',
+                        }}
+                      >
+                        Temporary password
+                      </span>
+                    )}
+                    {student.credentialMode === 'SELF_MANAGED' && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{ background: 'var(--blue-bg)', color: 'var(--blue-deep)' }}
+                        title="This student manages their own password. Your school can no longer reset it."
+                      >
+                        Own account
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-ink-soft">
+                    {student.board} · Grade {student.grade ? GRADE_LABEL[student.grade] : '—'}
+                    {student.section && ` · Section ${student.section}`}
+                    {student.classrooms.length > 0 &&
+                      ` · ${student.classrooms.map((c) => c.name).join(', ')}`}
+                  </p>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-ink-soft">
-                  {student.board} · Grade {student.grade ? GRADE_LABEL[student.grade] : '—'}
-                  {student.section && ` · Section ${student.section}`}
-                  {student.classrooms.length > 0 &&
-                    ` · ${student.classrooms.map((c) => c.name).join(', ')}`}
-                </p>
-              </div>
 
-              {/* Only school-managed credentials can be reset from here. A
+                {/* Only school-managed credentials can be reset from here. A
                   student who converted to their own account is beyond the
                   school's reach by design, and the button says so. */}
-              {student.credentialMode === 'TENANT_MANAGED' ? (
-                <Button
-                  variant="secondary"
-                  disabled={resetPassword.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Give ${student.name} a new temporary password? They will be signed out everywhere and must choose a new password to continue.`,
-                      )
-                    ) {
-                      setError('');
-                      resetPassword.mutate(student);
-                    }
-                  }}
-                >
-                  Reset password
-                </Button>
-              ) : (
-                <span className="text-xs text-ink-faint">Self-managed</span>
-              )}
-            </div>
-          </Card>
-        ))}
-      </div>
+                {student.credentialMode === 'TENANT_MANAGED' ? (
+                  <Button
+                    variant="secondary"
+                    disabled={resetPassword.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Give ${student.name} a new temporary password? They will be signed out everywhere and must choose a new password to continue.`,
+                        )
+                      ) {
+                        setError('');
+                        resetPassword.mutate(student);
+                      }
+                    }}
+                  >
+                    Reset password
+                  </Button>
+                ) : (
+                  <span className="text-xs text-ink-faint">Self-managed</span>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
       </QueryState>
     </StudentPage>
   );
