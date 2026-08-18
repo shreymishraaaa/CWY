@@ -62,7 +62,11 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
 
   // Hooks run unconditionally; `enabled` decides whether they actually fetch.
   const account = useAccount(signedIn);
-  const profile = useMyProfile(signedIn && stage === 'app');
+  // Not fetched for a platform operator: /me/profile is tenant-scoped and would
+  // 403 for someone who is deliberately a member of no tenant.
+  const profile = useMyProfile(
+    signedIn && stage === 'app' && account.data?.platformRole === 'USER',
+  );
 
   // Publish the account for the synchronous readers in lib/auth.
   useEffect(() => {
@@ -92,6 +96,19 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
   if (stage === 'app') {
     if (account.data?.mustChangePassword) {
       return <Navigate to="/change-password" replace />;
+    }
+
+    // A platform operator legitimately has NO membership anywhere — managing
+    // tenants is not an action inside one, and giving them a membership would
+    // be exactly the "super admin is an implicit admin of every school" the
+    // authorization model refuses. They are held to the platform console
+    // instead of being sent through the membership and onboarding rungs below,
+    // neither of which describes them.
+    const isPlatformOperator = Boolean(
+      account.data && account.data.platformRole !== 'USER',
+    );
+    if (isPlatformOperator) {
+      return <Outlet />;
     }
 
     // No membership in this workspace. Someone following a stale `/school/:slug`

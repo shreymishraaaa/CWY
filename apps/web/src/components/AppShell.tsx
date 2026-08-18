@@ -4,7 +4,8 @@
 // the two roles navigated differently for no reason anyone could name. Both now
 // render components/SidebarShell; this file is the staff configuration of it.
 import { Navigate } from 'react-router-dom';
-import { decodeClaims, roleLabel } from '@/lib/auth';
+import { roleLabel } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 
 const NAV: ShellNavItem[] = [
@@ -15,7 +16,7 @@ const NAV: ShellNavItem[] = [
 ];
 
 export function AppShell() {
-  const claims = decodeClaims();
+  const claims = useClaims();
   // A student session can't read any teacher endpoint (every call 403s), so
   // redirect instead of rendering a dashboard full of failed queries.
   if (claims?.role === 'STUDENT') return <Navigate to="/today" replace />;

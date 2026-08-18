@@ -10,7 +10,6 @@
  * their password from Settings through the same screen.
  */
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ds';
 import {
   AUTH_BUTTON_STYLE,
@@ -21,11 +20,11 @@ import {
 } from '@/components/auth/AuthLayout';
 import { apiPost } from '@/lib/api';
 import { signOut } from '@/lib/session';
-import { invalidateAccount, useAccount } from '@/hooks/useSession';
+import { useAccount } from '@/hooks/useSession';
 import { landingPathForAccount } from '@/lib/auth';
+import { tenantPath } from '@/lib/tenant';
 
 export function ChangePasswordPage() {
-  const navigate = useNavigate();
   const account = useAccount(true);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -53,10 +52,16 @@ export function ChangePasswordPage() {
     setError('');
     try {
       await apiPost('/auth/change-password', { currentPassword, newPassword });
-      // The server clears mustChangePassword; the cached account still says
-      // true, and AuthGate would bounce straight back here without this.
-      invalidateAccount();
-      navigate(landingPathForAccount(account.data), { replace: true });
+      /*
+       * A HARD navigation, for the same reason as the school login.
+       *
+       * The server has cleared `mustChangePassword` and re-issued the session
+       * cookie (every other session was revoked). The client's cached account
+       * still says the flag is set, and a router push would reach AuthGate
+       * before a refetch could land — which sends the person straight back to
+       * this page. Reloading rebuilds every cache from the new cookie.
+       */
+      window.location.assign(tenantPath(landingPathForAccount(account.data)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not change your password.');
       setBusy(false);

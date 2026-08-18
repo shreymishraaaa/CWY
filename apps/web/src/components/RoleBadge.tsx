@@ -12,7 +12,8 @@
  *
  * Purely presentational. Every capability it hints at is enforced server-side.
  */
-import { decodeClaims, roleLabel, workspaceLabel } from '@/lib/auth';
+import { roleLabel, workspaceLabel } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 
 /**
  * Colour by authority, using the existing palette rather than new tokens.
@@ -35,7 +36,10 @@ function toneFor(platformRole: string, role: string | null): { bg: string; fg: s
 }
 
 export function RoleBadge() {
-  const claims = decodeClaims();
+  // Reactive, not the synchronous cache: the chrome renders in the same commit
+  // as the guard that publishes that cache, so it would read null and never
+  // re-render.
+  const claims = useClaims();
   if (!claims) return null;
 
   const role = roleLabel(claims);

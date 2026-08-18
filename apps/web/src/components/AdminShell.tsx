@@ -11,7 +11,8 @@
 // A platform operator has no roster, staff list or settings to show, because
 // managing tenants gives them no view inside one.
 import { Navigate } from 'react-router-dom';
-import { decodeClaims, roleLabel } from '@/lib/auth';
+import { roleLabel } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { isFirstParty } from '@/lib/tenant';
 
@@ -29,12 +30,15 @@ const SCHOOL_NAV: ShellNavItem[] = [
 ];
 
 export function AdminShell() {
-  const claims = decodeClaims();
+  const claims = useClaims();
   const platform = claims && claims.platformRole !== 'USER';
 
   // Anyone without administrative standing is redirected rather than shown a
   // console whose every request would 403.
-  if (claims && !platform && claims.role !== 'SCHOOL_ADMIN') {
+  // Held until the account lands, so the redirect below is never decided on
+  // an empty cache.
+  if (!claims) return null;
+  if (!platform && claims.role !== 'SCHOOL_ADMIN') {
     return <Navigate to={claims.role === 'STUDENT' ? '/today' : '/teacher'} replace />;
   }
 

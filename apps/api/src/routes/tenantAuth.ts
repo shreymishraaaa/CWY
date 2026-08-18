@@ -15,6 +15,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
 import { GENERIC_LOGIN_FAILURE, schoolLogin } from '../lib/schoolAuth';
+import { setUserPassword } from '../lib/setPassword';
 
 /**
  * Tenant-aware authentication.
@@ -308,10 +309,7 @@ tenantAuthRouter.post(
       );
     });
 
-    await auth.api.setUserPassword({
-      body: { newPassword: parsed.data.newPassword, userId: user.id },
-      headers: new Headers(),
-    });
+    await setUserPassword(user.id, parsed.data.newPassword);
 
     // Every existing session dies, including any the school still holds.
     await prisma.session.deleteMany({ where: { userId: user.id } });

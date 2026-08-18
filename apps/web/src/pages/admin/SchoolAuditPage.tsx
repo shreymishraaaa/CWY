@@ -13,6 +13,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import { Card, StudentPage, StudentPageHeader } from '@/components/ds';
+import { QueryState } from '@/components/admin/QueryState';
 
 interface AuditEntry {
   id: string;
@@ -64,13 +65,12 @@ export function SchoolAuditPage() {
         subtitle="Who did what in your school. This record cannot be edited or deleted."
       />
 
-      {audit.isPending && <p className="text-ink-soft">Loading activity…</p>}
-      {audit.data?.entries.length === 0 && (
-        <Card>
-          <p className="text-sm text-ink-soft">Nothing recorded yet.</p>
-        </Card>
-      )}
-
+      <QueryState
+        isPending={audit.isPending}
+        error={audit.error}
+        isEmpty={audit.data?.entries.length === 0}
+        empty={<p className="text-sm text-ink-soft">Nothing recorded yet.</p>}
+      >
       <div className="flex flex-col gap-1.5">
         {audit.data?.entries.map((entry) => {
           const notable =
@@ -97,6 +97,7 @@ export function SchoolAuditPage() {
           );
         })}
       </div>
+      </QueryState>
     </StudentPage>
   );
 }

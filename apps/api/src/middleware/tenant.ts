@@ -22,6 +22,7 @@ import {
   type LoginSurface,
   type PlatformRole,
 } from '@cwy/config';
+import { prisma } from '@cwy/db';
 import {
   can,
   findFirstPartyTenant,
@@ -74,29 +75,62 @@ declare global {
   }
 }
 
-/** Resolve the Better Auth session for a request, or null. */
+/**
+ * Resolve the caller for a request, or null.
+ *
+ * The SESSION proves who they are. Everything that decides what they may do is
+ * then read from the `User` row, NOT from the session — and that split is
+ * load-bearing.
+ *
+ * Better Auth caches the session, additional fields included, in a signed cookie
+ * for five minutes (`session.cookieCache` in auth.ts). A student who has just
+ * replaced their temporary password therefore still carries
+ * `mustChangePassword: true` in that cache, so every guard keeps redirecting
+ * them to the screen they have already completed — for five minutes, with no
+ * error anywhere.
+ *
+ * This is the same failure the schema header records for the Keycloak era: token
+ * claims lagged a profile save, and onboarding re-prompted students who had
+ * already finished. A cached copy of mutable authorization state is the bug; the
+ * fix is not to keep one.
+ *
+ * The cost is one primary-key lookup per authenticated request, which is the
+ * cheapest query the database can serve.
+ */
 async function resolveUser(req: Request): Promise<AuthUser | null> {
   const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
   if (!session?.user) return null;
 
-  const user = session.user as typeof session.user & {
-    platformRole?: string | null;
-    mustChangePassword?: boolean | null;
-    credentialMode?: string | null;
-    credentialManagerTenantId?: string | null;
-    isBootstrapAdmin?: boolean | null;
-  };
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      email: true,
+      emailVerified: true,
+      name: true,
+      platformRole: true,
+      mustChangePassword: true,
+      credentialMode: true,
+      credentialManagerTenantId: true,
+      isBootstrapAdmin: true,
+      banned: true,
+    },
+  });
+  // A session whose user has been deleted, or who has since been banned. Better
+  // Auth's own ban check reads the same cached copy, so it is re-checked here
+  // against the live row for the same reason.
+  if (!user || user.banned) return null;
 
   return {
     id: user.id,
     email: user.email,
     emailVerified: user.emailVerified,
     name: user.name ?? null,
-    platformRole: (user.platformRole as PlatformRole) ?? 'USER',
-    mustChangePassword: user.mustChangePassword ?? false,
-    credentialMode: (user.credentialMode as AuthUser['credentialMode']) ?? 'SELF_MANAGED',
-    credentialManagerTenantId: user.credentialManagerTenantId ?? null,
-    isBootstrapAdmin: user.isBootstrapAdmin ?? false,
+    platformRole: user.platformRole as PlatformRole,
+    mustChangePassword: user.mustChangePassword,
+    credentialMode: user.credentialMode as AuthUser['credentialMode'],
+    credentialManagerTenantId: user.credentialManagerTenantId,
+    isBootstrapAdmin: user.isBootstrapAdmin,
   };
 }
 
@@ -201,6 +235,45 @@ export async function attachUser(req: Request, _res: Response, next: NextFunctio
 }
 
 /**
+ * Give a brand-new self-serve sign-up its first-party membership.
+ *
+ * Public sign-up goes straight to Better Auth's own endpoint, so there is no
+ * route of ours to create the membership in. This runs on the first request
+ * after sign-up instead, and the conditions are deliberately narrow:
+ *
+ *   - only in the FIRST-PARTY tenant, which is the only workspace anyone may
+ *     join by signing themselves up;
+ *   - only for a SELF_MANAGED credential, so a school-provisioned roster
+ *     student can never acquire a personal B2C membership as a side effect;
+ *   - only when the person has NO memberships at all, so a school's teacher —
+ *     who was provisioned into their school and has never signed up for
+ *     anything — does not silently become a B2C student too.
+ *
+ * That last condition is the one that matters. An earlier version of this ran as
+ * a Better Auth create hook and fired for every user the server provisioned,
+ * which gave every school staff account an unwanted student membership at the
+ * root domain.
+ */
+async function ensureFirstPartyMembership(
+  tenant: ResolvedTenant,
+  user: AuthUser,
+): Promise<boolean> {
+  if (tenant.type !== 'FIRST_PARTY') return false;
+  if (user.credentialMode !== 'SELF_MANAGED') return false;
+
+  const existing = await prisma.tenantMembership.count({ where: { userId: user.id } });
+  if (existing > 0) return false;
+
+  await prisma.tenantMembership.upsert({
+    where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+    create: { tenantId: tenant.id, userId: user.id, role: 'STUDENT', status: 'ACTIVE' },
+    update: {},
+  });
+  logger.info('First-party membership created for new sign-up', { userId: user.id });
+  return true;
+}
+
+/**
  * Require an ACTIVE membership in the resolved tenant.
  *
  * Use on every tenant-scoped route. After this, `req.tenant` and
@@ -227,7 +300,14 @@ export async function requireTenantContext(
     return;
   }
 
-  const membership = await findMembership(tenant.id, user.id);
+  let membership = await findMembership(tenant.id, user.id);
+
+  // A just-signed-up B2C student has no membership yet. Create it once, then
+  // re-read — see ensureFirstPartyMembership for why the conditions are narrow.
+  if (!membership && (await ensureFirstPartyMembership(tenant, user))) {
+    membership = await findMembership(tenant.id, user.id);
+  }
+
   if (!membership || membership.status !== 'ACTIVE') {
     // Identical for "not a member", "invited but not activated", "suspended"
     // and "left". Distinguishing them here would let anyone enumerate a

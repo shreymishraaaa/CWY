@@ -21,6 +21,7 @@ import { prisma } from '@cwy/db';
 import { env, logger } from '@cwy/config';
 import { writeAudit } from '@cwy/core';
 import { auth } from '../auth';
+import { setUserPassword } from './setPassword';
 
 export interface BootstrapResult {
   status: 'skipped' | 'created' | 'reconciled';
@@ -119,10 +120,7 @@ export async function ensureBootstrapSuperAdmin(): Promise<BootstrapResult> {
   // again. That is the correct trade — the alternative is that a rotated secret
   // leaves the OLD credential's sessions alive, which would mean rotation did
   // not actually revoke anything.
-  await auth.api.setUserPassword({
-    body: { newPassword: password, userId: existing.id },
-    headers: new Headers(),
-  });
+  await setUserPassword(existing.id, password);
 
   await prisma.user.update({
     where: { id: existing.id },

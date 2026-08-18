@@ -14,6 +14,7 @@ import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type { MembershipRole } from '@cwy/config/contracts';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
+import { QueryState } from '@/components/admin/QueryState';
 
 interface StaffRow {
   membershipId: string;
@@ -174,8 +175,12 @@ export function SchoolStaffPage() {
         </Card>
       )}
 
-      {staff.isPending && <p className="text-ink-soft">Loading staff…</p>}
-
+      <QueryState
+        isPending={staff.isPending}
+        error={staff.error}
+        isEmpty={staff.data?.length === 0}
+        empty={<p className="text-sm text-ink-soft">No staff yet.</p>}
+      >
       <div className="flex flex-col gap-2.5">
         {staff.data?.map((member) => (
           <Card key={member.membershipId} padding="13px 16px">
@@ -230,6 +235,7 @@ export function SchoolStaffPage() {
           </Card>
         ))}
       </div>
+      </QueryState>
     </StudentPage>
   );
 }

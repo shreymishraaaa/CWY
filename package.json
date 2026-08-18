@@ -19,7 +19,7 @@
     "db:migrate": "pnpm --filter @cwy/db migrate",
     "db:deploy": "pnpm --filter @cwy/db deploy",
     "db:studio": "pnpm --filter @cwy/db studio",
-    "seed": "pnpm seed:users && pnpm seed:content",
+    "seed": "pnpm seed:content && pnpm seed:users",
     "seed:users": "pnpm --filter @cwy/api seed:users",
     "seed:content": "pnpm --filter @cwy/db seed",
     "seed:demo": "pnpm --filter @cwy/db seed:demo"

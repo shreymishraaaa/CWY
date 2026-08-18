@@ -6,7 +6,8 @@
 // student's configuration of it, plus the streak pill and role guard that are
 // genuinely student-only.
 import { Navigate, useLocation } from 'react-router-dom';
-import { decodeClaims, boardGradeLabel } from '@/lib/auth';
+import { boardGradeLabel } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 import { Icon } from '@/components/garden';
 import { NotificationBadge } from '@/components/dashboard/NotificationBadge';
 import { SidebarShell, type ShellNavItem, type ShellTab } from '@/components/SidebarShell';
@@ -52,7 +53,7 @@ export function GardenShell() {
   const { state: garden } = useGarden();
   const location = useLocation();
 
-  const claims = decodeClaims();
+  const claims = useClaims();
   // Staff have no student dashboard to render — every query here is scoped to
   // the caller's own board and grade, which they do not have.
   if (

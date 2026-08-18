@@ -1,4 +1,4 @@
-import { decodeClaims } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 import { AppShell } from '@/components/AppShell';
 import { GardenShell } from '@/components/GardenShell';
 
@@ -12,7 +12,7 @@ import { GardenShell } from '@/components/GardenShell';
  * only way out is a bespoke back button.
  */
 export function RoleShell() {
-  const role = decodeClaims()?.role;
+  const role = useClaims()?.role;
   // SCHOOL_ADMIN and COUNSELLOR live in the staff shell alongside teachers.
   return role === 'TEACHER' || role === 'COUNSELLOR' || role === 'SCHOOL_ADMIN' ? (
     <AppShell />

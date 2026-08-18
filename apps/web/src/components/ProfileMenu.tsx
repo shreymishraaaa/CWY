@@ -5,7 +5,8 @@
 // lives in the app's own profile store (see SettingsPage for reads/writes).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { decodeClaims, roleLabel, workspaceLabel } from '@/lib/auth';
+import { roleLabel, workspaceLabel } from '@/lib/auth';
+import { useClaims } from '@/hooks/useSession';
 import { signOut } from '@/lib/session';
 
 interface ProfileMenuProps {
@@ -21,7 +22,7 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const claims = decodeClaims();
+  const claims = useClaims();
   // A school-managed student has no real email — their identity is the roll or
   // admission number they sign in with, so fall back to their name.
   const email = claims?.email ?? claims?.name ?? '';

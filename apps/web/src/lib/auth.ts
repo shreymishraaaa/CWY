@@ -51,9 +51,14 @@ export interface Claims {
 
 let cached: Claims | null = null;
 
-/** Publish the account. Called by AuthGate whenever `GET /me` resolves. */
-export function setAccount(account: AccountDTO | null): void {
-  cached = account
+/**
+ * The one mapping from the server's account to the claims shape.
+ *
+ * Shared by the synchronous cache below and the reactive `useClaims()` hook, so
+ * the two can never describe the same person differently.
+ */
+export function claimsFromAccount(account: AccountDTO | null): Claims | null {
+  return account
     ? {
         sub: account.id,
         role: account.membership?.role ?? null,
@@ -71,6 +76,11 @@ export function setAccount(account: AccountDTO | null): void {
         memberships: account.memberships,
       }
     : null;
+}
+
+/** Publish the account. Called by AuthGate whenever `GET /me` resolves. */
+export function setAccount(account: AccountDTO | null): void {
+  cached = claimsFromAccount(account);
 }
 
 export function clearAccount(): void {

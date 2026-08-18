@@ -14,7 +14,7 @@
  * the surface, so signing in through /teacher does not make anyone a teacher.
  */
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ds';
 import {
   AUTH_BUTTON_STYLE,
@@ -25,9 +25,8 @@ import {
 } from '@/components/auth/AuthLayout';
 import { apiPost } from '@/lib/api';
 import { signIn } from '@/lib/session';
-import { tenant } from '@/lib/tenant';
+import { tenant, tenantPath } from '@/lib/tenant';
 import { useTenantInfo } from '@/hooks/useTenant';
-import { invalidateAccount } from '@/hooks/useSession';
 
 interface SchoolLoginResponse {
   userId: string;
@@ -38,7 +37,6 @@ interface SchoolLoginResponse {
 }
 
 export function SchoolLoginPage() {
-  const navigate = useNavigate();
   const info = useTenantInfo();
 
   const [identifier, setIdentifier] = useState('');
@@ -65,16 +63,26 @@ export function SchoolLoginPage() {
           `/auth/school/${encodeURIComponent(tenant.slug!)}/login`,
           { loginId: identifier.trim(), password },
         );
-        // The claims cache is stale the moment a session exists; invalidating
-        // here means AuthGate reads the new account rather than the previous
-        // visitor's on this shared machine.
-        invalidateAccount();
-        navigate(result.mustChangePassword ? '/change-password' : '/today', { replace: true });
+        /*
+         * A HARD navigation, not a router push.
+         *
+         * This endpoint is ours, not Better Auth's, so it sets the session
+         * cookie without Better Auth's client store ever hearing about it.
+         * `useSession()` would still read "signed out", and RequireAuth would
+         * bounce straight back to this page — a login that appears to do
+         * nothing.
+         *
+         * Reloading rebuilds every client-side cache from the cookie that now
+         * exists, and it also re-resolves the tenant, which this app does once
+         * per page load by design.
+         */
+        window.location.assign(tenantPath(result.mustChangePassword ? '/change-password' : '/today'));
       } else {
+        // Staff go through Better Auth's own client, which updates its store, so
+        // a router navigation would be enough — but the same hard navigation
+        // keeps both paths behaving identically.
         await signIn({ email: identifier.trim(), password });
-        invalidateAccount();
-        // AuthGate decides the real destination from the resolved membership.
-        navigate(tenant.surface === 'ADMIN' ? '/admin' : '/teacher', { replace: true });
+        window.location.assign(tenantPath(tenant.surface === 'ADMIN' ? '/admin' : '/teacher'));
       }
     } catch (err) {
       // The server returns one generic message for every failure — unknown ID,

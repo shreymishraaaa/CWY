@@ -1,8 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, bearer } from 'better-auth/plugins';
+import { createAccessControl } from 'better-auth/plugins/access';
+import { defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { prisma } from '@cwy/db';
-import { FIRST_PARTY_TENANT_SLUG } from '@cwy/config';
 import { env, isProduction, logger } from '@cwy/config';
 import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
 
@@ -25,6 +26,48 @@ import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
  * `platformRole` is the exception and belongs here, because it genuinely is a
  * property of the person rather than of any workspace.
  */
+/**
+ * Access control for Better Auth's admin plugin.
+ *
+ * The plugin needs every role named in `adminRoles` to be defined here, and
+ * defining them is a chance to say exactly what each one may do rather than
+ * accepting a blanket "admin".
+ *
+ * Both roles below are PLATFORM roles. Nothing a school administrator does goes
+ * through this plugin — school administration is the app's own capability
+ * module, scoped to one tenant. Adding SCHOOL_ADMIN here would grant it
+ * authority over every user on the platform.
+ */
+const ac = createAccessControl(defaultStatements);
+
+const PLATFORM_SUPER_ADMIN_AC = ac.newRole({
+  // Everything, including setting passwords — this is the identity that runs
+  // the platform and the one that has to be able to fix a broken account.
+  user: [
+    'create',
+    'list',
+    'set-role',
+    'ban',
+    'impersonate',
+    'impersonate-admins',
+    'delete',
+    'set-password',
+    'set-email',
+    'get',
+    'update',
+  ],
+  session: ['list', 'revoke', 'delete'],
+});
+
+const PLATFORM_ADMIN_AC = ac.newRole({
+  // Deliberately narrower than super admin: no `set-role` (so a platform admin
+  // cannot promote themselves or anyone else), no `delete`, and no
+  // `impersonate-admins` (so support access cannot be turned on another
+  // operator).
+  user: ['create', 'list', 'ban', 'impersonate', 'set-password', 'get', 'update'],
+  session: ['list', 'revoke'],
+});
+
 export const auth = betterAuth({
   appName: 'Compete With Yourself',
   baseURL: env.BETTER_AUTH_URL,
@@ -82,60 +125,6 @@ export const auth = betterAuth({
     },
   },
 
-  databaseHooks: {
-    user: {
-      create: {
-        /**
-         * Give every self-serve sign-up a membership in the first-party tenant.
-         *
-         * Public sign-up is B2C by definition — it happens at the root domain,
-         * which resolves to CWY's own workspace. Creating the membership HERE,
-         * rather than in the onboarding route, means there is no window in which
-         * a signed-in person has no membership and every tenant-scoped route
-         * 403s at them with nothing they can do about it.
-         *
-         * School students are never created this way: staff provision them
-         * through the roster service, which builds the membership, profile and
-         * login identifier in one transaction.
-         *
-         * Deliberately non-fatal. If the first-party tenant is missing (a fresh
-         * database that has not been seeded), sign-up still succeeds and the
-         * person is told to finish onboarding — failing the sign-up instead
-         * would present as "registration is broken" for a seeding mistake.
-         */
-        after: async (user) => {
-          try {
-            const tenant = await prisma.tenant.findUnique({
-              where: { slug: FIRST_PARTY_TENANT_SLUG },
-              select: { id: true, status: true },
-            });
-            if (!tenant || tenant.status !== 'ACTIVE') {
-              logger.error('First-party tenant missing; sign-up has no membership', {
-                userId: user.id,
-              });
-              return;
-            }
-            await prisma.tenantMembership.upsert({
-              where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
-              create: {
-                tenantId: tenant.id,
-                userId: user.id,
-                role: 'STUDENT',
-                status: 'ACTIVE',
-              },
-              update: {},
-            });
-          } catch (err) {
-            logger.error('Failed to create first-party membership on sign-up', {
-              userId: user.id,
-              err: (err as Error).message,
-            });
-          }
-        },
-      },
-    },
-  },
-
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
@@ -162,6 +151,12 @@ export const auth = betterAuth({
     // to a school administrator would hand them authority over every user in
     // every tenant — precisely the all-data bypass this migration removes.
     admin({
+      ac,
+      roles: {
+        USER: userAc,
+        PLATFORM_ADMIN: PLATFORM_ADMIN_AC,
+        PLATFORM_SUPER_ADMIN: PLATFORM_SUPER_ADMIN_AC,
+      },
       defaultRole: 'USER',
       adminRoles: ['PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'],
       // The plugin calls its column `role`; ours is `platformRole`. Remapped

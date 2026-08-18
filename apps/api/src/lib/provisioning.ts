@@ -25,6 +25,7 @@ import {
 } from '@cwy/config';
 import { generateTemporaryPassword, internalEmailFor, writeAudit } from '@cwy/core';
 import { auth } from '../auth';
+import { setUserPassword } from './setPassword';
 
 export interface ActorContext {
   userId: string;
@@ -367,10 +368,7 @@ export async function resetStudentCredential({
 }): Promise<{ temporaryPassword: string }> {
   const temporaryPassword = generateTemporaryPassword();
 
-  await auth.api.setUserPassword({
-    body: { newPassword: temporaryPassword, userId: targetUserId },
-    headers: new Headers(),
-  });
+  await setUserPassword(targetUserId, temporaryPassword);
 
   await prisma.user.update({
     where: { id: targetUserId },

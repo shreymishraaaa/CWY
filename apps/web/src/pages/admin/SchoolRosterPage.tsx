@@ -17,6 +17,7 @@ import { BOARDS, GRADES, GRADE_LABEL } from '@cwy/config/contracts';
 import type { Board, Grade } from '@cwy/config/contracts';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
+import { QueryState } from '@/components/admin/QueryState';
 
 interface StudentRow {
   membershipId: string;
@@ -442,15 +443,16 @@ export function SchoolRosterPage() {
         </Card>
       )}
 
-      {students.isPending && <p className="text-ink-soft">Loading roster…</p>}
-      {students.data?.length === 0 && (
-        <Card>
+      <QueryState
+        isPending={students.isPending}
+        error={students.error}
+        isEmpty={students.data?.length === 0}
+        empty={
           <p className="text-sm text-ink-soft">
             No students yet. Add one, or import your whole class list.
           </p>
-        </Card>
-      )}
-
+        }
+      >
       <div className="flex flex-col gap-2">
         {students.data?.map((student) => (
           <Card key={student.membershipId} padding="12px 16px">
@@ -519,6 +521,7 @@ export function SchoolRosterPage() {
           </Card>
         ))}
       </div>
+      </QueryState>
     </StudentPage>
   );
 }
