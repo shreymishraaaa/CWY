@@ -20,7 +20,10 @@ the root domain) or a `SCHOOL`. A URL selects a login surface and a tenant hint;
 it never grants a role. See `docs/MULTI_TENANT_ARCHITECTURE.md`.
 
 Design detail lives in `docs/ARCHITECTURE.md`; setup and troubleshooting in
-`docs/SETUP.md`; what was migrated and why in `docs/MIGRATION.md`.
+`docs/SETUP.md`; what was migrated and why in `docs/MIGRATION.md`. The
+curriculum taxonomy's reasoning — including the parts deliberately NOT built —
+is in `docs/CURRICULUM.md`; read its status header before treating any schema in
+it as current.
 
 ## Skills
 
@@ -51,15 +54,15 @@ future mobile          ─┤
                         └──► BullMQ / Redis ──► apps/worker ──► Gemini · Resend · PostgreSQL / S3
 ```
 
-| Path                 | Role                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 18 routers, 91 endpoints. |
-| `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                           |
-| `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                              |
-| `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                      |
-| `packages/db`        | Prisma schema, migrations, shared client.                                                                                                    |
-| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading.                                        |
-| `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                 |
+| Path                 | Role                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 22 routers, 134 endpoints. |
+| `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                            |
+| `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
+| `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |
+| `packages/db`        | Prisma schema, migrations, shared client.                                                                                                     |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading.                                         |
+| `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                  |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
 

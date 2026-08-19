@@ -3,9 +3,21 @@
 How boards, syllabus structure and papers are named, stored, migrated and kept in
 sync across environments.
 
-**Status: design, not yet implemented.** Today's schema is `Subject → Topic →
-SubTopic` with positional ids from `packages/db/prisma/seed.ts`. See
-[Migration path](#migration-path) at the end.
+**Status: partly built, and NOT in the shape below.** Read this as the
+reasoning, not the schema.
+
+What shipped: `AcademicYear → Subject → Unit → Topic(chapter) → SubTopic` as
+separate tables, each node carrying a dotted `key` (year-specific, the upsert
+target) and `conceptKey` (year-independent, what content is tagged with).
+Versioning is by academic year, and cloning a year carries the question bank
+forward because content is tagged by concept rather than by row. See AGENTS.md
+and `packages/db/src/curriculum.ts`.
+
+What did NOT ship, and is still the open design here: the single
+`CurriculumNode` table with a semantic `kind`, attach-at-any-depth, the paper
+blueprint model, and the YAML loader with a CI drift check. The five-level `kind`
+enum below also differs from what was built — there is no separate TOPIC level
+between chapter and subtopic.
 
 ## Two models, not one tree
 
@@ -235,20 +247,21 @@ Assessment history is insulated: `Attempt`, `QuestionResult`, `TaskCard` and
 do not change — only their foreign key target does. Bins and SM-2 schedules
 survive untouched.
 
-Note that today's `Topic` **is** a chapter and today's `SubTopic` **is** a topic.
-The rename is semantic, and the compiler will not catch a misreading:
-`ConfidenceBand.topicId` currently means *chapter*.
+`Topic` **is** the chapter and `SubTopic` sits under it. The compiler will not
+catch a misreading: `ConfidenceBand.topicId` means *chapter*.
 
-Two passes, expand/contract so a rolling deploy is safe:
+**Pass 1 — done, differently.** Positional ids are gone: every node is upserted
+on its dotted `key`, built once by `curriculumKey()` in `@cwy/config` and written
+once by `syncCurriculum()` in `@cwy/db`. That killed the reorder hazard — the one
+that silently corrupts data — because inserting a chapter no longer shifts what
+every question after it is attached to. Versioning arrived early, as
+`AcademicYear`, rather than waiting for a second syllabus year. The loader is
+still `prisma/curriculum.ts` in TypeScript, not YAML, and there is no CI drift
+check.
 
-**Pass 1 — slugs and the loader.** Keep three levels and current model names.
-Switch ids from positional to slug-derived, replace `seed.ts` with the YAML loader
-plus the CI drift check. Kills the reorder hazard, which is the one that silently
-corrupts data.
-
-**Pass 2 — unify into `CurriculumNode`.** Rename levels, add versioning and
-attach-at-any-node. Do this when a second syllabus year or a non-Maths subject
-forces it.
+**Pass 2 — still open.** Unify into `CurriculumNode` with a semantic `kind` and
+attach-at-any-depth. What would force it: a board whose syllabus is deeper or
+shallower than four levels, or paper blueprints landing.
 
 Watch for these during either pass:
 

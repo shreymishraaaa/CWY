@@ -273,11 +273,6 @@ more than one subject or grade assignment without changing their identity row.
 - `id`, `tenantId`, `name`, `board`, `grade`, optional academic year/section;
 - status and timestamps.
 
-`ClassroomTeacher`
-
-- `classroomId`, teacher/counsellor `membershipId`, assignment type;
-- unique `(classroomId, membershipId)`.
-
 `ClassroomEnrollment`
 
 - `classroomId`, student `membershipId`, status and dates;

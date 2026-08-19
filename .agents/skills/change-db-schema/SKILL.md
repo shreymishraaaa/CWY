@@ -83,9 +83,13 @@ A key built from a `studentPaperId` or `sessionId` needs no tenant component
 (globally unique cuids, permanently bound to one workspace). A key built from a
 `studentId` does, because a person is not.
 
-Ownership that is contextual — a student's board and grade, a teacher's subject —
-belongs on `TenantMembership` and its profile rows, never on `User`. The same
-person legitimately has different answers in different workspaces.
+Ownership that is contextual — a student's board and grade — belongs on
+`TenantMembership` and its profile rows, never on `User`. The same person
+legitimately has different answers in different workspaces.
+
+A teacher's subject is contextual one level further down: it belongs on
+`ClassroomTeacherScope`, per classroom, because "teaches Mathematics here" does
+not answer whose paper they may read. There is no school-wide teacher subject.
 
 ## TypeScript traps
 
