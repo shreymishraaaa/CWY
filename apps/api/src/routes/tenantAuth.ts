@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
-import { logger, isValidTenantSlug, PASSWORD_MIN_LENGTH, type LoginSurface } from '@cwy/config';
+import { logger, isWellFormedTenantSlug, PASSWORD_MIN_LENGTH, type LoginSurface } from '@cwy/config';
 import {
   activateStudentBody,
   changePasswordBody,
@@ -83,7 +83,7 @@ tenantAuthRouter.post(
   rateLimit({ windowMs: 60_000, max: 10, label: 'school-login' }),
   asyncHandler(async (req, res) => {
     const slug = String(req.params.slug ?? '').toLowerCase();
-    if (!isValidTenantSlug(slug)) return fail(res, 400, GENERIC_LOGIN_FAILURE);
+    if (!isWellFormedTenantSlug(slug)) return fail(res, 400, GENERIC_LOGIN_FAILURE);
 
     const parsed = schoolLoginBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, GENERIC_LOGIN_FAILURE);
@@ -193,7 +193,7 @@ tenantAuthRouter.post(
   rateLimit({ windowMs: 60_000, max: 5, label: 'school-activate' }),
   asyncHandler(async (req, res) => {
     const slug = String(req.params.slug ?? '').toLowerCase();
-    if (!isValidTenantSlug(slug)) return fail(res, 400, GENERIC_LOGIN_FAILURE);
+    if (!isWellFormedTenantSlug(slug)) return fail(res, 400, GENERIC_LOGIN_FAILURE);
 
     const parsed = activateStudentBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, GENERIC_LOGIN_FAILURE);

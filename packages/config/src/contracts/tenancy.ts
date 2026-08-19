@@ -20,6 +20,7 @@ import {
   PASSWORD_MIN_LENGTH,
   SIGNUP_POLICIES,
   isValidTenantSlug,
+  isWellFormedTenantSlug,
   normalizeLoginIdentifier,
 } from '../constants';
 
@@ -33,7 +34,19 @@ const zGrade = z.enum(GRADES);
  * `/school/:slug` and as `:slug.domain.com` — a value legal in one form and not
  * the other would resolve through one URL and 404 through its alias.
  */
-export const zTenantSlug = z.string().trim().toLowerCase().refine(isValidTenantSlug, {
+export const zTenantSlug = z.string().trim().toLowerCase().refine(isWellFormedTenantSlug, {
+  message: 'Use 2–63 lowercase letters, numbers and single hyphens.',
+});
+
+/**
+ * A slug being CLAIMED by a new tenant. Shape, plus the reserved list.
+ *
+ * Deliberately a second schema rather than a stricter default: the reserved
+ * check belongs to assignment only. `zTenantSlug` above answers "could this
+ * name a tenant?", which is what every lookup needs — and `cwy`, the
+ * first-party workspace's own slug, is reserved AND real.
+ */
+export const zNewTenantSlug = z.string().trim().toLowerCase().refine(isValidTenantSlug, {
   message: 'Use 2–63 lowercase letters, numbers and single hyphens. Some names are reserved.',
 });
 
@@ -73,7 +86,7 @@ export const tenantResolveQuery = z.object({
 
 export const createTenantBody = z.object({
   name: z.string().trim().min(2).max(120),
-  slug: zTenantSlug,
+  slug: zNewTenantSlug,
   signupPolicy: z.enum(SIGNUP_POLICIES).default('CLOSED'),
 
   // The first school admin, created in the same transaction as the tenant. A

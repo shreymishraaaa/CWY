@@ -67,12 +67,6 @@ const schema = z.object({
   WEEKLY_SHEET_CRON: z.string().default('0 6 * * 1'),
   STUDY_PLAN_CRON: z.string().default('0 3 * * *'),
 
-  // ── Multi-tenancy ──
-  //
-  // The primary hostname the root surfaces live on. Tenant resolution needs it
-  // to tell "/admin on the platform host" from "/admin on a school host".
-  PRIMARY_HOST: z.string().default('localhost'),
-
   // ── Bootstrap platform super admin ──
   //
   // The one identity that is NOT provisioned through the UI. The API reconciles
@@ -153,6 +147,17 @@ function parseEnv(): Env {
  * secrets.
  */
 export const env: Env = parseEnv();
+
+/**
+ * The platform's root hostname — what a school subdomain would hang off.
+ *
+ * DERIVED, never configured. The web app is served from the platform's root
+ * domain by definition, so WEB_ORIGIN already carries this and a second
+ * variable saying the same thing could only ever disagree with the first —
+ * which takes every root-domain surface down at once. WEB_ORIGIN is a validated
+ * URL, so this cannot throw.
+ */
+export const PRIMARY_HOST = new URL(env.WEB_ORIGIN).hostname.toLowerCase();
 
 export const isProduction = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';

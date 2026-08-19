@@ -33,6 +33,8 @@ export {
   TENANT_HINT_HEADER,
   GRADE_LABEL,
   isValidTenantSlug,
+  isWellFormedTenantSlug,
+  tenantSlugFromHostname,
   slugifyTenantName,
   type PlatformRole,
   type MembershipRole,

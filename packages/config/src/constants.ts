@@ -172,16 +172,74 @@ export function slugifyTenantName(raw: string | undefined | null): string | null
 }
 
 /**
- * Is this a syntactically valid, non-reserved tenant slug?
+ * Is this the SHAPE of a tenant slug? Says nothing about whether it is free.
  *
  * Bounded to DNS label rules because the same slug has to work as
  * `:slug.domain.com` once subdomain routing is enabled — a slug that is legal
  * in a path but illegal in a hostname would resolve through one URL form and
  * 404 through the other.
+ *
+ * This is the predicate every LOOKUP wants. Reserved names are excluded from
+ * being CLAIMED, not from existing: `cwy` is itself a reserved name AND the
+ * first-party workspace's real slug, so validating a lookup with the
+ * assignment rule made `GET /tenant?slug=cwy` answer 404 for a row that was
+ * present and ACTIVE — every root-domain login surface dead, with a healthy
+ * database and a healthy boot.
+ */
+export function isWellFormedTenantSlug(slug: string): boolean {
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/.test(slug)) return false;
+  return !slug.includes('--');
+}
+
+/**
+ * The tenant slug a hostname implies, for the `:slug.domain.com` form.
+ *
+ * ONE implementation, shared by the API's tenant middleware and the browser,
+ * because the two have to agree exactly: the client sends the slug it derives
+ * as a hint header, and the API REJECTS a request whose host and header
+ * disagree. Two implementations meant two answers — the API measured against a
+ * configured root domain while the browser counted labels, so at
+ * `cwy.getidev.in` the browser derived a tenant named "cwy" that the API knew
+ * nothing about, and every root-domain login surface broke.
+ *
+ * `primaryHost` is the platform's ROOT domain and must be configured, never
+ * inferred: a hostname cannot tell you where the platform's domain ends and a
+ * tenant label begins. Empty means subdomain routing is not configured, and no
+ * hostname yields a slug — the safe default, since the `/school/:slug` path
+ * form is what ships today and a wrong guess breaks every surface at once.
+ *
+ * Returns null for the root domain itself, for `www` and `app`, and for
+ * anything deeper than a single label. Callers exclude their own service
+ * hostnames (the API excludes the origin it is served from) before calling.
+ */
+export function tenantSlugFromHostname(hostname: string, primaryHost: string): string | null {
+  const primary = primaryHost.trim().toLowerCase();
+  if (!primary) return null;
+
+  const host = hostname.trim().toLowerCase();
+  if (host === primary || host === `www.${primary}`) return null;
+  if (!host.endsWith(`.${primary}`)) return null;
+
+  const label = host.slice(0, -(primary.length + 1));
+  // Only a single label is a tenant subdomain. `a.b.domain.com` is not.
+  if (label.includes('.')) return null;
+  if (label === 'www' || label === 'app') return null;
+
+  // A label that could never be a slug is not a tenant hint — it is noise, and
+  // treating it as a hint would 404 the request instead of falling through to
+  // the path form.
+  return isWellFormedTenantSlug(label) ? label : null;
+}
+
+/**
+ * May a NEW tenant claim this slug?
+ *
+ * Shape, plus the reserved list. Use this only where a slug is being assigned;
+ * see `isWellFormedTenantSlug` for the question every resolver is actually
+ * asking.
  */
 export function isValidTenantSlug(slug: string): boolean {
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/.test(slug)) return false;
-  if (slug.includes('--')) return false;
+  if (!isWellFormedTenantSlug(slug)) return false;
   return !RESERVED_TENANT_SLUGS.includes(slug);
 }
 

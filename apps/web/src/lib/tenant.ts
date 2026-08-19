@@ -15,7 +15,11 @@
  * editing the URL changes which login page renders and nothing else.
  */
 
-import { FIRST_PARTY_TENANT_SLUG, type LoginSurface } from '@cwy/config/contracts';
+import {
+  FIRST_PARTY_TENANT_SLUG,
+  tenantSlugFromHostname,
+  type LoginSurface,
+} from '@cwy/config/contracts';
 
 export interface TenantContext {
   /** The school's slug, or null at the root domain (the first-party tenant). */
@@ -81,25 +85,23 @@ export const LOGIN_PATH: Record<LoginSurface, string> = {
 export type LoginBox = 'STUDENT' | 'STAFF' | 'ADMIN';
 
 /**
- * The tenant slug implied by the hostname, for the `:slug.domain.com` form.
+ * The platform's root domain, from the build.
  *
- * Subdomain routing is not enabled yet (it needs wildcard DNS and TLS), but the
- * parsing lives here so both URL forms resolve through one function the day it
- * is. Anything that is not a single label under the app's own domain — including
- * `www` and bare `localhost` — is not a tenant.
+ * Configured rather than inferred: a hostname cannot tell you where the
+ * platform's domain ends and a tenant label begins. It must name the same root
+ * domain the API derives from WEB_ORIGIN — the slug derived here is sent as a
+ * hint header, and the API rejects a request whose host and header disagree.
+ * Unset disables subdomain routing in the client, which is the safe default
+ * while the `/school/:slug` path form is what ships.
+ *
+ * Vite inlines this at BUILD time, so it has to be a build variable, not a
+ * runtime one.
  */
+const PRIMARY_HOST = import.meta.env.VITE_PRIMARY_HOST?.trim().toLowerCase() ?? '';
+
+/** The tenant slug this hostname implies. Parsing shared with the API. */
 function slugFromHostname(hostname: string): string | null {
-  const host = hostname.toLowerCase();
-  if (host === 'localhost' || /^\d+(\.\d+){3}$/.test(host)) return null;
-
-  const labels = host.split('.');
-  // `slug.localhost` in development, `slug.domain.com` in production.
-  const isLocalhostSubdomain = labels.length === 2 && labels[1] === 'localhost';
-  const isDomainSubdomain = labels.length === 3;
-  if (!isLocalhostSubdomain && !isDomainSubdomain) return null;
-
-  const label = labels[0]!;
-  return label === 'www' || label === 'app' ? null : label;
+  return tenantSlugFromHostname(hostname, PRIMARY_HOST);
 }
 
 function resolve(): TenantContext {

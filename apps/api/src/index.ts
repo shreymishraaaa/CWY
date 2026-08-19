@@ -21,7 +21,34 @@ import { ensureBootstrapSuperAdmin } from './lib/bootstrapAdmin';
  */
 await (async () => {
   const tenant = await ensureFirstPartyTenant();
-  logger.info('First-party workspace ready', { tenantId: tenant.id, slug: tenant.slug });
+  /*
+   * Log the STATUS, not just the id.
+   *
+   * `ensureFirstPartyTenant` upserts with `update: {}` so it never clobbers an
+   * edited name or branding — which means a row that already exists comes back
+   * untouched whatever its status. A SUSPENDED or ARCHIVED first-party tenant is
+   * invisible to `findTenantBySlug`, so every root-domain surface 404s while this
+   * line still says "ready" and the health check still passes. Restarting cannot
+   * fix it, so the state has to be shouted about rather than inferred.
+   *
+   * Reactivating automatically would be wrong: suspending the first-party
+   * workspace is a deliberate act, and a boot that silently undid it would make
+   * the switch useless.
+   */
+  logger.info('First-party workspace ready', {
+    tenantId: tenant.id,
+    slug: tenant.slug,
+    type: tenant.type,
+    status: tenant.status,
+  });
+  if (tenant.status !== 'ACTIVE') {
+    logger.error(
+      `First-party workspace is ${tenant.status}, not ACTIVE. The root domain and every ` +
+        'platform surface will return 404 until it is reactivated. This is data, not ' +
+        'configuration: restarting will not change it.',
+      { tenantId: tenant.id },
+    );
+  }
   await ensureBootstrapSuperAdmin();
 })().catch((err: Error) => {
   logger.error('Startup reconciliation failed; refusing to start', { err: err.message });

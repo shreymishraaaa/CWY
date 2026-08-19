@@ -25,6 +25,8 @@ import { fromNodeHeaders } from 'better-auth/node';
 import {
   env,
   logger,
+  PRIMARY_HOST,
+  tenantSlugFromHostname,
   TENANT_HINT_HEADER,
   type PlatformRole,
 } from '@cwy/config';
@@ -146,7 +148,7 @@ function hostnameOf(req: Request): string {
 /**
  * The API's own public hostname, from the origin it already has to publish.
  *
- * The API is normally served from a subdomain of PRIMARY_HOST (`api.cwy.com`),
+ * The API is normally served from a subdomain of the root domain (`api.cwy.com`),
  * which the subdomain rule below would otherwise read as a tenant named "api" —
  * a phantom slug on EVERY request, 404ing the root domain and colliding with
  * the header hint on `/school/:slug` through the conflict check. Excluding it
@@ -161,18 +163,13 @@ const API_HOSTNAME = new URL(env.BETTER_AUTH_URL).hostname.toLowerCase();
 /**
  * The tenant slug implied by the hostname, if any.
  *
- * Handles the platform-controlled `:slug.domain.com` form. Returns null for the
- * primary host itself, for `www`, and for the API's own hostname — none of
- * which is a tenant.
+ * The parsing itself is `tenantSlugFromHostname` in @cwy/config, shared with the
+ * browser so the host form and the header hint cannot disagree. All this adds is
+ * the one exclusion only the server can make: its own origin.
  */
 function slugFromHostname(hostname: string): string | null {
-  const primary = env.PRIMARY_HOST.toLowerCase();
   if (hostname === API_HOSTNAME) return null;
-  if (hostname === primary || hostname === `www.${primary}`) return null;
-  if (!hostname.endsWith(`.${primary}`)) return null;
-  const label = hostname.slice(0, -(primary.length + 1));
-  // Only a single label is a tenant subdomain. `a.b.domain.com` is not.
-  return label.includes('.') || label === 'www' ? null : label;
+  return tenantSlugFromHostname(hostname, PRIMARY_HOST);
 }
 
 /**
