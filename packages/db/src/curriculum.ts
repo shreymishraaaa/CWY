@@ -77,6 +77,40 @@ export interface CurriculumNode {
 // need one path — a teacher's uploaded paper materializing a chapter — compose
 // them through `ensureUploadChapter`. Neither builds a key itself.
 
+export async function upsertSubject(
+  db: Db,
+  academicYear: { id: string; slug: string },
+  input: { board: Board; grade: Grade; name: string; slug?: string; languageCode?: string },
+  options: { order?: number } = {},
+): Promise<CurriculumNode> {
+  const slug = slugOf(input.name, input.slug);
+  const path = {
+    board: input.board,
+    grade: input.grade,
+    yearSlug: academicYear.slug,
+    subject: slug,
+  };
+  return db.subject.upsert({
+    where: { key: curriculumKey(path) },
+    create: {
+      academicYearId: academicYear.id,
+      name: input.name,
+      slug,
+      key: curriculumKey(path),
+      conceptKey: conceptKey(path),
+      languageCode: input.languageCode ?? 'en',
+      board: input.board,
+      grade: input.grade,
+      order: options.order ?? 0,
+    },
+    update:
+      options.order === undefined
+        ? { name: input.name }
+        : { name: input.name, order: options.order },
+    select: { id: true, key: true, conceptKey: true },
+  });
+}
+
 export async function upsertUnit(
   db: Db,
   subject: CurriculumNode,
@@ -167,7 +201,7 @@ export async function upsertSubTopic(
  *
  * Idempotent on the paper title: re-publishing finds the same chapter.
  */
-export const UPLOAD_UNIT_NAME = 'Uploaded papers';
+const UPLOAD_UNIT_NAME = 'Uploaded papers';
 
 export async function ensureUploadChapter(
   db: Db,
@@ -255,25 +289,12 @@ export async function syncCurriculum(
   const { board, grade } = input;
 
   for (const [subjectOrder, subjectInput] of input.subjects.entries()) {
-    const subjectSlug = slugOf(subjectInput.name, subjectInput.slug);
-    const path = { board, grade, yearSlug: academicYear.slug, subject: subjectSlug };
-
-    const subject = await db.subject.upsert({
-      where: { key: curriculumKey(path) },
-      create: {
-        academicYearId: academicYear.id,
-        name: subjectInput.name,
-        slug: subjectSlug,
-        key: curriculumKey(path),
-        conceptKey: conceptKey(path),
-        languageCode: subjectInput.languageCode ?? 'en',
-        board,
-        grade,
-        order: subjectOrder,
-      },
-      update: { name: subjectInput.name, order: subjectOrder },
-      select: { id: true, key: true, conceptKey: true },
-    });
+    const subject = await upsertSubject(
+      db,
+      academicYear,
+      { board, grade, ...subjectInput },
+      { order: subjectOrder },
+    );
     counts.subjects += 1;
 
     // A chapter's `order` is its sequence within the SUBJECT, not within its

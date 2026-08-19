@@ -576,7 +576,6 @@ model TenantMembership {
   created   TenantMembership[] @relation("MembershipCreator")
 
   studentProfile      StudentMembershipProfile?
-  classroomTeaching   ClassroomTeacher[]
   classroomScope      ClassroomTeacherScope[]
   classroomEnrollment ClassroomEnrollment[]
   scopePeriods        StudentScopePeriod[]
@@ -648,7 +647,6 @@ model Classroom {
 
   tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
-  teachers     ClassroomTeacher[]
   teacherScope ClassroomTeacherScope[]
   enrollments  ClassroomEnrollment[]
   papers       Paper[]
@@ -666,24 +664,6 @@ model Classroom {
   @@index([tenantId, academicYearId])
 }
 
-model ClassroomTeacher {
-  id             String @id @default(cuid())
-  classroomId    String
-  membershipId   String
-  tenantId       String
-  // 'CLASS_TEACHER' | 'SUBJECT_TEACHER' | 'COUNSELLOR'
-  assignmentType String @default("SUBJECT_TEACHER")
-
-  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@unique([classroomId, membershipId])
-  @@index([membershipId])
-  @@index([tenantId])
-}
-
 // WHAT a teacher teaches in ONE classroom. This replaces the tenant-wide
 // `TeacherAssignment`, which could only say "Priya teaches Mathematics
 // somewhere in this school" — never "Priya teaches Algebra to 10-A while Rahul
@@ -693,6 +673,12 @@ model ClassroomTeacher {
 // A null `unitId` means the whole subject. It is not the same as a row per
 // unit: "all of Mathematics" has to keep meaning all of it when next year's
 // curriculum adds a unit, and an enumerated set would silently not.
+//
+// This is ALSO the answer to the coarser question "is this teacher on this
+// class at all" — `teacherScope: { some: { membershipId } }`. A ClassroomTeacher
+// row saying exactly that existed briefly and has been deleted: it was derived
+// from these rows and written in the same transaction, which is two records of
+// one fact and a standing invitation for them to disagree.
 model ClassroomTeacherScope {
   id           String  @id @default(cuid())
   tenantId     String

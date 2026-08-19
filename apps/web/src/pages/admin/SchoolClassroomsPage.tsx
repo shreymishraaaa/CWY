@@ -19,7 +19,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { GRADE_LABEL, classroomCode, classroomName } from '@cwy/config/contracts';
-import type { Board, Grade, MembershipRole } from '@cwy/config/contracts';
+import type {
+  ClassroomDTO,
+  CurriculumSelectionDTO,
+  CurriculumTreeDTO,
+  MembershipRole,
+} from '@cwy/config/contracts';
 import {
   Button,
   Card,
@@ -31,28 +36,6 @@ import {
 } from '@/components/ds';
 import { QueryState } from '@/components/admin/QueryState';
 
-interface ScopeRow {
-  membershipId: string;
-  teacherName: string;
-  subjectId: string;
-  subjectName: string;
-  unitId: string | null;
-  unitName: string | null;
-}
-
-interface ClassroomRow {
-  id: string;
-  code: string;
-  name: string;
-  board: Board;
-  grade: Grade;
-  section: string | null;
-  academicYear: { id: string; label: string } | null;
-  studentCount: number;
-  teacherCount: number;
-  scope: ScopeRow[];
-}
-
 interface StaffRow {
   membershipId: string;
   name: string;
@@ -60,27 +43,10 @@ interface StaffRow {
   status: string;
 }
 
-interface TenantSelection {
-  grades: { board: Board; grade: Grade }[];
-}
-
-interface UnitNode {
-  id: string;
-  name: string;
-}
-interface SubjectNode {
-  id: string;
-  name: string;
-  units: UnitNode[];
-}
-interface CurriculumTree {
-  subjects: SubjectNode[];
-}
-
 export function SchoolClassroomsPage() {
   const classrooms = useQuery({
     queryKey: ['tenant-admin', 'classrooms'],
-    queryFn: () => apiGet<ClassroomRow[]>('/tenant-admin/classrooms'),
+    queryFn: () => apiGet<ClassroomDTO[]>('/tenant-admin/classrooms'),
   });
   const staff = useQuery({
     queryKey: ['tenant-admin', 'staff'],
@@ -88,7 +54,7 @@ export function SchoolClassroomsPage() {
   });
   const selection = useQuery({
     queryKey: ['tenant-admin', 'curriculum'],
-    queryFn: () => apiGet<TenantSelection>('/tenant-admin/curriculum'),
+    queryFn: () => apiGet<CurriculumSelectionDTO>('/tenant-admin/curriculum'),
   });
 
   const offered = selection.data?.grades ?? [];
@@ -103,7 +69,7 @@ export function SchoolClassroomsPage() {
 
   const createClassroom = useMutation({
     mutationFn: () =>
-      apiPost<ClassroomRow>('/tenant-admin/classrooms', {
+      apiPost<ClassroomDTO>('/tenant-admin/classrooms', {
         board: chosen!.board,
         grade: chosen!.grade,
         ...(section.trim() ? { section: section.trim() } : {}),
@@ -262,14 +228,16 @@ function TeacherScopeEditor({
   staff,
   onError,
 }: {
-  classroom: ClassroomRow;
+  classroom: ClassroomDTO;
   staff: StaffRow[];
   onError: (message: string) => void;
 }) {
   const tree = useQuery({
     queryKey: ['curriculum', 'tree', classroom.board, classroom.grade, null],
     queryFn: () =>
-      apiGet<CurriculumTree>(`/curriculum/tree?board=${classroom.board}&grade=${classroom.grade}`),
+      apiGet<CurriculumTreeDTO>(
+        `/curriculum/tree?board=${classroom.board}&grade=${classroom.grade}`,
+      ),
   });
 
   const [membershipId, setMembershipId] = useState('');

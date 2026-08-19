@@ -10,7 +10,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost, uploadToS3 } from '@/lib/api';
 import { decodeClaims } from '@/lib/auth';
-import type { Board, Grade, HomeworkPreview, TeacherOverview, TeacherPaperListItem } from '@/types';
+import type {
+  Board,
+  Grade,
+  HomeworkPreview,
+  TeacherClassroomDTO,
+  TeacherOverview,
+  TeacherPaperListItem,
+} from '@/types';
 import { ClassStatsBar } from '@/components/teacher/ClassStatsBar';
 import { QuestionAnalysisCard } from '@/components/teacher/QuestionAnalysisCard';
 import { PeerPairingTable } from '@/components/teacher/PeerPairingTable';
@@ -21,17 +28,6 @@ import { Select } from '@/components/ds';
 
 const GRADE_LABEL: Record<Grade, string> = { TEN: '10', TWELVE: '12' };
 type Panel = 'none' | 'peers' | 'homework' | 'minitest' | 'custom' | 'students';
-
-/** One of the caller's own classes, with the subjects THEY hold in it. */
-interface TeacherClassroom {
-  id: string;
-  code: string;
-  name: string;
-  board: Board;
-  grade: Grade;
-  studentCount: number;
-  subjects: { id: string; name: string; units: (string | null)[] | null }[];
-}
 
 export function TeacherDashboardPage() {
   const claims = useMemo(() => decodeClaims(), []);
@@ -49,7 +45,7 @@ export function TeacherDashboardPage() {
 
   const classroomsQuery = useQuery({
     queryKey: ['teacher-classrooms'],
-    queryFn: () => apiGet<TeacherClassroom[]>('/teacher/classrooms'),
+    queryFn: () => apiGet<TeacherClassroomDTO[]>('/teacher/classrooms'),
   });
 
   // The first of the teacher's own classes until they choose another. Board and

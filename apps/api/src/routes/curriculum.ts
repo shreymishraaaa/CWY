@@ -4,8 +4,8 @@ import {
   ensureAcademicYear,
   getActiveAcademicYear,
   prisma,
-  syncCurriculum,
   upsertChapter,
+  upsertSubject,
   upsertSubTopic,
   upsertUnit,
 } from '@cwy/db';
@@ -16,6 +16,7 @@ import {
   curriculumTreeQuery,
   renameCurriculumNodeBody,
 } from '@cwy/config/contracts';
+import type { CurriculumTreeDTO } from '@cwy/config/contracts';
 import { requireAuth, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -212,7 +213,7 @@ curriculumRouter.get(
           })),
         })),
       })),
-    });
+    } satisfies CurriculumTreeDTO);
   }),
 );
 
@@ -258,21 +259,11 @@ curriculumRouter.post(
           select: { id: true, slug: true },
         });
         if (!year) return fail(res, 404, 'Not found');
-        const count = await prisma.subject.count({
+        const order = await prisma.subject.count({
           where: { academicYearId: year.id, board, grade },
         });
-        // Routed through the same tree writer the seed uses, so a subject an
-        // operator adds is indistinguishable from a seeded one.
-        await syncCurriculum(prisma, year, {
-          board,
-          grade,
-          subjects: [{ name, units: [] }],
-        });
-        const created = await prisma.subject.findFirstOrThrow({
-          where: { academicYearId: year.id, board, grade, name },
-          select: { id: true, name: true, slug: true, key: true, conceptKey: true },
-        });
-        logger.info('Curriculum subject created', { key: created.key, existingCount: count });
+        const created = await upsertSubject(prisma, year, { board, grade, name }, { order });
+        logger.info('Curriculum subject created', { key: created.key });
         return ok(res, created, 201);
       }
 

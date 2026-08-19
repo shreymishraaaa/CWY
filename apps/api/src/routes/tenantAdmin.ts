@@ -15,6 +15,7 @@ import {
   updateStudentBody,
   updateTenantBody,
 } from '@cwy/config/contracts';
+import type { ClassroomDTO, CurriculumSelectionDTO } from '@cwy/config/contracts';
 import {
   can,
   mayTenantResetCredential,
@@ -140,8 +141,9 @@ tenantAdminRouter.get(
         // What a staff member teaches is the union of their classroom scope.
         // Creation no longer takes subjects at all — they are chosen on the
         // classroom, where they decide who may read whose results.
-        classroomScope: { select: { subject: { select: { id: true, name: true } } } },
-        _count: { select: { classroomTeaching: true } },
+        classroomScope: {
+          select: { classroomId: true, subject: { select: { id: true, name: true } } },
+        },
       },
     });
 
@@ -157,7 +159,9 @@ tenantAdminRouter.get(
         joinedAt: member.joinedAt,
         pendingPasswordChange: member.user.mustChangePassword,
         subjects: [...new Set(member.classroomScope.map((a) => a.subject.name))],
-        classroomCount: member._count.classroomTeaching,
+        // Distinct CLASSES, not scope rows: a teacher taking two subjects in
+        // 10-A is in one classroom, not two.
+        classroomCount: new Set(member.classroomScope.map((a) => a.classroomId)).size,
       })),
     );
   }),
@@ -273,7 +277,7 @@ tenantAdminRouter.get(
           some: {
             tenantId,
             leftAt: null,
-            classroom: { teachers: { some: { membershipId: req.membership!.id } } },
+            classroom: { teacherScope: { some: { membershipId: req.membership!.id } } },
           },
         },
       };
@@ -429,9 +433,10 @@ tenantAdminRouter.post(
       req.membership!.role === 'TEACHER'
         ? new Set(
             (
-              await prisma.classroomTeacher.findMany({
+              await prisma.classroomTeacherScope.findMany({
                 where: { tenantId, membershipId: req.membership!.id },
                 select: { classroomId: true },
+                distinct: ['classroomId'],
               })
             ).map((row) => row.classroomId),
           )
@@ -735,7 +740,7 @@ tenantAdminRouter.get(
       academicYear: year,
       grades,
       chapterIds: chapters.map((chapter) => chapter.topicId),
-    });
+    } satisfies CurriculumSelectionDTO);
   }),
 );
 
@@ -830,7 +835,7 @@ tenantAdminRouter.get(
     // A teacher sees the classes they teach; an admin sees all of them.
     const scope = can(ctx, 'manage:classrooms')
       ? {}
-      : { teachers: { some: { membershipId: req.membership!.id } } };
+      : { teacherScope: { some: { membershipId: req.membership!.id } } };
 
     const classrooms = await prisma.classroom.findMany({
       where: { tenantId, archivedAt: null, ...scope },
@@ -881,7 +886,7 @@ tenantAdminRouter.get(
           // showing a blank cell.
           unitName: s.unit?.name ?? null,
         })),
-      })),
+      })) satisfies ClassroomDTO[],
     );
   }),
 );
@@ -1071,20 +1076,6 @@ tenantAdminRouter.put(
             subjectId: scope.subjectId,
             unitId: scope.unitId,
           })),
-          skipDuplicates: true,
-        });
-      }
-
-      // ClassroomTeacher is the coarse "is on this class at all" row that
-      // roster reads join through. It is DERIVED from the scope above rather
-      // than sent separately, so the two cannot disagree about who teaches here.
-      const assigned = [...new Set(rows.map((scope) => scope.membershipId))];
-      await tx.classroomTeacher.deleteMany({
-        where: { classroomId, membershipId: { notIn: assigned.length > 0 ? assigned : [''] } },
-      });
-      if (assigned.length > 0) {
-        await tx.classroomTeacher.createMany({
-          data: assigned.map((membershipId) => ({ classroomId, membershipId, tenantId })),
           skipDuplicates: true,
         });
       }

@@ -22,7 +22,7 @@
 import { GRADE_LABEL, type Board, type Grade } from './constants';
 
 /** Separator for path segments. A segment may therefore never contain a dot. */
-export const CURRICULUM_KEY_SEPARATOR = '.';
+const SEPARATOR = '.';
 
 /** A segment is lowercase alphanumerics and single hyphens. */
 const SEGMENT_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -83,32 +83,23 @@ function tail(path: CurriculumPath): string[] {
 /** Year-specific node identity. The upsert key. */
 export function curriculumKey(path: CurriculumPath & { yearSlug: string }): string {
   return [path.board.toLowerCase(), path.yearSlug, GRADE_LABEL[path.grade], ...tail(path)].join(
-    CURRICULUM_KEY_SEPARATOR,
+    SEPARATOR,
   );
 }
 
 /** Year-independent identity. What content is tagged with. */
 export function conceptKey(path: CurriculumPath): string {
-  return [path.board.toLowerCase(), GRADE_LABEL[path.grade], ...tail(path)].join(
-    CURRICULUM_KEY_SEPARATOR,
-  );
-}
-
-/**
- * Drop the year from a full key. Used when reading a node that already carries
- * its `key` and would otherwise have to re-derive its whole ancestry to be
- * asked "what concept is this".
- */
-export function conceptKeyFromKey(key: string): string {
-  const segments = key.split(CURRICULUM_KEY_SEPARATOR);
-  if (segments.length < 3) return key;
-  return [segments[0], ...segments.slice(2)].join(CURRICULUM_KEY_SEPARATOR);
+  return [path.board.toLowerCase(), GRADE_LABEL[path.grade], ...tail(path)].join(SEPARATOR);
 }
 
 /**
  * Normalize an academic-year label into its slug. '2026-27', '2026 - 2027' and
  * '2026/27' are the same year written three ways, and a school will write all
  * three across two imports.
+ *
+ * An alias for `curriculumSlug` today, and deliberately its own name: a year
+ * label is the one segment a human types free-hand, so if it ever needs its own
+ * normalization the call sites already say which rule they wanted.
  */
 export function academicYearSlug(label: string): string {
   return curriculumSlug(label);

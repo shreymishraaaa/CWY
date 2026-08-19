@@ -18,67 +18,23 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { GRADE_LABEL } from '@cwy/config/contracts';
-import type { Board, CurriculumLevel, Grade } from '@cwy/config/contracts';
+import type {
+  AcademicYearDTO,
+  Board,
+  ChapterDTO,
+  CurriculumLevel,
+  CurriculumSelectionDTO,
+  CurriculumSubjectDTO,
+  CurriculumTreeDTO,
+  Grade,
+  SubTopicDTO,
+  UnitDTO,
+} from '@cwy/config/contracts';
 import { Button, Card, Input, StudentPage, StudentPageHeader } from '@/components/ds';
 import { FinderColumn, type FinderItem } from '@/components/admin/FinderColumn';
 import { QueryState } from '@/components/admin/QueryState';
 import { useClaims } from '@/hooks/useSession';
 import { isFirstParty } from '@/lib/tenant';
-
-interface AcademicYear {
-  id: string;
-  label: string;
-  slug: string;
-  isActive: boolean;
-}
-
-interface ChapterNode {
-  id: string;
-  name: string;
-  slug: string;
-  key: string;
-  conceptKey: string;
-  order: number;
-  subtopicCount: number;
-}
-interface UnitNode {
-  id: string;
-  name: string;
-  slug: string;
-  key: string;
-  conceptKey: string;
-  order: number;
-  chapters: ChapterNode[];
-}
-interface SubjectNode {
-  id: string;
-  name: string;
-  slug: string;
-  key: string;
-  conceptKey: string;
-  order: number;
-  units: UnitNode[];
-}
-interface CurriculumTree {
-  academicYear: AcademicYear;
-  boards: readonly Board[];
-  grades: readonly Grade[];
-  subjects: SubjectNode[];
-}
-
-interface SubTopicNode {
-  id: string;
-  name: string;
-  slug: string;
-  key: string;
-  conceptKey: string;
-}
-
-interface TenantSelection {
-  academicYear: { id: string; label: string; slug: string };
-  grades: { board: Board; grade: Grade }[];
-  chapterIds: string[];
-}
 
 const cohortKey = (board: Board, grade: Grade) => `${board}:${grade}`;
 
@@ -95,11 +51,12 @@ export function CurriculumPage() {
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [chapterId, setChapterId] = useState<string | null>(null);
+  const [subtopicId, setSubtopicId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   const years = useQuery({
     queryKey: ['curriculum', 'years'],
-    queryFn: () => apiGet<AcademicYear[]>('/curriculum/years'),
+    queryFn: () => apiGet<AcademicYearDTO[]>('/curriculum/years'),
   });
 
   const activeYearId = yearId ?? years.data?.find((year) => year.isActive)?.id ?? null;
@@ -107,7 +64,7 @@ export function CurriculumPage() {
   const tree = useQuery({
     queryKey: ['curriculum', 'tree', board, grade, activeYearId],
     queryFn: () =>
-      apiGet<CurriculumTree>(
+      apiGet<CurriculumTreeDTO>(
         `/curriculum/tree?board=${board}&grade=${grade}` +
           (activeYearId ? `&academicYearId=${activeYearId}` : ''),
       ),
@@ -115,13 +72,13 @@ export function CurriculumPage() {
 
   const subtopics = useQuery({
     queryKey: ['curriculum', 'subtopics', chapterId],
-    queryFn: () => apiGet<SubTopicNode[]>(`/curriculum/chapters/${chapterId}/subtopics`),
+    queryFn: () => apiGet<SubTopicDTO[]>(`/curriculum/chapters/${chapterId}/subtopics`),
     enabled: Boolean(chapterId),
   });
 
   const selection = useQuery({
     queryKey: ['tenant-admin', 'curriculum'],
-    queryFn: () => apiGet<TenantSelection>('/tenant-admin/curriculum'),
+    queryFn: () => apiGet<CurriculumSelectionDTO>('/tenant-admin/curriculum'),
     enabled: !authoring,
   });
 
@@ -130,7 +87,7 @@ export function CurriculumPage() {
   // render rather than from an effect, because an effect that writes would fire
   // twice under StrictMode and is banned here for exactly that reason.
   const [draft, setDraft] = useState<{ cohorts: Set<string>; chapters: Set<string> } | null>(null);
-  const [seededFrom, setSeededFrom] = useState<TenantSelection | null>(null);
+  const [seededFrom, setSeededFrom] = useState<CurriculumSelectionDTO | null>(null);
   if (selection.data && selection.data !== seededFrom) {
     setSeededFrom(selection.data);
     setDraft({
@@ -143,10 +100,10 @@ export function CurriculumPage() {
   const subject = subjects.find((row) => row.id === subjectId) ?? null;
   const unit = subject?.units.find((row) => row.id === unitId) ?? null;
 
-  const chaptersUnder = (node: SubjectNode | UnitNode): ChapterNode[] =>
+  const chaptersUnder = (node: CurriculumSubjectDTO | UnitDTO): ChapterDTO[] =>
     'units' in node ? node.units.flatMap((each) => each.chapters) : node.chapters;
 
-  const countSelected = (node: SubjectNode | UnitNode): number =>
+  const countSelected = (node: CurriculumSubjectDTO | UnitDTO): number =>
     chaptersUnder(node).filter((chapter) => draft?.chapters.has(chapter.id)).length;
 
   const saveSelection = useMutation({
@@ -203,11 +160,17 @@ export function CurriculumPage() {
       const chapters = new Set(current.chapters);
       if (cohorts.has(key)) {
         cohorts.delete(key);
-        // Chapters of a cohort the school no longer runs go with it. Leaving
-        // them ticked would let them be saved and then silently dropped by the
-        // server, which filters chapters to offered cohorts.
-        for (const each of subjects.flatMap(chaptersUnder)) {
-          if (key === cohortKey(board, grade)) chapters.delete(each.id);
+        // Chapters of a cohort the school no longer runs go with it, or they
+        // would be saved and then silently dropped by the server, which filters
+        // chapters to offered cohorts.
+        //
+        // Only the cohort ON SCREEN can be cleared here: `subjects` holds the
+        // tree for the selected board and grade and no other, so unticking a
+        // cohort from a different column has no chapter list to clear. The
+        // server does that half — which is why it filters rather than trusting
+        // the payload.
+        if (key === cohortKey(board, grade)) {
+          for (const chapter of subjects.flatMap(chaptersUnder)) chapters.delete(chapter.id);
         }
       } else {
         cohorts.add(key);
@@ -231,12 +194,22 @@ export function CurriculumPage() {
       return { cohorts, chapters };
     });
 
-  const promptRename = (level: CurriculumLevel, id: string, current: string) => {
-    const next = window.prompt(`Rename “${current}” to:`, current);
-    if (next && next.trim() && next.trim() !== current) {
-      setError('');
-      renameNode.mutate({ level, id, name: next.trim() });
-    }
+  /**
+   * Rename handler for one column, or undefined when the caller may not author.
+   *
+   * The name is asked for and sent; the SLUG never changes, which is what keeps
+   * every question filed under this node attached to it.
+   */
+  const renameIn = (level: CurriculumLevel, items: { id: string; label: string }[]) => {
+    if (!authoring) return undefined;
+    return (id: string) => {
+      const current = items.find((item) => item.id === id)?.label ?? '';
+      const next = window.prompt(`Rename “${current}” to:`, current);
+      if (next?.trim() && next.trim() !== current) {
+        setError('');
+        renameNode.mutate({ level, id, name: next.trim() });
+      }
+    };
   };
 
   const addFooter = (level: CurriculumLevel, parentId: string | null, what: string) => {
@@ -413,6 +386,7 @@ export function CurriculumPage() {
                     }
                   : undefined
               }
+              onRename={renameIn('SUBJECT', subjectItems)}
               footer={addFooter('SUBJECT', activeYearId, 'a subject')}
               emptyLabel="No subjects for this board and grade"
             />
@@ -432,6 +406,7 @@ export function CurriculumPage() {
                     }
                   : undefined
               }
+              onRename={renameIn('UNIT', unitItems)}
               footer={addFooter('UNIT', subjectId, 'a unit')}
               emptyLabel={subject ? 'No units yet' : 'Choose a subject'}
             />
@@ -441,12 +416,16 @@ export function CurriculumPage() {
               selectedId={chapterId}
               onSelect={setChapterId}
               onToggle={selectable ? (id) => toggleChapters([id]) : undefined}
+              onRename={renameIn('CHAPTER', chapterItems)}
               footer={addFooter('CHAPTER', unitId, 'a chapter')}
               emptyLabel={unit ? 'No chapters yet' : 'Choose a unit'}
             />
             <FinderColumn
               title="Subtopic"
               items={subtopicItems}
+              selectedId={subtopicId}
+              onSelect={setSubtopicId}
+              onRename={renameIn('SUBTOPIC', subtopicItems)}
               footer={addFooter('SUBTOPIC', chapterId, 'a subtopic')}
               emptyLabel={chapterId ? 'No subtopics yet' : 'Choose a chapter'}
             />
@@ -455,20 +434,8 @@ export function CurriculumPage() {
 
         {authoring && (
           <p className="text-xs text-ink-soft">
-            Renaming changes the label only — the address a question is filed under never moves, so
-            content stays attached.{' '}
-            {chapterId && (
-              <button
-                type="button"
-                className="font-semibold underline"
-                onClick={() => {
-                  const chapter = unit?.chapters.find((row) => row.id === chapterId);
-                  if (chapter) promptRename('CHAPTER', chapter.id, chapter.name);
-                }}
-              >
-                Rename this chapter
-              </button>
-            )}
+            Renaming changes the label only. The address a question is filed under never moves, so
+            content stays attached.
           </p>
         )}
       </QueryState>

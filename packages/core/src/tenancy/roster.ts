@@ -44,7 +44,7 @@ export async function staffTeachesStudent(
       classroom: {
         tenantId,
         archivedAt: null,
-        teachers: { some: { membershipId: staffMembershipId, tenantId } },
+        teacherScope: { some: { membershipId: staffMembershipId, tenantId } },
       },
       membership: {
         tenantId,
@@ -58,13 +58,19 @@ export async function staffTeachesStudent(
   return link !== null;
 }
 
-/** Is this classroom one this staff member is assigned to? */
+/**
+ * Is this classroom one this staff member is assigned to?
+ *
+ * Holding ANY subject in the class is what being assigned to it means. There is
+ * no separate "is on this class" record to consult — one existed, derived from
+ * these same rows, and the pair could only ever drift.
+ */
 export async function staffOwnsClassroom(
   tenantId: string,
   staffMembershipId: string,
   classroomId: string,
 ): Promise<boolean> {
-  const row = await prisma.classroomTeacher.findFirst({
+  const row = await prisma.classroomTeacherScope.findFirst({
     where: { tenantId, membershipId: staffMembershipId, classroomId },
     select: { id: true },
   });

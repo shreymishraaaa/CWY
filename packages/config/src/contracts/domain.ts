@@ -427,12 +427,7 @@ export interface TeacherPaperListItem {
  * `done` is the legacy pre-review status; the UI treats it like `review`.
  */
 export type CustomPaperStatus =
-  | 'processing'
-  | 'review'
-  | 'done'
-  | 'publishing'
-  | 'published'
-  | 'failed';
+  'processing' | 'review' | 'done' | 'publishing' | 'published' | 'failed';
 
 export interface CustomPaperItem {
   index: number;
@@ -809,4 +804,99 @@ export interface GardenStateDTO {
   freezeCredits: number;
   dailyGoal: number;
   goalMet: boolean;
+}
+
+// ─────────────────────────── Curriculum ───────────────────────────
+//
+// Response shapes for the curriculum and classroom screens. They live here for
+// the same reason the request schemas do: the client and the server were each
+// declaring their own copy — `SubjectNode` and `CurriculumTree` were written out
+// three times across two pages and a router, in three slightly different shapes
+// — and two copies of a wire format is how a field goes missing on one side
+// without anything failing.
+
+export interface AcademicYearDTO {
+  id: string;
+  label: string;
+  slug: string;
+  isActive: boolean;
+}
+
+/** The dotted keys every curriculum node carries. See `curriculumKey()`. */
+interface KeyedNode {
+  id: string;
+  name: string;
+  slug: string;
+  key: string;
+  conceptKey: string;
+  order: number;
+}
+
+export interface ChapterDTO extends KeyedNode {
+  subtopicCount: number;
+}
+export interface UnitDTO extends KeyedNode {
+  chapters: ChapterDTO[];
+}
+export interface CurriculumSubjectDTO extends KeyedNode {
+  units: UnitDTO[];
+}
+export type SubTopicDTO = KeyedNode;
+
+/** `GET /curriculum/tree`. Subjects are empty until a board and grade are set. */
+export interface CurriculumTreeDTO {
+  academicYear: AcademicYearDTO;
+  boards: readonly Board[];
+  grades: readonly Grade[];
+  subjects: CurriculumSubjectDTO[];
+}
+
+/** `GET /tenant-admin/curriculum` — what one school runs. */
+export interface CurriculumSelectionDTO {
+  academicYear: { id: string; label: string; slug: string };
+  grades: { board: Board; grade: Grade }[];
+  chapterIds: string[];
+}
+
+// ─────────────────────────── Classrooms ───────────────────────────
+
+/** One row of `Classroom.teacherScope`, flattened for display. */
+export interface ClassroomScopeDTO {
+  membershipId: string;
+  teacherName: string;
+  subjectId: string;
+  subjectName: string;
+  unitId: string | null;
+  /** Null means the whole subject, and the UI says so rather than showing a blank. */
+  unitName: string | null;
+}
+
+/** `GET /tenant-admin/classrooms`. */
+export interface ClassroomDTO {
+  id: string;
+  /** The roster-facing code an import names — `cbse-grade-10_a`. */
+  code: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  section: string | null;
+  academicYear: { id: string; label: string } | null;
+  studentCount: number;
+  teacherCount: number;
+  scope: ClassroomScopeDTO[];
+}
+
+/**
+ * `GET /teacher/classrooms` — the caller's own classes, with the subjects THEY
+ * hold in each. Deliberately not `ClassroomDTO`: a teacher is not shown the
+ * classroom's full scope, which would tell them what their colleagues take.
+ */
+export interface TeacherClassroomDTO {
+  id: string;
+  code: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  studentCount: number;
+  subjects: { id: string; name: string; units: (string | null)[] | null }[];
 }

@@ -14,7 +14,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { GRADE_LABEL } from '@cwy/config/contracts';
-import type { Board, Grade } from '@cwy/config/contracts';
+import type { Board, ClassroomDTO, Grade } from '@cwy/config/contracts';
 import {
   Button,
   Card,
@@ -42,15 +42,6 @@ interface StudentRow {
   rollNumber: string | null;
   activatedAt: string | null;
   classrooms: { id: string; name: string }[];
-}
-
-interface ClassroomRow {
-  id: string;
-  code: string;
-  name: string;
-  board: Board;
-  grade: Grade;
-  studentCount: number;
 }
 
 interface ImportResult {
@@ -99,7 +90,7 @@ export function SchoolRosterPage() {
   });
   const classrooms = useQuery({
     queryKey: ['tenant-admin', 'classrooms'],
-    queryFn: () => apiGet<ClassroomRow[]>('/tenant-admin/classrooms'),
+    queryFn: () => apiGet<ClassroomDTO[]>('/tenant-admin/classrooms'),
   });
 
   const [mode, setMode] = useState<'none' | 'one' | 'many'>('none');

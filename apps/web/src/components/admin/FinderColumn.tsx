@@ -30,6 +30,12 @@ export interface FinderColumnProps {
   onToggle?: (id: string) => void;
   /** Rendered under the list — the "add" control on an authoring surface. */
   footer?: ReactNode;
+  /**
+   * Rename this row. Shown on the selected row only: one affordance per row
+   * would put a control against every chapter in a fourteen-row column, and the
+   * product is deliberately icon-light.
+   */
+  onRename?: (id: string) => void;
   emptyLabel?: string;
 }
 
@@ -40,6 +46,7 @@ export function FinderColumn({
   onSelect,
   onToggle,
   footer,
+  onRename,
   emptyLabel = 'Nothing here yet',
 }: FinderColumnProps) {
   return (
@@ -96,6 +103,16 @@ export function FinderColumn({
                   )}
                 </span>
               </button>
+
+              {onRename && active && (
+                <button
+                  type="button"
+                  className="shrink-0 text-[11px] font-semibold underline"
+                  onClick={() => onRename(item.id)}
+                >
+                  Rename
+                </button>
+              )}
             </div>
           );
         })}

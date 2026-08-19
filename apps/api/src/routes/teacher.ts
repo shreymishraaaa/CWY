@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
+import type { TeacherClassroomDTO } from '@cwy/config/contracts';
 import {
   DEFAULT_TIME_CAP,
   allocatedSecondsFor,
@@ -253,7 +254,7 @@ teacherRouter.get(
                 ]),
               ).values(),
             ],
-      })),
+      })) satisfies TeacherClassroomDTO[],
     );
   }),
 );
@@ -504,31 +505,13 @@ teacherRouter.post(
       return fail(res, 409, 'This paper is not ready to publish yet.');
     }
 
-    const subjects = assignedSubjects(req);
-    if (req.membership!.role !== 'SCHOOL_ADMIN' && !subjects) {
-      return fail(res, 403, NO_SUBJECT_MSG);
-    }
-
-    let subjectId = cp.subjectId;
-    if (!subjectId) {
-      if (!subjects) {
-        return fail(
-          res,
-          400,
-          'This upload has no subject; re-upload from a subject-assigned account.',
-        );
-      }
-      const subject = await prisma.subject.findFirst({
-        where: { name: { in: subjects }, board: cp.board, grade: cp.grade },
-      });
-      if (!subject) {
-        return fail(
-          res,
-          400,
-          `None of your subjects are available for ${cp.board} grade ${cp.grade}.`,
-        );
-      }
-      subjectId = subject.id;
+    // The subject and the class are chosen AT UPLOAD and checked against the
+    // caller's scope there. A row without them predates that, and there is
+    // nothing to infer them from: guessing a subject from the teacher's other
+    // classes would publish a paper to an audience nobody chose.
+    const { subjectId } = cp;
+    if (!subjectId || !cp.classroomId) {
+      return fail(res, 400, 'This upload has no class. Upload it again to choose one.');
     }
 
     const items = ((cp.items as unknown as PaperSolveItem[]) ?? [])
@@ -564,7 +547,7 @@ teacherRouter.post(
       const conceptNames = [
         ...new Set(items.map((item) => (item.concept ?? '').trim() || 'General')),
       ];
-      const materialized = await ensureUploadChapter(tx, subjectId!, cp.title, conceptNames);
+      const materialized = await ensureUploadChapter(tx, subjectId, cp.title, conceptNames);
 
       const questionIds: string[] = [];
       let totalMarks = 0;
@@ -611,7 +594,7 @@ teacherRouter.post(
       const paper = await tx.paper.create({
         data: {
           title: cp.title,
-          subjectId: subjectId!,
+          subjectId: subjectId,
           board: cp.board,
           grade: cp.grade,
           questionIds,
@@ -637,7 +620,7 @@ teacherRouter.post(
         data: {
           status: 'published',
           publishedPaperId: paper.id,
-          subjectId: subjectId!,
+          subjectId: subjectId,
         },
       });
 

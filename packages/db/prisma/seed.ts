@@ -310,20 +310,6 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
           select: { id: true },
         });
         for (const teacher of teachers) {
-          await prisma.classroomTeacher.upsert({
-            where: {
-              classroomId_membershipId: {
-                classroomId: classroom.id,
-                membershipId: teacher.id,
-              },
-            },
-            create: {
-              classroomId: classroom.id,
-              membershipId: teacher.id,
-              tenantId: tenant.id,
-            },
-            update: {},
-          });
           // Not an upsert: Postgres treats NULLs as distinct, so the unique
           // index does not constrain the whole-subject row and Prisma will not
           // accept a null in a compound unique lookup. Find-then-create is the
@@ -499,7 +485,14 @@ async function seedSubjectShells(year: { id: string; slug: string }): Promise<nu
   return n;
 }
 
-/** A subject by its natural key, for the year being seeded. */
+/**
+ * A subject by its natural key.
+ *
+ * Scoped to the ACTIVE year, which is the year everything above writes into:
+ * `main` resolves `year` from the one entry in ACADEMIC_YEARS marked active and
+ * fails if there is none, so "the seeded year" and "the active year" are the
+ * same row by construction.
+ */
 async function findSubject(board: Board, grade: Grade, name: string): Promise<{ id: string }> {
   return prisma.subject.findFirstOrThrow({
     where: { board, grade, slug: curriculumSlug(name), academicYear: { isActive: true } },

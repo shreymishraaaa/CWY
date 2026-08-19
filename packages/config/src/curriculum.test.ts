@@ -9,7 +9,6 @@ import {
   classroomCode,
   classroomName,
   conceptKey,
-  conceptKeyFromKey,
   curriculumKey,
   curriculumSlug,
   isValidCurriculumSlug,
@@ -38,10 +37,6 @@ describe('curriculum keys', () => {
     );
   });
 
-  it('derives the same concept key from a full key', () => {
-    expect(conceptKeyFromKey(curriculumKey(path))).toBe(conceptKey(path));
-  });
-
   it('addresses a node at any depth with the same shape', () => {
     expect(
       curriculumKey({ ...path, unit: undefined, chapter: undefined, subtopic: undefined }),
@@ -54,10 +49,12 @@ describe('curriculum keys', () => {
     expect(curriculumKey({ ...path, unit: undefined })).toBe('cbse.2026-27.10.mathematics');
   });
 
-  it('carries the year across two years of the same concept', () => {
+  it('separates two years of one concept by key, and joins them by concept', () => {
+    // This pair is the whole roll-over: the nodes are distinct rows, and the
+    // content tagged against them is the same content.
     const next = curriculumKey({ ...path, yearSlug: '2027-28' });
     expect(next).not.toBe(curriculumKey(path));
-    expect(conceptKeyFromKey(next)).toBe(conceptKeyFromKey(curriculumKey(path)));
+    expect(conceptKey({ ...path, yearSlug: '2027-28' })).toBe(conceptKey(path));
   });
 });
 
