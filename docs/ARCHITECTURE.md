@@ -27,19 +27,19 @@ Reserved local ports: web `3000`, API `4000`. The worker listens on nothing.
 
 ## Applications
 
-| Path | Role |
-|---|---|
-| `apps/api` | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 22 routers, 134 endpoints. |
-| `apps/worker` | BullMQ consumers: grading, report generation, paper extraction, notifications, study plans. No port, no product traffic. |
-| `apps/web` | React 19 / Vite 8 / Tailwind 4 browser client. A future mobile client consumes the same contracts. |
+| Path          | Role                                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`    | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 22 routers, 134 endpoints. |
+| `apps/worker` | BullMQ consumers: grading, report generation, paper extraction, notifications, study plans. No port, no product traffic.                                  |
+| `apps/web`    | React 19 / Vite 8 / Tailwind 4 browser client. A future mobile client consumes the same contracts.                                                        |
 
 ## Packages
 
-| Path | Contents |
-|---|---|
-| `packages/config` | Env validation (Zod, fail-fast at boot), MVP constants, IST/ISO date helpers, the logger, and the shared API + job contracts under `src/contracts`. |
-| `packages/db` | Prisma schema, migrations and the shared client. |
-| `packages/core` | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading orchestration and OCR. |
+| Path                 | Contents                                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/config`    | Env validation (Zod, fail-fast at boot), MVP constants, IST/ISO date helpers, the logger, and the shared API + job contracts under `src/contracts`.       |
+| `packages/db`        | Prisma schema, migrations and the shared client.                                                                                                          |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading orchestration and OCR.                               |
 | `packages/utilities` | Small shared adapters: `queue` (BullMQ names, payloads, producers), `storage` (S3 presigning and object keys), plus Redis, caches and job-status helpers. |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
@@ -150,12 +150,17 @@ brew services start postgresql@16
 brew services start redis
 createdb cwy
 
-cp .env.example .env      # then fill in the keys — see docs/SETUP.md
+cp .env.example .env      # then fill in the keys, including the super-admin pair
 pnpm install
 pnpm db:deploy
-pnpm seed
+pnpm db:seed              # curriculum, questions, papers — content only
 pnpm dev
 ```
+
+The seed creates no accounts. On first boot the API reconciles the first-party
+workspace and the `PLATFORM_SUPER_ADMIN_EMAIL` account, and that admin is the
+only way in: sign in at `/admin`, create a school, and build its staff, classrooms
+and roster through the console the way an operator would.
 
 `pnpm dev` runs web on `:3000`, the API on `:4000` and the worker headless. Vite
 proxies `/api` to the API, which keeps the session cookie first-party in

@@ -19,7 +19,7 @@ import {
   TextField,
 } from '@/components/auth/AuthLayout';
 import { apiPost } from '@/lib/api';
-import { signOut } from '@/lib/session';
+import { MIN_PASSWORD_LENGTH, signOut } from '@/lib/session';
 import { useAccount } from '@/hooks/useSession';
 import { landingPathForAccount } from '@/lib/auth';
 import { tenantPath } from '@/lib/tenant';
@@ -39,8 +39,8 @@ export function ChangePasswordPage() {
     event.preventDefault();
     if (busy) return;
 
-    if (newPassword.length < 10) {
-      setError('Choose a password of at least 10 characters.');
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError(`Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (newPassword !== confirm) {
@@ -96,7 +96,7 @@ export function ChangePasswordPage() {
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          hint="At least 10 characters. A short phrase you will remember beats a jumble you won’t."
+          hint={`At least ${MIN_PASSWORD_LENGTH} characters. A short phrase you will remember beats a jumble you won’t.`}
         />
 
         <TextField

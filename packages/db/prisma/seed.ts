@@ -16,9 +16,11 @@
  *
  * Idempotent: stable IDs + upserts, safe to re-run.
  *
- * Dev *accounts* are created separately by `apps/api` (`pnpm seed:users`), which
- * runs the real Better Auth signup path so credentials hash correctly. Run that
- * first — `pnpm seed` at the root does both in order.
+ * Content only. This seed creates no people and no schools: the first-party
+ * workspace and the platform super admin are reconciled by `apps/api` on every
+ * boot, and every other tenant, staff member and student is created through the
+ * product itself. So it depends on nothing but a migrated database, and running
+ * it against a live installation adds curriculum without touching a roster.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,28 +33,16 @@ import { FIRST_PARTY_TENANT_SLUG, classroomCode, classroomName, curriculumSlug }
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * `Paper.createdBy` is an audit stamp with no foreign key, so seeded content
- * does not require a user row. When the dev teacher exists (because
- * `seed:users` ran first) we stamp their real id, which is what makes
- * teacherTeachesStudent() resolve for seeded papers in local development.
+ * `Paper.createdBy` is an audit stamp with no foreign key precisely so seeded
+ * content needs no user row — see the model. Every paper this file writes is
+ * `source: 'SEED'` and `visibility: 'GLOBAL'`, reaching students by board and
+ * grade rather than through an author, so the stamp identifies the seed as the
+ * origin and is never resolved back to a person.
+ *
+ * The value is frozen: it is written by upsert on re-run, and the papers
+ * already in every environment carry it.
  */
-const DEV_TEACHER_EMAIL = 'teacher@cwy.local';
-const FALLBACK_CREATED_BY = 'tch_dev_001';
-
-async function resolveCreatedBy(): Promise<string> {
-  const teacher = await prisma.user.findUnique({
-    where: { email: DEV_TEACHER_EMAIL },
-    select: { id: true },
-  });
-  if (!teacher) {
-    console.warn(
-      `  ! no ${DEV_TEACHER_EMAIL} user — stamping Paper.createdBy as "${FALLBACK_CREATED_BY}".\n` +
-        '    Run `pnpm seed:users` first (or `pnpm seed` at the root) for a usable dev teacher.',
-    );
-    return FALLBACK_CREATED_BY;
-  }
-  return teacher.id;
-}
+const SEED_CREATED_BY = 'tch_dev_001';
 
 // ── ID helpers (deterministic) ──
 const slug = (s: string): string =>
@@ -195,6 +185,11 @@ interface DevCohort {
   sections: (string | null)[];
 }
 
+/**
+ * Only the first-party workspace. A school selects its own curriculum through
+ * the admin console, and seeding a fixture school would put a tenant in the
+ * database that no operator asked for.
+ */
 const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
   {
     // CWY's own B2C workspace runs every supported cohort and streams nobody.
@@ -206,13 +201,6 @@ const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
       { board: Board.ICSE, grade: Grade.TWELVE, sections: [null] },
     ],
   },
-  {
-    slug: 'dps-rkp',
-    cohorts: [
-      { board: Board.CBSE, grade: Grade.TEN, sections: ['A', 'B'] },
-      { board: Board.CBSE, grade: Grade.TWELVE, sections: ['A'] },
-    ],
-  },
 ];
 
 async function seedTenantSetup(year: { id: string; slug: string }): Promise<void> {
@@ -222,7 +210,9 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
       select: { id: true, name: true },
     });
     if (!tenant) {
-      console.warn(`  ! no tenant "${setup.slug}" — run \`pnpm db:seed:users\` first`);
+      // The API upserts this workspace before it binds the port, so the only way
+      // to be here is seeding a database the API has never started against.
+      console.warn(`  ! no tenant "${setup.slug}" yet — start the API once, then re-run.`);
       continue;
     }
 
@@ -281,8 +271,10 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
           select: { id: true },
         });
 
-        // Students of this cohort join the FIRST section. A real import names
-        // the section per row; there is nothing to name it here.
+        // Students of this cohort join the FIRST section. Nobody imports a
+        // roster into the B2C workspace — a student signs themselves up and
+        // would otherwise sit in no classroom at all — so this is the one place
+        // the content seed touches enrollment, and it is idempotent.
         if (section === cohort.sections[0]) {
           const students = await prisma.tenantMembership.findMany({
             where: {
@@ -300,40 +292,6 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
             })),
             skipDuplicates: true,
           });
-        }
-
-        // Every teacher in the workspace takes Mathematics here, for all units.
-        // `unitId: null` is the whole subject on purpose — see the model.
-        const subject = await findSubject(cohort.board, cohort.grade, 'Mathematics');
-        const teachers = await prisma.tenantMembership.findMany({
-          where: { tenantId: tenant.id, role: 'TEACHER', status: 'ACTIVE' },
-          select: { id: true },
-        });
-        for (const teacher of teachers) {
-          // Not an upsert: Postgres treats NULLs as distinct, so the unique
-          // index does not constrain the whole-subject row and Prisma will not
-          // accept a null in a compound unique lookup. Find-then-create is the
-          // honest version of what that index cannot express.
-          const existingScope = await prisma.classroomTeacherScope.findFirst({
-            where: {
-              classroomId: classroom.id,
-              membershipId: teacher.id,
-              subjectId: subject.id,
-              unitId: null,
-            },
-            select: { id: true },
-          });
-          if (!existingScope) {
-            await prisma.classroomTeacherScope.create({
-              data: {
-                tenantId: tenant.id,
-                classroomId: classroom.id,
-                membershipId: teacher.id,
-                subjectId: subject.id,
-                unitId: null,
-              },
-            });
-          }
         }
       }
     }
@@ -791,7 +749,7 @@ async function seedFlagship(createdBy: string): Promise<void> {
 async function main(): Promise<void> {
   console.log('Seeding Mathematics curriculum + subject shells (Class 10 & 12 · CBSE & ICSE/ISC)…');
 
-  const createdBy = await resolveCreatedBy();
+  const createdBy = SEED_CREATED_BY;
 
   // The academic year every seeded node belongs to. Its slug is a segment of
   // every key below it, so it has to exist before anything else is written.

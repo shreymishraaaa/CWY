@@ -105,17 +105,20 @@ export function SchoolSettingsPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <Card title="How students get accounts">
+        {/* Shown, not offered. Only “sign-in only” is built end to end — the
+            other three name flows (activation codes, invitations, approval
+            queues) that have no screens behind them yet, and a school that
+            picked one would get a policy that silently did nothing. */}
         <Field
           label="Sign-up policy"
-          hint="Knowing your school's URL is not proof of membership, so “sign-in only” is the safe default."
+          hint="Every account is created by your staff. The other policies are not available yet."
         >
           {({ id }) => (
             <Select
               id={id}
+              disabled
               value={draft.signupPolicy}
-              onChange={(e) =>
-                setDraft({ ...draft, signupPolicy: e.target.value as SignupPolicy })
-              }
+              onChange={(e) => setDraft({ ...draft, signupPolicy: e.target.value as SignupPolicy })}
             >
               {SIGNUP_POLICIES.map((value) => (
                 <option key={value} value={value}>

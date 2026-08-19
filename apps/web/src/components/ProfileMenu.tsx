@@ -1,22 +1,17 @@
 // Account menu — an avatar trigger that opens a small popover with the user's
-// identity, a link to Settings, and Log out. Used in both shells (the student
-// GardenShell sidebar and the teacher AppShell top bar). Closes on outside
-// click / Escape. Purely presentational + navigation; the authoritative account
-// lives in the app's own profile store (see SettingsPage for reads/writes).
+// identity, a link to Settings, and Log out. One instance, in the shell header,
+// for every role: it used to have a second full-width form at the foot of the
+// sidebar, so where a person signed out from depended on whether their sidebar
+// happened to be collapsed. Closes on outside click / Escape. Purely
+// presentational + navigation; the authoritative account lives in the app's own
+// profile store (see SettingsPage for reads/writes).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { roleLabel, workspaceLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
 import { signOut } from '@/lib/session';
 
-interface ProfileMenuProps {
-  /** 'sidebar' = full-width card trigger (dark bg); 'topbar' = compact avatar. */
-  variant?: 'sidebar' | 'topbar';
-  /** Line under the name (e.g. "Grade 10 · ICSE"). */
-  subtitle?: string;
-}
-
-export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) {
+export function ProfileMenu() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,44 +47,35 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
     void signOut();
   };
 
-  const avatar = (size: number, bg: string, color: string) => (
-    <div
-      data-numeric=""
-      className="grid flex-none place-items-center rounded-full font-bold"
-      style={{ height: size, width: size, background: bg, color, fontSize: size * 0.42 }}
-    >
-      {initial}
-    </div>
-  );
-
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      {variant === 'sidebar' ? (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center gap-2.5 rounded-[10px] p-1.5 text-left transition"
-          style={{ background: open ? 'var(--sidebar-hover)' : 'transparent', color: 'var(--sidebar-fg)', border: 'none', cursor: 'pointer' }}
-          aria-haspopup="menu"
-          aria-expanded={open}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        title="Account"
+        style={{
+          border: 'none',
+          background: 'transparent',
+          padding: 0,
+          cursor: 'pointer',
+          display: 'inline-flex',
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <div
+          data-numeric=""
+          className="grid flex-none place-items-center rounded-full font-bold"
+          style={{
+            height: 34,
+            width: 34,
+            background: 'var(--brand-lime)',
+            color: 'var(--brand-forest)',
+            fontSize: 14,
+          }}
         >
-          {avatar(32, 'var(--brand-lime)', 'var(--brand-forest)')}
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-bold">{email || 'Your account'}</div>
-            {subtitle && <div className="text-[10.5px]" style={{ color: 'var(--brand-lime)' }}>{subtitle}</div>}
-          </div>
-          <span aria-hidden style={{ fontSize: 11, opacity: 0.7 }}>▾</span>
-        </button>
-      ) : (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          title="Account"
-          style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', display: 'inline-flex' }}
-          aria-haspopup="menu"
-          aria-expanded={open}
-        >
-          {avatar(34, 'var(--brand-lime)', 'var(--brand-forest)')}
-        </button>
-      )}
+          {initial}
+        </div>
+      </button>
 
       {open && (
         <div
@@ -98,7 +84,8 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
             position: 'absolute',
             zIndex: 50,
             minWidth: 220,
-            ...(variant === 'sidebar' ? { bottom: 'calc(100% + 8px)', left: 0 } : { top: 'calc(100% + 8px)', right: 0 }),
+            top: 'calc(100% + 8px)',
+            right: 0,
             background: 'var(--surface-card)',
             border: '1px solid var(--border-default)',
             borderRadius: 'var(--radius-lg)',
@@ -107,7 +94,16 @@ export function ProfileMenu({ variant = 'topbar', subtitle }: ProfileMenuProps) 
           }}
         >
           <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-default)' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-body)', wordBreak: 'break-all' }}>{email || 'Account'}</div>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--text-body)',
+                wordBreak: 'break-all',
+              }}
+            >
+              {email || 'Account'}
+            </div>
             {/* Role first, workspace second: which authority you are acting with
                 matters more than where, and a school admin who has forgotten they
                 are signed in as an admin is the mistake worth preventing. */}

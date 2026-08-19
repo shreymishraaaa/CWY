@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
-import { logger, isValidTenantSlug, type LoginSurface } from '@cwy/config';
+import { logger, isValidTenantSlug, PASSWORD_MIN_LENGTH, type LoginSurface } from '@cwy/config';
 import {
   activateStudentBody,
   changePasswordBody,
@@ -130,7 +130,7 @@ tenantAuthRouter.post(
   asyncHandler(async (req, res) => {
     const parsed = changePasswordBody.safeParse(req.body);
     if (!parsed.success) {
-      return fail(res, 400, 'Choose a password of at least 10 characters.');
+      return fail(res, 400, `Choose a password of at least ${PASSWORD_MIN_LENGTH} characters.`);
     }
 
     const user = req.user!;

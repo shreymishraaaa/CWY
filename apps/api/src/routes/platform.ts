@@ -1,7 +1,9 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
+  classroomTeacherScopeBody,
+  createClassroomBody,
   createPlatformAdminBody,
   createPlatformStaffBody,
   createTenantBody,
@@ -9,7 +11,16 @@ import {
   tenantStatusBody,
   updateTenantBody,
 } from '@cwy/config/contracts';
-import { findFirstPartyTenant, generateTemporaryPassword, writeAudit } from '@cwy/core';
+import {
+  ClassroomError,
+  createClassroom,
+  findFirstPartyTenant,
+  generateTemporaryPassword,
+  listClassrooms,
+  listOfferedCohorts,
+  replaceClassroomTeacherScope,
+  writeAudit,
+} from '@cwy/core';
 import { auth } from '../auth';
 import { requireAuth, requirePlatformOperator, requirePlatformRole } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -678,5 +689,142 @@ platformRouter.patch(
     });
 
     ok(res, { enabled });
+  }),
+);
+
+// ── First-party classrooms ──────────────────────────────────────────────────
+
+/**
+ * CWY's own classes, and who teaches them.
+ *
+ * The first-party workspace has students and teachers exactly as a school does,
+ * so it needs the same answer to "who teaches what": a teacher reaches a class,
+ * and therefore its papers and its results, by holding a subject IN it. Without
+ * these routes a first-party teacher could be created (POST /platform/staff) and
+ * then never given anything to teach — `create:staff` exists at the platform
+ * level, `manage:classrooms` does not, and nobody holds a SCHOOL_ADMIN
+ * membership in `cwy` to hold it.
+ *
+ * Not a support action and not an exception to rule 2: this is CWY's OWN
+ * workspace, resolved server-side from `findFirstPartyTenant()` and never from
+ * anything the caller sends. A school's classrooms remain unreachable from here
+ * — there is no route on this router that takes a tenant id for this.
+ *
+ * The rules themselves live in `@cwy/core` and are shared verbatim with the
+ * school console, so a scope that is illegal there is illegal here.
+ */
+
+/** The first-party tenant, or a 500 — it is reconciled on boot, so its absence is a broken deployment. */
+async function firstPartyOr500(res: Response): Promise<string | null> {
+  const firstParty = await findFirstPartyTenant();
+  if (!firstParty) {
+    logger.error('First-party tenant missing; cannot administer its classrooms.');
+    fail(res, 500, 'Something went wrong. Please try again.');
+    return null;
+  }
+  return firstParty.id;
+}
+
+/** GET /api/v1/platform/classrooms */
+platformRouter.get(
+  '/classrooms',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (_req, res) => {
+    const tenantId = await firstPartyOr500(res);
+    if (!tenantId) return;
+    ok(res, await listClassrooms({ tenantId }));
+  }),
+);
+
+/**
+ * GET /api/v1/platform/cohorts — the board·grade pairs the first-party workspace
+ * runs, which is what the class form is populated from.
+ */
+platformRouter.get(
+  '/cohorts',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (_req, res) => {
+    const tenantId = await firstPartyOr500(res);
+    if (!tenantId) return;
+    ok(res, await listOfferedCohorts(tenantId));
+  }),
+);
+
+/**
+ * POST /api/v1/platform/classrooms
+ *
+ * Board and grade only. CWY's own students are one cohort per board·grade rather
+ * than a school's parallel sections, so a section here would be a division of
+ * nothing — the contract still allows one, and the console does not offer it.
+ */
+platformRouter.post(
+  '/classrooms',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (req, res) => {
+    const parsed = createClassroomBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid class details.');
+    }
+    const tenantId = await firstPartyOr500(res);
+    if (!tenantId) return;
+
+    try {
+      const classroom = await createClassroom({
+        tenantId,
+        board: parsed.data.board,
+        grade: parsed.data.grade,
+        section: parsed.data.section ?? null,
+      });
+
+      await writeAudit({
+        action: 'CLASSROOM_CREATED',
+        tenantId,
+        // A platform operator holds no membership, so there is no
+        // `actorMembershipId` to record — the audit event carries the user id.
+        actorUserId: req.user!.id,
+        targetResourceId: classroom.id,
+        metadata: { code: classroom.code, createdBy: 'platform-console' },
+      });
+
+      ok(res, classroom, 201);
+    } catch (err) {
+      if (err instanceof ClassroomError) return fail(res, err.status, err.message);
+      throw err;
+    }
+  }),
+);
+
+/** PUT /api/v1/platform/classrooms/:classroomId/teachers */
+platformRouter.put(
+  '/classrooms/:classroomId/teachers',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (req, res) => {
+    const parsed = classroomTeacherScopeBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Invalid assignment.');
+
+    const tenantId = await firstPartyOr500(res);
+    if (!tenantId) return;
+    const classroomId = param(req, 'classroomId');
+
+    try {
+      const result = await replaceClassroomTeacherScope({
+        tenantId,
+        classroomId,
+        scopes: parsed.data.scopes,
+      });
+
+      await writeAudit({
+        action: 'CLASSROOM_ASSIGNED',
+        tenantId,
+        actorUserId: req.user!.id,
+        targetResourceId: classroomId,
+        metadata: { ...result, assignedBy: 'platform-console' },
+      });
+
+      ok(res, { scopeCount: result.scopeCount, rejected: result.rejected });
+    } catch (err) {
+      if (err instanceof ClassroomError) return fail(res, err.status, err.message);
+      throw err;
+    }
   }),
 );

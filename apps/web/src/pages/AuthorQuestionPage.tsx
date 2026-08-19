@@ -132,7 +132,7 @@ export function AuthorQuestionPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Chapter (topic)">
+            <Field label="Topic">
               <select className={inputCls} value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={!subjectId}>
                 <option value="">—</option>
                 {topics.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}

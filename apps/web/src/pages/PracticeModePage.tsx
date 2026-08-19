@@ -112,7 +112,7 @@ export function PracticeModePage() {
               className="text-center text-sm font-medium"
               style={{ color: 'var(--ink-2)' }}
             >
-              Not sure of the basics? → Strengthen earlier chapters first
+              Not sure of the basics? → Strengthen earlier topics first
             </button>
           </div>
         )}

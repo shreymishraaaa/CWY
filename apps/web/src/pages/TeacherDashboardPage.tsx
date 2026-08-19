@@ -37,8 +37,10 @@ export function TeacherDashboardPage() {
 
   const [classroomId, setClassroomId] = useState('');
   const [panel, setPanel] = useState<Panel>('none');
-  // Dismissible "no subject assigned" banner for unlabeled teacher accounts.
-  const [subjectBannerDismissed, setSubjectBannerDismissed] = useState(false);
+  // Dismissible "no subject in this class" banner. Keyed by classroom, because
+  // a teacher can hold Mathematics in 10-A and nothing in 10-B — dismissing it
+  // once must not hide a different class's warning.
+  const [subjectBannerDismissed, setSubjectBannerDismissed] = useState<string | null>(null);
   const [previews, setPreviews] = useState<HomeworkPreview[] | null>(null);
   const [miniSubtopics, setMiniSubtopics] = useState<Set<string>>(new Set());
   const [miniCount, setMiniCount] = useState(3);
@@ -233,17 +235,23 @@ export function TeacherDashboardPage() {
       </div>
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
-        {/* Unlabeled account: uploads/publish are blocked until an admin assigns a subject. */}
-        {claims?.role === 'TEACHER' && claims.subjects.length === 0 && !subjectBannerDismissed && (
+        {/* No subject HERE: uploads are blocked for this class until the school
+            admin gives the teacher a subject in it. Read from the server's own
+            answer to "what may I set a paper for", not from the session's
+            cached claims — those are five minutes stale and school-wide, and a
+            teacher's scope is per classroom. */}
+        {classroom && classroom.subjects.length === 0 && subjectBannerDismissed !== classroom.id && (
           <div className="flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
             <p className="text-sm text-amber-800">
-              <span className="font-semibold">No subject assigned to your account.</span> You can
-              view existing data, but uploading or publishing papers is disabled. Ask your admin to
-              add a subject label (e.g. <code className="rounded bg-amber-100 px-1">physics</code>)
-              to your account in Keycloak.
+              <span className="font-semibold">
+                You don't take a subject in {classroom.name}.
+              </span>{' '}
+              You can view this class's existing data, but uploading or publishing a paper for it is
+              disabled. Ask your school admin to assign you a subject in this class under{' '}
+              <span className="font-medium">Classrooms</span>.
             </p>
             <button
-              onClick={() => setSubjectBannerDismissed(true)}
+              onClick={() => setSubjectBannerDismissed(classroom.id)}
               className="shrink-0 text-xs font-semibold text-amber-700 hover:text-amber-900"
             >
               Dismiss

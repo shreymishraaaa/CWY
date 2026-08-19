@@ -44,6 +44,7 @@ import { PlatformStaffPage } from '@/pages/admin/PlatformStaffPage';
 import { SchoolRosterPage } from '@/pages/admin/SchoolRosterPage';
 import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
 import { SchoolClassroomsPage } from '@/pages/admin/SchoolClassroomsPage';
+import { PlatformClassroomsPage } from '@/pages/admin/PlatformClassroomsPage';
 import { CurriculumPage } from '@/pages/admin/CurriculumPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
@@ -243,14 +244,17 @@ export default function App() {
                 path="/admin/staff"
                 element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
               />
+              {/* One path, two consoles again. A school's classes at a school
+                  URL; CWY's own at the root, where the first-party workspace has
+                  teachers and students of its own to organise. */}
+              <Route
+                path="/admin/classrooms"
+                element={tenant.slug ? <SchoolClassroomsPage /> : <PlatformClassroomsPage />}
+              />
               {/* School-only. At the root domain a platform operator holds no
                   membership in any workspace, so these would 403 on every query
                   rather than render — "not found" is the honest answer, and it
                   matches what /admin/students already says. */}
-              <Route
-                path="/admin/classrooms"
-                element={tenant.slug ? <SchoolClassroomsPage /> : <NotFoundPage />}
-              />
               <Route
                 path="/admin/settings"
                 element={tenant.slug ? <SchoolSettingsPage /> : <NotFoundPage />}

@@ -14,13 +14,26 @@ what content is tagged with, so cloning a year carries the question bank forward
 untouched. Both are built by `curriculumKey()`/`conceptKey()` in
 `@cwy/config`, and written by `syncCurriculum()` in `@cwy/db`. Nowhere else.
 
+**The UI vocabulary and the code vocabulary differ on purpose at the bottom two
+levels.** A `Chapter` is shown to every user as **Topic**, and a `SubTopic` as
+**Sub-topic** (hyphenated). Schools and students say topic; the schema says
+chapter, and renaming the model would cost a migration, a wire-contract change
+to `CURRICULUM_LEVELS`, and every seed JSON, for nothing anyone sees. So the
+identifiers, columns, routes (`/curriculum/chapters/:id/subtopics`) and the
+`'CHAPTER'` / `'SUBTOPIC'` level values all keep the old names — do not "fix"
+the console back to Chapter. Only display strings carry the new words. Be aware
+that a few student and report surfaces already had it both ways before this:
+`topicId`, `topicName` and `/reports/:id/topic-wise` mean a CHAPTER, not a
+subtopic. That is now the consistent reading, but it is the one place where a
+`topic*` identifier is not a mistake.
+
 The platform is **multi-tenant**. Every mutable product record belongs to a
 `Tenant`: either the one seeded `FIRST_PARTY` workspace (CWY's own B2C product at
 the root domain) or a `SCHOOL`. A URL selects a login surface and a tenant hint;
 it never grants a role. See `docs/MULTI_TENANT_ARCHITECTURE.md`.
 
-Design detail lives in `docs/ARCHITECTURE.md`; setup and troubleshooting in
-`docs/SETUP.md`; what was migrated and why in `docs/MIGRATION.md`. The
+Design detail and local setup live in `docs/ARCHITECTURE.md`; what was migrated
+and why in `docs/MIGRATION.md`. The
 curriculum taxonomy's reasoning — including the parts deliberately NOT built —
 is in `docs/CURRICULUM.md`; read its status header before treating any schema in
 it as current.
@@ -201,8 +214,7 @@ pnpm install
 pnpm dev               # web :3000, api :4000, worker headless
 pnpm db:migrate        # create + apply a migration locally
 pnpm db:deploy         # apply existing migrations
-pnpm seed              # dev accounts, then curriculum + questions
-pnpm seed:demo         # paint the demo student's dashboard
+pnpm db:seed           # curriculum, question bank, papers — content only
 pnpm typecheck && pnpm test && pnpm lint
 ```
 
@@ -214,16 +226,26 @@ brew services start postgresql@16 && brew services start redis
 createdb cwy
 ```
 
-Dev accounts, all with password `cwy-dev-password`:
+**There are no seeded accounts and no fixture school.** `pnpm db:seed` writes
+content and nothing else: the curriculum tree, the question bank, the papers, and
+the first-party workspace's selection of that curriculum. It creates no people.
+This is what lets it run against a live installation — it adds syllabus without
+touching a roster.
 
-| Account                   | Signs in at                                                  |
-| ------------------------- | ------------------------------------------------------------ |
-| `student@cwy.local`       | `/login`                                                     |
-| `teacher@cwy.local`       | `/staff`                                                     |
-| `schooladmin@cwy.local`   | `/school/dps-rkp/admin`                                      |
-| `schoolteacher@cwy.local` | `/school/dps-rkp/staff`                                      |
-| `dual@cwy.local`          | student in BOTH — ICSE 10 at the root, CBSE 12 at the school |
-| roll `1234`               | `/school/dps-rkp`                                            |
+Everything person-shaped is bootstrapped or created through the product:
+
+| What                         | Where it comes from                                        |
+| ---------------------------- | ---------------------------------------------------------- |
+| The `cwy` first-party tenant | `ensureFirstPartyTenant()`, on every API boot              |
+| The platform super admin     | `ensureBootstrapSuperAdmin()`, from env, on every API boot |
+| A school                     | the super admin creates it at `/admin`                     |
+| Staff and classrooms         | the school admin, in the school console                    |
+| Students                     | a roster import, or self-signup in the B2C workspace       |
+
+Both bootstraps run before the API binds its port, and a failure there stops
+startup rather than serving traffic nobody can administer. So a fresh local
+environment is: migrate, seed, start the API, sign in at `/admin` as the
+configured super admin, and build the workspace the way an operator would.
 
 Three entrances per workspace, one per kind of person. A URL belonging to someone
 else answers "not found" rather than redirecting:
@@ -246,9 +268,9 @@ nothing else. A person holds exactly one role per workspace, `GET /me` reports i
 and the console they land in comes from that membership.
 
 The platform super admin comes from `PLATFORM_SUPER_ADMIN_EMAIL` /
-`PLATFORM_SUPER_ADMIN_PASSWORD` and is reconciled into Better Auth on every API
-startup — there is no seed command for it, and rotating the secret plus a restart
-is the whole rotation procedure. It signs in at `/admin`.
+`PLATFORM_SUPER_ADMIN_PASSWORD`, reconciled into Better Auth on every API startup:
+rotating the secret plus a restart is the whole rotation procedure. It signs in at
+`/admin`, and on a fresh installation it is the only account that exists.
 
 ## Conventions
 

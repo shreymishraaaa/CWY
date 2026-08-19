@@ -3,8 +3,6 @@
 // Was a forest top bar with pill links while students had a sidebar, which meant
 // the two roles navigated differently for no reason anyone could name. Both now
 // render components/SidebarShell; this file is the staff configuration of it.
-import { roleLabel } from '@/lib/auth';
-import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 
 const NAV: ShellNavItem[] = [
@@ -15,14 +13,7 @@ const NAV: ShellNavItem[] = [
 ];
 
 export function AppShell() {
-  const claims = useClaims();
-
-  return (
-    <SidebarShell
-      nav={NAV}
-      homeTo="/teacher"
-      subtitle={roleLabel(claims)}
-      collapseKey="cwy-staff-sidebar-collapsed"
-    />
-  );
+  // No subtitle: the header's RoleBadge already says "Teacher", and passing the
+  // same label alongside it printed the role twice.
+  return <SidebarShell nav={NAV} homeTo="/teacher" collapseKey="cwy-staff-sidebar-collapsed" />;
 }

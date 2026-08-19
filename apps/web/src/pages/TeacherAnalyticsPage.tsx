@@ -105,7 +105,7 @@ export function TeacherAnalyticsPage() {
                     <thead>
                       <tr className="text-left text-xs font-semibold text-slate-500">
                         <th className="py-1.5 pr-4">Student</th>
-                        <th className="py-1.5 pr-4">Topic / Subtopic</th>
+                        <th className="py-1.5 pr-4">Topic / Sub-topic</th>
                         <th className="py-1.5">Question</th>
                       </tr>
                     </thead>

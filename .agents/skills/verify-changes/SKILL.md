@@ -1,6 +1,6 @@
 ---
 name: verify-changes
-description: Verify a change before calling it done. Use after implementing a feature or fix, before opening a PR, or when asked whether something works. Covers the static checks, the parity gate, and the live end-to-end walkthrough against seeded data.
+description: Verify a change before calling it done. Use after implementing a feature or fix, before opening a PR, or when asked whether something works. Covers the static checks, the parity gate, building a throwaway test workspace, and the live end-to-end walkthrough.
 ---
 
 # Verify a change
@@ -25,22 +25,62 @@ SM-2 golden values must match.
 ## 2. Bring up the stack
 
 ```bash
-pnpm db:deploy && pnpm seed     # only if the schema or seed changed
+pnpm db:deploy && pnpm db:seed     # only if the schema or seed changed
 pnpm dev
 ```
 
-Web on `:3000`, API on `:4000`, worker headless. Dev accounts are in
-`docs/SETUP.md`; the password is `cwy-dev-password`.
+Web on `:3000`, API on `:4000`, worker headless.
+
+**There are no seeded accounts.** `pnpm db:seed` writes content only, and the one
+account that exists on a fresh database is the `PLATFORM_SUPER_ADMIN_EMAIL` pair
+from `.env`, reconciled at API boot. Everyone else you need for a walkthrough,
+you make once — through the same consoles a real operator uses, which is the
+point: a fixture that skips the console is a fixture that stops proving the
+console works.
+
+Build the cast once and keep the cookie jars. Sign in at `/admin` as the super
+admin, then follow the console order, because each step reads the one above it:
+
+1. **`/admin` → create a school.** Any slug; `test-school` below. Give it an admin.
+2. **School console → Curriculum**, tick a cohort the seed populated — CBSE 10
+   has both PYQ and flagship questions.
+3. **Staff**, add a teacher. **Classrooms**, add one and give that teacher the
+   subject in it. **Students**, import a row.
+4. **Root workspace**, sign a student up at `/login` for the first-party cases.
+
+Then sign each one in and keep the jar, because every check below is `-b` against
+one of them:
+
+```bash
+sign_in() {   # sign_in <jar> <email> <password>
+  curl -s -c "$1" -X POST localhost:4000/api/auth/sign-in/email \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$2\",\"password\":\"$3\"}"
+}
+sign_in /tmp/student.txt      student@example.test      "$PW"
+sign_in /tmp/teacher.txt      teacher@example.test      "$PW"
+sign_in /tmp/schooladmin.txt  schooladmin@example.test  "$PW"
+sign_in /tmp/super.txt        "$PLATFORM_SUPER_ADMIN_EMAIL" "$PLATFORM_SUPER_ADMIN_PASSWORD"
+```
 
 Sanity:
 
 ```bash
 curl -s localhost:4000/health
-curl -s -c /tmp/c.txt -X POST localhost:4000/api/auth/sign-in/email \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"student@cwy.local","password":"cwy-dev-password"}'
-curl -s -b /tmp/c.txt localhost:4000/api/v1/me
+curl -s -b /tmp/student.txt localhost:4000/api/v1/me
 ```
+
+A newly created staff account lands on `mustChangePassword` — clear it before
+using the jar, or every subsequent call answers with that instead of your check.
+
+If you want a populated student dashboard rather than an empty one, point the
+demo painter at an account you just made:
+
+```bash
+pnpm --filter @cwy/db seed:demo -- student@example.test
+```
+
+It deletes and repaints that student's sessions, so give it a throwaway.
 
 ## 3. Exercise what you changed
 
@@ -68,7 +108,7 @@ Watch the worker log, then confirm the `Job` row and the SSE stream:
 ```bash
 psql -U postgres -h localhost -d cwy -c \
   'SELECT id,type,state FROM "Job" ORDER BY "updatedAt" DESC LIMIT 5;'
-curl -sN -b /tmp/c.txt localhost:4000/api/v1/events/student-papers/<spId>
+curl -sN -b /tmp/student.txt localhost:4000/api/v1/events/student-papers/<spId>
 ```
 
 A job that completes must leave `state = completed` **and** deliver its event.
@@ -78,7 +118,8 @@ A job that completes must leave `state = completed` **and** deliver its event.
 
 Run it and look at the screen. Confirm the brand palette survived (paper canvas,
 forest headings), the bins render with the right colours, and the page actually
-shows seeded data rather than an empty state.
+shows data rather than an empty state — a brand-new account legitimately has
+nothing, so paint one with `seed:demo` before trusting a blank dashboard.
 
 ## 4. Authorization negatives — always
 
@@ -100,35 +141,41 @@ Then, for anything touching student or teacher data:
 
 ## 4b. Tenant isolation — always, for anything touching product data
 
-The seeds give you two workspaces and one person in both, precisely so these are
-one command each. Sign in as each dev account (all `cwy-dev-password`) and check:
+Two workspaces and one person in both is what makes these one command each — the
+school you built in step 2 plus the root product. `SCHOOL` is that school's slug:
 
 ```bash
+SCHOOL=test-school
+
 # A first-party teacher forging the school's tenant header.
 curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/teacher.txt \
-  -H 'x-cwy-tenant-slug: dps-rkp' 'localhost:4000/api/v1/teacher/papers?board=CBSE&grade=TEN'   # 403
+  -H "x-cwy-tenant-slug: $SCHOOL" 'localhost:4000/api/v1/teacher/papers?board=CBSE&grade=TEN'  # 403
 
 # A school admin reaching the platform console.
 curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/schooladmin.txt \
-  localhost:4000/api/v1/platform/tenants                                                        # 403
+  localhost:4000/api/v1/platform/tenants                                                       # 403
 
 # A platform SUPER ADMIN reading a school's roster. Managing tenants is not
 # access inside one — this must fail.
 curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/super.txt \
-  -H 'x-cwy-tenant-slug: dps-rkp' localhost:4000/api/v1/tenant-admin/students                   # 403
+  -H "x-cwy-tenant-slug: $SCHOOL" localhost:4000/api/v1/tenant-admin/students                   # 403
 
 # Conflicting host and header hints are rejected, never silently resolved.
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: dps-rkp.localhost' \
-  -H 'x-cwy-tenant-slug: cwy' 'localhost:4000/api/v1/tenant?slug=cwy'                           # 400
+curl -s -o /dev/null -w '%{http_code}\n' -H "Host: $SCHOOL.localhost" \
+  -H 'x-cwy-tenant-slug: cwy' 'localhost:4000/api/v1/tenant?slug=cwy'                          # 400
 ```
 
-And the positive case that proves the model, using `dual@cwy.local` — one person,
-one session, two workspaces:
+And the positive case that proves the model: one person, one session, two
+workspaces. Sign an account up at `/login` in the root product, then enroll the
+SAME email through the school's Students import — one `User`, two memberships —
+and confirm the tenant header alone decides which one answers:
 
 ```bash
-curl -s -b /tmp/dual.txt -H 'x-cwy-tenant-slug: dps-rkp' localhost:4000/api/v1/me   # CBSE TWELVE
-curl -s -b /tmp/dual.txt localhost:4000/api/v1/me                                   # ICSE TEN
+curl -s -b /tmp/dual.txt -H "x-cwy-tenant-slug: $SCHOOL" localhost:4000/api/v1/me   # the school's board/grade
+curl -s -b /tmp/dual.txt localhost:4000/api/v1/me                                   # the root workspace's
 ```
+
+Give the two memberships different board/grade pairs, or the check proves nothing.
 
 If your change added a table, a cache key, a queue payload or an S3 key, also
 confirm no row can exist without a tenant:

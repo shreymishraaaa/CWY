@@ -38,6 +38,18 @@ export type TenantType = (typeof TENANT_TYPES)[number];
 export const TENANT_STATUSES = ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] as const;
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
+/**
+ * The shortest password anyone may choose, everywhere.
+ *
+ * One number, because the places that enforce it are not one place: the Zod
+ * contract, Better Auth's own check, and the copy on three different forms. When
+ * the B2C sign-up said eight and the staff and roster flows said ten, a school
+ * admin could hand out a password their own student could not have chosen.
+ *
+ * Length only — see `zPassword` for why composition rules are not added on top.
+ */
+export const PASSWORD_MIN_LENGTH = 8;
+
 export const CREDENTIAL_MODES = ['SELF_MANAGED', 'TENANT_MANAGED'] as const;
 export type CredentialMode = (typeof CREDENTIAL_MODES)[number];
 

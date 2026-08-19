@@ -263,7 +263,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
 
               {upwardMoveHint && !canReattempt && (
                 <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
-                  Descriptive questions can't be re-verified here yet — try this subtopic in Practice Mode instead.
+                  Descriptive questions can't be re-verified here yet — try this sub-topic in Practice Mode instead.
                 </p>
               )}
             </div>

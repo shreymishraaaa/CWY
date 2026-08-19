@@ -17,6 +17,7 @@ import {
   BOARDS,
   GRADES,
   MEMBERSHIP_ROLES,
+  PASSWORD_MIN_LENGTH,
   SIGNUP_POLICIES,
   isValidTenantSlug,
   normalizeLoginIdentifier,
@@ -60,7 +61,7 @@ export const zLoginIdentifier = z
  * toward shorter passwords that satisfy a checklist, and a school student
  * typing on a shared machine is exactly who they hurt most.
  */
-export const zPassword = z.string().min(10).max(200);
+export const zPassword = z.string().min(PASSWORD_MIN_LENGTH).max(200);
 
 // ── Public tenant resolution ────────────────────────────────────────────────
 
@@ -192,7 +193,10 @@ export const createStudentBody = z.object({
   admissionNumber: z.string().trim().max(64).optional(),
   rollNumber: z.string().trim().max(64).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
-  password: zPassword.optional(),
+  // Required, exactly as in the import. The staff member issuing the account is
+  // the one writing it on the slip they hand over, and a generated password
+  // they then have to transcribe back is the step that does not happen.
+  password: zPassword,
 });
 export type CreateStudentBody = z.infer<typeof createStudentBody>;
 

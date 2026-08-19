@@ -268,7 +268,7 @@ export function CurriculumPage() {
     label: row.name,
     meta: selectable
       ? `${countSelected(row)}/${row.chapters.length}`
-      : `${row.chapters.length} chapters`,
+      : `${row.chapters.length} topics`,
     checked: selectable
       ? row.chapters.length > 0 && countSelected(row) === row.chapters.length
       : undefined,
@@ -306,9 +306,14 @@ export function CurriculumPage() {
               {saveSelection.isPending ? 'Saving…' : dirty ? 'Save selection' : 'Saved'}
             </Button>
           ) : authoring ? (
+            /* Disabled until rolling a year over is a job someone has actually
+               been asked to do. The mutation, the clone and the route behind it
+               all still work — this is the one control that starts it, and
+               starting it by accident rewrites every workspace's syllabus. */
             <Button
               variant="secondary"
-              disabled={openNextYear.isPending}
+              disabled
+              title="Not available yet."
               onClick={() => {
                 const label = window.prompt('Open which academic year?', '2027-28');
                 if (!label?.trim()) return;
@@ -322,7 +327,7 @@ export function CurriculumPage() {
                 });
               }}
             >
-              {openNextYear.isPending ? 'Opening…' : 'Open next year'}
+              Open next year
             </Button>
           ) : undefined
         }
@@ -411,23 +416,23 @@ export function CurriculumPage() {
               emptyLabel={subject ? 'No units yet' : 'Choose a subject'}
             />
             <FinderColumn
-              title="Chapter"
+              title="Topic"
               items={chapterItems}
               selectedId={chapterId}
               onSelect={setChapterId}
               onToggle={selectable ? (id) => toggleChapters([id]) : undefined}
               onRename={renameIn('CHAPTER', chapterItems)}
-              footer={addFooter('CHAPTER', unitId, 'a chapter')}
-              emptyLabel={unit ? 'No chapters yet' : 'Choose a unit'}
+              footer={addFooter('CHAPTER', unitId, 'a topic')}
+              emptyLabel={unit ? 'No topics yet' : 'Choose a unit'}
             />
             <FinderColumn
-              title="Subtopic"
+              title="Sub-topic"
               items={subtopicItems}
               selectedId={subtopicId}
               onSelect={setSubtopicId}
               onRename={renameIn('SUBTOPIC', subtopicItems)}
-              footer={addFooter('SUBTOPIC', chapterId, 'a subtopic')}
-              emptyLabel={chapterId ? 'No subtopics yet' : 'Choose a chapter'}
+              footer={addFooter('SUBTOPIC', chapterId, 'a sub-topic')}
+              emptyLabel={chapterId ? 'No sub-topics yet' : 'Choose a topic'}
             />
           </div>
         </Card>

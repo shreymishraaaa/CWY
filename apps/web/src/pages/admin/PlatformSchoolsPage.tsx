@@ -184,10 +184,16 @@ export function PlatformSchoolsPage() {
               )}
             </Field>
 
-            <Field label="How students get accounts">
+            {/* Disabled, not removed: the field is what a school is created
+                with, and only “sign-in only” has screens behind it today. */}
+            <Field
+              label="How students get accounts"
+              hint="The school's staff create every account. The other policies are not available yet."
+            >
               {({ id }) => (
                 <Select
                   id={id}
+                  disabled
                   value={policy}
                   onChange={(e) => setPolicy(e.target.value as SignupPolicy)}
                 >

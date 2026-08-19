@@ -6,14 +6,17 @@
  * the server decides which, so this component does not branch on role for
  * anything that matters.
  *
- * Every temporary password is shown exactly once, through SecretReveal. There is
- * no path back to it: the server hashed it and kept no plaintext.
+ * The password is always the school's own — typed on the single form, pasted in
+ * the fourth column of an import. Nothing here generates one: the staff member
+ * issuing the account is the one writing it on the slip they hand over. A reset
+ * is the exception, and that one IS generated, shown once through SecretReveal
+ * with no path back to it: the server hashed it and kept no plaintext.
  */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { GRADE_LABEL } from '@cwy/config/contracts';
+import { GRADE_LABEL, PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
 import type { Board, ClassroomDTO, Grade } from '@cwy/config/contracts';
 import {
   Button,
@@ -104,6 +107,7 @@ export function SchoolRosterPage() {
   const [name, setName] = useState('');
   const [loginId, setLoginId] = useState('');
   const [classroomId, setClassroomId] = useState('');
+  const [password, setPassword] = useState('');
 
   // Bulk
   const [paste, setPaste] = useState('');
@@ -114,6 +118,7 @@ export function SchoolRosterPage() {
         name: name.trim(),
         loginId: loginId.trim(),
         classroomId,
+        password,
         ...(loginId.trim() ? { admissionNumber: loginId.trim() } : {}),
       }),
     onSuccess: (result) => {
@@ -121,6 +126,7 @@ export function SchoolRosterPage() {
       setMode('none');
       setName('');
       setLoginId('');
+      setPassword('');
       void queryClient.invalidateQueries({ queryKey: ['tenant-admin', 'students'] });
     },
     onError: (err: Error) => setError(err.message),
@@ -154,10 +160,12 @@ export function SchoolRosterPage() {
 
   const parsedRows = parseRoster(paste);
 
+  const passwordValid = password.length >= PASSWORD_MIN_LENGTH;
+
   const submitOne = (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    if (name.trim() && loginId.trim() && classroomId) createStudent.mutate();
+    if (name.trim() && loginId.trim() && classroomId && passwordValid) createStudent.mutate();
   };
 
   return (
@@ -302,8 +310,28 @@ export function SchoolRosterPage() {
               )}
             </Field>
 
+            {/* The same field the import's fourth column is. Set by the school,
+                not generated — see the note at the top of this file. */}
+            <Field
+              label="Password"
+              required
+              hint={`At least ${PASSWORD_MIN_LENGTH} characters. Hand this to the student; they are asked to choose their own at first sign-in.`}
+            >
+              {({ id }) => (
+                <Input
+                  id={id}
+                  value={password}
+                  maxLength={200}
+                  autoComplete="new-password"
+                  invalid={password.length > 0 && !passwordValid}
+                  placeholder="first-term-2026"
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              )}
+            </Field>
+
             <div>
-              <Button type="submit" disabled={createStudent.isPending}>
+              <Button type="submit" disabled={!passwordValid || createStudent.isPending}>
                 {createStudent.isPending ? 'Adding…' : 'Add student'}
               </Button>
             </div>

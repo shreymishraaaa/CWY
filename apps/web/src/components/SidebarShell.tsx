@@ -124,8 +124,12 @@ export interface SidebarShellProps {
   tabs?: ShellTab[];
   /** Where the logo links to. */
   homeTo: string;
-  /** Small line under the logo / in the top bar — cohort for students, role for staff. */
-  subtitle: string;
+  /**
+   * A line in the top bar that says something the badge beside it does not —
+   * the student's cohort. Staff pass nothing: their subtitle WAS their role, so
+   * the header stated it twice, once as text and once as the RoleBadge.
+   */
+  subtitle?: string;
   /** Pinned above the profile menu (students get "Ask a doubt"). */
   footerNav?: ShellNavItem;
   /** Streak pill, notification bell — anything role-specific in the top bar. */
@@ -219,14 +223,10 @@ export function SidebarShell({
           {!sidebarCollapsed && <span className="text-[16px] font-extrabold">CWY</span>}
         </NavLink>
         <PrimaryNav items={nav} collapsed={sidebarCollapsed} />
-        <div className="mt-auto flex flex-col gap-3">
-          {footerLink(sidebarCollapsed)}
-          {!sidebarCollapsed && (
-            <div className="border-t pt-3" style={{ borderColor: 'var(--sidebar-rule)' }}>
-              <ProfileMenu variant="sidebar" subtitle={subtitle} />
-            </div>
-          )}
-        </div>
+        {/* The account lives in the header, not here — see the header's own
+            note. All that is pinned to the bottom of the sidebar is the
+            role's one footer destination, if it has one. */}
+        <div className="mt-auto flex flex-col gap-3">{footerLink(sidebarCollapsed)}</div>
       </aside>
 
       <div
@@ -312,7 +312,11 @@ export function SidebarShell({
           )}
 
           <div className="ml-auto flex items-center gap-2.5">
-            <span className="hidden text-xs font-semibold text-ink-soft sm:inline">{subtitle}</span>
+            {subtitle && (
+              <span className="hidden text-xs font-semibold text-ink-soft sm:inline">
+                {subtitle}
+              </span>
+            )}
             {/* Always visible, never behind a click: which authority you are
                 acting with is the thing that should not be a surprise, and a
                 school admin who has forgotten they are an admin is exactly the
@@ -323,9 +327,11 @@ export function SidebarShell({
                 headerExtras, so staff get the theme control too — the streak
                 pill and the bell are the student-only parts. */}
             <ThemeToggle />
-            <div className={sidebarCollapsed ? undefined : 'lg:hidden'}>
-              <ProfileMenu variant="topbar" />
-            </div>
+            {/* One place, always. It used to sit at the foot of the sidebar and
+                move up here only once the sidebar was collapsed, so "where do I
+                sign out" had two answers depending on a layout preference — and
+                on mobile, an answer behind the drawer. */}
+            <ProfileMenu />
           </div>
         </header>
 
@@ -377,12 +383,7 @@ export function SidebarShell({
                   </button>
                 </div>
                 <PrimaryNav items={nav} />
-                <div className="mt-auto flex flex-col gap-3">
-                  {footerLink(false)}
-                  <div className="border-t pt-3" style={{ borderColor: 'var(--sidebar-rule)' }}>
-                    <ProfileMenu variant="sidebar" subtitle={subtitle} />
-                  </div>
-                </div>
+                <div className="mt-auto flex flex-col gap-3">{footerLink(false)}</div>
               </motion.aside>
             </>
           )}

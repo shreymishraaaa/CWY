@@ -145,7 +145,7 @@ contentRouter.post(
       where: { id: d.subtopicId, topic: { subject: { board: d.board, grade: d.grade } } },
       select: { id: true, name: true, conceptKey: true },
     });
-    if (!sub) return fail(res, 400, 'Subtopic not found for that board/grade.');
+    if (!sub) return fail(res, 400, 'Sub-topic not found for that board/grade.');
 
     const isMcq = d.type === 'MCQ';
     const generatedHints = isMcq

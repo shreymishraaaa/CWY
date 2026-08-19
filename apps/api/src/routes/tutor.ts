@@ -130,7 +130,7 @@ tutorRouter.post(
       where: { id: subtopicId, topic: { subject: { board, grade } } },
       select: { name: true, topic: { select: { name: true } } },
     });
-    if (!subtopic) return fail(res, 404, 'Subtopic not found for your board/grade.');
+    if (!subtopic) return fail(res, 404, 'Sub-topic not found for your board/grade.');
 
     const withinQuota = await consumeDailyQuota({
       scope: 'tutor-topic',

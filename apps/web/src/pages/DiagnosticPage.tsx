@@ -28,7 +28,7 @@ export function DiagnosticPage() {
     <StudentPage>
       <StudentPageHeader
         title="Your starting point"
-        subtitle="A short diagnostic — one quick question per chapter. We grade it instantly and sort every concept into a colour, so your daily reviews are personalised from day one. No marks are ever shared."
+        subtitle="A short diagnostic — one quick question per topic. We grade it instantly and sort every concept into a colour, so your daily reviews are personalised from day one. No marks are ever shared."
       />
 
       <Card>

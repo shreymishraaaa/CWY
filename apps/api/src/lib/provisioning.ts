@@ -72,15 +72,15 @@ export interface CreateStudentInput {
   classroomId?: string;
   parentEmail?: string;
   /**
-   * The password the school issues. When absent one is generated and returned
-   * once. A roster import supplies it, because an admin pasting 400 rows has
-   * already written the passwords on the slips they will hand out, and
-   * transcribing 400 generated ones back is the step that does not happen.
+   * The password the school issues — always the school's own, never generated.
+   * An admin adding one student and an admin pasting 400 rows are doing the same
+   * job: writing the credential on the slip they are about to hand over, and a
+   * generated one they must transcribe back is the step that does not happen.
    *
-   * Either way the student must replace it at first sign-in: it is only as
+   * The student must replace it at first sign-in either way: it is only as
    * private as the slip it is written on.
    */
-  password?: string;
+  password: string;
 }
 
 /**
@@ -122,7 +122,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     throw new ProvisioningError(`The ID "${input.loginId}" is already in use at this school.`, 409);
   }
 
-  const temporaryPassword = input.password?.trim() || generateTemporaryPassword();
+  const temporaryPassword = input.password.trim();
   // A real address when the school has one, otherwise a reserved `.invalid`
   // synthetic that can never receive mail. Either way it is never shown to the
   // student as "their email".

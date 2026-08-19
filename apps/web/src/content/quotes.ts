@@ -75,7 +75,7 @@ export const QUOTES: Quote[] = [
   { text: 'The dip before the breakthrough always feels like quitting time. Don’t.', tones: ['resilience'] },
   { text: 'You’ve solved hard things before. This is just the next one.', tones: ['resilience', 'confidence'] },
   { text: 'One more attempt is how nearly every comeback starts.', tones: ['resilience'] },
-  { text: 'Tough chapter today, strong chapter by exam day.', tones: ['resilience', 'exam'] },
+  { text: 'Tough topic today, strong topic by exam day.', tones: ['resilience', 'exam'] },
   { text: 'Pressure is just energy waiting for a plan. Make the plan.', tones: ['resilience', 'exam'] },
   { text: 'When it’s hard, you’re not failing — you’re leveling up.', tones: ['resilience', 'growth'] },
   { text: 'Rest if you must, but don’t stop. Tomorrow’s set is waiting.', tones: ['resilience', 'consistency'] },

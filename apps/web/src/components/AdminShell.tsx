@@ -12,19 +12,25 @@
 // `/admin` itself holds no screen: it is the admin login when signed out and a
 // forward to the first nav entry when signed in.
 //
-// A platform operator has no roster, staff list or settings to show, because
-// managing tenants gives them no view inside one. Curriculum is the exception
-// and not a leak: the tree is CWY's own, and authoring it is what a platform
-// operator is for.
-import { roleLabel } from '@/lib/auth';
+// A platform operator has no roster or settings to show for any SCHOOL, because
+// managing tenants gives them no view inside one. Curriculum and Classrooms are
+// not exceptions to that: the tree is CWY's own, and the classes are the
+// first-party workspace's own — CWY's teachers, teaching CWY's direct students.
 import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { isFirstParty } from '@/lib/tenant';
 
+// Classrooms is here for the same reason it is in a school's nav: CWY's own
+// workspace has teachers and students, and a teacher reaches a class by holding
+// a subject in it. It sits after Staff because it reads that list.
 const PLATFORM_NAV: ShellNavItem[] = [
-  { to: '/admin/schools', label: 'Schools', icon: 'layers' },
+  // Schools takes 'home' so that Classrooms can keep the 'layers' glyph it has
+  // in the school console — the same destination should not change icon
+  // depending on which console you are in.
+  { to: '/admin/schools', label: 'Schools', icon: 'home' },
   { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
   { to: '/admin/staff', label: 'Staff', icon: 'users' },
+  { to: '/admin/classrooms', label: 'Classrooms', icon: 'layers' },
 ];
 
 // Ordered the way a new school is actually set up: choose what you teach, add
@@ -57,7 +63,6 @@ export function AdminShell() {
     <SidebarShell
       nav={usePlatformNav ? PLATFORM_NAV : SCHOOL_NAV}
       homeTo="/admin"
-      subtitle={roleLabel(claims)}
       collapseKey="cwy-admin-sidebar-collapsed"
     />
   );

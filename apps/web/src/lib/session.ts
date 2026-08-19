@@ -7,6 +7,7 @@
  * refresh dedupe, and the manual OTP request/verify pair. Better Auth owns all of
  * it, and the session is a cookie the browser never has to handle.
  */
+import { PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
 import { authClient } from '@/lib/authClient';
 import { clearAccount } from '@/lib/auth';
 import { LOGIN_PATH, currentSurface, tenantPath } from '@/lib/tenant';
@@ -17,7 +18,12 @@ export interface Credentials {
   password: string;
 }
 
-export const MIN_PASSWORD_LENGTH = 8;
+/**
+ * Re-exported, not redeclared. The server enforces the same number through
+ * `zPassword` and Better Auth, and a second copy here is what let the B2C
+ * sign-up and the staff password change disagree.
+ */
+export const MIN_PASSWORD_LENGTH = PASSWORD_MIN_LENGTH;
 
 /** Better Auth must return email-link navigations to the SPA, not the API origin. */
 function emailVerificationCallbackURL(): string {

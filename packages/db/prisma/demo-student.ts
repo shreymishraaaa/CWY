@@ -4,16 +4,21 @@
  * set, and a rising confidence timeline.
  *
  * Idempotent and isolated: only touches this student's own GardenState,
- * TaskCards and StudentPapers (plus their cascaded results).
+ * TaskCards and StudentPapers (plus their cascaded results). It DELETES that
+ * student's existing sessions before repainting, which is why it takes the
+ * target explicitly and refuses to run in production — there is no fixture
+ * account to default to, and defaulting to one would make the destructive step
+ * silent.
  *
- * The old version hard-coded `stu_dev_001`. The student columns now carry real
- * foreign keys to `User`, so it resolves the seeded dev student by email
- * instead — run `pnpm seed:users` first.
+ *   pnpm --filter @cwy/db seed:demo -- someone@example.com
+ *
+ * The account must already exist and hold an ACTIVE first-party membership as a
+ * CBSE Grade-10 student; sign it up through the product first.
  */
 import { BinColor, prisma } from '../src/index';
-import { FIRST_PARTY_TENANT_SLUG } from '@cwy/config';
+import { FIRST_PARTY_TENANT_SLUG, isProduction } from '@cwy/config';
 
-const STUDENT_EMAIL = 'student@cwy.local';
+const USAGE = 'usage: pnpm --filter @cwy/db seed:demo -- <student-email>';
 const BOARD = 'CBSE' as const;
 const GRADE = 'TEN' as const;
 /** Existing CBSE-10 paper the demo sessions are anchored to. */
@@ -54,12 +59,19 @@ function binFromScore(s: number): BinColor {
 async function main(): Promise<void> {
   const now = Date.now();
 
+  if (isProduction) {
+    throw new Error("seed:demo deletes and rewrites a student's sessions; not in production.");
+  }
+
+  const studentEmail = process.argv[2];
+  if (!studentEmail) throw new Error(`No student email given.\n${USAGE}`);
+
   const student = await prisma.user.findUnique({
-    where: { email: STUDENT_EMAIL },
+    where: { email: studentEmail },
     select: { id: true },
   });
   if (!student) {
-    throw new Error(`No ${STUDENT_EMAIL} user. Run \`pnpm seed:users\` first.`);
+    throw new Error(`No user ${studentEmail}. Sign the account up first.\n${USAGE}`);
   }
   const studentId = student.id;
 
@@ -72,9 +84,7 @@ async function main(): Promise<void> {
     select: { id: true, tenantId: true },
   });
   if (!membership) {
-    throw new Error(
-      `No first-party membership for ${STUDENT_EMAIL}. Run \`pnpm seed:users\` first.`,
-    );
+    throw new Error(`No active first-party membership for ${studentEmail}.`);
   }
   const tenantId = membership.tenantId;
 
@@ -114,7 +124,9 @@ async function main(): Promise<void> {
     select: { id: true, maxMarks: true, subtopic: { select: { topic: { select: { id: true } } } } },
   });
   if (pool.length < 40) {
-    throw new Error(`Not enough ${BOARD}/${GRADE} questions (${pool.length}). Run \`pnpm seed:content\`.`);
+    throw new Error(
+      `Not enough ${BOARD}/${GRADE} questions (${pool.length}). Run \`pnpm db:seed\` first.`,
+    );
   }
 
   // 4. TaskCards across the five sacks.
@@ -200,7 +212,7 @@ async function main(): Promise<void> {
     where: { studentId },
     _count: true,
   });
-  console.log(`Demo profile ready for ${STUDENT_EMAIL} (${BOARD}/${GRADE})`);
+  console.log(`Demo profile ready for ${studentEmail} (${BOARD}/${GRADE})`);
   console.log('  sacks:', counts.map((c) => `${c.currentBin}=${c._count}`).join(' '));
   console.log('  papers:', papers, '| results:', results, '| streak: 12');
 }

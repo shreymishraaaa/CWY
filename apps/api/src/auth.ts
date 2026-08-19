@@ -4,7 +4,7 @@ import { admin, bearer } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { prisma } from '@cwy/db';
-import { env, isProduction, logger } from '@cwy/config';
+import { env, isProduction, logger, PASSWORD_MIN_LENGTH } from '@cwy/config';
 import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
 
 /**
@@ -78,7 +78,7 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
+    minPasswordLength: PASSWORD_MIN_LENGTH,
     maxPasswordLength: 128,
     // Students cannot reach the app until they verify (the web AuthGate holds
     // them at /verify-email), but sign-in itself must succeed so the client has

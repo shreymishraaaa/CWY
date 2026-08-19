@@ -1,8 +1,9 @@
 /**
  * A one-time secret, shown once and never again.
  *
- * Used by every flow that issues a temporary password: creating a student,
- * creating staff, resetting a credential, provisioning a school's first admin.
+ * Used by every flow that hands over a credential: creating staff, resetting a
+ * credential, provisioning a school's first admin, and confirming the password an
+ * admin set for a new student.
  * One component rather than four, because the copy has to say the same thing
  * each time — a staff member who is told "this is shown once" on one screen and
  * not on another will assume they can come back for it.

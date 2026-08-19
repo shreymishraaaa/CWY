@@ -192,10 +192,16 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
               </Field>
             </div>
 
-            <Field label="How students get accounts">
+            {/* Disabled for the same reason as the school console's own copy:
+                only “sign-in only” has screens behind it. */}
+            <Field
+              label="How students get accounts"
+              hint="Staff create every account. The other policies are not available yet."
+            >
               {({ id }) => (
                 <Select
                   id={id}
+                  disabled
                   value={draft.signupPolicy}
                   onChange={(e) =>
                     setDraft({ ...draft, signupPolicy: e.target.value as SignupPolicy })
