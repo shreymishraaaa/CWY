@@ -144,13 +144,30 @@ function hostnameOf(req: Request): string {
 }
 
 /**
+ * The API's own public hostname, from the origin it already has to publish.
+ *
+ * The API is normally served from a subdomain of PRIMARY_HOST (`api.cwy.com`),
+ * which the subdomain rule below would otherwise read as a tenant named "api" —
+ * a phantom slug on EVERY request, 404ing the root domain and colliding with
+ * the header hint on `/school/:slug` through the conflict check. Excluding it
+ * by a hardcoded "api" label would encode one deployment's naming; this asserts
+ * the actual invariant, that a request arriving at the API's own origin is not
+ * addressed to a tenant. BETTER_AUTH_URL is the right source because it is the
+ * auth issuer: if it were ever wrong, sign-in would already be broken loudly,
+ * so it cannot drift silently the way a second copy of the hostname would.
+ */
+const API_HOSTNAME = new URL(env.BETTER_AUTH_URL).hostname.toLowerCase();
+
+/**
  * The tenant slug implied by the hostname, if any.
  *
  * Handles the platform-controlled `:slug.domain.com` form. Returns null for the
- * primary host itself and for `www`, neither of which is a tenant.
+ * primary host itself, for `www`, and for the API's own hostname — none of
+ * which is a tenant.
  */
 function slugFromHostname(hostname: string): string | null {
   const primary = env.PRIMARY_HOST.toLowerCase();
+  if (hostname === API_HOSTNAME) return null;
   if (hostname === primary || hostname === `www.${primary}`) return null;
   if (!hostname.endsWith(`.${primary}`)) return null;
   const label = hostname.slice(0, -(primary.length + 1));
