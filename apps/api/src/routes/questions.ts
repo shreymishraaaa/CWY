@@ -297,7 +297,7 @@ const createPaperSchema = z.object({
   topicFilter: z.string().optional(),
 });
 
-/** POST /api/v1/papers — teachers and admins only. */
+/** POST /api/v1/papers — compose a reusable platform paper from authored questions. */
 questionsRouter.post(
   '/papers',
   requireCapability('author:content'),

@@ -32,8 +32,7 @@ const emptyBinCounts = (): Record<BinColor, number> => ({
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 const sum = (counts: Record<BinColor, number>): number =>
   Object.values(counts).reduce((a, b) => a + b, 0);
-const pct = (part: number, total: number): number =>
-  total ? Math.round((part / total) * 100) : 0;
+const pct = (part: number, total: number): number => (total ? Math.round((part / total) * 100) : 0);
 
 export async function computeOverview(paperId: string): Promise<TeacherOverview> {
   const paper = await prisma.paper.findUnique({ where: { id: paperId } });
@@ -189,18 +188,23 @@ export async function computeOverview(paperId: string): Promise<TeacherOverview>
  * than an MCQ with no answer key.
  */
 export function questionTypeFor(item: {
+  type?: 'MCQ' | 'SHORT_DESC' | 'MEDIUM_DESC' | 'LONG_DESC';
   options?: string[] | null;
   correctOptionIdx?: number | null;
   marks?: number | null;
 }): QuestionType {
   const isMcq =
     Array.isArray(item.options) &&
-    item.options.length >= 2 &&
+    item.options.filter((option) => option.trim().length > 0).length >= 2 &&
     item.correctOptionIdx !== null &&
     item.correctOptionIdx !== undefined &&
     item.correctOptionIdx >= 0 &&
     item.correctOptionIdx < item.options.length;
   if (isMcq) return 'MCQ';
+
+  if (item.type === 'SHORT_DESC' || item.type === 'MEDIUM_DESC' || item.type === 'LONG_DESC') {
+    return item.type;
+  }
 
   const marks = item.marks ?? 1;
   if (marks <= 2) return 'SHORT_DESC';

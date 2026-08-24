@@ -29,7 +29,7 @@ export function TeacherPapersCard() {
     onSettled: () => setStartingId(null),
   });
 
-  const papers = papersQuery.data ?? [];
+  const papers = useMemo(() => papersQuery.data ?? [], [papersQuery.data]);
 
   // Group by subject so a student sees "Physics — from your teacher" etc.
   const bySubject = useMemo(() => {

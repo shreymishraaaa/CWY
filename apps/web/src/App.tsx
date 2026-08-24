@@ -21,7 +21,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { HomePage } from '@/pages/HomePage';
 import { WeeklySheetPage } from '@/pages/WeeklySheetPage';
 import { ProgressDashboardPage } from '@/pages/ProgressDashboardPage';
-import { TeacherDashboardPage } from '@/pages/TeacherDashboardPage';
+import { TeacherPapersPage } from '@/pages/TeacherPapersPage';
 import { TeacherAnalyticsPage } from '@/pages/TeacherAnalyticsPage';
 import { PTMReportPage } from '@/pages/PTMReportPage';
 import { ReviewQueuePage } from '@/pages/ReviewQueuePage';
@@ -62,6 +62,11 @@ function LegacyWeeklySheetRedirect() {
 function LegacyScaffoldRedirect() {
   const { subtopicId = '' } = useParams();
   return <Navigate to={`/learn/basics/${subtopicId}`} replace />;
+}
+
+function TeacherPaperAnalyticsRedirect() {
+  const { paperId = '' } = useParams();
+  return <Navigate to={`/teacher/analytics?paperId=${encodeURIComponent(paperId)}`} replace />;
 }
 
 export default function App() {
@@ -268,13 +273,18 @@ export default function App() {
 
           {/* ── Teacher surface. `/teacher` is likewise the teacher login url. ── */}
           <Route element={<RequireSurface surface="TEACHER" />}>
-            {/* The top-bar app shell. */}
+            {/* The staff sidebar shell. */}
             <Route element={<AppShell />}>
-              {/* Same reasoning as `/admin` above: the front door forwards, and the
-                  dashboard lives at its own path. */}
-              <Route path="/teacher" element={<Navigate to="/teacher/dashboard" replace />} />
-              <Route path="/teacher/dashboard" element={<TeacherDashboardPage />} />
-              <Route path="/teacher/papers/:paperId" element={<TeacherDashboardPage />} />
+              {/* The paper list is the teacher console's front door. */}
+              <Route path="/teacher" element={<Navigate to="/teacher/papers" replace />} />
+              <Route
+                path="/teacher/dashboard"
+                element={<Navigate to="/teacher/papers" replace />}
+              />
+              <Route path="/teacher/papers" element={<TeacherPapersPage />} />
+              <Route path="/teacher/papers/new" element={<TeacherPapersPage />} />
+              <Route path="/teacher/papers/:paperId/edit" element={<TeacherPapersPage />} />
+              <Route path="/teacher/papers/:paperId" element={<TeacherPaperAnalyticsRedirect />} />
               <Route path="/teacher/analytics" element={<TeacherAnalyticsPage />} />
               <Route path="/teacher/ptm/:studentId" element={<PTMReportPage />} />
               <Route path="/teacher/reports" element={<ReviewQueuePage />} />

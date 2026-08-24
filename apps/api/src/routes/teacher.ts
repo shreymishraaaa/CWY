@@ -2,7 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { zBoard, zGrade } from '@cwy/config/contracts';
+import {
+  teacherPaperDraftBody,
+  teacherPaperEditBody,
+  teacherPaperGenerateBody,
+  teacherPaperUploadBody,
+  zBoard,
+  zGrade,
+} from '@cwy/config/contracts';
 import type { TeacherClassroomDTO } from '@cwy/config/contracts';
 import {
   DEFAULT_TIME_CAP,
@@ -16,7 +23,7 @@ import {
   resolveStudentNames,
   staffTeachesStudent,
 } from '@cwy/core';
-import type { PaperSolveItem } from '@cwy/core/ai';
+import { generatePaperItemContent, type PaperSolveItem } from '@cwy/core/ai';
 import {
   enqueueCustomPaperExtract,
   getOrSetTeacherOverview,
@@ -24,7 +31,12 @@ import {
   recordJobQueued,
 } from '@cwy/utilities';
 import type { BinColor } from '@cwy/config';
-import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
+import {
+  requireAuth,
+  requireTenantContext,
+  requireCapability,
+  requireVerified,
+} from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -57,8 +69,8 @@ teacherRouter.use(requireAuth);
 teacherRouter.use(requireTenantContext);
 teacherRouter.use(requireCapability('read:assigned-students'));
 
-/** Statuses awaiting review or publish. 'done' is the legacy pre-review value. */
-const REVIEWABLE = ['review', 'done'];
+/** Drafts and extracted papers that are safe for a teacher to edit or publish. */
+const REVIEWABLE = ['draft', 'review', 'done'] as const;
 
 const NO_SUBJECT_MSG =
   'You are not assigned that subject in this class. Ask your school admin to assign it.';
@@ -98,6 +110,67 @@ async function holdsSubjectInClassroom(
     select: { id: true },
   });
   return Boolean(scope);
+}
+
+type PaperAudience =
+  | { kind: 'not-found' }
+  | { kind: 'invalid-subject' }
+  | { kind: 'forbidden' }
+  | {
+      kind: 'ok';
+      classroom: {
+        id: string;
+        name: string;
+        board: 'CBSE' | 'ICSE';
+        grade: 'TEN' | 'TWELVE';
+      };
+      subject: { id: string; name: string };
+    };
+
+/** Resolve and authorize the classroom + subject pair once for every paper flow. */
+async function loadPaperAudience(
+  req: Parameters<typeof requireAuth>[0],
+  classroomId: string,
+  subjectId: string,
+): Promise<PaperAudience> {
+  const classroom = await prisma.classroom.findFirst({
+    where: { id: classroomId, tenantId: req.tenant!.id, archivedAt: null },
+    select: { id: true, name: true, board: true, grade: true, academicYearId: true },
+  });
+  if (!classroom) return { kind: 'not-found' };
+
+  const subject = await prisma.subject.findFirst({
+    where: {
+      id: subjectId,
+      academicYearId: classroom.academicYearId,
+      board: classroom.board,
+      grade: classroom.grade,
+    },
+    select: { id: true, name: true },
+  });
+  if (!subject) return { kind: 'invalid-subject' };
+
+  if (
+    req.membership!.role !== 'SCHOOL_ADMIN' &&
+    !(await holdsSubjectInClassroom(req.tenant!.id, req.membership!.id, classroom.id, subject.id))
+  ) {
+    return { kind: 'forbidden' };
+  }
+
+  return {
+    kind: 'ok',
+    classroom: {
+      id: classroom.id,
+      name: classroom.name,
+      board: classroom.board,
+      grade: classroom.grade,
+    },
+    subject,
+  };
+}
+
+function isReviewable(status: string): boolean {
+  return REVIEWABLE.includes(status as (typeof REVIEWABLE)[number]);
 }
 
 /**
@@ -261,17 +334,51 @@ teacherRouter.get(
 
 // ────────────────── Custom papers (PDF → AI solve) ──────────────────
 
-/**
- * A teacher uploads a paper FOR a class, in a subject they hold there. Board and
- * grade are not sent: they are the classroom's, and a second statement of them
- * in the body would only create a way for the two to disagree.
- */
-const uploadBody = z.object({
-  s3Key: z.string().min(1).max(300),
-  fileName: z.string().trim().min(1).max(255),
-  classroomId: z.string().min(1),
-  subjectId: z.string().min(1),
-});
+/** POST /api/v1/teacher/custom-papers — start a blank manual paper draft. */
+teacherRouter.post(
+  '/custom-papers',
+  requireCapability('create:paper'),
+  requireVerified,
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperDraftBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues.map((issue) => issue.message).join('; '));
+    }
+
+    const audience = await loadPaperAudience(req, parsed.data.classroomId, parsed.data.subjectId);
+    if (audience.kind === 'not-found') return fail(res, 404, 'Classroom not found.');
+    if (audience.kind === 'invalid-subject') {
+      return fail(res, 400, 'That subject is not taught in this class.');
+    }
+    if (audience.kind === 'forbidden') return fail(res, 403, NO_SUBJECT_MSG);
+
+    const paper = await prisma.customPaper.create({
+      data: {
+        tenantId: req.tenant!.id,
+        teacherId: req.user!.id,
+        classroomId: audience.classroom.id,
+        board: audience.classroom.board,
+        grade: audience.classroom.grade,
+        title: parsed.data.title,
+        fileName: 'Manual entry',
+        status: 'draft',
+        s3Key: null,
+        subjectId: audience.subject.id,
+        items: [],
+      },
+    });
+
+    ok(
+      res,
+      customPaperDetail({
+        ...paper,
+        classroom: { id: audience.classroom.id, name: audience.classroom.name },
+        subjectName: audience.subject.name,
+      }),
+      201,
+    );
+  }),
+);
 
 /**
  * POST /api/v1/teacher/custom-upload
@@ -281,61 +388,42 @@ const uploadBody = z.object({
  */
 teacherRouter.post(
   '/custom-upload',
+  requireCapability('create:paper'),
+  requireVerified,
   // Every upload is a paid AI solve, so throttle per teacher rather than per IP —
   // staff rooms share a NAT.
   rateLimit({ windowMs: 60_000, max: 5, label: 'custom-upload', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    const parsed = uploadBody.safeParse(req.body);
+    const parsed = teacherPaperUploadBody.safeParse(req.body);
     if (!parsed.success) {
-      return fail(res, 400, 's3Key, fileName, board and grade are required.');
+      return fail(res, 400, parsed.error.issues.map((issue) => issue.message).join('; '));
     }
-    const { s3Key, fileName, classroomId, subjectId } = parsed.data;
+    const { s3Key, fileName, title, classroomId, subjectId } = parsed.data;
 
     // Ownership: the object must live under this teacher's own prefix.
     if (!isKeyOwnedBy(s3Key, req.tenant!.id, req.user!.id, 'papers')) {
       return fail(res, 403, 'Upload does not belong to you.');
     }
 
-    // Tenant is part of the lookup, so a classroom id from another school is
-    // never found. The cohort comes from this row and nowhere else.
-    const classroom = await prisma.classroom.findFirst({
-      where: { id: classroomId, tenantId: req.tenant!.id, archivedAt: null },
-      select: { id: true, board: true, grade: true, academicYearId: true },
-    });
-    if (!classroom) return fail(res, 404, 'Not found');
-
-    // The subject must belong to this classroom's own cohort AND be one the
-    // caller holds there. A school admin is unscoped within their own tenant.
-    const subject = await prisma.subject.findFirst({
-      where: {
-        id: subjectId,
-        academicYearId: classroom.academicYearId,
-        board: classroom.board,
-        grade: classroom.grade,
-      },
-      select: { id: true },
-    });
-    if (!subject) return fail(res, 400, 'That subject is not taught in this class.');
-
-    if (
-      req.membership!.role !== 'SCHOOL_ADMIN' &&
-      !(await holdsSubjectInClassroom(req.tenant!.id, req.membership!.id, classroom.id, subject.id))
-    ) {
-      return fail(res, 403, NO_SUBJECT_MSG);
+    const audience = await loadPaperAudience(req, classroomId, subjectId);
+    if (audience.kind === 'not-found') return fail(res, 404, 'Classroom not found.');
+    if (audience.kind === 'invalid-subject') {
+      return fail(res, 400, 'That subject is not taught in this class.');
     }
+    if (audience.kind === 'forbidden') return fail(res, 403, NO_SUBJECT_MSG);
 
     const paper = await prisma.customPaper.create({
       data: {
         tenantId: req.tenant!.id,
         teacherId: req.user!.id,
-        classroomId: classroom.id,
-        board: classroom.board,
-        grade: classroom.grade,
-        title: fileName.replace(/\.pdf$/i, ''),
+        classroomId: audience.classroom.id,
+        board: audience.classroom.board,
+        grade: audience.classroom.grade,
+        title,
         fileName,
         status: 'processing',
         s3Key,
-        subjectId: subject.id,
+        subjectId: audience.subject.id,
       },
     });
 
@@ -355,39 +443,66 @@ teacherRouter.post(
 teacherRouter.get(
   '/custom-papers',
   asyncHandler(async (req, res) => {
+    const papers = await prisma.customPaper.findMany({
+      where: { tenantId: req.tenant!.id, teacherId: req.user!.id },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    const subjectNames = await subjectNameMap(papers.map((paper) => paper.subjectId));
     ok(
       res,
-      await prisma.customPaper.findMany({
-        where: { teacherId: req.user!.id },
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          title: true,
-          fileName: true,
-          board: true,
-          grade: true,
-          status: true,
-          publishedPaperId: true,
-          createdAt: true,
-        },
-      }),
+      papers.map((paper) =>
+        customPaperSummary(paper, subjectNames.get(paper.subjectId ?? '') ?? null),
+      ),
     );
   }),
 );
 
-/** Serialize a CustomPaper row for the teacher panel. */
-function customPaperDetail(paper: {
+type CustomPaperRecord = {
   id: string;
   title: string;
-  fileName: string;
+  fileName: string | null;
+  s3Key: string | null;
   board: string;
   grade: string;
   status: string;
   error: string | null;
   items: unknown;
   publishedPaperId: string | null;
+  classroomId: string | null;
+  classroom: { id: string; name: string } | null;
+  subjectId: string | null;
+  subjectName?: string | null;
   createdAt: Date;
-}) {
+  updatedAt: Date;
+};
+
+/** Serialize a CustomPaper row for the teacher panel. */
+function customPaperDetail(paper: CustomPaperRecord) {
+  const storedItems = Array.isArray(paper.items)
+    ? (paper.items as unknown as Array<PaperSolveItem & { hint?: string }>)
+    : [];
+  const items = storedItems.map((item) => ({
+    ...item,
+    lightHint: item.lightHint || item.hint || '',
+    strongHint: item.strongHint || '',
+  }));
   return {
     id: paper.id,
     title: paper.title,
@@ -395,16 +510,63 @@ function customPaperDetail(paper: {
     board: paper.board,
     grade: paper.grade,
     status: paper.status,
+    source: paper.s3Key ? 'UPLOAD' : 'MANUAL',
+    classroomId: paper.classroomId,
+    classroomName: paper.classroom?.name ?? null,
+    subjectId: paper.subjectId,
+    subjectName: paper.subjectName ?? null,
+    questionCount: items.length,
+    totalMarks: items.reduce((sum, item) => sum + (item.marks ?? 1), 0),
     error: paper.error,
-    items: ((paper.items as unknown as Array<PaperSolveItem & { hint?: string }>) ?? []).map(
-      (item) => ({
-        ...item,
-        lightHint: item.lightHint || item.hint || '',
-        strongHint: item.strongHint || '',
-      }),
-    ),
+    items,
     publishedPaperId: paper.publishedPaperId,
-    createdAt: paper.createdAt,
+    createdAt: paper.createdAt.toISOString(),
+    updatedAt: paper.updatedAt.toISOString(),
+  };
+}
+
+function customPaperSummary(
+  paper: Omit<CustomPaperRecord, 'subjectName'>,
+  subjectName: string | null,
+) {
+  const detail = customPaperDetail({ ...paper, subjectName });
+  const { items: _items, ...summary } = detail;
+  return summary;
+}
+
+async function subjectNameMap(subjectIds: Array<string | null>): Promise<Map<string, string>> {
+  const ids = [...new Set(subjectIds.filter((id): id is string => Boolean(id)))];
+  if (ids.length === 0) return new Map();
+  const subjects = await prisma.subject.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true },
+  });
+  return new Map(subjects.map((subject) => [subject.id, subject.name]));
+}
+
+function marksForItems(items: unknown): number {
+  if (!Array.isArray(items)) return 0;
+  return items.reduce((sum, item) => {
+    const marks =
+      typeof item === 'object' && item !== null
+        ? Number((item as { marks?: unknown }).marks)
+        : Number.NaN;
+    return sum + (Number.isFinite(marks) && marks > 0 ? marks : 1);
+  }, 0);
+}
+
+function normalizeMcqItem(item: PaperSolveItem): PaperSolveItem {
+  if (!Array.isArray(item.options)) return item;
+  const originalOptions = item.options;
+  const options = originalOptions.map((option) => option.trim()).filter(Boolean);
+  const selectedOption =
+    item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
+      ? originalOptions[item.correctOptionIdx]?.trim()
+      : undefined;
+  return {
+    ...item,
+    options,
+    correctOptionIdx: selectedOption ? options.indexOf(selectedOption) : null,
   };
 }
 
@@ -412,50 +574,46 @@ function customPaperDetail(paper: {
 teacherRouter.get(
   '/custom-papers/:id',
   asyncHandler(async (req, res) => {
-    const paper = await prisma.customPaper.findUnique({ where: { id: param(req, 'id') } });
-    if (!paper || paper.teacherId !== req.user!.id) return fail(res, 404, 'Paper not found.');
-    ok(res, customPaperDetail(paper));
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    const subjectNames = await subjectNameMap([paper.subjectId]);
+    ok(
+      res,
+      customPaperDetail({ ...paper, subjectName: subjectNames.get(paper.subjectId ?? '') ?? null }),
+    );
   }),
 );
 
-const editedItemSchema = z
-  .object({
-    index: z.number().int().min(1),
-    question: z.string().trim().min(1, 'Question text is required.'),
-    answer: z.string().trim().min(1, 'A model answer is required.'),
-    marks: z.number().positive().max(100).nullish(),
-    lightHint: z.string().trim().max(500).optional().default(''),
-    strongHint: z.string().trim().max(800).optional().default(''),
-    concept: z.string().trim().max(80).optional().default(''),
-    options: z.array(z.string().trim().min(1)).min(2).max(6).nullish(),
-    correctOptionIdx: z.number().int().min(0).nullish(),
-  })
-  .superRefine((item, ctx) => {
-    // Options and the correct index arrive as a validated pair or not at all.
-    const hasOptions = Array.isArray(item.options) && item.options.length > 0;
-    const hasIdx = item.correctOptionIdx !== null && item.correctOptionIdx !== undefined;
-    if (hasOptions !== hasIdx) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `Q${item.index}: MCQ options and the correct choice must be set together.`,
-      });
-    } else if (hasOptions && hasIdx && item.correctOptionIdx! >= item.options!.length) {
-      ctx.addIssue({ code: 'custom', message: `Q${item.index}: correct choice is out of range.` });
-    }
-  });
-
-const editCustomPaperSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  items: z.array(editedItemSchema).min(1).max(60).optional(),
-});
-
-/** PATCH /api/v1/teacher/custom-papers/:id — edit the AI extraction before publishing. */
+/** PATCH /api/v1/teacher/custom-papers/:id — save a manual or extracted draft. */
 teacherRouter.patch(
   '/custom-papers/:id',
+  requireCapability('create:paper'),
+  requireVerified,
   asyncHandler(async (req, res) => {
-    const paper = await prisma.customPaper.findUnique({ where: { id: param(req, 'id') } });
-    if (!paper || paper.teacherId !== req.user!.id) return fail(res, 404, 'Paper not found.');
-    if (!REVIEWABLE.includes(paper.status)) {
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (!isReviewable(paper.status)) {
       return fail(
         res,
         409,
@@ -465,7 +623,7 @@ teacherRouter.patch(
       );
     }
 
-    const parsed = editCustomPaperSchema.safeParse(req.body);
+    const parsed = teacherPaperEditBody.safeParse(req.body);
     if (!parsed.success) {
       return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
     }
@@ -480,7 +638,122 @@ teacherRouter.patch(
           : {}),
       },
     });
-    ok(res, customPaperDetail(updated));
+    const detail = await prisma.customPaper.findFirst({
+      where: { id: updated.id, tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    const subjectNames = await subjectNameMap([detail?.subjectId ?? null]);
+    ok(
+      res,
+      detail
+        ? customPaperDetail({
+            ...detail,
+            subjectName: subjectNames.get(detail.subjectId ?? '') ?? null,
+          })
+        : null,
+    );
+  }),
+);
+
+/**
+ * POST /api/v1/teacher/custom-papers/:id/generate-content — fill only blank
+ * answer, hint and concept fields for one row, leaving teacher edits intact.
+ */
+teacherRouter.post(
+  '/custom-papers/:id/generate-content',
+  requireCapability('create:paper'),
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'paper-content', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperGenerateBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+
+    const storedItems = Array.isArray(paper.items)
+      ? (paper.items as unknown as Array<PaperSolveItem & { hint?: string }>)
+      : [];
+    const items = storedItems.map((item) => ({
+      ...item,
+      lightHint: item.lightHint || item.hint || '',
+      strongHint: item.strongHint || '',
+    }));
+    const itemIndex = items.findIndex((item) => item.index === parsed.data.index);
+    if (itemIndex < 0) return fail(res, 404, 'Question not found in this paper.');
+    const item = items[itemIndex]!;
+    if (!item.question?.trim())
+      return fail(res, 400, 'Add the question before generating AI content.');
+
+    const generated = await generatePaperItemContent({
+      board: paper.board,
+      grade: paper.grade,
+      question: item.question,
+      options: item.options,
+      correctOptionIdx: item.correctOptionIdx,
+    });
+
+    items[itemIndex] = {
+      ...item,
+      answer: item.answer?.trim() || generated.answer,
+      lightHint: item.lightHint?.trim() || generated.lightHint,
+      strongHint: item.strongHint?.trim() || generated.strongHint,
+      concept: item.concept?.trim() || generated.concept,
+    };
+
+    const updated = await prisma.customPaper.update({
+      where: { id: paper.id },
+      data: { items: items as unknown as Prisma.InputJsonValue },
+    });
+    const detail = await prisma.customPaper.findFirst({
+      where: { id: updated.id, tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    const subjectNames = await subjectNameMap([detail?.subjectId ?? null]);
+    ok(
+      res,
+      detail
+        ? customPaperDetail({
+            ...detail,
+            subjectName: subjectNames.get(detail.subjectId ?? '') ?? null,
+          })
+        : null,
+    );
   }),
 );
 
@@ -495,13 +768,15 @@ teacherRouter.patch(
  */
 teacherRouter.post(
   '/custom-papers/:id/publish',
+  requireCapability('publish:paper'),
+  requireVerified,
   asyncHandler(async (req, res) => {
     const cp = await prisma.customPaper.findFirst({
       where: { id: param(req, 'id'), tenantId: req.tenant!.id },
     });
     if (!cp || cp.teacherId !== req.user!.id) return fail(res, 404, 'Paper not found.');
     if (cp.publishedPaperId) return fail(res, 409, 'This paper is already published.');
-    if (!REVIEWABLE.includes(cp.status)) {
+    if (!isReviewable(cp.status)) {
       return fail(res, 409, 'This paper is not ready to publish yet.');
     }
 
@@ -516,6 +791,7 @@ teacherRouter.post(
 
     const items = ((cp.items as unknown as PaperSolveItem[]) ?? [])
       .slice()
+      .map(normalizeMcqItem)
       .sort((a, b) => a.index - b.index);
     if (items.length === 0) return fail(res, 400, 'This paper has no questions to publish.');
     const bad = items
@@ -528,13 +804,33 @@ teacherRouter.post(
         `Questions ${bad.join(', ')} are missing text or an answer — fix them before publishing.`,
       );
     }
+    const badMcq = items
+      .filter((item) => {
+        if (item.type !== 'MCQ') return false;
+        const options = Array.isArray(item.options)
+          ? item.options.filter((option) => option.trim().length > 0)
+          : [];
+        return (
+          options.length < 2 ||
+          item.correctOptionIdx === null ||
+          item.correctOptionIdx === undefined
+        );
+      })
+      .map((item) => item.index);
+    if (badMcq.length) {
+      return fail(
+        res,
+        400,
+        `Questions ${badMcq.join(', ')} need at least two options and a correct choice.`,
+      );
+    }
 
     const paperId = await prisma.$transaction(async (tx) => {
       // Atomic claim. The pre-checks above raced outside the transaction, so two
       // concurrent publishes could both see a null publishedPaperId. Only ONE can
       // flip the status; the loser gets count 0 and a 409.
       const claimed = await tx.customPaper.updateMany({
-        where: { id: cp.id, publishedPaperId: null, status: { in: REVIEWABLE } },
+        where: { id: cp.id, publishedPaperId: null, status: { in: [...REVIEWABLE] } },
         data: { status: 'publishing' },
       });
       if (claimed.count === 0) return null;
@@ -648,31 +944,124 @@ teacherRouter.post(
 
 // ────────────────────────── Papers and roster ──────────────────────────
 
-/** GET /api/v1/teacher/papers?board=&grade= */
+/** GET /api/v1/teacher/papers?board=&grade= — one row per draft or published paper. */
 teacherRouter.get(
   '/papers',
   asyncHandler(async (req, res) => {
-    const parsed = z.object({ board: zBoard, grade: zGrade }).safeParse(req.query);
-    if (!parsed.success) return fail(res, 400, 'board and grade are required.');
+    const parsed = z
+      .object({ board: zBoard.optional(), grade: zGrade.optional() })
+      .safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Invalid board or grade filter.');
 
-    // A subject-assigned teacher sees only their own subjects' papers.
-    const subjects = assignedSubjects(req);
+    const customPapers = await prisma.customPaper.findMany({
+      where: {
+        tenantId: req.tenant!.id,
+        teacherId: req.user!.id,
+        ...(parsed.data.board ? { board: parsed.data.board } : {}),
+        ...(parsed.data.grade ? { grade: parsed.data.grade } : {}),
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    const publishedIds = customPapers
+      .map((paper) => paper.publishedPaperId)
+      .filter((id): id is string => Boolean(id));
+    const published = publishedIds.length
+      ? await prisma.paper.findMany({
+          where: { id: { in: publishedIds }, ownerTenantId: req.tenant!.id },
+          select: { id: true, totalMarks: true, questionIds: true },
+        })
+      : [];
+    const publishedById = new Map(published.map((paper) => [paper.id, paper]));
+    const subjectNames = await subjectNameMap(customPapers.map((paper) => paper.subjectId));
+
+    const rows = customPapers.map((paper) => {
+      const live = paper.publishedPaperId ? publishedById.get(paper.publishedPaperId) : null;
+      const items = Array.isArray(paper.items) ? paper.items : [];
+      return {
+        id: paper.id,
+        paperId: paper.publishedPaperId,
+        title: paper.title,
+        board: paper.board,
+        grade: paper.grade,
+        source: paper.s3Key ? ('UPLOAD' as const) : ('MANUAL' as const),
+        status: paper.status,
+        classroomId: paper.classroomId,
+        classroomName: paper.classroom?.name ?? null,
+        subjectId: paper.subjectId,
+        subjectName: subjectNames.get(paper.subjectId ?? '') ?? null,
+        questionCount: live?.questionIds.length ?? items.length,
+        totalMarks: live?.totalMarks ?? marksForItems(items),
+        createdAt: paper.createdAt.toISOString(),
+        updatedAt: paper.updatedAt.toISOString(),
+      };
+    });
+
+    // Keep older teacher-created papers visible if they predate the staging row.
+    const represented = new Set(publishedIds);
+    const legacy = await prisma.paper.findMany({
+      where: {
+        createdBy: req.user!.id,
+        visibility: 'TENANT',
+        ownerTenantId: req.tenant!.id,
+        ...(represented.size ? { id: { notIn: [...represented] } } : {}),
+        ...(parsed.data.board ? { board: parsed.data.board } : {}),
+        ...(parsed.data.grade ? { grade: parsed.data.grade } : {}),
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        board: true,
+        grade: true,
+        totalMarks: true,
+        questionIds: true,
+        subjectId: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subject: { select: { name: true } },
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
     ok(
       res,
-      await prisma.paper.findMany({
-        where: {
-          board: parsed.data.board,
-          grade: parsed.data.grade,
-          createdBy: req.user!.id,
-          // Bounded to this workspace as well as this creator. `createdBy` alone
-          // was never a tenant boundary — AGENTS.md rule 2.
-          visibility: 'TENANT',
-          ownerTenantId: req.tenant!.id,
-          ...(subjects ? { subject: { name: { in: subjects } } } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, title: true, board: true, grade: true, mode: true, totalMarks: true },
-      }),
+      [
+        ...rows,
+        ...legacy.map((paper) => ({
+          id: paper.id,
+          paperId: paper.id,
+          title: paper.title,
+          board: paper.board,
+          grade: paper.grade,
+          source: 'MANUAL' as const,
+          status: 'published' as const,
+          classroomId: paper.classroomId,
+          classroomName: paper.classroom?.name ?? null,
+          subjectId: paper.subjectId,
+          subjectName: paper.subject.name,
+          questionCount: paper.questionIds.length,
+          totalMarks: paper.totalMarks,
+          createdAt: paper.createdAt.toISOString(),
+          updatedAt: paper.updatedAt.toISOString(),
+        })),
+      ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     );
   }),
 );

@@ -80,6 +80,13 @@ describe('capabilities', () => {
       expect(can(teacher(), 'create:staff')).toBe(false);
       expect(can(teacher(), 'manage:memberships')).toBe(false);
     });
+
+    it('may create papers in a school but author the reusable bank only in first-party', () => {
+      expect(can(teacher(), 'create:paper')).toBe(true);
+      expect(can(teacher(), 'publish:paper')).toBe(true);
+      expect(can(teacher(), 'author:content')).toBe(false);
+      expect(can(teacher({ tenantType: 'FIRST_PARTY' }), 'author:content')).toBe(true);
+    });
   });
 
   describe('counsellors', () => {
@@ -169,7 +176,7 @@ describe('capabilities', () => {
 
   describe('capabilitiesFor', () => {
     it('lists only what actually resolves, not what the table mentions', () => {
-      const list = capabilitiesFor(teacher());
+      const list = capabilitiesFor(teacher({ tenantType: 'FIRST_PARTY' }));
       expect(list).toContain('read:assigned-students');
       expect(list).toContain('author:content');
       // Present in the table as `policy`, but the school has not opted in.

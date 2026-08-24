@@ -12,11 +12,9 @@ import { fail, ok } from '../lib/envelope';
 
 export const contentRouter: Router = Router();
 contentRouter.use(requireAuth);
-// Every content route is tenant-scoped and needs authoring rights. The old
-// gate was `requireRole('TEACHER','ADMIN')`, where ADMIN meant "any admin
-// anywhere" — a platform-wide bypass into every school's content.
+// Every content route is tenant-scoped. Reports are moderated by their own
+// capability, while the question bank below is CWY-owned and platform-only.
 contentRouter.use(requireTenantContext);
-contentRouter.use(requireCapability('author:content'));
 
 // ─────────────────────────── Moderation: reports ───────────────────────────
 
@@ -24,12 +22,13 @@ contentRouter.use(requireCapability('author:content'));
 // is included so the reviewer can judge the report; this route is role-gated).
 contentRouter.get(
   '/reports',
+  requireCapability('moderate:reports'),
   asyncHandler(async (req, res) => {
     const statusParse = z.enum(['OPEN', 'RESOLVED', 'DISMISSED']).safeParse(req.query.status);
     const status = statusParse.success ? statusParse.data : 'OPEN';
 
     const reports = await prisma.questionReport.findMany({
-      where: { status },
+      where: { tenantId: req.tenant!.id, status },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
@@ -60,10 +59,13 @@ const resolveBody = z.object({
 // PATCH /api/v1/admin/reports/:id — resolve or dismiss a report.
 contentRouter.patch(
   '/reports/:id',
+  requireCapability('moderate:reports'),
   asyncHandler(async (req, res) => {
     const parsed = resolveBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'status must be RESOLVED or DISMISSED.');
-    const report = await prisma.questionReport.findUnique({ where: { id: param(req, 'id') } });
+    const report = await prisma.questionReport.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id },
+    });
     if (!report) return fail(res, 404, 'Report not found.');
 
     const updated = await prisma.questionReport.update({
@@ -135,6 +137,7 @@ const createBody = z
 // POST /api/v1/admin/questions — author a new question (contract-enforced).
 contentRouter.post(
   '/questions',
+  requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = createBody.safeParse(req.body);
     if (!parsed.success)
@@ -208,6 +211,7 @@ const editBody = z
 // PATCH /api/v1/admin/questions/:id — edit a question (e.g. fix a reported key).
 contentRouter.patch(
   '/questions/:id',
+  requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = editBody.safeParse(req.body);
     if (!parsed.success)
@@ -246,6 +250,7 @@ contentRouter.patch(
 // GET /api/v1/admin/questions?board=&grade=&subtopicId=&authoredOnly=true
 contentRouter.get(
   '/questions',
+  requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({

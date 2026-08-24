@@ -126,7 +126,13 @@ export function TeacherDashboardPage() {
 
       const { customPaperId: newId } = await apiPost<{ customPaperId: string; status: string }>(
         '/teacher/custom-upload',
-        { s3Key, fileName: file.name, classroomId: classroom.id, subjectId: subject.id },
+        {
+          title: file.name.replace(/\.pdf$/i, ''),
+          s3Key,
+          fileName: file.name,
+          classroomId: classroom.id,
+          subjectId: subject.id,
+        },
       );
 
       // Open the assessment panel on the new paper; it polls until the AI is done.

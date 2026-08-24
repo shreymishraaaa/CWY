@@ -23,7 +23,7 @@
  *     resource loaders that pair with it.
  */
 
-import type { PlatformRole, MembershipRole } from '@cwy/config';
+import type { PlatformRole, MembershipRole, TenantType } from '@cwy/config';
 
 /**
  * Every distinct thing a caller can be authorized to do.
@@ -55,6 +55,8 @@ export type Capability =
   // Content
   | 'author:content'
   | 'publish:content'
+  | 'create:paper'
+  | 'publish:paper'
   | 'moderate:reports'
   // Learning data
   | 'read:tenant-students'
@@ -104,6 +106,8 @@ const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability,
     'create:student': 'policy',
     'update:student': 'policy',
     'reset:student-credential': 'policy',
+    'create:paper': 'direct',
+    'publish:paper': 'direct',
     'author:content': 'direct',
     'publish:content': 'direct',
     'moderate:reports': 'direct',
@@ -121,6 +125,9 @@ const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability,
     'submit:assessment': 'direct',
   },
 };
+
+/** Question-bank authoring is CWY-owned content, not school-local paper entry. */
+const FIRST_PARTY_ONLY: ReadonlySet<Capability> = new Set(['author:content']);
 
 /** What a platform role may do, independent of any membership. */
 const PLATFORM_CAPABILITIES: Record<PlatformRole, Partial<Record<Capability, Grant>>> = {
@@ -164,6 +171,8 @@ export interface CapabilityContext {
   membershipRole: MembershipRole | null;
   /** False for INVITED, SUSPENDED or LEFT — only ACTIVE authorizes. */
   membershipActive: boolean;
+  /** The resolved workspace type. Question-bank authoring is first-party only. */
+  tenantType?: TenantType;
   /** The resolved tenant's policy flags. Absent on platform-only surfaces. */
   tenantPolicy?: {
     teachersMayCreateStudents: boolean;
@@ -216,6 +225,8 @@ function grantApplies(
  * matches the resource (roster membership, subject assignment, ownership).
  */
 export function can(ctx: CapabilityContext, capability: Capability): boolean {
+  if (FIRST_PARTY_ONLY.has(capability) && ctx.tenantType !== 'FIRST_PARTY') return false;
+
   if (grantApplies(PLATFORM_CAPABILITIES[ctx.platformRole]?.[capability], capability, ctx)) {
     return true;
   }

@@ -35,9 +35,7 @@ export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 export const scanPresignBody = z.object({
   studentPaperId: z.string().min(1),
   questionId: z.string().min(1),
-  contentType: z.enum(
-    Object.keys(UPLOAD_CONTENT_TYPES) as [keyof typeof UPLOAD_CONTENT_TYPES],
-  ),
+  contentType: z.enum(Object.keys(UPLOAD_CONTENT_TYPES) as [keyof typeof UPLOAD_CONTENT_TYPES]),
 });
 
 export const doubtPresignBody = z.object({
@@ -53,6 +51,54 @@ export const paperPresignBody = z.object({
   fileName: z.string().trim().min(1).max(255),
   contentType: z.literal(PDF_CONTENT_TYPE),
   sizeBytes: z.number().int().positive().max(MAX_PDF_BYTES),
+});
+
+// ── Teacher papers ─────────────────────────────────────────────────────────
+
+/** The audience is chosen before either manual entry or PDF extraction. */
+export const teacherPaperDraftBody = z.object({
+  title: z.string().trim().min(1).max(200),
+  classroomId: z.string().min(1),
+  subjectId: z.string().min(1),
+});
+
+/** Registers a PDF after the browser has uploaded it directly to S3. */
+export const teacherPaperUploadBody = teacherPaperDraftBody.extend({
+  s3Key: z.string().min(1).max(300),
+  fileName: z.string().trim().min(1).max(255),
+});
+
+/** One editable question row in a manual or extracted paper draft. */
+export const teacherPaperItemBody = z
+  .object({
+    index: z.number().int().min(1).max(60),
+    type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).optional(),
+    question: z.string().max(4_000).default(''),
+    answer: z.string().max(8_000).default(''),
+    marks: z.number().positive().max(100).nullish(),
+    lightHint: z.string().max(500).optional().default(''),
+    strongHint: z.string().max(800).optional().default(''),
+    concept: z.string().max(80).optional().default(''),
+    options: z.array(z.string().trim().max(500)).max(6).nullish(),
+    correctOptionIdx: z.number().int().min(0).nullish(),
+  })
+  .superRefine((item, ctx) => {
+    const hasIdx = item.correctOptionIdx !== null && item.correctOptionIdx !== undefined;
+    if (hasIdx && (!Array.isArray(item.options) || item.correctOptionIdx! >= item.options.length)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Q${item.index}: correct choice is out of range.`,
+      });
+    }
+  });
+
+export const teacherPaperEditBody = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  items: z.array(teacherPaperItemBody).max(60).optional(),
+});
+
+export const teacherPaperGenerateBody = z.object({
+  index: z.number().int().min(1).max(60),
 });
 
 // ── Profile ─────────────────────────────────────────────────────────────────
@@ -156,6 +202,11 @@ export const questionReportBody = z.object({
 export type ScanPresignBody = z.infer<typeof scanPresignBody>;
 export type DoubtPresignBody = z.infer<typeof doubtPresignBody>;
 export type PaperPresignBody = z.infer<typeof paperPresignBody>;
+export type TeacherPaperDraftBody = z.infer<typeof teacherPaperDraftBody>;
+export type TeacherPaperUploadBody = z.infer<typeof teacherPaperUploadBody>;
+export type TeacherPaperItemBody = z.infer<typeof teacherPaperItemBody>;
+export type TeacherPaperEditBody = z.infer<typeof teacherPaperEditBody>;
+export type TeacherPaperGenerateBody = z.infer<typeof teacherPaperGenerateBody>;
 export type ProfileBody = z.infer<typeof profileBody>;
 export type AttemptBody = z.infer<typeof attemptBody>;
 export type DoubtBody = z.infer<typeof doubtBody>;

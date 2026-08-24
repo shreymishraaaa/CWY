@@ -7,7 +7,12 @@ import {
   scanPresignBody,
 } from '@cwy/config/contracts';
 import { doubtKey, paperKey, presignPut, scanKey } from '@cwy/utilities';
-import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
+import {
+  requireAuth,
+  requireTenantContext,
+  requireCapability,
+  requireVerified,
+} from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -102,7 +107,8 @@ uploadsRouter.post(
  */
 uploadsRouter.post(
   '/paper-presign',
-  requireCapability('author:content'),
+  requireCapability('create:paper'),
+  requireVerified,
   rateLimit({ windowMs: 60_000, max: 5, label: 'upload-paper-presign', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = paperPresignBody.safeParse(req.body);

@@ -69,6 +69,27 @@ export const mcqHintsJsonSchema = {
   required: ['lightHint', 'strongHint'],
 } as const;
 
+// ─────────────────────── Teacher paper item completion ─────────────────────
+
+export const paperItemContentSchema = z.object({
+  answer: z.string().min(1).max(8_000),
+  lightHint: z.string().min(1).max(500),
+  strongHint: z.string().min(1).max(800),
+  concept: z.string().min(1).max(80),
+});
+export type PaperItemContent = z.infer<typeof paperItemContentSchema>;
+
+export const paperItemContentJsonSchema = {
+  type: 'object',
+  properties: {
+    answer: { type: 'string' },
+    lightHint: { type: 'string' },
+    strongHint: { type: 'string' },
+    concept: { type: 'string' },
+  },
+  required: ['answer', 'lightHint', 'strongHint', 'concept'],
+} as const;
+
 // ──────────────────────────────── Doubt ────────────────────────────────
 
 export const doubtResponseSchema = z.object({
@@ -129,6 +150,7 @@ export const tutorResponseJsonSchema = {
 
 export const paperSolveItemSchema = z.object({
   index: z.number(),
+  type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).optional(),
   question: z.string(),
   answer: z.string(),
   marks: z.number().nullish(),

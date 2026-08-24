@@ -17,6 +17,7 @@ import {
   gradingHumanPrompt,
   gradingSystemPrompt,
   mcqHintsSystemPrompt,
+  paperItemContentSystemPrompt,
   paperSystemPrompt,
   tutorSystemPrompt,
 } from './prompts';
@@ -121,6 +122,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['tutor', tutorSystemPrompt('CBSE', 'TEN')],
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
     ['mcq hints', mcqHintsSystemPrompt()],
+    ['paper item content', paperItemContentSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });

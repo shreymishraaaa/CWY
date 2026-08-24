@@ -1613,10 +1613,10 @@ model PTMReport {
   @@index([tenantId, studentId])
 }
 
-// Teacher "custom paper" upload → AI solve. The teacher presigns and uploads a
-// PDF straight to S3; the worker fetches it, extracts the text, and an AI job
-// produces a model answer per question. The teacher reviews, then publishes into
-// a real Paper.
+// Teacher "custom paper" staging row. A manual draft starts here with no file;
+// a PDF path presigns and uploads the file straight to S3, the worker fetches it,
+// extracts the questions and produces model answers. Both paths share the same
+// teacher editor before publishing into a real Paper.
 model CustomPaper {
   id               String  @id @default(cuid())
   tenantId         String
@@ -1625,7 +1625,7 @@ model CustomPaper {
   grade            Grade
   title            String
   fileName         String
-  // processing → worker running · review → awaiting teacher review/publish ·
+  // draft → manual entry · processing → worker running · review → awaiting teacher review/publish ·
   // publishing → publish transaction claimed · published → materialized into a
   // Paper · failed → see `error`.
   // ('done' is the legacy pre-review value; treated the same as 'review'.)

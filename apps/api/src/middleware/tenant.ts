@@ -357,6 +357,7 @@ export function capabilityContext(req: Request): CapabilityContext {
     platformRole: req.user?.platformRole ?? 'USER',
     membershipRole: req.membership?.role ?? null,
     membershipActive: req.membership?.status === 'ACTIVE',
+    tenantType: req.tenant?.type,
     tenantPolicy: req.tenant
       ? {
           teachersMayCreateStudents: req.tenant.teachersMayCreateStudents,

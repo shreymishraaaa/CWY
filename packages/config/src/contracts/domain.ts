@@ -415,11 +415,21 @@ export interface TeacherRosterResponse {
 
 export interface TeacherPaperListItem {
   id: string;
+  /** The published Paper id, or null while this row is still a draft. */
+  paperId: string | null;
   title: string;
   board: Board;
   grade: Grade;
-  mode: PaperMode;
+  source: 'UPLOAD' | 'MANUAL';
+  status: CustomPaperStatus;
+  classroomId: string | null;
+  classroomName: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
+  questionCount: number;
   totalMarks: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**
@@ -427,10 +437,13 @@ export interface TeacherPaperListItem {
  * `done` is the legacy pre-review status; the UI treats it like `review`.
  */
 export type CustomPaperStatus =
-  'processing' | 'review' | 'done' | 'publishing' | 'published' | 'failed';
+  'draft' | 'processing' | 'review' | 'done' | 'publishing' | 'published' | 'failed';
+
+export type CustomPaperSource = 'UPLOAD' | 'MANUAL';
 
 export interface CustomPaperItem {
   index: number;
+  type?: Exclude<QuestionType, 'AUDIO'>;
   question: string;
   answer: string;
   marks?: number | null;
@@ -448,12 +461,20 @@ export interface CustomPaperItem {
 export interface CustomPaperListItem {
   id: string;
   title: string;
-  fileName: string;
+  fileName: string | null;
   board: Board;
   grade: Grade;
   status: CustomPaperStatus;
+  source: CustomPaperSource;
+  classroomId: string | null;
+  classroomName: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
   publishedPaperId?: string | null;
+  questionCount: number;
+  totalMarks: number;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface CustomPaperDetail extends CustomPaperListItem {

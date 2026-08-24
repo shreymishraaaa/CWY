@@ -21,3 +21,4 @@ export * from './doubt';
 export * from './tutor';
 export * from './paper';
 export * from './mcqHints';
+export * from './paperItem';
