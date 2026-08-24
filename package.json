@@ -8,8 +8,9 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "dev": "turbo run dev --ui=stream",
+    "dev": "turbo run dev --ui=stream --filter=!@cwy/prototype",
     "build": "turbo run build",
+    "prototype": "pnpm --filter @cwy/prototype dev",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
     "test": "turbo run test",

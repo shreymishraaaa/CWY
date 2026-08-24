@@ -146,6 +146,16 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    teachers of that subject, and the school admin. Students see it only if they
    are enrolled in that class.
 
+   **`COUNSELLOR` is not creatable.** It is absent from `PLATFORM_STAFF_ROLES`
+   and from `createStaffBody`, so neither console can make one: the role has no
+   console, no capability worth granting and no screen it is the answer to, so a
+   new one would be an account whose only affordance is a roster it cannot act
+   on. The `MembershipRole` enum value **stays**, and every read, display and
+   password-reset path still handles it — dropping it would be a destructive
+   migration that orphans any membership already issued. Do not "finish" the
+   removal by deleting the enum value, and do not re-add it to a creation list
+   without giving it a console first.
+
 6. **Tenancy is enforced in the data, not just the URL.** Unique keys carry the
    tenant wherever the same student can act in two workspaces — most importantly
    `TaskCard(tenantId, studentId, questionId)`, without which finalizing an
@@ -238,23 +248,35 @@ Everything person-shaped is bootstrapped or created through the product:
 | ---------------------------- | ---------------------------------------------------------- |
 | The `cwy` first-party tenant | `ensureFirstPartyTenant()`, on every API boot              |
 | The platform super admin     | `ensureBootstrapSuperAdmin()`, from env, on every API boot |
-| A school                     | the super admin creates it at `/admin`                     |
+| A school                     | the super admin creates it in the platform console         |
 | Staff and classrooms         | the school admin, in the school console                    |
 | Students                     | a roster import, or self-signup in the B2C workspace       |
 
 Both bootstraps run before the API binds its port, and a failure there stops
 startup rather than serving traffic nobody can administer. So a fresh local
-environment is: migrate, seed, start the API, sign in at `/admin` as the
+environment is: migrate, seed, start the API, sign in at `/staff` as the
 configured super admin, and build the workspace the way an operator would.
 
-Three entrances per workspace, one per kind of person. A URL belonging to someone
-else answers "not found" rather than redirecting:
+**Two entrances per workspace, and the split is the identifier — not the role.**
+Students sign in with a school-issued ID, so they get their own door; everyone
+else signs in with an email, so they share one:
 
-| URL                       | Who                                                     |
-| ------------------------- | ------------------------------------------------------- |
-| `/login`, `/school/:slug` | students                                                |
-| `/staff`                  | teachers and counsellors; platform admins at the root   |
-| `/admin`                  | the super admin at the root, the school admin at a slug |
+| URL                       | Who                                                         |
+| ------------------------- | ----------------------------------------------------------- |
+| `/login`, `/school/:slug` | students                                                    |
+| `/staff`                  | teachers, school admins, and platform operators at the root |
+
+There is deliberately no `/admin` login. An admin is staff, the form asks for the
+same email and password either way, and a second address for one credential only
+ever meant a school admin who typed `/staff` — the address on every other staff
+instruction — met a page that looked like the wrong door.
+
+`/admin` and `/teacher` are **consoles, not entrances**. Signed out, either one
+redirects to `/staff` and is remembered, so sign-in lands where the person was
+going. Signed in, a console belonging to someone else answers "not found" rather
+than redirecting. The mapping from role to console lives in `surfaceForRole()`,
+and the mapping from console to entrance in `LOGIN_PATH` — both in `apps/web`,
+each defined once.
 
 The school console is ordered the way a school is actually set up, because each
 step reads the one above it: **Curriculum** (tick what you run) → **Staff** (add
@@ -270,7 +292,8 @@ and the console they land in comes from that membership.
 The platform super admin comes from `PLATFORM_SUPER_ADMIN_EMAIL` /
 `PLATFORM_SUPER_ADMIN_PASSWORD`, reconciled into Better Auth on every API startup:
 rotating the secret plus a restart is the whole rotation procedure. It signs in at
-`/admin`, and on a fresh installation it is the only account that exists.
+`/staff` like every other staff member, and on a fresh installation it is the only
+account that exists.
 
 ## Conventions
 

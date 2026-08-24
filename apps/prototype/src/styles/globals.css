@@ -1,0 +1,7 @@
+/* The prototype's stylesheet IS the product's stylesheet.
+   Only the Tailwind source globs are added: the classes live in ../web/src,
+   which Tailwind's automatic detection would never look at from here. */
+@import '../../../web/src/styles/globals.css';
+
+@source '../../../web/src';
+@source '../';

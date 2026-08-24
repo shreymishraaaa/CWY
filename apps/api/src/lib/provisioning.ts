@@ -248,7 +248,7 @@ export interface CreateStaffInput {
   actor: ActorContext;
   email: string;
   name: string;
-  role: Extract<MembershipRole, 'SCHOOL_ADMIN' | 'TEACHER' | 'COUNSELLOR'>;
+  role: Extract<MembershipRole, 'SCHOOL_ADMIN' | 'TEACHER'>;
 }
 
 /**

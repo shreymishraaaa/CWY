@@ -108,10 +108,11 @@ export default function App() {
             </GuestOnly>
           }
         />
-        {/* One entrance for everyone who is not a student and not an administrator:
-            teachers, counsellors, and at the root domain platform admins. They
-            declare which on the form. `/teacher` is NOT a login url — it is the
-            teacher console, and asking for it signed out redirects here. */}
+        {/* The one entrance for everyone who is not a student: teachers, school
+            admins, and at the root domain platform operators. Nobody declares
+            which — `GET /me` reports the membership, and that decides the console.
+            Neither `/teacher` nor `/admin` is a login url; both are consoles, and
+            asking for either signed out redirects here. */}
         <Route
           path="/staff"
           element={
@@ -213,16 +214,16 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* ── Admin surface. `/admin` is also the admin LOGIN url: signed out,
-              RequireAuth renders the sign-in box here instead of the console. ── */}
+          {/* ── Admin surface. Console only: signed out, RequireAuth sends the
+              visitor to `/staff` and remembers `/admin` as the destination. ── */}
           <Route element={<RequireSurface surface="ADMIN" />}>
             {/* The same sidebar shell every other role uses, configured for
                 administration. */}
             <Route element={<AdminShell />}>
-              {/* `/admin` carries no screen of its own. It is the login url and
-                  the console's front door, and it forwards to the first nav
-                  entry — which has its OWN path so that it stops being a prefix
-                  of every sibling and highlighting itself alongside them. */}
+              {/* `/admin` carries no screen of its own. It is the console's front
+                  door, and it forwards to the first nav entry — which has its OWN
+                  path so that it stops being a prefix of every sibling and
+                  highlighting itself alongside them. */}
               <Route
                 path="/admin"
                 element={
@@ -271,7 +272,7 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* ── Teacher surface. `/teacher` is likewise the teacher login url. ── */}
+          {/* ── Teacher surface. Console only, like /admin above. ── */}
           <Route element={<RequireSurface surface="TEACHER" />}>
             {/* The staff sidebar shell. */}
             <Route element={<AppShell />}>

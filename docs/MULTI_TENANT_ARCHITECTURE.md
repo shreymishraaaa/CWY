@@ -8,6 +8,19 @@ This document describes the target architecture and rollout order. It is not a r
 current implementation. Until the migration is complete, `User.role`, `User.school` and the
 existing school-slug checks remain the live behaviour.
 
+**Two things below have since shipped differently. Follow `AGENTS.md`, not this file, on
+either:**
+
+- **Login entrances collapsed to two.** The tables and surface lists below give each console
+  its own sign-in URL (`/teacher`, `/admin`). What shipped is `/login` for students and
+  `/staff` for everyone else — teachers, school admins and platform operators alike. `/teacher`
+  and `/admin` are consoles only; signed out they redirect to `/staff`. The split is the
+  identifier (school-issued ID vs email), not the role. `LoginSurface` still has three values
+  because it names the CONSOLE, which did not change.
+- **`COUNSELLOR` is not creatable.** Where this file says school admins invite counsellors, or
+  names a "school teacher/counsellor login", no console can create one. The enum value remains
+  for existing memberships.
+
 ## Outcomes
 
 The completed system must support all of these entry points:

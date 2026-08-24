@@ -45,7 +45,10 @@ interface CreatedStaff {
   temporaryPassword: string | null;
 }
 
-const STAFF_ROLES = ['TEACHER', 'COUNSELLOR', 'SCHOOL_ADMIN'] as const;
+// What this form can CREATE — not every role the list below can display. An
+// existing COUNSELLOR still renders and can still have their password reset; the
+// role just has no console of its own yet, so nobody makes a new one.
+const STAFF_ROLES = ['TEACHER', 'SCHOOL_ADMIN'] as const;
 
 export function SchoolStaffPage() {
   const staff = useQuery({

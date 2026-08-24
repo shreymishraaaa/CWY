@@ -1,20 +1,22 @@
 /**
- * Sign in — three dedicated entrances, one per kind of person.
+ * Sign in — TWO entrances, split on the one thing that changes the form.
  *
- *   /login              ·  /school/:slug/         student
- *   /staff              ·  /school/:slug/staff    teaching and platform staff
- *   /admin              ·  /school/:slug/admin    administrators
+ *   /login              ·  /school/:slug/         students
+ *   /staff              ·  /school/:slug/staff    everyone else
  *
- * There is deliberately no shared sign-in page that then works out who arrived:
- * the URL alone decides which box renders. What the boxes actually differ on is
- * small — two things, not six:
+ * The split is the IDENTIFIER, and nothing else. School students sign in with a
+ * school-local ID (a roll or admission number), which is what makes "1234" mean a
+ * different student at two schools; everyone else uses an email, because a
+ * self-managed credential has to work across workspaces. The surrounding links
+ * follow from the same fact — only a first-party student can create an account,
+ * and only a self-managed password has a reset flow.
  *
- *  - the identifier. School students sign in with a school-local ID (a roll or
- *    admission number) rather than an email, which is what makes "1234" mean a
- *    different student at two schools. Everyone else uses an email, because a
- *    self-managed credential has to work across workspaces;
- *  - the surrounding links. Only a first-party student can create an account, and
- *    only a self-managed password has a reset flow.
+ * There used to be a third box at `/admin`. It asked for an email and a password,
+ * exactly as this one does, so the only thing it added was a second address for
+ * the same credential — and a school admin who typed `/staff`, the address on
+ * every other staff instruction, met a page that looked like the wrong door.
+ * Teachers, counsellors, school admins and platform operators now share one
+ * entrance, which is also the honest shape: an admin is staff.
  *
  * `/staff` deliberately does NOT ask which kind of staff you are. A person holds
  * exactly one role per workspace and `GET /me` reports it, so the answer could only
@@ -23,7 +25,8 @@
  *
  * None of it grants anything. The box picks a form and a heading; where someone
  * lands is decided by that membership, and what they may do is re-derived by the
- * API on every request. Signing in through /admin does not make anyone an admin.
+ * API on every request. Signing in at /staff does not make anyone an admin, and
+ * `/admin` and `/teacher` are consoles only — signed out they redirect here.
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -58,12 +61,10 @@ interface Copy {
 }
 
 function copyFor(box: LoginBox, useLocalId: boolean, schoolName: string | null): Copy {
-  if (box === 'ADMIN') {
-    return schoolName
-      ? { title: `${schoolName} — admin sign in`, blurb: 'Use your work email address.' }
-      : { title: 'Admin sign in', blurb: 'For the CWY platform super admin.' };
-  }
   if (box === 'STAFF') {
+    // One heading for teachers and administrators alike. It cannot name the role
+    // — the role is not known until after sign-in — and it does not need to: the
+    // instruction is the same either way.
     return schoolName
       ? { title: `${schoolName} — staff sign in`, blurb: 'Use your work email address.' }
       : { title: 'Staff sign in', blurb: 'Use the email address your account was created with.' };

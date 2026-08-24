@@ -6,7 +6,7 @@
  *
  * The ladder a signed-in user climbs, in order:
  *
- *   no session               → that surface's own login (/login, /teacher, /admin)
+ *   no session               → that surface's entrance (/login for students, /staff)
  *   email not verified       → /verify-email
  *   temporary password held  → /change-password
  *   questionnaire open       → /onboarding
@@ -31,7 +31,6 @@ import type { LoginSurface } from '@cwy/config/contracts';
 import { landingPathForAccount, setAccount, surfaceForRole } from '@/lib/auth';
 import { useAccount, useClaims, useMyProfile, useSession } from '@/hooks/useSession';
 import { LOGIN_PATH, surfaceForPath } from '@/lib/tenant';
-import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 export type AuthStage =
@@ -81,18 +80,18 @@ export function RequireAuth({ stage = 'app' }: { stage?: AuthStage }) {
 
   if (!signedIn) {
     /*
-     * Every surface has its own entrance, so a signed-out visitor is sent to the
-     * login for the surface they asked for — not to one shared page.
+     * A signed-out visitor is redirected to the entrance for the surface they
+     * asked for, and where they asked for is remembered so sign-in can finish the
+     * journey rather than dumping them on a console home.
      *
-     * `/admin` is the one path that IS its own login url as well as its console
-     * home, so the box renders here in place rather than redirecting — redirecting
-     * to itself is the loop this replaced. `/login` and `/staff` are declared as
-     * ordinary guest routes, so a student or teacher path redirects to them and is
-     * remembered, letting sign-in finish the journey.
+     * Both `/login` and `/staff` are declared as ordinary guest routes, which is
+     * what lets this be a plain redirect for every path. It used to need a special
+     * case: `/admin` was its own login url as well as its console home, so the box
+     * had to render in place there or the redirect would loop onto itself. With
+     * administrators signing in at `/staff` that path is gone, and so is the
+     * ADMIN sign-in box.
      */
-    const surface = surfaceForPath(location.pathname);
-    const loginPath = LOGIN_PATH[surface];
-    if (location.pathname === loginPath) return <LoginPage box="ADMIN" />;
+    const loginPath = LOGIN_PATH[surfaceForPath(location.pathname)];
     return (
       <Navigate to={loginPath} state={{ from: location.pathname + location.search }} replace />
     );

@@ -7,9 +7,9 @@
  *  - an Admin is a platform operator. They create and suspend schools and hold no
  *    membership anywhere, which is the whole authorization model: managing tenants
  *    is not an action inside one, so an operator cannot read a school's students.
- *  - a Teacher or Counsellor is CWY's OWN teaching staff — a membership in the
- *    first-party workspace, teaching the direct-to-consumer students. They have no
- *    platform authority at all.
+ *  - a Teacher is CWY's OWN teaching staff — a membership in the first-party
+ *    workspace, teaching the direct-to-consumer students. They have no platform
+ *    authority at all.
  *
  * This screen is the only way to create the second kind. Before it existed a
  * first-party teacher could only be produced by the seed script writing the
@@ -70,14 +70,11 @@ const ROLE_BLURB: Record<PlatformStaffRole, string> = {
     'Creates and suspends schools, and provisions a school’s first admin. Cannot read any school’s students, papers or reports.',
   TEACHER:
     'Teaches CWY’s own students at the root domain. Signs in at /staff and works in the teacher console.',
-  COUNSELLOR:
-    'Supports CWY’s own students at the root domain. Same console as a teacher, without authoring.',
 };
 
 const ROLE_OPTION_LABEL: Record<PlatformStaffRole, string> = {
   PLATFORM_ADMIN: 'Admin — manages schools',
   TEACHER: 'Teacher — teaches CWY students',
-  COUNSELLOR: 'Counsellor — supports CWY students',
 };
 
 function roleLabelOf(row: StaffRow): string {
@@ -132,7 +129,7 @@ export function PlatformStaffPage() {
         subtitle="CWY's own people — operators who manage schools, and the teachers who teach our direct students."
         action={
           <Button onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Cancel' : 'Add someone'}
+            {showForm ? 'Cancel' : 'Add staff'}
           </Button>
         }
       />
@@ -155,7 +152,7 @@ export function PlatformStaffPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       {showForm && (
-        <Card title="Add someone">
+        <Card title="Add staff">
           <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
             <Field label="Role" required>
               {({ id }) => (

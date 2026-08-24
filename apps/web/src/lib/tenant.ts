@@ -60,29 +60,33 @@ export function surfaceForPath(path: string): LoginSurface {
 /**
  * Where a signed-out visitor asking for each console surface is sent.
  *
- * Three entrances, one per kind of person: `/login` for students, `/staff` for
- * teaching and platform staff, `/admin` for administrators. `/admin` doubles as
- * its own console home — signed out it renders the box, signed in the console —
- * which is why it appears both here and in the route table.
+ * TWO entrances, split on the one distinction that changes the form: `/login` for
+ * students, `/staff` for everyone else. Neither `/teacher` nor `/admin` is a
+ * login url — both are consoles only, and asking for either signed out redirects
+ * here and is remembered.
+ *
+ * There is no third entrance for administrators because an admin is staff too,
+ * and the form could not act on the difference anyway: it asks for an email and
+ * a password, the same two things in either case. A separate `/admin` box only
+ * ever split the same credential across two addresses, and made a school admin
+ * who typed `/staff` look like they were at the wrong door.
  */
 export const LOGIN_PATH: Record<LoginSurface, string> = {
   STUDENT: '/login',
-  // Teachers and counsellors share one entrance and declare which they are, so
-  // there is no /teacher login — /teacher is the console only.
   TEACHER: '/staff',
-  ADMIN: '/admin',
+  ADMIN: '/staff',
 };
 
 /**
  * Which sign-in box a login URL renders.
  *
- * Distinct from the console surface above, because the mapping is not one to one:
- * `/staff` is a single box serving teachers, counsellors AND platform admins, and
- * those land in two different consoles. Keeping the two ideas apart is what lets
- * a person's console be decided by the membership the API reports rather than by
- * the URL they signed in through.
+ * Deliberately NOT the same type as the console surface above, because the
+ * mapping is not one to one: `/staff` is a single box serving teachers,
+ * administrators and platform operators, who land in two different consoles.
+ * Keeping the two ideas apart is what lets a person's console be decided by the
+ * membership the API reports rather than by the URL they signed in through.
  */
-export type LoginBox = 'STUDENT' | 'STAFF' | 'ADMIN';
+export type LoginBox = 'STUDENT' | 'STAFF';
 
 /**
  * The platform's root domain, from the build.
@@ -158,8 +162,8 @@ export function tenantPath(path: string): string {
  *
  * `tenant.surface` is frozen at page load, which is correct for choosing the
  * login form but wrong for code that runs after client-side navigation — signing
- * out of the admin console has to return to the admin login, not to whichever
- * surface the tab happened to open on.
+ * out of a staff console has to return to `/staff`, not to whichever surface the
+ * tab happened to open on.
  */
 export function currentSurface(): LoginSurface {
   const path = window.location.pathname;

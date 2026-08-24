@@ -525,10 +525,14 @@ platformRouter.get(
  *  - PLATFORM_ADMIN sets a `platformRole` on the user and gives them NO
  *    membership. That absence is the authorization model: an operator manages
  *    tenants, which is not an action inside one.
- *  - TEACHER / COUNSELLOR creates a membership in the first-party tenant through
- *    the SAME `createStaff` the school console uses. Reusing it is what keeps a
- *    CWY teacher and a school teacher the same kind of record — self-managed
+ *  - TEACHER creates a membership in the first-party tenant through the SAME
+ *    `createStaff` the school console uses. Reusing it is what keeps a CWY
+ *    teacher and a school teacher the same kind of record — self-managed
  *    credential, temporary password, `mustChangePassword`, audit event.
+ *
+ * COUNSELLOR is not accepted here: `PLATFORM_STAFF_ROLES` no longer offers it,
+ * because the role has no console yet. The reads below still handle existing
+ * counsellor memberships.
  *
  * Until now there was no path to the second at all. A first-party teacher existed
  * only because `seed-users.ts` wrote the membership row directly: creating one

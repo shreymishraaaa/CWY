@@ -136,15 +136,23 @@ export type CreatePlatformAdminBody = z.infer<typeof createPlatformAdminBody>;
  *  - PLATFORM_ADMIN is authority over the PLATFORM. It is a `User.platformRole`
  *    and carries no membership anywhere, which is exactly why an operator cannot
  *    read inside any school.
- *  - TEACHER and COUNSELLOR are memberships in the FIRST-PARTY tenant — CWY's own
- *    B2C workspace. They teach the direct-to-consumer students and have no
- *    platform authority at all.
+ *  - TEACHER is a membership in the FIRST-PARTY tenant — CWY's own B2C workspace.
+ *    They teach the direct-to-consumer students and have no platform authority at
+ *    all.
  *
  * PLATFORM_SUPER_ADMIN is absent for the same reason it is absent above: there is
  * exactly one, it comes from the environment, and a screen that could mint
  * another would defeat keeping that credential out of the database.
+ *
+ * COUNSELLOR is absent because the role is not defined yet — there is no console,
+ * no capability worth granting and no screen it is the answer to, so creating one
+ * would produce an account whose only affordance is a roster it cannot act on.
+ * The `MembershipRole` enum value STAYS, and every read path still handles it:
+ * dropping it from the enum would need a destructive migration and would orphan
+ * any membership already issued. Nobody can make a new one; existing ones work.
+ * Reintroducing it here means giving it a console first.
  */
-export const PLATFORM_STAFF_ROLES = ['PLATFORM_ADMIN', 'TEACHER', 'COUNSELLOR'] as const;
+export const PLATFORM_STAFF_ROLES = ['PLATFORM_ADMIN', 'TEACHER'] as const;
 export type PlatformStaffRole = (typeof PLATFORM_STAFF_ROLES)[number];
 
 export const createPlatformStaffBody = z.object({
@@ -175,7 +183,9 @@ export const createStaffBody = z.object({
   // STUDENT is excluded: a student is created through the roster endpoint,
   // which also builds their profile, identifier and scope period. Allowing it
   // here would produce a student membership with no academic identity.
-  role: z.enum(['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR']),
+  // COUNSELLOR is excluded for the reason given at PLATFORM_STAFF_ROLES: the role
+  // has no console of its own yet. The enum value survives for existing rows.
+  role: z.enum(['SCHOOL_ADMIN', 'TEACHER']),
 });
 export type CreateStaffBody = z.infer<typeof createStaffBody>;
 
