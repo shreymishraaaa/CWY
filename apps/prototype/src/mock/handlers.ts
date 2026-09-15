@@ -53,6 +53,7 @@ import type {
   WeeklySheetDTO,
 } from '@cwy/config/contracts';
 import { currentPersona, PERSONAS, SCHOOL_NAME, SCHOOL_SLUG } from '~/mock/personas';
+import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
 import {
   ACADEMIC_YEAR,
   ACADEMIC_YEARS,
@@ -463,6 +464,22 @@ const BAND_OF: Record<BinColor, 'greenPurple' | 'blue' | 'orangePink'> = {
   ORANGE: 'orangePink',
   PINK: 'orangePink',
 };
+
+/**
+ * The mastery sheet — the only report the prototype's student surfaces open.
+ *
+ * The four endpoints below still answer, because `apps/web` components other
+ * than ReportPage read them (the dashboard's analytics card, the teacher's
+ * views). What changed is where a submitted paper LANDS.
+ */
+route('GET', /^\/reports\/([^/]+)\/mastery-sheet$/, ({ params }) => {
+  const sheet = buildMasterySheet(params[0]);
+  if (!sheet) throw new Error('That paper has not been submitted yet.');
+  return sheet;
+});
+
+/** The Progress tab's paper picker. */
+route('GET', /^\/students\/([^/]+)\/mastery-sheets$/, ({ params }) => listMasterySheets(params[0]));
 
 route('GET', /^\/reports\/([^/]+)\/marks-breakdown$/, ({ params }): MarksBreakdownReport => {
   const rows = reportRows(params[0]);

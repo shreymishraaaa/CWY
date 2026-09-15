@@ -20,6 +20,8 @@ the outside world are shadowed by a mock with the same shape:
 | `@/lib/authClient`      | `src/mock/authClient.ts` — a persona, not a session   |
 | `@/lib/apiOrigin`       | the current origin                                    |
 | `@/pages/LoginPage`     | `src/pages/PersonaLoginPage.tsx` — a "log in as" menu |
+| `@/pages/ReportPage`    | `src/pages/MasterySheetReportPage.tsx` — see below    |
+| `@/pages/ProgressDashboardPage` | `src/pages/ProgressSheetPage.tsx` — see below |
 | `@/hooks/useExamEvents` | a no-op; the mock grades attempts inline              |
 
 So a screen here cannot drift from the product — it **is** the product's screen
@@ -59,6 +61,51 @@ switches persona from anywhere.
 Report and analytics numbers are derived from one function — `binFor(student,
 question)` — so a student's marks, bins, topic report and the teacher's class
 matrix all agree with each other.
+
+## The one report
+
+**Two surfaces show a result, and both show the same sheet.** `/reports/:spId`
+is where a finished paper lands — an exam submitted through the submit flow, an
+assigned class paper, a mini test, a diagnostic. `/progress` is where a student
+goes back to one. In `apps/web` those are a five-tab report and a dashboard of
+charts; here they are one **mastery sheet**, rendered by one component
+([src/components/MasterySheet.tsx](src/components/MasterySheet.tsx)), because a
+second copy of a fifteen-column grid is exactly the duplicate that drifts.
+
+Neither the tabbed report nor the progress charts are reachable — they are not
+even in the bundle, since nothing imports them any more.
+
+The sheet is the paper hand-out it is named after: a name strip (student,
+grade/section, subject, paper), the five mastery bands as a fixed left rail, one
+row per question across fifteen columns — Question · MM · MO · Time · Topic ·
+Sub-topic · Descriptor · Practise papers · Videos · Hints · Theory · Task cards ·
+Bucket · Common error analysis · AI tutor — then the totals: Average, Speed up,
+Tips, Theory, Scaffold, AI, and **Marks waiting for you**. The tabs did not
+disappear; they became columns. A row (or its AI tutor button) opens a drawer
+with the question itself.
+
+All five bands are drawn whether or not anything landed in them, because the
+rail is the reading order and a missing Pink band would change what the sheet
+says. Below 640px the same bands hold, one card per question.
+
+Every figure is built by `buildMasterySheet()` in
+[src/mock/masterySheet.ts](src/mock/masterySheet.ts) and derived, never rolled:
+marks and bins come from `binFor()` like everything else in the mock world, and
+the support counts come from the attempt ladder the bin already encodes — Blue
+means two attempts, so it spent exactly one hint. That is what keeps the sheet,
+the dashboard and the teacher's matrix telling the same story.
+
+**Progress is a sheet browser.** Its cards are the papers the student has sat,
+newest first, each carrying its percentage and its five-band ramp — so the run of
+cards left to right is the shape the old line chart drew, except every point on
+it opens. Picking one renders that paper's sheet underneath. The list comes from
+`listMasterySheets()` in the same module, and a test asserts each card's figures
+match the sheet it opens, because a picker that disagrees with the page below it
+is the first thing a viewer notices.
+
+The four `/reports/:spId/*` endpoints the tabs used still answer, and so does
+`/students/:id/progress-dashboard`, because other screens (the dashboard's
+analytics card, the teacher's views) read them.
 
 ## What is deliberately simplified
 

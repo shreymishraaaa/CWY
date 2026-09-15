@@ -11,6 +11,8 @@
       "@/lib/authClient": ["./src/mock/authClient.ts"],
       "@/lib/apiOrigin": ["./src/mock/apiOrigin.ts"],
       "@/pages/LoginPage": ["./src/pages/PersonaLoginPage.tsx"],
+      "@/pages/ReportPage": ["./src/pages/MasterySheetReportPage.tsx"],
+      "@/pages/ProgressDashboardPage": ["./src/pages/ProgressSheetPage.tsx"],
       "@/hooks/useExamEvents": ["./src/mock/useExamEvents.ts"],
       "@/*": ["../web/src/*"],
       "~/*": ["./src/*"]
