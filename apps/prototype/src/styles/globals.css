@@ -6,13 +6,17 @@
 @source '../../../web/src';
 @source '../';
 
-/* ── Printing the mastery sheet ──
-   The report is a sheet before it is a screen, and "Print sheet" has to hand
-   back the thing on the monitor, not the app around it. So the chrome is hidden
-   rather than laid out again, the sheet is lifted to the top of the page, and
-   the two devices that only make sense while scrolling — the pinned rail and the
-   horizontal overflow — are undone. Fifteen columns need the long edge of the
-   paper; nothing else in the prototype prints. */
+/* ── Printing a sheet ──
+   A report is a sheet before it is a screen, and "Print" has to hand back the
+   thing on the monitor, not the app around it. So the chrome is hidden rather
+   than laid out again, the sheet is lifted to the top of the page, and the two
+   devices that only make sense while scrolling — the pinned rail and the
+   horizontal overflow — are undone. Wide grids need the long edge of the paper;
+   nothing else in the prototype prints.
+
+   Three sheets print: the student's mastery sheet, and the teacher's two action
+   plans. They share every rule, so they share every selector — a fourth sheet
+   is one id added to each list, not a fourth block. */
 @media print {
   @page {
     size: landscape;
@@ -24,11 +28,17 @@
   }
 
   #cwy-mastery-sheet,
-  #cwy-mastery-sheet * {
+  #cwy-mastery-sheet *,
+  #cwy-class-action-plan,
+  #cwy-class-action-plan *,
+  #cwy-student-action-plan,
+  #cwy-student-action-plan * {
     visibility: visible;
   }
 
-  #cwy-mastery-sheet {
+  #cwy-mastery-sheet,
+  #cwy-class-action-plan,
+  #cwy-student-action-plan {
     position: absolute;
     top: 0;
     left: 0;
@@ -36,21 +46,36 @@
   }
 
   /* On paper there is nowhere to scroll to. */
-  #cwy-mastery-sheet .overflow-x-auto {
+  #cwy-mastery-sheet .overflow-x-auto,
+  #cwy-class-action-plan .overflow-x-auto,
+  #cwy-student-action-plan .overflow-x-auto {
     overflow: visible !important;
   }
 
   /* Column widths are sized for a scrolling viewport; let the page compress
      them to their content instead of running off the edge. */
-  #cwy-mastery-sheet table {
+  #cwy-mastery-sheet table,
+  #cwy-class-action-plan table,
+  #cwy-student-action-plan table {
     width: 100% !important;
     font-size: 9px;
   }
 
   #cwy-mastery-sheet th,
-  #cwy-mastery-sheet td {
+  #cwy-mastery-sheet td,
+  #cwy-class-action-plan th,
+  #cwy-class-action-plan td,
+  #cwy-student-action-plan th,
+  #cwy-student-action-plan td {
     position: static !important;
     min-width: 0 !important;
     width: auto !important;
+  }
+
+  /* An action plan is a stack of topic blocks; a topic that straddles the fold
+     loses its heading, which is the only thing naming the rows under it. */
+  #cwy-class-action-plan > div,
+  #cwy-student-action-plan > div {
+    break-inside: avoid;
   }
 }

@@ -9,12 +9,12 @@
   "scripts": {
     "build": "prisma generate",
     "generate": "prisma generate",
-    "migrate": "dotenv -e ${ENV_FILE:-../../.env} -- prisma migrate dev",
-    "deploy": "dotenv -e ${ENV_FILE:-../../.env} -- prisma migrate deploy",
-    "reset": "dotenv -e ${ENV_FILE:-../../.env} -- prisma migrate reset",
-    "studio": "dotenv -e ${ENV_FILE:-../../.env} -- prisma studio",
-    "seed": "dotenv -e ${ENV_FILE:-../../.env} -- tsx prisma/seed.ts",
-    "seed:demo": "dotenv -e ${ENV_FILE:-../../.env} -- tsx prisma/demo-student.ts",
+    "migrate": "dotenv -e ../../.env -- prisma migrate dev",
+    "deploy": "dotenv -e ../../.env -- prisma migrate deploy",
+    "reset": "dotenv -e ../../.env -- prisma migrate reset",
+    "studio": "dotenv -e ../../.env -- prisma studio",
+    "seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
+    "seed:demo": "dotenv -e ../../.env -- tsx prisma/demo-student.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

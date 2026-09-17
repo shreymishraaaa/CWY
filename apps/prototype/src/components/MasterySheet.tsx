@@ -21,30 +21,19 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
-import { BinGlyph, BinPill, type DsBin } from '@/components/ds';
+import { BinGlyph, BinPill } from '@/components/ds';
 import { BIN_LABEL, BIN_NOTE, BIN_ORDER, binRamp } from '@/lib/bins';
+import {
+  BandRamp,
+  DS_BIN,
+  FooterStat,
+  GRADE_LABEL,
+  HeaderField,
+  TYPE_LABEL,
+} from '~/components/ActionPlanKit';
 import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
-import type { BinColor } from '@cwy/config/contracts';
 import type { MasterySheetReport, MasterySheetRow } from '~/mock/masterySheet';
-
-const DS_BIN: Record<BinColor, DsBin> = {
-  GREEN: 'green',
-  PURPLE: 'purple',
-  BLUE: 'blue',
-  ORANGE: 'orange',
-  PINK: 'pink',
-};
-
-const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
-
-const TYPE_LABEL: Record<string, string> = {
-  MCQ: 'MCQ',
-  SHORT_DESC: 'Short',
-  MEDIUM_DESC: 'Medium',
-  LONG_DESC: 'Long',
-  AUDIO: 'Oral',
-};
 
 function fmt(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -97,64 +86,6 @@ function Tally({ value, tone }: { value: number; tone: string }) {
     >
       {value}
     </span>
-  );
-}
-
-/** The five bands as one proportional strip — the sheet's summary in one line. */
-function BinRamp({ counts, total }: { counts: Record<BinColor, number>; total: number }) {
-  return (
-    <div
-      className="flex h-2.5 w-full overflow-hidden rounded-full"
-      style={{ background: 'var(--track)' }}
-      role="img"
-      aria-label={BIN_ORDER.map((b) => `${BIN_LABEL[b]} ${counts[b]}`).join(', ')}
-    >
-      {BIN_ORDER.filter((b) => counts[b] > 0).map((b) => (
-        <div
-          key={b}
-          style={{ width: `${(counts[b] / total) * 100}%`, background: binRamp(b).border }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function HeaderField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <div
-        className="text-[10px] font-bold uppercase tracking-[0.08em]"
-        style={{ color: 'var(--ink-3)' }}
-      >
-        {label}
-      </div>
-      <div className="truncate text-sm font-bold" style={{ color: 'var(--text-strong)' }}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function FooterStat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div
-      className="flex flex-col gap-0.5 px-3 py-2"
-      style={{ borderRight: '1px solid var(--border-subtle)' }}
-    >
-      <span
-        className="text-[10px] font-bold uppercase tracking-[0.08em]"
-        style={{ color: 'var(--ink-3)' }}
-      >
-        {label}
-      </span>
-      <span
-        data-numeric=""
-        className="text-lg font-extrabold leading-none"
-        style={{ color: tone ?? 'var(--text-strong)' }}
-      >
-        {value}
-      </span>
-    </div>
   );
 }
 
@@ -228,7 +159,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                 </span>
               </div>
               <div className="mt-1 w-28">
-                <BinRamp counts={binCounts} total={rows.length || 1} />
+                <BandRamp counts={binCounts} total={rows.length || 1} />
               </div>
             </div>
             <span

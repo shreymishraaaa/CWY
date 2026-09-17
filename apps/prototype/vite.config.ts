@@ -61,6 +61,13 @@ export default defineConfig({
         find: /^@\/pages\/ProgressDashboardPage$/,
         replacement: path.join(here, 'pages/ProgressSheetPage.tsx'),
       },
+      // The teacher console's analytics route is the two action plans — the
+      // class sheet and the student sheet — rather than seven charts of the
+      // same paper.
+      {
+        find: /^@\/pages\/TeacherAnalyticsPage$/,
+        replacement: path.join(here, 'pages/TeacherActionPlansPage.tsx'),
+      },
       // No SSE server to connect to; exam progress is simulated locally.
       { find: /^@\/hooks\/useExamEvents$/, replacement: path.join(here, 'mock/useExamEvents.ts') },
       { find: /^~\//, replacement: `${here}/` },

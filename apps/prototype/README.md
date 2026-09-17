@@ -14,15 +14,16 @@ imported straight out of `../web/src` through the `@` alias in
 [vite.config.ts](vite.config.ts), and only the handful of modules that talk to
 the outside world are shadowed by a mock with the same shape:
 
-| Shadowed module         | Replaced by                                           |
-| ----------------------- | ----------------------------------------------------- |
-| `@/lib/api`             | `src/mock/api.ts` — an in-memory API, ~140ms latency  |
-| `@/lib/authClient`      | `src/mock/authClient.ts` — a persona, not a session   |
-| `@/lib/apiOrigin`       | the current origin                                    |
-| `@/pages/LoginPage`     | `src/pages/PersonaLoginPage.tsx` — a "log in as" menu |
-| `@/pages/ReportPage`    | `src/pages/MasterySheetReportPage.tsx` — see below    |
-| `@/pages/ProgressDashboardPage` | `src/pages/ProgressSheetPage.tsx` — see below |
-| `@/hooks/useExamEvents` | a no-op; the mock grades attempts inline              |
+| Shadowed module                 | Replaced by                                           |
+| ------------------------------- | ----------------------------------------------------- |
+| `@/lib/api`                     | `src/mock/api.ts` — an in-memory API, ~140ms latency  |
+| `@/lib/authClient`              | `src/mock/authClient.ts` — a persona, not a session   |
+| `@/lib/apiOrigin`               | the current origin                                    |
+| `@/pages/LoginPage`             | `src/pages/PersonaLoginPage.tsx` — a "log in as" menu |
+| `@/pages/ReportPage`            | `src/pages/MasterySheetReportPage.tsx` — see below    |
+| `@/pages/ProgressDashboardPage` | `src/pages/ProgressSheetPage.tsx` — see below         |
+| `@/pages/TeacherAnalyticsPage`  | `src/pages/TeacherActionPlansPage.tsx` — see below    |
+| `@/hooks/useExamEvents`         | a no-op; the mock grades attempts inline              |
 
 So a screen here cannot drift from the product — it **is** the product's screen
 with a fake network underneath. The corollary: a change to `apps/web` that adds
@@ -107,6 +108,61 @@ The four `/reports/:spId/*` endpoints the tabs used still answer, and so does
 `/students/:id/progress-dashboard`, because other screens (the dashboard's
 analytics card, the teacher's views) read them.
 
+## The teacher's two action plans
+
+A teacher reads the same paper twice, and neither reading is the student's sheet.
+**Analytics is those two readings and a toggle**, rendered by
+[ClassActionPlan.tsx](src/components/ClassActionPlan.tsx) and
+[StudentActionPlan.tsx](src/components/StudentActionPlan.tsx) over a shared kit
+([ActionPlanKit.tsx](src/components/ActionPlanKit.tsx)) that the mastery sheet
+now reads from too — the frame, the name strip, the five-band ramp, the topic
+ranking, the tick box and the legend are defined once.
+
+Both are the sheets the schools already print — `Teacher Report` and `Student
+Action Plan` — re-cut to CWY's five bands. The originals carry three colours and
+a percentage cut-off; the four distribution columns they spend on
+90-100 / 60-90 / 0-60 / QNA become Green · Purple · Blue · Orange · Pink plus the
+QNA the original was right to keep, because a band says how a mark was earned
+and a percentage cannot: 100% on the second attempt is Blue, and the printed
+report files it beside a first-attempt solve.
+
+**Whole class** — one paper, cut by topic rather than by question order, topics
+ranked strongest first with the weakest lifted back to the top by a "Start here"
+strip. Each row carries the class average, the band the middle of the class sits
+in, the five band counts, QNA, **the names the re-teach is for**, and the
+instruction that band implies. Named and not counted on purpose: "8 students"
+sends a teacher back to the matrix to find out which eight. Past half the class
+the list stops being the point and the row says _re-teach the whole class_ —
+which is the original's ORANGE legend, made explicit.
+
+**One student** — the copy that goes home after a PTM. Not the mastery sheet with
+a different border: that one is the child's own and is sorted by BAND, so they
+read the Green rows they own first. This one is sorted by TOPIC, because the
+conversation over it is "these two topics, this fortnight" — and it carries the
+one column a student surface never shows, what the rest of the class did on the
+same question. CWY is Compete With Yourself; on a teacher's sheet that column is
+the difference between "he lost four marks here" and "he lost four marks here and
+so did everyone else", which changes whose work it is.
+
+Every figure comes from `binFor()`, like everything else in the mock world, so
+the three surfaces agree by construction: **a class average is the sum of the
+student sheets under it**, and
+[actionPlans.test.ts](src/mock/actionPlans.test.ts) asserts exactly that — it
+builds all twenty student plans and checks they add up to the class plan, and
+that each row matches the mastery sheet the student is holding.
+
+The five bands each carry one instruction, because the legend is the only reason
+the colours are on the page: Green maintain · Purple drill for speed · Blue peer
+support · Orange demonstrate · Pink re-teach. The two the printed report does not
+have are not invented — Purple is "right, but slow", whose fix is a timed drill
+and not a re-teach, and Pink is the band that never started.
+
+Roll 07 is deliberately mid-paper, so every teacher surface has an "in progress"
+row to draw. That rule lives in `answeredQuestion()` in `src/mock/data.ts` rather
+than inline in the first screen that needed it, because the student matrix, the
+class plan and that child's own plan all have to agree about which questions were
+never reached.
+
 ## What is deliberately simplified
 
 - **Grading is synchronous.** The real API answers `{ pending, jobId }` for a
@@ -117,6 +173,10 @@ analytics card, the teacher's views) read them.
   that the dev server answers with a 200, so progress bars really move.
 - **Writes mostly do not persist.** Starting a paper, answering, and editing a
   custom paper's items hold state for the life of the tab; a reload resets them.
+- **The tick boxes on an action plan are inert.** The printed report ends every
+  row with a circle a teacher fills in once the re-teach has happened, and a
+  sheet worked through on a desk needs somewhere to record that — but making them
+  real checkboxes would promise the state is stored, and it is not.
 
 ## Deploying it
 

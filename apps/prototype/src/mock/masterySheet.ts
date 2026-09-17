@@ -123,7 +123,7 @@ const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
  * question type is the only thing that tells a student why one question was
  * worth five marks and its neighbour one.
  */
-const DESCRIPTOR: Record<QuestionType, string> = {
+export const DESCRIPTOR: Record<QuestionType, string> = {
   MCQ: 'Recall and identify the correct statement',
   SHORT_DESC: 'Define the term and give one example',
   MEDIUM_DESC: 'Explain the idea, with a diagram where it helps',

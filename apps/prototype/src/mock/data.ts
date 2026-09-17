@@ -983,6 +983,30 @@ export function attemptsFor(sp: MockStudentPaper): Attempt[] {
   });
 }
 
+/**
+ * One student in the roster is deliberately mid-paper.
+ *
+ * Every teacher surface needs an "in progress" row to draw, or the state is
+ * dead code in a demo — so roll 07 stopped five questions in. The rule lives
+ * here rather than inline in the screen that first needed it, because the
+ * student matrix, the class action plan and that student's own action plan all
+ * have to agree about which questions were never attempted. When they disagree
+ * the report contradicts the register beside it, which is the first thing a
+ * teacher checks by hand.
+ */
+export const IN_PROGRESS_ROLL = '07';
+export const IN_PROGRESS_AFTER = 4;
+
+/** Did this student reach the question at `index` in the paper? */
+export function answeredQuestion(student: MockStudent, index: number): boolean {
+  return !(student.rollNumber === IN_PROGRESS_ROLL && index > IN_PROGRESS_AFTER);
+}
+
+/** Did this student finish the paper at all? */
+export function submittedPaper(student: MockStudent): boolean {
+  return student.rollNumber !== IN_PROGRESS_ROLL;
+}
+
 export function questionsOf(paperId: string): MockQuestion[] {
   const paper = paperById.get(paperId);
   return (paper?.questionIds ?? []).map((qid) => questionById.get(qid)!).filter(Boolean);
