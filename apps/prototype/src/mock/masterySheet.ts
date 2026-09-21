@@ -72,7 +72,7 @@ export interface MasterySheetFooter {
   theory: number;
   /** Questions that fell through to the scaffold path. */
   scaffold: number;
-  /** Questions worth taking to the tutor. */
+  /** Questions worth taking to the tutor — Blue, Orange and Pink only. */
   ai: number;
   /** Marks still recoverable by clearing these questions on attempt one. */
   marksWaiting: number;
@@ -258,7 +258,13 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
 
   const totalEarned = rows.reduce((s, r) => s + r.marksObtained, 0);
   const totalPossible = rows.reduce((s, r) => s + r.maxMarks, 0);
-  const marksWaiting = totalPossible - totalEarned;
+  // Green and Purple are already fully mastered — what's still recoverable is
+  // only ever sitting in Blue, Orange or Pink, so this sums those three bands
+  // directly rather than subtracting totals, which would say the same thing but
+  // not show its own working.
+  const marksWaiting = rows
+    .filter((r) => r.bin === 'BLUE' || r.bin === 'ORANGE' || r.bin === 'PINK')
+    .reduce((s, r) => s + (r.maxMarks - r.marksObtained), 0);
 
   return {
     header: {
@@ -286,7 +292,9 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       tips: rows.reduce((s, r) => s + r.hints, 0),
       theory: rows.reduce((s, r) => s + r.theory, 0),
       scaffold: binCounts.PINK,
-      ai: rows.filter((r) => r.bin !== 'GREEN').length,
+      // Green and Purple are already mastered, so there is nothing left for the
+      // tutor to walk through — see MasterySheet's per-row "Ask tutor" cell.
+      ai: rows.filter((r) => r.bin !== 'GREEN' && r.bin !== 'PURPLE').length,
       marksWaiting,
       marksWaitingNote: marksWaiting
         ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back to you.`

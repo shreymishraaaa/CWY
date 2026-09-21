@@ -55,7 +55,6 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
   { key: 'hints', label: 'Hints', width: 60, align: 'center' },
   { key: 'theory', label: 'Theory', width: 66, align: 'center' },
   { key: 'cards', label: 'Task cards', width: 82, align: 'center' },
-  { key: 'bucket', label: 'Bucket', width: 104 },
   { key: 'error', label: 'Common error analysis', width: 230 },
   { key: 'ai', label: 'AI tutor', width: 110, align: 'center' },
 ];
@@ -89,7 +88,16 @@ function Tally({ value, tone }: { value: number; tone: string }) {
   );
 }
 
-export function MasterySheet({ spId }: { spId: string }) {
+export function MasterySheet({
+  spId,
+  reversed = false,
+}: {
+  spId: string;
+  /** Pink-to-Green instead of Green-to-Pink — the teacher's own dashboard reads
+   *  the same sheet leading with the weakest band; a student's own copy never
+   *  passes this, so it still opens on the rows that are theirs to be proud of. */
+  reversed?: boolean;
+}) {
   const [openRow, setOpenRow] = useState<MasterySheetRow | null>(null);
 
   const { data, isLoading, isError } = useQuery({
@@ -97,14 +105,16 @@ export function MasterySheet({ spId }: { spId: string }) {
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
   });
 
+  const bandOrder = reversed ? [...BIN_ORDER].reverse() : BIN_ORDER;
+
   /** Rows regrouped into the five bands, empty bands included — the rail is fixed. */
   const bands = useMemo(
     () =>
-      BIN_ORDER.map((bin) => ({
+      bandOrder.map((bin) => ({
         bin,
         rows: (data?.rows ?? []).filter((r) => r.bin === bin),
       })),
-    [data],
+    [data, reversed],
   );
 
   if (isLoading) return <ReportSkeleton variant="table" />;
@@ -312,7 +322,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                                 data-numeric=""
                                 className="font-semibold"
                                 style={{
-                                  color: row.overTime ? 'var(--orange-text)' : 'var(--text-body)',
+                                  color: row.overTime ? 'var(--danger)' : 'var(--text-body)',
                                 }}
                               >
                                 {fmt(row.secondsTaken)}
@@ -360,10 +370,6 @@ export function MasterySheet({ spId }: { spId: string }) {
                               <Tally value={row.taskCards} tone={ramp.border} />
                             </td>
 
-                            <td className="px-2 py-2" style={cell}>
-                              <BinPill bin={DS_BIN[bin]}>{BIN_LABEL[bin]}</BinPill>
-                            </td>
-
                             <td
                               className="px-2 py-2 text-[11.5px]"
                               style={{ ...cell, color: 'var(--ink-2)' }}
@@ -389,14 +395,20 @@ export function MasterySheet({ spId }: { spId: string }) {
                               className="px-2 py-2 text-center"
                               style={{ ...cell, borderRight: undefined }}
                             >
-                              <button
-                                type="button"
-                                onClick={() => setOpenRow(row)}
-                                className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
-                                style={{ background: ramp.border, color: 'var(--text-on-forest)' }}
-                              >
-                                Ask tutor
-                              </button>
+                              {bin === 'GREEN' || bin === 'PURPLE' ? (
+                                <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
+                                  Mastered
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenRow(row)}
+                                  className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
+                                  style={{ background: ramp.border, color: 'var(--text-on-forest)' }}
+                                >
+                                  Ask tutor
+                                </button>
+                              )}
                             </td>
                           </>
                         )}
@@ -483,7 +495,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                     >
                       <span
                         data-numeric=""
-                        style={{ color: row.overTime ? 'var(--orange-text)' : 'var(--ink-3)' }}
+                        style={{ color: row.overTime ? 'var(--danger)' : 'var(--ink-3)' }}
                       >
                         {fmt(row.secondsTaken)} / {fmt(row.allocatedSeconds)}
                       </span>
@@ -521,7 +533,7 @@ export function MasterySheet({ spId }: { spId: string }) {
           className="grid grid-cols-3 sm:grid-cols-6"
           style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
         >
-          <FooterStat label="Average" value={`${footer.average}%`} />
+          <FooterStat label="Total marks" value={`${header.totalEarned}/${header.totalPossible}`} />
           <FooterStat
             label="Speed up"
             value={String(footer.speedUp)}
@@ -598,20 +610,31 @@ export function MasterySheet({ spId }: { spId: string }) {
               )}
             </dl>
 
-            <div
-              className="rounded-xl p-3"
-              style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
-            >
-              <p
-                className="text-xs font-bold uppercase tracking-wide"
-                style={{ color: 'var(--ink-3)' }}
+            {openRow.bin === 'GREEN' || openRow.bin === 'PURPLE' ? (
+              <div
+                className="rounded-xl p-3"
+                style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
               >
-                Ask the AI tutor
-              </p>
-              <p className="mt-1 text-sm" style={{ color: 'var(--text-body)' }}>
-                “{openRow.aiTutorPrompt}”
-              </p>
-            </div>
+                <p className="text-sm" style={{ color: 'var(--text-body)' }}>
+                  Mastered — no tutor prompt needed here.
+                </p>
+              </div>
+            ) : (
+              <div
+                className="rounded-xl p-3"
+                style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
+              >
+                <p
+                  className="text-xs font-bold uppercase tracking-wide"
+                  style={{ color: 'var(--ink-3)' }}
+                >
+                  Ask the AI tutor
+                </p>
+                <p className="mt-1 text-sm" style={{ color: 'var(--text-body)' }}>
+                  “{openRow.aiTutorPrompt}”
+                </p>
+              </div>
+            )}
           </div>
         )}
       </HelplineDrawer>

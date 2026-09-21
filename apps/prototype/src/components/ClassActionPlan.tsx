@@ -18,11 +18,25 @@
  * worst, with the work lifted back to the top by the "Start here" strip.
  */
 import { useQuery } from '@tanstack/react-query';
+import {
+  Bar,
+  BarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type TooltipProps,
+} from 'recharts';
 import { apiGet } from '@/lib/api';
-import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
+import { BIN_FILL, BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
 import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import type { BinColor } from '@cwy/config/contracts';
-import { BAND_ACTION, type ClassActionPlanReport, type ClassQuestionRow } from '~/mock/actionPlans';
+import {
+  BAND_ACTION,
+  type ClassActionPlanReport,
+  type ClassQuestionRow,
+  type ClassTopicSection,
+} from '~/mock/actionPlans';
 import {
   BandLegend,
   BandRamp,
@@ -41,6 +55,14 @@ import {
   fmtDate,
 } from '~/components/ActionPlanKit';
 import { BinGlyph } from '@/components/ds';
+
+/**
+ * Pink to Green — the teacher reads this sheet the other way round from a
+ * student's own copy. Nothing else on the page is worth reordering for that
+ * (a proportional strip has no reading order), but every column list, chart
+ * and legend below does, so they all read the weakest band first.
+ */
+const TEACHER_BIN_ORDER: BinColor[] = [...BIN_ORDER].reverse();
 
 /** The sheet's column order, and the width each one is allowed to take. */
 const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[] = [
@@ -115,6 +137,102 @@ function ReteachList({ row }: { row: ClassQuestionRow }) {
   );
 }
 
+interface TopicBandDatum {
+  topicId: string;
+  topicName: string;
+  GREEN: number;
+  PURPLE: number;
+  BLUE: number;
+  ORANGE: number;
+  PINK: number;
+}
+
+function BandTooltip({ active, payload }: TooltipProps<number, string>) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload as TopicBandDatum;
+  const total = BIN_ORDER.reduce((s, b) => s + d[b], 0);
+  return (
+    <div
+      className="rounded-lg px-3 py-2 text-xs text-white"
+      style={{ background: 'var(--brand-forest)', boxShadow: 'var(--shadow-lg)' }}
+    >
+      <p className="mb-1 font-bold">{d.topicName}</p>
+      {TEACHER_BIN_ORDER.filter((b) => d[b] > 0).map((b) => (
+        <p key={b}>
+          {BIN_LABEL[b]}: {d[b]} of {total}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * How the class split across the five bands, topic by topic.
+ *
+ * Every row already carries a `BandRamp` proportional strip, but a strip has
+ * no axis and no per-band count on hover — this is the one place on the sheet
+ * a teacher can read "6 of 22 in Pink on Trigonometry" without doing the sum
+ * by eye. Stacked Pink nearest the axis, Green furthest — the teacher's own
+ * reading order, same as the rest of this sheet.
+ */
+function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
+  const data: TopicBandDatum[] = topics.map((t) => ({
+    topicId: t.topicId,
+    topicName: t.topicName,
+    GREEN: t.binCounts.GREEN,
+    PURPLE: t.binCounts.PURPLE,
+    BLUE: t.binCounts.BLUE,
+    ORANGE: t.binCounts.ORANGE,
+    PINK: t.binCounts.PINK,
+  }));
+  const height = Math.max(160, data.length * 40);
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {TEACHER_BIN_ORDER.map((bin) => (
+          <span
+            key={bin}
+            className="flex items-center gap-1.5 text-[11px] font-bold"
+            style={{ color: binRamp(bin).text }}
+          >
+            <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
+            {BIN_LABEL[bin]}
+          </span>
+        ))}
+      </div>
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
+            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} stroke="var(--ink-3)" />
+            <YAxis
+              type="category"
+              dataKey="topicName"
+              width={140}
+              tick={{ fontSize: 11 }}
+              stroke="var(--ink-3)"
+            />
+            <Tooltip content={<BandTooltip />} cursor={{ fill: 'var(--paper-sunk)' }} />
+            {TEACHER_BIN_ORDER.map((bin, i) => (
+              <Bar
+                key={bin}
+                dataKey={bin}
+                stackId="bands"
+                fill={BIN_FILL[bin]}
+                stroke="var(--surface-card)"
+                strokeWidth={2}
+                radius={i === TEACHER_BIN_ORDER.length - 1 ? [0, 4, 4, 0] : undefined}
+                isAnimationActive
+                animationDuration={300}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 export function ClassActionPlan({ paperId }: { paperId: string }) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['class-action-plan', paperId],
@@ -134,7 +252,8 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
   const { header, topics, footer, binCounts } = data;
 
   return (
-    <SheetFrame id="cwy-class-action-plan">
+    <>
+      <SheetFrame id="cwy-class-action-plan">
       {/* ── Name strip ── */}
       <div
         className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
@@ -240,7 +359,7 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                       {c.label}
                     </th>
                   ))}
-                  {BIN_ORDER.map((bin) => (
+                  {TEACHER_BIN_ORDER.map((bin) => (
                     <th
                       key={bin}
                       title={`${BIN_LABEL[bin]} — how many of the class landed here`}
@@ -345,7 +464,7 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                         </span>
                       </td>
 
-                      {BIN_ORDER.map((bin) => (
+                      {TEACHER_BIN_ORDER.map((bin) => (
                         <td key={bin} className="px-1 py-2 text-center align-top" style={cell}>
                           <Count value={row.binCounts[bin]} bin={bin} />
                         </td>
@@ -431,7 +550,7 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                   </p>
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    {BIN_ORDER.filter((bin) => row.binCounts[bin] > 0).map((bin) => (
+                    {TEACHER_BIN_ORDER.filter((bin) => row.binCounts[bin] > 0).map((bin) => (
                       <span
                         key={bin}
                         className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide"
@@ -460,10 +579,69 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
               );
             })}
           </div>
+
+          {/* ── This chapter's own totals ── */}
+          <div
+            className="grid grid-cols-2 sm:grid-cols-4"
+            style={{
+              borderTop: '1.5px solid var(--border-strong)',
+              background: 'var(--paper-sunk)',
+            }}
+          >
+            <FooterStat label="Chapter average" value={`${topic.averagePercent}%`} />
+            <FooterStat
+              label="Questions to re-teach"
+              value={String(topic.footer.questionsToReteach)}
+              tone={topic.footer.questionsToReteach ? 'var(--orange-text)' : undefined}
+            />
+            <FooterStat label="Peer-ready" value={String(topic.footer.peerReady)} />
+            <FooterStat
+              label="Not attempted"
+              value={String(topic.footer.notAttempted)}
+              tone={topic.footer.notAttempted ? 'var(--pink-text)' : undefined}
+            />
+          </div>
+          <div
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
+            style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--brand-lime-soft)' }}
+          >
+            <span
+              className="text-[11px] font-bold uppercase tracking-[0.06em]"
+              style={{ color: 'var(--brand-ink)' }}
+            >
+              Marks waiting for this chapter
+            </span>
+            <span
+              data-numeric=""
+              className="text-base font-extrabold leading-none"
+              style={{ color: 'var(--brand-ink)' }}
+            >
+              {topic.footer.marksLost}
+            </span>
+            <span className="text-xs" style={{ color: 'var(--ink-2)' }}>
+              {topic.footer.marksLostNote}
+            </span>
+          </div>
         </div>
       ))}
 
-      {/* ── Totals ── */}
+      {/* ── Overall: the whole paper, after every chapter's own report ── */}
+      <div
+        className="px-4 py-2.5"
+        style={{
+          borderTop: '1.5px solid var(--border-strong)',
+          borderBottom: '1.5px solid var(--border-strong)',
+          background: 'var(--slab)',
+        }}
+      >
+        <h3
+          className="text-xs font-bold uppercase tracking-[0.08em]"
+          style={{ color: 'var(--text-on-forest)' }}
+        >
+          Overall — the whole paper
+        </h3>
+      </div>
+
       <div
         className="grid grid-cols-3 sm:grid-cols-6"
         style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
@@ -513,7 +691,23 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
         </span>
       </div>
 
-      <BandLegend actions={BAND_ACTION} />
-    </SheetFrame>
+      <BandLegend actions={BAND_ACTION} order={TEACHER_BIN_ORDER} />
+      </SheetFrame>
+
+      {/* ── Graphical analysis ── */}
+      <SheetFrame id="cwy-class-action-plan-chart">
+        <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
+          <h3 className="text-sm font-bold" style={{ color: 'var(--text-strong)' }}>
+            Graphical analysis
+          </h3>
+          <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-3)' }}>
+            How the class split across the five bands, topic by topic.
+          </p>
+        </div>
+        <div className="px-4 py-4">
+          <TopicBandChart topics={topics} />
+        </div>
+      </SheetFrame>
+    </>
   );
 }

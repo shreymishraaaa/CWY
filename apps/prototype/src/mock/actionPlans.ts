@@ -141,6 +141,14 @@ export interface ClassTopicSection {
   bin: BinColor;
   binCounts: BinCounts;
   rows: ClassQuestionRow[];
+  /** This chapter's own cut of the paper footer — see `ClassActionPlanReport.footer`. */
+  footer: {
+    questionsToReteach: number;
+    peerReady: number;
+    notAttempted: number;
+    marksLost: number;
+    marksLostNote: string;
+  };
 }
 
 export interface ClassActionPlanReport {
@@ -454,6 +462,11 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
         earned += earnedFrom(row.binCounts, row.maxMarks);
         possible += totalOf(row.binCounts) * row.maxMarks;
       }
+      // Same maths as the paper's own footer below, just summed over this
+      // chapter's rows only — "Uploaded" and "Topics to re-teach" stay off this
+      // one because submission is paper-wide and a chapter has no topics under it.
+      const chapterMaxMarks = group.rows.reduce((sum, row) => sum + row.maxMarks, 0);
+      const marksLost = roster.length ? Math.round((possible - earned) / roster.length) : 0;
       return {
         topicId: group.topicId,
         topicName: group.topicName,
@@ -461,6 +474,15 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
         bin: medianBin(binCounts),
         binCounts,
         rows: [...group.rows].sort(byStrength),
+        footer: {
+          questionsToReteach: group.rows.filter((r) => isReteach(r.bin)).length,
+          peerReady: group.rows.filter((r) => r.binCounts.GREEN > 0).length,
+          notAttempted: group.rows.reduce((sum, r) => sum + r.notAttempted, 0),
+          marksLost,
+          marksLostNote: marksLost
+            ? `${marksLost} of ${chapterMaxMarks} marks per student are still on the table in this chapter.`
+            : 'Nothing left on the table — this class has this chapter.',
+        },
       };
     })
     .sort(byStrength);

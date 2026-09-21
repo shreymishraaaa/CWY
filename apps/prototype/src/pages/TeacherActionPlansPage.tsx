@@ -25,7 +25,7 @@ import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
 import type { Board, Grade } from '@cwy/config/contracts';
 import type { ClassPlanOption, StudentPlanOption } from '~/mock/actionPlans';
 import { ClassActionPlan } from '~/components/ClassActionPlan';
-import { StudentActionPlan } from '~/components/StudentActionPlan';
+import { MasterySheet } from '~/components/MasterySheet';
 import { BandRamp, MODE_LABEL } from '~/components/ActionPlanKit';
 
 type View = 'class' | 'student';
@@ -273,7 +273,7 @@ export function TeacherAnalyticsPage() {
 
           {paperId && view === 'class' && <ClassActionPlan paperId={paperId} />}
           {paperId && view === 'student' && student && (
-            <StudentActionPlan spId={student.studentPaperId} />
+            <MasterySheet spId={student.studentPaperId} reversed />
           )}
         </>
       )}

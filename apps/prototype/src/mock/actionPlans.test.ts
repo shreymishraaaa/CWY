@@ -112,6 +112,27 @@ describe('buildClassActionPlan', () => {
   it('has no plan for a paper nobody wrote', () => {
     expect(buildClassActionPlan('paper_nope')).toBeNull();
   });
+
+  it("each chapter's own footer totals the same rows the paper footer does", () => {
+    // Every chapter carries its own re-teach/peer/QNA counts now, so the sum of
+    // those across chapters has to agree with the one paper-wide footer below
+    // them — same rule as the band counts above, just for the new field.
+    const rolled = plan.topics.reduce(
+      (into, topic) => ({
+        questionsToReteach: into.questionsToReteach + topic.footer.questionsToReteach,
+        peerReady: into.peerReady + topic.footer.peerReady,
+        notAttempted: into.notAttempted + topic.footer.notAttempted,
+      }),
+      { questionsToReteach: 0, peerReady: 0, notAttempted: 0 },
+    );
+    expect(rolled.questionsToReteach).toBe(plan.footer.questionsToReteach);
+    expect(rolled.peerReady).toBe(plan.footer.peerReady);
+    expect(rolled.notAttempted).toBe(plan.footer.notAttempted);
+
+    for (const topic of plan.topics) {
+      expect(topic.footer.marksLost).toBeGreaterThanOrEqual(0);
+    }
+  });
 });
 
 describe('buildStudentActionPlan', () => {
