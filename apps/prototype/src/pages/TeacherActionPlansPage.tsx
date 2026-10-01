@@ -17,18 +17,31 @@
  * carrying its average and its five-band ramp reads as a trend when the cards sit
  * in a row, and every point on that trend opens.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiGet } from '@/lib/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { apiGet, apiPost } from '@/lib/api';
 import { decodeClaims } from '@/lib/auth';
 import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
 import type { Board, Grade } from '@cwy/config/contracts';
+import type { HomeworkDraft } from '~/mock/homework';
 import type { ClassPlanOption, StudentPlanOption } from '~/mock/actionPlans';
 import { ClassActionPlan } from '~/components/ClassActionPlan';
-import { MasterySheet } from '~/components/MasterySheet';
+import { StudentProgress } from '~/components/StudentProgress';
 import { BandRamp, MODE_LABEL } from '~/components/ActionPlanKit';
+import { HomeworkPanel } from '~/components/HomeworkPanel';
+import { PeerPairs } from '~/components/PeerPairs';
+import { RepeatStrugglers } from '~/components/RepeatStrugglers';
 
 type View = 'class' | 'student';
+
+interface ReadingScope {
+  isClassTeacher: boolean;
+  classroomNames: string[];
+  subjectNames: string[];
+  /** A class teacher, a school admin, or a workspace with no classrooms to scope by. */
+  readsEverySubject: boolean;
+}
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -79,6 +92,16 @@ export function TeacherAnalyticsPage() {
   const [view, setView] = useState<View>('class');
   const [pickedPaper, setPickedPaper] = useState<string | null>(null);
   const [pickedStudent, setPickedStudent] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<HomeworkDraft[] | null>(null);
+
+  // What this teacher may open. A class teacher answers for the whole class, so
+  // they read every subject taught in their room; everyone else reads the
+  // subjects they actually hold there.
+  const scopeQuery = useQuery({
+    queryKey: ['reading-scope', board, grade],
+    queryFn: () => apiGet<ReadingScope>(`/teacher/reading-scope?board=${board}&grade=${grade}`),
+  });
+  const scope = scopeQuery.data;
 
   const papersQuery = useQuery({
     queryKey: ['class-plans', board, grade],
@@ -88,19 +111,62 @@ export function TeacherAnalyticsPage() {
   const papers = papersQuery.data ?? [];
   const paperId = papers.find((p) => p.paperId === pickedPaper)?.paperId ?? papers[0]?.paperId;
 
+  // Loaded for both views: the student picker needs it, and so does the homework
+  // panel on the class view, which is handed student ids and nothing else.
   const studentsQuery = useQuery({
     queryKey: ['student-plans', paperId],
-    enabled: Boolean(paperId) && view === 'student',
+    enabled: Boolean(paperId),
     queryFn: () => apiGet<StudentPlanOption[]>(`/teacher/papers/${paperId}/student-plans`),
   });
 
   const students = studentsQuery.data ?? [];
   const student = students.find((s) => s.studentId === pickedStudent) ?? students[0];
 
+  const nameById = useMemo(
+    () => new Map(students.map((s) => [s.studentId, s.studentName])),
+    [students],
+  );
+
+  const studentViewRef = useRef<HTMLDivElement>(null);
+  const activeCardRef = useRef<HTMLButtonElement>(null);
+  /** Set only by a name click, so using the tabs never yanks the page about. */
+  const scrollToStudent = useRef(false);
+
+  /** Every name on this page opens that child's own report. */
+  const openStudent = (studentId: string) => {
+    setPickedStudent(studentId);
+    setView('student');
+    scrollToStudent.current = true;
+  };
+
+  // The names being clicked sit a long way down — the re-teach column, the
+  // strugglers panel, the pair list. Switching the tab at the top of the page
+  // without moving left the teacher looking at whatever had taken the place of
+  // the thing they just clicked.
+  useEffect(() => {
+    if (view !== 'student' || !scrollToStudent.current) return;
+    scrollToStudent.current = false;
+    studentViewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // `nearest` vertically, so bringing the card into the strip does not fight
+    // the page scroll above.
+    activeCardRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [view, pickedStudent]);
+
+  const homework = useMutation({
+    mutationFn: () => apiPost<HomeworkDraft[]>('/teacher/homework/generate', { paperId }),
+    onSuccess: (data) => setPreviews(data),
+  });
+
   // A student chosen on one paper is meaningless on the next, and silently
   // keeping the id shows the wrong child's name over the right paper's marks.
+  // Homework is per paper for the same reason.
   useEffect(() => {
     setPickedStudent(null);
+    setPreviews(null);
   }, [paperId]);
 
   return (
@@ -109,8 +175,21 @@ export function TeacherAnalyticsPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-bold leading-tight text-forest">Action plans</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-2)' }}>
-            One paper, read two ways — where the class needs you, and what goes home with one child.
+            Assessment for learning — one paper, read two ways: where the class needs you, and what
+            goes home with one child.
           </p>
+          {/* Say the scope out loud. A subject teacher who cannot find Science
+              needs to know it is not theirs to read, rather than wondering why
+              the papers are missing. */}
+          {scope && (
+            <p className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--ink-3)' }}>
+              {scope.isClassTeacher
+                ? `Class teacher · ${scope.classroomNames.join(', ')} — every subject in your class`
+                : scope.readsEverySubject
+                  ? 'Reading every subject in this cohort'
+                  : `Reading ${scope.subjectNames.join(', ')} only — your subject${scope.subjectNames.length === 1 ? '' : 's'} in this class`}
+            </p>
+          )}
         </div>
         <div className="flex flex-none items-center gap-2">
           <ViewToggle view={view} onChange={setView} />
@@ -212,7 +291,7 @@ export function TeacherAnalyticsPage() {
 
           {/* ── Which child, once the plan is the student one ── */}
           {view === 'student' && paperId && (
-            <section aria-label="Choose a student">
+            <section aria-label="Choose a student" ref={studentViewRef}>
               <h2 className="mb-2 text-sm font-bold" style={{ color: 'var(--text-body)' }}>
                 The class, weakest first
               </h2>
@@ -230,6 +309,11 @@ export function TeacherAnalyticsPage() {
                       <button
                         key={s.studentId}
                         type="button"
+                        // The strip is weakest-first and scrolls sideways, so a
+                        // child opened by name from the sheet is usually off the
+                        // right-hand edge — leaving the teacher unable to see
+                        // whose report they are now reading.
+                        ref={active ? activeCardRef : undefined}
                         onClick={() => setPickedStudent(s.studentId)}
                         aria-pressed={active}
                         title={BIN_ORDER.map((b) => `${BIN_LABEL[b]} ${s.binCounts[b]}`).join(', ')}
@@ -271,9 +355,102 @@ export function TeacherAnalyticsPage() {
             </section>
           )}
 
-          {paperId && view === 'class' && <ClassActionPlan paperId={paperId} />}
+          {paperId && view === 'class' && (
+            <>
+              <ClassActionPlan paperId={paperId} onOpenStudent={openStudent} />
+
+              {/* What the teacher DOES with the sheet above: who teaches whom, and
+                  what goes home tonight. Screen-only — the print rules show the
+                  sheet and nothing else, which is right; these are working tools,
+                  not part of the report a school files. */}
+              <section aria-label="Plan the follow-up" className="flex flex-col gap-3">
+                <div>
+                  <h2 className="text-sm font-bold" style={{ color: 'var(--text-body)' }}>
+                    Plan the follow-up
+                  </h2>
+                  <p className="text-xs" style={{ color: 'var(--ink-3)' }}>
+                    Reflective practice — what the sheet above changes about next week: who is
+                    stuck, who can teach whom, and what goes home tonight.
+                  </p>
+                </div>
+
+                <RepeatStrugglers board={board} grade={grade} onOpenStudent={openStudent} />
+
+                <PeerPairs paperId={paperId} onOpenStudent={openStudent} />
+
+                {previews ? (
+                  <HomeworkPanel
+                    previews={previews}
+                    nameFor={(id) => nameById.get(id) ?? 'Unknown student'}
+                  />
+                ) : (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
+                    style={{
+                      background: 'var(--surface-card)',
+                      border: '1px solid var(--border-default)',
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold" style={{ color: 'var(--text-body)' }}>
+                        Bucket homework
+                      </p>
+                      <p className="text-xs" style={{ color: 'var(--ink-3)' }}>
+                        One list per student, built from the band each question landed in.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => homework.mutate()}
+                      disabled={homework.isPending}
+                      className="flex-none rounded-full px-4 py-2 text-xs font-bold text-white transition disabled:opacity-40"
+                      style={{ background: 'var(--brand-forest)' }}
+                    >
+                      {homework.isPending ? 'Building…' : 'Generate homework'}
+                    </button>
+                  </div>
+                )}
+
+                {homework.isError && (
+                  <p className="text-sm" style={{ color: 'var(--danger)' }}>
+                    Couldn't build the homework for this paper.
+                  </p>
+                )}
+              </section>
+            </>
+          )}
           {paperId && view === 'student' && student && (
-            <MasterySheet spId={student.studentPaperId} reversed />
+            // The term report was direct-URL only — the closest thing to the
+            // cumulative student report the client asked for, and nothing
+            // linked to it. It belongs beside the child it describes.
+            <Link
+              to={`/teacher/ptm/${student.studentId}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 no-underline"
+              style={{ background: 'var(--paper-sunk)', border: '1px solid var(--border-default)' }}
+            >
+              <span className="text-sm font-bold" style={{ color: 'var(--text-body)' }}>
+                {student.studentName}’s term report
+                <span className="ml-2 text-xs font-normal" style={{ color: 'var(--ink-3)' }}>
+                  every paper this term, pressure points, for the parents’ evening
+                </span>
+              </span>
+              <span className="text-xs font-bold" style={{ color: 'var(--brand-ink)' }}>
+                Open →
+              </span>
+            </Link>
+          )}
+          {paperId && view === 'student' && student && (
+            <StudentProgress
+              // Deliberately the child's whole progress, not just this paper:
+              // the sheet a teacher discusses at a PTM is the one the child is
+              // already reading, down to the band order. Scoped to the subjects
+              // this teacher may open — a class teacher gets all of them.
+              key={student.studentId}
+              studentId={student.studentId}
+              possessive={`${student.studentName.split(' ')[0]}’s`}
+              onlySubjects={scope?.readsEverySubject ? undefined : scope?.subjectNames}
+              emptyNote="Nothing submitted yet."
+            />
           )}
         </>
       )}

@@ -6,7 +6,7 @@
  * changes nothing, because a prototype has no credentials to get wrong.
  */
 import { useEffect, useState } from 'react';
-import { PERSONAS, adoptPersona, clearPersona, currentPersona } from '~/mock/personas';
+import { B2C_STUDENT, adoptPersona, clearPersona, currentPersona } from '~/mock/personas';
 
 export interface MockUser {
   id: string;
@@ -62,16 +62,14 @@ export const authClient = {
   signIn: {
     /** Any credentials work; you arrive as the B2C student. */
     email: (_args: { email: string; password: string }) => {
-      const student = PERSONAS.find((p) => p.id === 'platform-student')!;
-      adoptPersona(student, '/today');
+      adoptPersona(B2C_STUDENT, '/today');
       return ok({ user: snapshot()?.user ?? null });
     },
   },
 
   signUp: {
     email: (_args: { email: string; password: string; name: string; callbackURL?: string }) => {
-      const student = PERSONAS.find((p) => p.id === 'platform-student')!;
-      adoptPersona(student, '/onboarding');
+      adoptPersona(B2C_STUDENT, '/onboarding');
       return ok({ user: snapshot()?.user ?? null });
     },
   },

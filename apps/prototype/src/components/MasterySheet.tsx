@@ -19,6 +19,7 @@
  * and below 640px it becomes one card per question under the same five bands.
  */
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import { BinGlyph, BinPill } from '@/components/ds';
@@ -33,6 +34,8 @@ import {
 } from '~/components/ActionPlanKit';
 import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
+import { AITutorPanel } from '@/components/exam/AITutorPanel';
+import { AITutorTopicPanel } from '@/components/home/AITutorTopicPanel';
 import type { MasterySheetReport, MasterySheetRow } from '~/mock/masterySheet';
 
 function fmt(seconds: number): string {
@@ -88,16 +91,7 @@ function Tally({ value, tone }: { value: number; tone: string }) {
   );
 }
 
-export function MasterySheet({
-  spId,
-  reversed = false,
-}: {
-  spId: string;
-  /** Pink-to-Green instead of Green-to-Pink — the teacher's own dashboard reads
-   *  the same sheet leading with the weakest band; a student's own copy never
-   *  passes this, so it still opens on the rows that are theirs to be proud of. */
-  reversed?: boolean;
-}) {
+export function MasterySheet({ spId }: { spId: string }) {
   const [openRow, setOpenRow] = useState<MasterySheetRow | null>(null);
 
   const { data, isLoading, isError } = useQuery({
@@ -105,16 +99,20 @@ export function MasterySheet({
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
   });
 
-  const bandOrder = reversed ? [...BIN_ORDER].reverse() : BIN_ORDER;
-
-  /** Rows regrouped into the five bands, empty bands included — the rail is fixed. */
+  /**
+   * Rows regrouped into the five bands, empty bands included — the rail is fixed.
+   *
+   * Always Green to Pink. The teacher's copy used to flip this to lead with the
+   * weakest band, which meant the sheet a teacher discussed at a PTM was not the
+   * sheet the child was holding. One report, one reading order.
+   */
   const bands = useMemo(
     () =>
-      bandOrder.map((bin) => ({
+      BIN_ORDER.map((bin) => ({
         bin,
         rows: (data?.rows ?? []).filter((r) => r.bin === bin),
       })),
-    [data, reversed],
+    [data],
   );
 
   if (isLoading) return <ReportSkeleton variant="table" />;
@@ -375,15 +373,7 @@ export function MasterySheet({
                               style={{ ...cell, color: 'var(--ink-2)' }}
                             >
                               {row.commonError ? (
-                                <>
-                                  {row.commonError}
-                                  <span
-                                    className="block text-[10px]"
-                                    style={{ color: 'var(--ink-3)' }}
-                                  >
-                                    {row.commonErrorFrequency} students slip here
-                                  </span>
-                                </>
+                                row.commonError
                               ) : (
                                 <span style={{ color: 'var(--ink-3)' }}>
                                   Clean — nothing to fix
@@ -404,7 +394,10 @@ export function MasterySheet({
                                   type="button"
                                   onClick={() => setOpenRow(row)}
                                   className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
-                                  style={{ background: ramp.border, color: 'var(--text-on-forest)' }}
+                                  style={{
+                                    background: ramp.border,
+                                    color: 'var(--text-on-forest)',
+                                  }}
                                 >
                                   Ask tutor
                                 </button>
@@ -518,7 +511,7 @@ export function MasterySheet({
 
                     {row.commonError && (
                       <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
-                        {row.commonError} · {row.commonErrorFrequency} students slip here
+                        {row.commonError}
                       </p>
                     )}
                   </button>
@@ -573,6 +566,16 @@ export function MasterySheet({
             {footer.marksWaitingNote}
           </span>
         </div>
+        {/* The band says HOW a mark was earned, not only whether — which is the
+            whole reason the sheet is sorted by band. Said once, in the child's
+            words, with the client's name for it. */}
+        <p
+          className="px-4 py-2 text-[11px]"
+          style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--ink-3)' }}
+        >
+          Look at how you got each mark — first try, after a hint, or not yet. Noticing that about
+          yourself is metacognition, and it tells you what to practise next.
+        </p>
       </section>
 
       <HelplineDrawer
@@ -602,12 +605,7 @@ export function MasterySheet({
                 value={`${openRow.hints} hint${openRow.hints === 1 ? '' : 's'} · ${openRow.theory} theory · ${openRow.videos} video${openRow.videos === 1 ? '' : 's'}`}
               />
               <Detail label="Practice available" value={`${openRow.practisePapers} past papers`} />
-              {openRow.commonError && (
-                <Detail
-                  label="Common error"
-                  value={`${openRow.commonError} — ${openRow.commonErrorFrequency} students slip here`}
-                />
-              )}
+              {openRow.commonError && <Detail label="Common error" value={openRow.commonError} />}
             </dl>
 
             {openRow.bin === 'GREEN' || openRow.bin === 'PURPLE' ? (
@@ -619,21 +617,30 @@ export function MasterySheet({
                   Mastered — no tutor prompt needed here.
                 </p>
               </div>
+            ) : openRow.bin === 'PINK' ? (
+              // Pink is the only bin `POST /tutor/session` accepts — routes/tutor.ts
+              // re-reads the task card every turn and 403s anything else, so a Blue
+              // row offered this panel would work here and fail in the product.
+              <AITutorPanel
+                questionId={openRow.questionId}
+                questionText={openRow.questionText}
+                subtopicId={openRow.subtopicId}
+              />
             ) : (
-              <div
-                className="rounded-xl p-3"
-                style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
+              <AITutorTopicPanel
+                subtopicId={openRow.subtopicId}
+                topicLabel={openRow.subtopicName}
+              />
+            )}
+
+            {(openRow.bin === 'ORANGE' || openRow.bin === 'PINK') && (
+              <Link
+                to={`/learn/basics/${openRow.subtopicId}`}
+                className="block rounded-xl px-3 py-2.5 text-sm font-bold transition"
+                style={{ background: 'var(--brand-lime-soft)', color: 'var(--brand-ink)' }}
               >
-                <p
-                  className="text-xs font-bold uppercase tracking-wide"
-                  style={{ color: 'var(--ink-3)' }}
-                >
-                  Ask the AI tutor
-                </p>
-                <p className="mt-1 text-sm" style={{ color: 'var(--text-body)' }}>
-                  “{openRow.aiTutorPrompt}”
-                </p>
-              </div>
+                Rebuild {openRow.subtopicName.toLowerCase()} from the basics →
+              </Link>
             )}
           </div>
         )}

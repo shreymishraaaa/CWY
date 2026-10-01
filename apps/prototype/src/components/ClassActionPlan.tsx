@@ -17,6 +17,7 @@
  * takes the colour of the middle of the class, and the ranking runs best to
  * worst, with the work lifted back to the top by the "Start here" strip.
  */
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -33,6 +34,10 @@ import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import type { BinColor } from '@cwy/config/contracts';
 import {
   BAND_ACTION,
+  BAND_ACTION_FULL,
+  STANDING_NOTE,
+  WORK_ORDER,
+  largestRemainder,
   type ClassActionPlanReport,
   type ClassQuestionRow,
   type ClassTopicSection,
@@ -40,7 +45,6 @@ import {
 import {
   BandLegend,
   BandRamp,
-  BandTag,
   DS_BIN,
   FooterStat,
   GRADE_LABEL,
@@ -55,6 +59,13 @@ import {
   fmtDate,
 } from '~/components/ActionPlanKit';
 import { BinGlyph } from '@/components/ds';
+import {
+  HELPLINE_BLURB,
+  HELPLINE_LABEL,
+  HELPLINE_ORDER,
+  type HelplineKind,
+} from '~/mock/helplines';
+import { HelplineStack, panelKey, type OpenPanel } from '~/components/HelplineStack';
 
 /**
  * Pink to Green — the teacher reads this sheet the other way round from a
@@ -66,18 +77,158 @@ const TEACHER_BIN_ORDER: BinColor[] = [...BIN_ORDER].reverse();
 
 /** The sheet's column order, and the width each one is allowed to take. */
 const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[] = [
-  { key: 'band', label: 'Band', width: 96 },
-  { key: 'q', label: 'Q#', width: 58 },
-  { key: 'mm', label: 'MM', width: 44, align: 'center' },
-  { key: 'avg', label: 'Av. %', width: 58, align: 'center' },
-  { key: 'descriptor', label: 'Sub-topic & descriptor', width: 230 },
+  // Band is a shape, not a word — the glyph and the fill say which one, and the
+  // legend at the foot says what it means. Printing "Orange" beside an orange
+  // triangle on an orange row was the label saying it a third time.
+  { key: 'band', label: 'Band', width: 40, align: 'center' },
+  { key: 'q', label: 'Q', width: 46 },
+  { key: 'mm', label: 'MM', width: 40, align: 'center' },
+  { key: 'avg', label: 'Av. %', width: 52, align: 'center' },
+  { key: 'time', label: 'Time · set / taken', width: 104, align: 'center' },
+  { key: 'descriptor', label: 'Sub-topic & descriptor', width: 186 },
 ];
 
+// The Next action column is gone: BAND_ACTION says the same sentence in the
+// legend below, once, instead of repeating it on every row of the same band.
 const TAIL: { key: string; label: string; width: number; align?: 'center' }[] = [
-  { key: 'qna', label: 'QNA', width: 46, align: 'center' },
-  { key: 'names', label: 'Re-teach to these students', width: 260 },
-  { key: 'action', label: 'Next action', width: 150 },
+  { key: 'qna', label: 'QNA', width: 42, align: 'center' },
+  { key: 'names', label: 'Re-teach to these students', width: 204 },
+  // The client asked for four helpline COLUMNS here. Four of them cost ~184px
+  // and put the sheet back into sideways scrolling, which they asked for in the
+  // same breath not to do. One column carrying all four openers costs 150px and
+  // keeps both asks — the four are still per question, still on the right, and
+  // each still opens its own panel.
+  { key: 'helplines', label: 'Helplines', width: 138 },
 ];
+
+/** Minutes, rounded — a class report is planned in minutes, not seconds. */
+function mins(seconds: number): string {
+  return `${Math.round(seconds / 60)}m`;
+}
+
+/**
+ * What the paper allowed against what the class spent.
+ *
+ * The variation is the point, so it is the loud part: over its allocation is
+ * the signal that a question cost more of the lesson than it was worth, and
+ * well under it usually means they gave up rather than raced.
+ */
+function TimeSpent({ allocated, average }: { allocated: number; average: number }) {
+  if (!average) {
+    return (
+      <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
+        —
+      </span>
+    );
+  }
+  const deltaPct = Math.round(((average - allocated) / allocated) * 100);
+  const over = deltaPct > 0;
+  return (
+    <span className="flex flex-col items-center leading-tight">
+      <span data-numeric="" className="text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+        {mins(allocated)} / <strong style={{ color: 'var(--text-body)' }}>{mins(average)}</strong>
+      </span>
+      <span
+        data-numeric=""
+        className="text-[10px] font-bold"
+        style={{ color: over ? 'var(--orange-deep)' : 'var(--ink-3)' }}
+      >
+        {deltaPct > 0 ? '+' : ''}
+        {deltaPct}%
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The share of the class in each band, as a number.
+ *
+ * The ramp above it is a proportional strip, which answers "roughly how much"
+ * and nothing else — the counts were only ever in its `aria-label`, so a sighted
+ * teacher could not read them at all. Percentages rather than counts because
+ * the question is what share of the room, and a room is not always twenty.
+ *
+ * Rounded by largest remainder so the five add to 100. Five independently
+ * rounded percentages that total 99 is the kind of thing a teacher spots and
+ * then stops trusting the rest of the sheet over.
+ */
+function BandShare({ counts }: { counts: Record<BinColor, number> }) {
+  const total = TEACHER_BIN_ORDER.reduce((sum, b) => sum + counts[b], 0);
+  if (!total) return null;
+
+  const wholes = largestRemainder(
+    TEACHER_BIN_ORDER.map((bin) => counts[bin]),
+    100,
+  );
+  const shares = TEACHER_BIN_ORDER.map((bin, i) => ({ bin, whole: wholes[i] }));
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+      {shares.map(({ bin, whole }) => (
+        <span
+          key={bin}
+          className="flex items-center gap-1 text-[10px] font-bold"
+          style={{ color: binRamp(bin).text }}
+          title={`${BIN_LABEL[bin]} — ${counts[bin]} of ${total} answers`}
+        >
+          <BinGlyph bin={DS_BIN[bin]} size={8} color="currentColor" title={null} />
+          <span data-numeric="">{whole}%</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The four helplines for one question, each opening its own stacked panel. */
+function HelplineCell({
+  row,
+  onOpen,
+}: {
+  row: ClassQuestionRow;
+  onOpen: (questionId: string, qNumber: number, kind: HelplineKind) => void;
+}) {
+  return (
+    <span className="flex flex-wrap gap-1 print:hidden">
+      {HELPLINE_ORDER.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          onClick={() => onOpen(row.questionId, row.qNumber, kind)}
+          title={`${HELPLINE_LABEL[kind]} — ${HELPLINE_BLURB[kind]}`}
+          className="rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:opacity-80"
+          style={{
+            background: 'var(--surface-card)',
+            border: '1px solid var(--border-default)',
+            color: 'var(--ink-2)',
+          }}
+        >
+          {HELPLINE_LABEL[kind]}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** One direction of travel through the bands, as shapes rather than words. */
+function WorkOrder({ label, order, note }: { label: string; order: BinColor[]; note?: string }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <span className="font-bold uppercase tracking-wide" style={{ color: 'var(--ink-3)' }}>
+        {label}
+      </span>
+      {order.map((bin, i) => (
+        <span key={bin} className="flex items-center gap-1.5">
+          {i > 0 && <span style={{ color: 'var(--ink-3)' }}>→</span>}
+          <span className="flex items-center gap-1" style={{ color: binRamp(bin).text }}>
+            <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
+            <span className="font-bold">{BIN_LABEL[bin]}</span>
+          </span>
+        </span>
+      ))}
+      {note && <span style={{ color: 'var(--ink-3)' }}>— {note}</span>}
+    </span>
+  );
+}
 
 /** One band's count on a question. A zero is a dash — see the mastery sheet. */
 function Count({ value, bin }: { value: number; bin: BinColor }) {
@@ -112,7 +263,13 @@ function Count({ value, bin }: { value: number; bin: BinColor }) {
  * them. Past half the class the list stops being useful and the instruction
  * changes — that is the original's ORANGE legend, made explicit.
  */
-function ReteachList({ row }: { row: ClassQuestionRow }) {
+function ReteachList({
+  row,
+  onOpenStudent,
+}: {
+  row: ClassQuestionRow;
+  onOpenStudent?: (studentId: string) => void;
+}) {
   if (row.reteachStudents.length === 0) {
     return (
       <span className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>
@@ -123,15 +280,35 @@ function ReteachList({ row }: { row: ClassQuestionRow }) {
   return (
     <>
       {row.wholeClass && (
+        // Half the room or more: this is not a list of names any more, it is
+        // feedback to the whole class at once — the client's "collective
+        // feedback", which is the accurate name for it.
         <span
           className="mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
           style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
+          title="Half the class or more needs this one — take it back to everyone at once."
         >
-          Re-teach the whole class
+          Collective feedback · whole class
         </span>
       )}
       <span className="block text-[11px] leading-snug" style={{ color: 'var(--ink-2)' }}>
-        {row.reteachStudents.join(' · ')}
+        {row.reteachStudents.map((s, i) => (
+          <span key={s.studentId}>
+            {i > 0 && ' · '}
+            {onOpenStudent ? (
+              <button
+                type="button"
+                onClick={() => onOpenStudent(s.studentId)}
+                className="underline-offset-2 hover:underline print:no-underline"
+                style={{ color: 'inherit' }}
+              >
+                {s.name}
+              </button>
+            ) : (
+              s.name
+            )}
+          </span>
+        ))}
       </span>
     </>
   );
@@ -140,6 +317,14 @@ function ReteachList({ row }: { row: ClassQuestionRow }) {
 interface TopicBandDatum {
   topicId: string;
   topicName: string;
+  /** Raw answers per band — what the tooltip reports. */
+  counts: Record<BinColor, number>;
+  /** How many answers are behind this bar. */
+  total: number;
+  // The BARS carry share, not count. A topic with five questions used to draw a
+  // bar two and a half times the length of a three-question topic at identical
+  // class performance, and length is the one thing a stacked bar invites you to
+  // compare across rows. The counts live on, in the tooltip and in the sheet.
   GREEN: number;
   PURPLE: number;
   BLUE: number;
@@ -150,16 +335,16 @@ interface TopicBandDatum {
 function BandTooltip({ active, payload }: TooltipProps<number, string>) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload as TopicBandDatum;
-  const total = BIN_ORDER.reduce((s, b) => s + d[b], 0);
+  const total = d.total;
   return (
     <div
       className="rounded-lg px-3 py-2 text-xs text-white"
       style={{ background: 'var(--brand-forest)', boxShadow: 'var(--shadow-lg)' }}
     >
       <p className="mb-1 font-bold">{d.topicName}</p>
-      {TEACHER_BIN_ORDER.filter((b) => d[b] > 0).map((b) => (
+      {TEACHER_BIN_ORDER.filter((b) => d.counts[b] > 0).map((b) => (
         <p key={b}>
-          {BIN_LABEL[b]}: {d[b]} of {total}
+          {BIN_LABEL[b]}: {d.counts[b]} of {total} · {Math.round(d[b])}%
         </p>
       ))}
     </div>
@@ -174,17 +359,28 @@ function BandTooltip({ active, payload }: TooltipProps<number, string>) {
  * a teacher can read "6 of 22 in Pink on Trigonometry" without doing the sum
  * by eye. Stacked Pink nearest the axis, Green furthest — the teacher's own
  * reading order, same as the rest of this sheet.
+ *
+ * Every bar runs 0–100%, because the question the title asks — how did the
+ * class SPLIT, topic by topic — is a part-to-whole one, and topics carry
+ * different numbers of questions. On counts, the longest bar meant the topic
+ * with the most questions on the paper, which is not a fact about the class.
  */
 function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
-  const data: TopicBandDatum[] = topics.map((t) => ({
-    topicId: t.topicId,
-    topicName: t.topicName,
-    GREEN: t.binCounts.GREEN,
-    PURPLE: t.binCounts.PURPLE,
-    BLUE: t.binCounts.BLUE,
-    ORANGE: t.binCounts.ORANGE,
-    PINK: t.binCounts.PINK,
-  }));
+  const data: TopicBandDatum[] = topics.map((t) => {
+    const total = BIN_ORDER.reduce((sum, b) => sum + t.binCounts[b], 0) || 1;
+    const share = (bin: BinColor) => (t.binCounts[bin] / total) * 100;
+    return {
+      topicId: t.topicId,
+      topicName: t.topicName,
+      counts: t.binCounts,
+      total,
+      GREEN: share('GREEN'),
+      PURPLE: share('PURPLE'),
+      BLUE: share('BLUE'),
+      ORANGE: share('ORANGE'),
+      PINK: share('PINK'),
+    };
+  });
   const height = Math.max(160, data.length * 40);
 
   return (
@@ -204,7 +400,14 @@ function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} stroke="var(--ink-3)" />
+            <XAxis
+              type="number"
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={{ fontSize: 11 }}
+              stroke="var(--ink-3)"
+            />
             <YAxis
               type="category"
               dataKey="topicName"
@@ -233,7 +436,26 @@ function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
   );
 }
 
-export function ClassActionPlan({ paperId }: { paperId: string }) {
+export function ClassActionPlan({
+  paperId,
+  onOpenStudent,
+}: {
+  paperId: string;
+  /** Every name on the sheet opens that child's own report. */
+  onOpenStudent?: (studentId: string) => void;
+}) {
+  // Several panels can be open at once — that is the whole point of the stack.
+  // Keyed per question AND kind, so re-clicking the same opener re-focuses it
+  // rather than stacking a duplicate on top of itself.
+  const [panels, setPanels] = useState<OpenPanel[]>([]);
+  const openHelpline = (questionId: string, qNumber: number, kind: HelplineKind) =>
+    setPanels((prev) => {
+      const key = panelKey(questionId, kind);
+      if (prev.some((p) => p.key === key)) return prev;
+      return [...prev, { key, questionId, qNumber, kind }];
+    });
+  const closeHelpline = (key: string) => setPanels((prev) => prev.filter((p) => p.key !== key));
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ['class-action-plan', paperId],
     enabled: Boolean(paperId),
@@ -285,8 +507,9 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                 % class average
               </span>
             </div>
-            <div className="mt-1 w-40">
+            <div className="mt-1 w-52">
               <BandRamp counts={binCounts} />
+              <BandShare counts={binCounts} />
             </div>
             <div
               data-numeric=""
@@ -414,8 +637,12 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                   };
                   return (
                     <tr key={row.questionId}>
-                      <td className="px-2 py-2 align-top" style={cell}>
-                        <BandTag bin={row.bin} />
+                      <td className="px-2 py-2 text-center align-top" style={cell}>
+                        <BinGlyph
+                          bin={DS_BIN[row.bin]}
+                          size={11}
+                          title={`${BIN_LABEL[row.bin]} — ${BAND_ACTION[row.bin]}`}
+                        />
                       </td>
                       <td className="px-2 py-2 align-top" style={cell}>
                         <span
@@ -423,7 +650,7 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                           className="font-extrabold"
                           style={{ color: 'var(--text-strong)' }}
                         >
-                          Q{row.qNumber}
+                          {row.qNumber}
                         </span>
                         <span
                           className="mt-0.5 block text-[10px] font-semibold"
@@ -445,6 +672,9 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                         style={{ ...cell, color: ramp.text }}
                       >
                         {row.averagePercent}
+                      </td>
+                      <td className="px-1 py-2 text-center align-top" style={cell}>
+                        <TimeSpent allocated={row.allocatedSeconds} average={row.averageSeconds} />
                       </td>
                       <td className="px-2 py-2 align-top" style={cell}>
                         <span className="block font-semibold" style={{ color: 'var(--text-body)' }}>
@@ -481,23 +711,23 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                         {row.notAttempted || '—'}
                       </td>
 
-                      <td className="px-2 py-2 align-top" style={cell}>
-                        <ReteachList row={row} />
+                      <td
+                        className="px-2 py-2 align-top"
+                        style={{ ...cell, borderRight: undefined }}
+                      >
+                        <span className="flex items-start gap-2">
+                          <TickBox label={`Mark ${BAND_ACTION[row.bin]} as done`} />
+                          <span className="flex-1">
+                            <ReteachList row={row} onOpenStudent={onOpenStudent} />
+                          </span>
+                        </span>
                       </td>
 
                       <td
                         className="px-2 py-2 align-top"
                         style={{ ...cell, borderRight: undefined }}
                       >
-                        <span className="flex items-start gap-2">
-                          <TickBox label={`Mark ${row.action} as done`} />
-                          <span
-                            className="text-[11.5px] font-semibold leading-snug"
-                            style={{ color: ramp.text }}
-                          >
-                            {row.action}
-                          </span>
-                        </span>
+                        <HelplineCell row={row} onOpen={openHelpline} />
                       </td>
                     </tr>
                   );
@@ -569,11 +799,16 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
                     )}
                   </div>
 
-                  <p className="mt-1.5 text-[11.5px] font-semibold" style={{ color: ramp.text }}>
-                    {row.action}
+                  <p className="mt-1.5 text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                    <span data-numeric="">
+                      {mins(row.allocatedSeconds)} set · {mins(row.averageSeconds)} taken
+                    </span>
                   </p>
                   <div className="mt-0.5">
-                    <ReteachList row={row} />
+                    <ReteachList row={row} onOpenStudent={onOpenStudent} />
+                  </div>
+                  <div className="mt-1.5">
+                    <HelplineCell row={row} onOpen={openHelpline} />
                   </div>
                 </div>
               );
@@ -627,7 +862,7 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
 
       {/* ── Overall: the whole paper, after every chapter's own report ── */}
       <div
-        className="px-4 py-2.5"
+        className="mt-4 px-4 py-2.5"
         style={{
           borderTop: '1.5px solid var(--border-strong)',
           borderBottom: '1.5px solid var(--border-strong)',
@@ -691,7 +926,21 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
         </span>
       </div>
 
-      <BandLegend actions={BAND_ACTION} order={TEACHER_BIN_ORDER} />
+      <BandLegend actions={BAND_ACTION_FULL} order={TEACHER_BIN_ORDER} />
+
+      {/* The two things the five band lines above do not say: what is true of
+          every band, and what order to do them in. The order differs by who is
+          reading — that is the point of printing both. */}
+      <div
+        className="flex flex-col gap-1.5 px-4 py-3 text-[11px]"
+        style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--paper-sunk)' }}
+      >
+        <p style={{ color: 'var(--ink-2)' }}>{STANDING_NOTE}</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          <WorkOrder label="You work" order={WORK_ORDER.teacher} />
+          <WorkOrder label="They work" order={WORK_ORDER.student} note={WORK_ORDER.studentNote} />
+        </div>
+      </div>
       </SheetFrame>
 
       {/* ── Graphical analysis ── */}
@@ -708,6 +957,13 @@ export function ClassActionPlan({ paperId }: { paperId: string }) {
           <TopicBandChart topics={topics} />
         </div>
       </SheetFrame>
+
+      <HelplineStack
+        paperId={paperId}
+        panels={panels}
+        onClose={closeHelpline}
+        onCloseAll={() => setPanels([])}
+      />
     </>
   );
 }

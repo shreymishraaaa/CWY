@@ -14,13 +14,36 @@
    horizontal overflow — are undone. Wide grids need the long edge of the paper;
    nothing else in the prototype prints.
 
-   Three sheets print: the student's mastery sheet, and the teacher's two action
-   plans. They share every rule, so they share every selector — a fourth sheet
-   is one id added to each list, not a fourth block. */
+   Four sheets print: the student's mastery sheet, the teacher's two action
+   plans, and the parents' evening report. They share every rule, so they share
+   every selector — another sheet is one id added to each list, not a new block.
+   The report fits the page as it is, so it stays out of the table-squeezing
+   rules below, which exist for the wide grids. */
 @media print {
   @page {
     size: landscape;
     margin: 12mm;
+  }
+
+  /* The question paper and the OMR sheet print differently from the reports.
+     They are portaled OUTSIDE #root, so the app behind them can leave the flow
+     entirely: hidden with `visibility`, like the reports' chrome, it still took
+     its space and printed a two-page paper as ten. And they are portrait —
+     how a school prints, stacks and scans them — which `@page` can only give a
+     named page, not a selector. */
+  @page portrait-sheet {
+    size: portrait;
+    margin: 14mm;
+  }
+
+  body:has(> #cwy-print-paper) #root,
+  body:has(> #cwy-print-omr) #root {
+    display: none;
+  }
+
+  #cwy-print-paper,
+  #cwy-print-omr {
+    page: portrait-sheet;
   }
 
   #root > * {
@@ -32,13 +55,16 @@
   #cwy-class-action-plan,
   #cwy-class-action-plan *,
   #cwy-student-action-plan,
-  #cwy-student-action-plan * {
+  #cwy-student-action-plan *,
+  #cwy-ptm-report,
+  #cwy-ptm-report * {
     visibility: visible;
   }
 
   #cwy-mastery-sheet,
   #cwy-class-action-plan,
-  #cwy-student-action-plan {
+  #cwy-student-action-plan,
+  #cwy-ptm-report {
     position: absolute;
     top: 0;
     left: 0;
@@ -48,7 +74,8 @@
   /* On paper there is nowhere to scroll to. */
   #cwy-mastery-sheet .overflow-x-auto,
   #cwy-class-action-plan .overflow-x-auto,
-  #cwy-student-action-plan .overflow-x-auto {
+  #cwy-student-action-plan .overflow-x-auto,
+  #cwy-ptm-report .overflow-x-auto {
     overflow: visible !important;
   }
 

@@ -46,6 +46,8 @@ export interface MasterySheetRow {
   overTime: boolean;
   /** A CHAPTER. The UI says Topic; the schema says chapter. See AGENTS.md. */
   topicName: string;
+  /** What the tutor and scaffold links are scoped to — both take a sub-topic. */
+  subtopicId: string;
   subtopicName: string;
   /** What the question asked the student to DO, not what it was about. */
   descriptor: string;
@@ -55,10 +57,16 @@ export interface MasterySheetRow {
   theory: number;
   taskCards: number;
   bin: BinColor;
+  /**
+   * What went wrong, for this child, on this question.
+   *
+   * Deliberately NOT how many others got it wrong. The sheet is the one
+   * document a student and a teacher read together, so a cohort count here is
+   * a class comparison on a student's own report — the one thing the client
+   * ruled out. The teacher still gets the frequency where it belongs: the
+   * class report's per-question band split and its re-teach names.
+   */
   commonError: string | null;
-  commonErrorFrequency: number;
-  /** The one thing worth asking the tutor about this question. */
-  aiTutorPrompt: string;
 }
 
 export interface MasterySheetFooter {
@@ -236,6 +244,7 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       allocatedSeconds: question.allocatedSeconds,
       overTime: result.overTime,
       topicName: chapter.name,
+      subtopicId: subtopic.id,
       subtopicName: subtopic.name,
       descriptor: DESCRIPTOR[question.type],
       // How often this sub-topic has come up in the board papers on file — the
@@ -248,8 +257,6 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       bin,
       // A question that scored full marks has no error left to analyse.
       commonError: missedMarks > 0 ? question.commonErrors[0].description : null,
-      commonErrorFrequency: question.commonErrors[0].frequency,
-      aiTutorPrompt: `Walk me through ${subtopic.name.toLowerCase()} from the start`,
     };
   });
 

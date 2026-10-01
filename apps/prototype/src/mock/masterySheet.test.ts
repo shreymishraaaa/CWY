@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
-import { BIN_ORDER, REFERENCE_PAPER, studentPaperId } from '~/mock/data';
+import { BIN_ORDER, REFERENCE_PAPER, studentPaperId, subtopicById } from '~/mock/data';
 
 const spId = studentPaperId('user_school_student', REFERENCE_PAPER.id);
 
@@ -40,6 +40,26 @@ describe('buildMasterySheet', () => {
   it('has no error to analyse on a full-marks question', () => {
     for (const row of buildMasterySheet(spId)!.rows) {
       expect(row.commonError === null).toBe(row.marksObtained === row.maxMarks);
+    }
+  });
+
+  it("keeps the rest of the class out of a child's own sheet", () => {
+    // Every Orange and Pink row used to read "18 students slip here", in the
+    // Common error analysis cell and again in the drawer. That is a cohort
+    // count on a student's own report — the comparison the client ruled out.
+    // It cannot come back behind a prop either: this sheet IS the teacher's
+    // one-student view, and a second mode is how the two documents drift.
+    for (const row of buildMasterySheet(spId)!.rows) {
+      expect(Object.keys(row)).not.toContain('commonErrorFrequency');
+    }
+  });
+
+  it('carries a resolvable sub-topic id on every row', () => {
+    // The drawer's tutor panel and its "rebuild from the basics" link are both
+    // scoped by sub-topic. A missing id sends the link to /learn/basics/undefined
+    // and makes the tutor 400 — neither shows up until someone opens a row.
+    for (const row of buildMasterySheet(spId)!.rows) {
+      expect(subtopicById.has(row.subtopicId)).toBe(true);
     }
   });
 

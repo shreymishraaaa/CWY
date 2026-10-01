@@ -15,6 +15,14 @@
       "@/pages/ProgressDashboardPage": ["./src/pages/ProgressSheetPage.tsx"],
       "@/pages/TeacherAnalyticsPage": ["./src/pages/TeacherActionPlansPage.tsx"],
       "@/hooks/useExamEvents": ["./src/mock/useExamEvents.ts"],
+      "@/components/teacher/CustomPaperPanel": ["./src/components/paper/PaperEditor.tsx"],
+      "@/pages/PTMReportPage": ["./src/pages/PTMReportPage.tsx"],
+      "@/pages/DashboardPage": ["./src/pages/TodayPage.tsx"],
+      "@/pages/AuthorQuestionPage": ["./src/pages/AuthorQuestionPage.tsx"],
+      "@/pages/TeacherPapersPage": ["./src/pages/TeacherPapersPage.tsx"],
+      "@/components/AppShell": ["./src/components/AppShell.tsx"],
+      "@/pages/AssignedPapersPage": ["./src/pages/AssignedPapersPage.tsx"],
+      "@cwy/core/redaction": ["../../packages/core/src/redaction.ts"],
       "@/*": ["../web/src/*"],
       "~/*": ["./src/*"]
     }

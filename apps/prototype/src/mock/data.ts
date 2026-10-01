@@ -29,6 +29,7 @@ import {
   type SubjectDTO,
   type SubTopicDTO,
 } from '@cwy/config/contracts';
+import { ASSIST_FIELDS } from '@cwy/core/redaction';
 
 // ─────────────────────────── deterministic noise ───────────────────────────
 
@@ -349,6 +350,27 @@ export const ALL_UNITS: MockUnit[] = ALL_SUBJECTS.flatMap((s) => s.units);
 export const ALL_CHAPTERS: MockChapter[] = ALL_UNITS.flatMap((u) => u.chapters);
 export const ALL_SUBTOPICS: MockSubtopic[] = ALL_CHAPTERS.flatMap((c) => c.subtopics);
 
+/**
+ * A watchable link for a sub-topic.
+ *
+ * The prototype has no video repository — that is `[backend]`, and pretending
+ * otherwise would demo a library nobody has built. What it can honestly do is
+ * send a teacher somewhere real: a search, scoped to the exact sub-topic, on a
+ * full absolute URL.
+ *
+ * It replaced a bare id (`dQw4w9WgXcQ`) which every "Watch" link resolved
+ * RELATIVE to the app and 404'd, and which was the same joke video on all 500
+ * questions. A search URL at least differs per topic and opens something.
+ */
+export function videoSearchFor(
+  subjectName: string,
+  chapterName: string,
+  subtopicName: string,
+): string {
+  const q = `${subtopicName} ${chapterName} ${subjectName} class 10 explained`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
 export const subjectById = new Map(ALL_SUBJECTS.map((s) => [s.id, s]));
 export const chapterById = new Map(ALL_CHAPTERS.map((c) => [c.id, c]));
 export const subtopicById = new Map(ALL_SUBTOPICS.map((s) => [s.id, s]));
@@ -448,7 +470,52 @@ export interface MockQuestion extends Question {
   frequencyCount: number;
   workedExamples: { step: string; explanation: string }[];
   commonErrors: { description: string; frequency: number }[];
+  /**
+   * Where the marks are, step by step — the client's "expected standard".
+   *
+   * `markingScheme` exists in the schema, feeds the AI grading prompt, and is
+   * **redacted from every client payload** in the product, which is why it was
+   * missing here entirely. It is safe on this surface for one reason: the class
+   * report is a TEACHER's document, read after the paper is closed. It must
+   * never be handed to a student mid-paper — that is an answer key.
+   */
+  markingScheme: { step: string; marks: number }[];
   tags: string[];
+  /**
+   * Seconds the answer box stays shut while the student reads a subjective
+   * question, set by the teacher. The bucket timer — the one that decides Green
+   * from Purple — starts only once it opens. Display config, not an answer
+   * key, so it ships to the student.
+   */
+  answerUnlockSeconds?: number | null;
+}
+
+/**
+ * Split a question's marks across three steps of work.
+ *
+ * Whole marks, adding back to `maxMarks` exactly, with the remainder going to
+ * the step that carries the method — a scheme whose parts do not total the
+ * question is the first thing a teacher spots. A half-mark question the
+ * teacher sets in the editor is one step worth exactly that.
+ */
+export function markingSchemeFor(
+  subtopicName: string,
+  maxMarks: number,
+): { step: string; marks: number }[] {
+  const topic = subtopicName.toLowerCase();
+  if (maxMarks <= 1) {
+    return [{ step: `Correct answer, with ${topic} identified`, marks: maxMarks }];
+  }
+  const closing = Math.max(1, Math.floor(maxMarks / 3));
+  const opening = Math.max(1, Math.floor(maxMarks / 3));
+  return [
+    { step: `States the definition of ${topic}`, marks: opening },
+    {
+      step: 'Applies it to the given data — this is where the marks go',
+      marks: maxMarks - opening - closing,
+    },
+    { step: 'Closes with the result, units stated', marks: closing },
+  ].filter((r) => r.marks > 0);
 }
 
 function buildQuestion(subtopic: MockSubtopic, index: number): MockQuestion {
@@ -481,7 +548,7 @@ function buildQuestion(subtopic: MockSubtopic, index: number): MockQuestion {
     tipsText: `Start from the definition of ${subtopic.name.toLowerCase()} before substituting any numbers.`,
     strongHintText: `Write down what is given and what is asked. The step students miss here is the unit conversion, then apply ${subtopic.name.toLowerCase()} directly.`,
     theoryRef: `${subject.name} · ${chapter.name} · ${subtopic.name}`,
-    videoRef: 'dQw4w9WgXcQ',
+    videoRef: videoSearchFor(subject.name, chapter.name, subtopic.name),
     topicName: chapter.name,
     subtopicName: subtopic.name,
     frequencyCount: subtopic.frequencyCount,
@@ -493,6 +560,7 @@ function buildQuestion(subtopic: MockSubtopic, index: number): MockQuestion {
       },
       { step: 'Substitute and solve', explanation: 'Keep units consistent throughout.' },
     ],
+    markingScheme: markingSchemeFor(subtopic.name, MARKS[type]),
     commonErrors: [
       { description: 'Skipped the unit conversion', frequency: pick(`${qid}e1`, 3, 19) },
       {
@@ -515,18 +583,21 @@ export function questionsForScope(board: Board, grade: Grade): MockQuestion[] {
   return ALL_QUESTIONS.filter((q) => q.board === board && q.grade === grade);
 }
 
-/** The answer key never crosses the wire before submission. */
+/**
+ * A question as a student may receive it: no answer key, and none of the
+ * learning support the attempt ladder is meant to unlock.
+ *
+ * Every caller mirrors a product route that uses `stripQuestionForExam` (exam,
+ * practice, scaffold), so this strips the product's own `ASSIST_FIELDS` rather
+ * than a list of its own. It used to keep five of them — hints, theory, video
+ * and `markingScheme` — so every paper shipped its hints up front and, from the
+ * day the scheme was mocked, the marking scheme to a student mid-paper.
+ */
 export function stripQuestion(q: MockQuestion): Question {
-  const {
-    correctOptionIdx: _idx,
-    correctAnswer: _ans,
-    frequencyCount: _f,
-    workedExamples: _w,
-    commonErrors: _c,
-    tags: _t,
-    ...safe
-  } = q;
-  return safe;
+  const { correctOptionIdx: _idx, correctAnswer: _ans, frequencyCount: _f, tags: _t, ...rest } = q;
+  const safe: Record<string, unknown> = { ...rest };
+  for (const field of ASSIST_FIELDS) delete safe[field];
+  return safe as unknown as Question;
 }
 
 // ─────────────────────────── papers ───────────────────────────
@@ -630,6 +701,25 @@ export const ALL_PAPERS: MockPaper[] = ALL_SUBJECTS.flatMap((subject) => [
 ]);
 
 export const paperById = new Map(ALL_PAPERS.map((p) => [p.id, p]));
+
+/**
+ * Papers a teacher published in the prototype.
+ *
+ * Kept out of `ALL_PAPERS` on purpose: the teacher's own list is cut from
+ * `papersFor(…, 'teacher')`, so a published paper in there would come back as
+ * a second, seeded copy of itself. Registered in `paperById` and `questionById`
+ * instead, which is everywhere an exam, a session or a report reads.
+ */
+export const PUBLISHED_PAPERS: MockPaper[] = [];
+
+/** Make a published paper sittable. Idempotent — a re-publish replaces, never duplicates. */
+export function registerPaper(paper: MockPaper, questions: MockQuestion[]): void {
+  for (const q of questions) questionById.set(q.id, q);
+  paperById.set(paper.id, paper);
+  const at = PUBLISHED_PAPERS.findIndex((p) => p.id === paper.id);
+  if (at === -1) PUBLISHED_PAPERS.unshift(paper);
+  else PUBLISHED_PAPERS[at] = paper;
+}
 
 /** The paper `/start` and the dashboard's "take a paper" button both open. */
 export const REFERENCE_PAPER = ALL_PAPERS.find((p) => p.id.includes('mathematics_pyq2025'))!;
@@ -839,6 +929,7 @@ export const CLASSROOMS: ClassroomDTO[] = [
       { staff: STAFF[1], subject: subjectNamed(cbse10, 'Mathematics') },
       { staff: STAFF[2], subject: subjectNamed(cbse10, 'Science') },
       { staff: STAFF[3], subject: subjectNamed(cbse10, 'English') },
+      { staff: STAFF[4], subject: subjectNamed(cbse10, 'Social Science') },
     ],
   }),
   classroom({
@@ -860,11 +951,112 @@ export const CLASSROOMS: ClassroomDTO[] = [
   }),
 ];
 
+/**
+ * The class teacher, per classroom.
+ *
+ * Not a role — a person holds exactly one role per workspace and both of these
+ * people are TEACHER. It is a relationship to ONE classroom, which is why it is
+ * keyed by classroom rather than kept on the staff record: Priya Nair is the
+ * class teacher of 10-A and merely the Mathematics teacher of 10-B, and those
+ * two facts have to be able to disagree.
+ */
+export const CLASS_TEACHER_OF: Record<string, string> = {
+  class_cbse_10_a: 'mem_school_teacher', // Priya Nair
+  class_cbse_10_b: 'mem_teacher_4', // Harpreet Singh
+  class_cbse_12_a: 'mem_teacher_2', // Sunil Kulkarni
+};
+
+/**
+ * Which subjects this teacher may read reports for, in this board and grade.
+ *
+ * A class teacher answers for the whole class — at a PTM they are asked about
+ * every subject, so a report they cannot open is a conversation they cannot
+ * have. A subject teacher reads their own subjects and nothing else: another
+ * subject's marks are not theirs to act on.
+ *
+ * Computed per classroom, never school-wide. Being the class teacher of 10-A
+ * says nothing about 10-B, where the same person may hold one subject or none.
+ */
+export function readableSubjectIds(
+  membershipId: string | null | undefined,
+  board: Board,
+  grade: Grade,
+): Set<string> {
+  const subjectIds = new Set<string>();
+  if (!membershipId) return subjectIds;
+
+  for (const room of CLASSROOMS) {
+    if (room.board !== board || room.grade !== grade) continue;
+    const isClassTeacher = CLASS_TEACHER_OF[room.id] === membershipId;
+    for (const entry of room.scope) {
+      if (isClassTeacher || entry.membershipId === membershipId) subjectIds.add(entry.subjectId);
+    }
+  }
+  return subjectIds;
+}
+
+/** Is this teacher the class teacher of any room in this scope? */
+export function classTeacherRooms(
+  membershipId: string | null | undefined,
+  board: Board,
+  grade: Grade,
+): ClassroomDTO[] {
+  if (!membershipId) return [];
+  return CLASSROOMS.filter(
+    (room) =>
+      room.board === board && room.grade === grade && CLASS_TEACHER_OF[room.id] === membershipId,
+  );
+}
+
 // ───────────────────── one student's assessment history ─────────────────────
+
+/**
+ * How a child stands on one chapter: it is not the same for every chapter.
+ *
+ * This is the difference between a demo and noise. A flat pick across the five
+ * bands gave every child the same 20% chance of every band on every question,
+ * which reads plausibly on ONE paper and falls apart the moment anything looks
+ * across papers: every child averaged 59-67%, every child had every topic come
+ * back in every paper, and "students needing most attention" listed the whole
+ * class with every chapter against each name. There was no signal to find,
+ * because none had been put there.
+ *
+ * So each child gets a couple of chapters they are genuinely shaky on and a
+ * few they are strong on, derived from their id — deterministic, like
+ * everything else in this mock, and the same on every reload.
+ */
+type ChapterStanding = 'SHAKY' | 'STEADY' | 'STRONG';
+
+function standingOn(studentId: string, chapterId: string): ChapterStanding {
+  const roll = hash(`${studentId}~${chapterId}~standing`) % 10;
+  if (roll < 2) return 'SHAKY';
+  if (roll < 7) return 'STEADY';
+  return 'STRONG';
+}
+
+/** Band odds per standing, in `BIN_ORDER` — Green, Purple, Blue, Orange, Pink. */
+const BAND_ODDS: Record<ChapterStanding, number[]> = {
+  SHAKY: [5, 10, 20, 35, 30],
+  STEADY: [20, 20, 20, 20, 20],
+  STRONG: [40, 25, 20, 10, 5],
+};
 
 /** The bin a given student/question pair settled in — stable, not random. */
 export function binFor(studentId: string, questionId: string): BinColor {
-  return BIN_ORDER[pick(`${studentId}:${questionId}`, 0, BIN_ORDER.length - 1)];
+  const question = questionById.get(questionId);
+  const subtopic = question ? subtopicById.get(question.subtopicId) : undefined;
+  // A question whose chapter cannot be resolved keeps the old flat behaviour
+  // rather than silently favouring Green.
+  if (!subtopic) return BIN_ORDER[pick(`${studentId}:${questionId}`, 0, BIN_ORDER.length - 1)];
+
+  const odds = BAND_ODDS[standingOn(studentId, subtopic.chapterId)];
+  const total = odds.reduce((sum, w) => sum + w, 0);
+  let roll = hash(`${studentId}:${questionId}`) % total;
+  for (let i = 0; i < odds.length; i += 1) {
+    if (roll < odds[i]) return BIN_ORDER[i];
+    roll -= odds[i];
+  }
+  return BIN_ORDER[BIN_ORDER.length - 1];
 }
 
 export const BIN_MARK_FRACTION: Record<BinColor, number> = {
@@ -926,9 +1118,13 @@ export function getStudentPaper(spId: string): MockStudentPaper | null {
   };
 }
 
+/** The id of a session started in this tab. */
+export const liveSessionId = (studentId: string, paperId: string): string =>
+  `sp_live_${studentId}__${paperId}`;
+
 /** A session created live in the prototype (start a paper, take a diagnostic). */
 export function openSession(paperId: string, studentId: string): MockStudentPaper {
-  const spId = `sp_live_${studentId}__${paperId}`;
+  const spId = liveSessionId(studentId, paperId);
   const existing = STUDENT_PAPERS.get(spId);
   if (existing) return existing;
   const session: MockStudentPaper = {
@@ -943,6 +1139,13 @@ export function openSession(paperId: string, studentId: string): MockStudentPape
   return session;
 }
 
+/**
+ * Whether a question in this band ran past its time. Purple is right-but-slow
+ * by definition; Orange took three attempts to get there. Read by the sheet's
+ * "Speed up" column and by the PTM report's time pressure, so they agree.
+ */
+export const ranOverTime = (bin: BinColor): boolean => bin === 'PURPLE' || bin === 'ORANGE';
+
 export function resultsFor(sp: MockStudentPaper): QuestionResult[] {
   if (sp.status !== 'submitted') return [];
   const paper = paperById.get(sp.paperId);
@@ -956,10 +1159,38 @@ export function resultsFor(sp: MockStudentPaper): QuestionResult[] {
       finalBin: bin,
       earnedMarks: Math.round(q.maxMarks * BIN_MARK_FRACTION[bin]),
       attemptsUsed: BIN_ATTEMPTS[bin],
-      overTime: bin === 'PURPLE' || bin === 'ORANGE',
+      overTime: ranOverTime(bin),
       scaffoldActive: bin === 'PINK',
     };
   });
+}
+
+/**
+ * How long one attempt on a question takes.
+ *
+ * Seeded on the question, not the student: in this mock every child spends the
+ * same time per attempt, and what separates a fast child from a slow one is how
+ * many attempts their band buys them. That is enough to make the class time
+ * average move with the band split, which is what the report is reading it for.
+ */
+export function attemptSeconds(questionId: string, attemptIndex: number): number {
+  const q = questionById.get(questionId)!;
+  return pick(`${questionId}${attemptIndex}sec`, 20, q.allocatedSeconds + 40);
+}
+
+/**
+ * Every second one student spent on one question, across all their attempts.
+ *
+ * The single definition of "time taken". The mastery sheet reaches it by summing
+ * the attempts it already has; the class report has no attempt list, so it asks
+ * here. A test pins that the two agree — a class average that disagrees with the
+ * sheets under it is the one number a teacher checks by hand.
+ */
+export function secondsSpentOn(studentId: string, questionId: string): number {
+  const attempts = BIN_ATTEMPTS[binFor(studentId, questionId)];
+  let total = 0;
+  for (let i = 0; i < attempts; i += 1) total += attemptSeconds(questionId, i);
+  return total;
 }
 
 export function attemptsFor(sp: MockStudentPaper): Attempt[] {
@@ -976,7 +1207,7 @@ export function attemptsFor(sp: MockStudentPaper): Attempt[] {
           : 'Student’s written answer',
       answerMethod: q.type === 'MCQ' ? ('OPTION' as const) : ('TYPED' as const),
       isCorrect: i + 1 === result.attemptsUsed && result.finalBin !== 'PINK',
-      secondsTaken: pick(`${result.questionId}${i}sec`, 20, q.allocatedSeconds + 40),
+      secondsTaken: attemptSeconds(result.questionId, i),
       partialMarks: null,
       aiHint: i + 1 < result.attemptsUsed ? q.tipsText : null,
     }));

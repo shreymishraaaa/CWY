@@ -24,10 +24,9 @@ import type {
   DailyStudyPlanDTO,
   FormulaItem,
   Grade,
-  HomeworkPreview,
+  HomeworkItem,
   JobStatus,
   MarksBreakdownReport,
-  PTMReportDTO,
   PaperStudentsMatrix,
   PaperSummary,
   PeerPairRow,
@@ -52,13 +51,43 @@ import type {
   TopicWiseReport,
   WeeklySheetDTO,
 } from '@cwy/config/contracts';
-import { currentPersona, PERSONAS, SCHOOL_NAME, SCHOOL_SLUG } from '~/mock/personas';
+import { B2C_STUDENT, currentPersona, SCHOOL_NAME, SCHOOL_SLUG } from '~/mock/personas';
+import type { HelplineBundle } from '~/mock/helplines';
+import { readContent, type IngestMode } from '~/mock/contentIngest';
+import {
+  capItems,
+  draftMessage,
+  forStudent,
+  loadSent,
+  saveSent,
+  type HomeworkDraft,
+} from '~/mock/homework';
+import {
+  AUTHORED,
+  TEAM_PARTS,
+  authoredQuestion,
+  blankParts,
+  conceptsFor,
+  draftTeam,
+  itemFromQuestion,
+  publishedPaper,
+  searchBank,
+  tagConcept,
+  type TeamItem,
+} from '~/mock/paperAuthoring';
 import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
+import { readPapers, writePapers } from '~/mock/paperStore';
 import {
   buildClassActionPlan,
+  buildPeerPairing,
+  buildPtmReport,
+  classOnQuestion,
   buildStudentActionPlan,
   listClassPlans,
+  listRepeatStrugglers,
   listStudentPlans,
+  NEEDS_TEACHER_SHARE,
+  bandShare,
 } from '~/mock/actionPlans';
 import {
   ACADEMIC_YEAR,
@@ -70,7 +99,10 @@ import {
   BIN_ORDER,
   BOARDS_LIST,
   CLASSROOMS,
+  CLASS_TEACHER_OF,
   GRADES_LIST,
+  classTeacherRooms,
+  readableSubjectIds,
   REFERENCE_PAPER,
   STAFF,
   STUDENTS,
@@ -81,20 +113,24 @@ import {
   binFor,
   chapterById,
   curriculumSubjects,
+  liveSessionId,
   openSession,
   paperById,
   papersFor,
   pick,
   pickOne,
+  PUBLISHED_PAPERS,
   questionById,
   questionsOf,
   recentDayKeys,
+  registerPaper,
   resultsFor,
   stripQuestion,
   studentById,
   submittedPaper,
   studentPaperId,
   subjectById,
+  videoSearchFor,
   subjectsFor,
   subtopicById,
   subtopicDTOs,
@@ -136,7 +172,42 @@ export function resolve(method: Method, url: string): { handler: Handler; ctx: C
 
 /** The signed-in persona, or the B2C student when nothing is chosen yet. */
 function me() {
-  return currentPersona() ?? PERSONAS.find((p) => p.id === 'platform-student')!;
+  return currentPersona() ?? B2C_STUDENT;
+}
+
+/**
+ * The workspace this tab's URL selects — null at the root domain.
+ *
+ * Handed in by `mock/api.ts` rather than read here, because the one definition
+ * of it is `@/lib/tenant`, which reads `window` at import and so cannot load in
+ * the node tests that import this file. Undefined means nobody said (a test),
+ * and the persona's own workspace is assumed.
+ */
+let urlWorkspace: string | null | undefined;
+
+export function setUrlWorkspace(slug: string | null): void {
+  urlWorkspace = slug;
+}
+
+/**
+ * `GET /me` as the product answers it: the account IN THIS WORKSPACE.
+ *
+ * The persona used to be returned verbatim on every URL, so a school admin who
+ * typed `/admin` at the root arrived with their school membership intact and
+ * `App.tsx` served them the platform console — every school's roster counts,
+ * with Suspend beside each. The real route (`routes/profile.ts`) reports the
+ * resolved tenant with `membership: null` when the caller has none there, and
+ * AuthGate turns that into the workspace chooser. So does this.
+ */
+function accountHere() {
+  const persona = me();
+  if (urlWorkspace === undefined || urlWorkspace === persona.tenantSlug) return persona.account;
+  const here = TENANTS.find((t) => t.slug === (urlWorkspace ?? 'cwy'));
+  return {
+    ...persona.account,
+    tenant: here ? { id: here.id, slug: here.slug, name: here.name, type: here.type } : null,
+    membership: null,
+  };
 }
 
 function scopeFromQueryOrMe(query: URLSearchParams): { board: Board; grade: Grade } {
@@ -163,7 +234,7 @@ const emptyBins = (): Record<BinColor, number> => ({
 
 // ─────────────────────────── identity ───────────────────────────
 
-route('GET', /^\/me$/, () => me().account);
+route('GET', /^\/me$/, () => accountHere());
 route('GET', /^\/me\/profile$/, () => me().profile);
 route('PUT', /^\/me\/profile$/, ({ body }) => ({ ...me().profile, ...body }));
 
@@ -278,25 +349,62 @@ route('GET', /^\/papers$/, ({ query }) => {
   const { board, grade } = scopeFromQueryOrMe(query);
   if (query.get('source') === 'teacher') {
     const persona = me();
-    // One unattempted, one mid-paper, the rest submitted — so all three states a
-    // student can see on this list are visible in a demo.
-    return papersFor(board, grade, 'teacher').map((p, i): TeacherPaperSummaryDTO => ({
-      id: p.id,
-      title: p.title,
-      mode: p.mode,
-      totalMarks: p.totalMarks,
-      totalSeconds: p.totalSeconds,
-      questionCount: p.questionIds.length,
-      createdAt: p.createdAt,
-      subjectName: p.subjectName,
-      attempt:
-        i === 0
+    // A rostered child's list says what their teacher's console says about
+    // them — submitted, unless they are the one deliberately mid-paper. It used
+    // to hand out states for demo variety, so a teacher's report and homework
+    // from a paper could sit beside a Start button on that same paper.
+    //
+    // The B2C student is on no roster and no teacher reads them, so they keep
+    // the demo spread: one unattempted, one mid-paper, the rest submitted.
+    const rostered = studentById.get(persona.account.id);
+    // What this child's own teachers published for their class — newest first,
+    // and only for that class: a paper is set FOR a classroom (rule 5), so 10-B
+    // never sees 10-A's, and the B2C student, in no class, sees none of them.
+    const published = rostered
+      ? PUBLISHED_PAPERS.filter(
+          (p) => p.classroomId === rostered.classroomId && p.board === board && p.grade === grade,
+        ).map((p): TeacherPaperSummaryDTO => {
+          const session = STUDENT_PAPERS.get(liveSessionId(persona.account.id, p.id));
+          return {
+            id: p.id,
+            title: p.title,
+            mode: p.mode,
+            totalMarks: p.totalMarks,
+            totalSeconds: p.totalSeconds,
+            questionCount: p.questionIds.length,
+            createdAt: p.createdAt,
+            subjectName: p.subjectName,
+            attempt: session ? { studentPaperId: session.id, status: session.status } : null,
+          };
+        })
+      : [];
+    const seeded = papersFor(board, grade, 'teacher').filter(
+      (p) => !rostered || p.classroomId === rostered.classroomId,
+    );
+    return [...published, ...seeded.map((p, i): TeacherPaperSummaryDTO => {
+      const status = rostered
+        ? submittedPaper(rostered)
+          ? 'submitted'
+          : 'in_progress'
+        : i === 0
           ? null
-          : {
-              studentPaperId: studentPaperId(persona.account.id, p.id),
-              status: i === 1 ? 'in_progress' : 'submitted',
-            },
-    }));
+          : i === 1
+            ? 'in_progress'
+            : 'submitted';
+      return {
+        id: p.id,
+        title: p.title,
+        mode: p.mode,
+        totalMarks: p.totalMarks,
+        totalSeconds: p.totalSeconds,
+        questionCount: p.questionIds.length,
+        createdAt: p.createdAt,
+        subjectName: p.subjectName,
+        attempt: status
+          ? { studentPaperId: studentPaperId(persona.account.id, p.id), status }
+          : null,
+      };
+    })];
   }
   return papersFor(board, grade, 'pyq').map(paperSummary);
 });
@@ -339,10 +447,21 @@ route('GET', /^\/student-papers\/([^/]+)$/, ({ params }) => {
  * the product. The ladder itself is real: attempt 1 → 2 → 3 maps to
  * Green/Purple → Blue → Orange, and a wrong third attempt lands in Pink.
  */
-route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ body }) => {
+/**
+ * How far up the ladder each question has climbed, this session.
+ *
+ * A live paper has no attempts on file — `resultsFor` only answers for a
+ * submitted one — so the support endpoint has nothing to read unless the grader
+ * leaves a note of where it got to. Keyed per student paper AND question,
+ * because the ladder is per question.
+ */
+const LIVE_ATTEMPTS = new Map<string, number>();
+
+route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ params, body }) => {
   const attempt = body as unknown as AttemptBody;
   const question = questionById.get(attempt.questionId);
   const attemptIndex = attempt.attemptIndex ?? 1;
+  LIVE_ATTEMPTS.set(`${params[0]}__${attempt.questionId}`, attemptIndex);
   const correct =
     question?.type === 'MCQ'
       ? Number(attempt.answer) === question.correctOptionIdx
@@ -351,10 +470,17 @@ route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ body }) => {
         String(attempt.answer ?? '').trim().length > 24 || attemptIndex >= 2;
 
   if (correct || attemptIndex >= 3) {
+    // Right first time splits on the bucket timer: inside the question's time
+    // is Green, past it is Purple. `secondsTaken` is counted from when the
+    // answer box opened, so a reading window never costs a student Green.
+    const overTime =
+      attemptIndex === 1 && (attempt.secondsTaken ?? 0) > (question?.allocatedSeconds ?? Infinity);
     const bin: BinColor = !correct
       ? 'PINK'
       : attemptIndex === 1
-        ? 'GREEN'
+        ? overTime
+          ? 'PURPLE'
+          : 'GREEN'
         : attemptIndex === 2
           ? 'BLUE'
           : 'ORANGE';
@@ -364,7 +490,7 @@ route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ body }) => {
       finalBin: bin,
       earnedMarks: Math.round((question?.maxMarks ?? 1) * BIN_MARK_FRACTION[bin]),
       attemptsUsed: attemptIndex,
-      overTime: false,
+      overTime: bin === 'PURPLE',
       scaffoldActive: bin === 'PINK',
     };
   }
@@ -394,9 +520,29 @@ function supportFor(question: MockQuestion | undefined, attemptIndex: number) {
       };
 }
 
-route('GET', /^\/student-papers\/([^/]+)\/support\/([^/]+)$/, ({ params }) => ({
-  support: supportFor(questionById.get(params[1]), 2),
-}));
+/**
+ * What the ladder has unlocked so far, re-read.
+ *
+ * This used to answer `supportFor(question, 2)` no matter who asked, which
+ * handed back the full CONTENT tier on a question nobody had attempted yet —
+ * so a light hint and a strong one could never be told apart in a demo, and
+ * the attempt ladder the product is built on looked like a single button.
+ *
+ * `routes/exam.ts:203` keys support to the LAST WRONG attempt, so this does
+ * too. No wrong attempt yet means no support, which is the point of a ladder.
+ */
+route('GET', /^\/student-papers\/([^/]+)\/support\/([^/]+)$/, ({ params }) => {
+  const question = questionById.get(params[1]);
+  const live = LIVE_ATTEMPTS.get(`${params[0]}__${params[1]}`);
+  if (live !== undefined) return { support: supportFor(question, live) };
+
+  // A submitted paper has its attempts on file; the last one is what they got
+  // to before the question closed.
+  const sp = getStudentPaper(params[0]);
+  const wrong = sp ? attemptsFor(sp).filter((a) => a.questionId === params[1] && !a.isCorrect) : [];
+  const last = wrong.at(-1);
+  return { support: last ? supportFor(question, last.attemptIndex) : null };
+});
 
 route('POST', /^\/student-papers\/([^/]+)\/submit$/, ({ params }) => {
   const sp = getStudentPaper(params[0]);
@@ -892,9 +1038,11 @@ route('GET', /^\/practice\/common-errors$/, (): CommonErrorGroup[] =>
 
 route('GET', /^\/practice\/subtopics\/([^/]+)\/resources$/, ({ params }) => {
   const st = subtopicById.get(params[0]);
+  const chapter = st ? chapterById.get(st.chapterId) : undefined;
+  const subject = chapter ? subjectById.get(chapter.subjectId) : undefined;
   return {
     theoryRefs: st ? [`${st.name} — one-page note`, `${st.name} — solved board questions`] : [],
-    videoRefs: st ? ['dQw4w9WgXcQ'] : [],
+    videoRefs: st ? [videoSearchFor(subject?.name ?? '', chapter?.name ?? '', st.name)] : [],
   };
 });
 
@@ -1098,6 +1246,21 @@ function myClassrooms(): ClassroomDTO[] {
   return mine.length > 0 ? mine : CLASSROOMS.slice(0, 2);
 }
 
+/**
+ * The subjects the caller holds in this classroom — what they may set a paper for.
+ *
+ * The real route (`routes/teacher.ts`, GET /classrooms) answers with the
+ * caller's own scope rows; this used to hand back the room's whole scope, so
+ * Priya could set a Science paper for 10-A. A caller with no rows here — the
+ * demo fallback in `myClassrooms` — keeps the full list.
+ */
+function subjectsHeld(classroom: ClassroomDTO): ClassroomDTO['scope'] {
+  const membershipId = me().account.membership?.id;
+  const mine = classroom.scope.filter((s) => s.membershipId === membershipId);
+  const rows = mine.length > 0 ? mine : classroom.scope;
+  return rows.filter((s, i) => rows.findIndex((r) => r.subjectId === s.subjectId) === i);
+}
+
 route('GET', /^\/teacher\/classrooms$/, (): TeacherClassroomDTO[] =>
   myClassrooms().map((c) => ({
     id: c.id,
@@ -1106,41 +1269,77 @@ route('GET', /^\/teacher\/classrooms$/, (): TeacherClassroomDTO[] =>
     board: c.board,
     grade: c.grade,
     studentCount: c.studentCount,
-    subjects: c.scope.map((s) => ({ id: s.subjectId, name: s.subjectName, units: null })),
+    subjects: subjectsHeld(c).map((s) => ({ id: s.subjectId, name: s.subjectName, units: null })),
   })),
 );
 
+/**
+ * The mock paper each teacher paper was cut from.
+ *
+ * A draft has no published id, but it still has questions — and reading them
+ * off `ALL_PAPERS[0]` instead, as this used to, opened a Science draft full of
+ * somebody else's Mathematics.
+ */
+const SOURCE_PAPER = new Map<string, string>();
+
+/**
+ * Papers made in this tab: "Enter manually" starts blank, as the form promises,
+ * and an upload lands as a paper ready to review. Both used to answer with the
+ * id of the first paper on the list, so a new paper opened full of questions.
+ */
+const STORED = readPapers();
+const CREATED_PAPERS: TeacherPaperListItem[] = STORED.created;
+
+/** What each publish produced, per custom paper id — re-registered on every load. */
+const PUBLISHED = new Map(STORED.published);
+for (const { paper, questions } of PUBLISHED.values()) registerPaper(paper, questions);
+
 function teacherPapers(): TeacherPaperListItem[] {
   const membershipId = me().account.membership?.id;
-  return myClassrooms().flatMap((classroom, ci) => {
-    // A paper belongs to a classroom AND a subject the caller holds there —
-    // never to "everything taught in that room". Rule 5, in miniature.
-    const mine = classroom.scope.filter((s) => s.membershipId === membershipId);
-    const subjectIds = new Set((mine.length > 0 ? mine : classroom.scope).map((s) => s.subjectId));
-    return papersFor(classroom.board, classroom.grade, 'teacher')
-      .filter((p) => subjectIds.has(p.subjectId))
-      .slice(0, 3)
-      .map((p, i): TeacherPaperListItem => {
-        const published = i < 2;
-        return {
-          id: `cp_${classroom.id}_${p.id}`,
-          paperId: published ? p.id : null,
-          title: p.title,
-          board: classroom.board,
-          grade: classroom.grade,
-          source: i === 0 ? 'UPLOAD' : 'MANUAL',
-          status: published ? 'published' : i === 2 ? 'review' : 'draft',
-          classroomId: classroom.id,
-          classroomName: classroom.name,
-          subjectId: p.subjectId,
-          subjectName: p.subjectName,
-          questionCount: p.questionIds.length,
-          totalMarks: p.totalMarks,
-          createdAt: ago(20 - ci * 3 - i),
-          updatedAt: ago(3 + i),
-        };
-      });
+  // A made paper is read by that classroom's teachers of THAT subject — the
+  // Science teacher of 10-A does not get the Mathematics teacher's drafts.
+  const created = CREATED_PAPERS.filter((p) => {
+    const room = myClassrooms().find((c) => c.id === p.classroomId);
+    return room ? subjectsHeld(room).some((s) => s.subjectId === p.subjectId) : false;
   });
+  return [
+    ...created,
+    ...myClassrooms().flatMap((classroom, ci) => {
+      // A paper belongs to a classroom AND a subject the caller holds there —
+      // never to "everything taught in that room". Rule 5, in miniature.
+      const mine = classroom.scope.filter((s) => s.membershipId === membershipId);
+      const subjectIds = new Set(
+        (mine.length > 0 ? mine : classroom.scope).map((s) => s.subjectId),
+      );
+      return papersFor(classroom.board, classroom.grade, 'teacher')
+        .filter((p) => subjectIds.has(p.subjectId))
+        .slice(0, 3)
+        .map((p, i): TeacherPaperListItem => {
+          const id = `cp_${classroom.id}_${p.id}`;
+          // A seeded draft the teacher has since published reads as published.
+          const live = PUBLISHED.get(id)?.paper.id;
+          const published = i < 2 || Boolean(live);
+          SOURCE_PAPER.set(id, p.id);
+          return {
+            id,
+            paperId: live ?? (published ? p.id : null),
+            title: p.title,
+            board: classroom.board,
+            grade: classroom.grade,
+            source: i === 0 ? 'UPLOAD' : 'MANUAL',
+            status: published ? 'published' : i === 2 ? 'review' : 'draft',
+            classroomId: classroom.id,
+            classroomName: classroom.name,
+            subjectId: p.subjectId,
+            subjectName: p.subjectName,
+            questionCount: p.questionIds.length,
+            totalMarks: p.totalMarks,
+            createdAt: ago(20 - ci * 3 - i),
+            updatedAt: ago(3 + i),
+          };
+        });
+    }),
+  ];
 }
 
 route('GET', /^\/teacher\/papers$/, () => teacherPapers());
@@ -1247,6 +1446,17 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/peer-pairs$/, ({ params }): PeerPairR
   }));
 });
 
+/**
+ * The real pairing, per the client's rules — who can teach whom on this paper.
+ * Derived fresh each time, so nobody carries a mentor or learner label between
+ * papers. The older `/peer-pairs` shape above is per question and stubbed.
+ */
+route('GET', /^\/teacher\/papers\/([^/]+)\/peer-pairing$/, ({ params }) => {
+  const plan = buildPeerPairing(params[0]);
+  if (!plan) throw new Error('No pairing for that paper.');
+  return plan;
+});
+
 route('POST', /^\/teacher\/papers\/([^/]+)\/peer-pairs\/generate$/, () => ({ ok: true }));
 route('POST', /^\/teacher\/papers\/([^/]+)\/peer-pairs\/activate$/, () => ({ ok: true }));
 route('PATCH', /^\/teacher\/papers\/([^/]+)\/peer-pairs\/([^/]+)$/, () => ({ ok: true }));
@@ -1289,9 +1499,53 @@ route('GET', /^\/teacher\/roster$/, ({ query }): TeacherRosterResponse => {
 // both are derived from `binFor()` — so a teacher who adds up the twenty printed
 // student sheets gets the class average printed on the other one.
 
+/**
+ * What this teacher may read, and why.
+ *
+ * The console says it out loud rather than silently showing a short list: a
+ * subject teacher who cannot find Science needs to know it is not theirs, not
+ * that the papers are missing.
+ */
+function readingScope(board: Board, grade: Grade) {
+  const account = me().account;
+  const membershipId = account.membership?.id ?? null;
+  const rooms = classTeacherRooms(membershipId, board, grade);
+  const subjectIds = readableSubjectIds(membershipId, board, grade);
+
+  // A school admin reads everything, and so does the first-party workspace,
+  // which has no classrooms to scope by — the same fallback `myClassrooms()`
+  // makes, so the console is never empty in a demo.
+  const unscoped = account.membership?.role !== 'TEACHER' || subjectIds.size === 0;
+
+  return {
+    isClassTeacher: rooms.length > 0,
+    classroomNames: rooms.map((room) => room.name),
+    subjectIds: unscoped ? null : subjectIds,
+    subjectNames: unscoped
+      ? []
+      : [...subjectIds].map((id) => subjectById.get(id)?.name ?? '').filter(Boolean),
+  };
+}
+
+route('GET', /^\/teacher\/reading-scope$/, ({ query }) => {
+  const { board, grade } = scopeFromQueryOrMe(query);
+  const scope = readingScope(board, grade);
+  return {
+    isClassTeacher: scope.isClassTeacher,
+    classroomNames: scope.classroomNames,
+    subjectNames: scope.subjectNames,
+    readsEverySubject: scope.subjectIds === null || scope.isClassTeacher,
+  };
+});
+
 route('GET', /^\/teacher\/class-plans$/, ({ query }) => {
   const { board, grade } = scopeFromQueryOrMe(query);
-  return listClassPlans(board, grade);
+  return listClassPlans(board, grade, readingScope(board, grade).subjectIds ?? undefined);
+});
+
+route('GET', /^\/teacher\/repeat-strugglers$/, ({ query }) => {
+  const { board, grade } = scopeFromQueryOrMe(query);
+  return listRepeatStrugglers(board, grade, readingScope(board, grade).subjectIds ?? undefined);
 });
 
 route('GET', /^\/teacher\/papers\/([^/]+)\/class-action-plan$/, ({ params }) => {
@@ -1310,127 +1564,678 @@ route('GET', /^\/teacher\/student-papers\/([^/]+)\/action-plan$/, ({ params }) =
   return plan;
 });
 
-route('POST', /^\/teacher\/homework\/generate$/, (): HomeworkPreview[] =>
-  STUDENTS.slice(0, 12).map((student, i) => {
-    const items = [
-      { type: 'SPEED_DRILL' as const, subtopicId: ALL_QUESTIONS[i].subtopicId, estSeconds: 300 },
-      { type: 'VIDEO' as const, ref: 'dQw4w9WgXcQ', estSeconds: 420 },
-      { type: 'PRACTICE' as const, questionId: ALL_QUESTIONS[i + 1].id, estSeconds: 600 },
-    ];
-    return {
-      homeworkId: `hw_${student.id}`,
-      studentId: student.id,
-      items,
-      estTotalSeconds: items.reduce((s, it) => s + it.estSeconds, 0),
-      flags: i % 5 === 0 ? ['heavy'] : [],
-    };
-  }),
-);
-route('POST', /^\/teacher\/homework\/([^/]+)\/send$/, () => ({ ok: true }));
-route('POST', /^\/teacher\/mini-tests$/, () => ({ id: `mini_${Date.now()}` }));
+/**
+ * What the teacher has picked, per sub-topic.
+ *
+ * The client asked for "2–3 videos per topic, teacher picks", and the picking
+ * is the half a prototype CAN honestly show: the library behind it is still a
+ * content job. Held in memory, like every other write in this mock — it lasts
+ * the session, which is what a demo needs and all it should claim.
+ */
+const PICKS_KEY = 'cwy_prototype_picks';
 
-route('POST', /^\/teacher\/ptm-reports$/, ({ body }): PTMReportDTO => {
-  const student = studentById.get(String(body.studentId ?? '')) ?? STUDENTS[0];
-  const chapters = ALL_CHAPTERS.filter((c) => subjectById.get(c.subjectId)?.grade === 'TEN').slice(
-    0,
-    6,
-  );
+/**
+ * Read back what was picked before, so a reload does not undo the teacher.
+ *
+ * The rest of this mock is happy to forget on refresh — a paper half-sat is
+ * meant to reset. A curation choice is different: a demo where the thing you
+ * just picked is gone when you come back reads as a bug, not as a prototype.
+ * It is this browser only, which is the honest limit and all it claims.
+ */
+function loadPicks(): { videos: Record<string, string[]>; practice: Record<string, string[]> } {
+  try {
+    return JSON.parse(localStorage.getItem(PICKS_KEY) ?? '') ?? { videos: {}, practice: {} };
+  } catch {
+    return { videos: {}, practice: {} };
+  }
+}
+
+function savePicks(videos: Map<string, Set<string>>, practice: Map<string, Set<string>>): void {
+  try {
+    const flat = (m: Map<string, Set<string>>) =>
+      Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
+    localStorage.setItem(
+      PICKS_KEY,
+      JSON.stringify({ videos: flat(videos), practice: flat(practice) }),
+    );
+  } catch {
+    // Private mode, or storage disabled. The in-memory maps still work for
+    // this session, which is the part the demo actually needs.
+  }
+}
+
+const RESTORED = loadPicks();
+const toMap = (rec: Record<string, string[]>) =>
+  new Map(Object.entries(rec).map(([k, v]) => [k, new Set(v)]));
+
+const PICKED_VIDEOS = toMap(RESTORED.videos ?? {});
+const ASSIGNED_PRACTICE = toMap(RESTORED.practice ?? {});
+
+/**
+ * Bucket homework — one list per student, built from the bands they actually
+ * earned on THIS paper.
+ *
+ * Derived from the paper's own roster rather than a global slice of students,
+ * because the teacher reads this beside the class plan: a name here that is not
+ * on the sheet above reads as a bug, and the page can only resolve ids it was
+ * given. What each child gets follows the band, which is what makes it bucket
+ * homework rather than the same three rows twelve times — Pink earns a scaffold,
+ * Orange the re-teach video, Blue a practice question, and a first-attempt solve
+ * earns nothing but a speed drill.
+ */
+route('POST', /^\/teacher\/homework\/generate$/, ({ body }): HomeworkDraft[] => {
+  const paper = paperById.get(String(body.paperId ?? ''));
+  if (!paper) throw new Error('No paper by that id.');
+  const sent = loadSent();
+
+  return listStudentPlans(paper.id).map((option) => {
+    // Read off the child's own action plan rather than re-deriving from binFor:
+    // that plan already decides what "attempted" means, and a question nobody
+    // reached is QNA on the teacher's sheet, not a band. Counting it as Pink here
+    // would send a scaffold home for work the class never got to, and flag a
+    // child the sheet above shows as clean.
+    const plan = buildStudentActionPlan(option.studentPaperId)!;
+
+    const items = plan.topics
+      .flatMap((topic) => topic.rows)
+      .flatMap((row): HomeworkItem[] => {
+        if (!row.attempted) return [];
+        const question = questionById.get(row.questionId)!;
+        switch (row.bin) {
+          case 'PINK':
+            return [{ type: 'SCAFFOLD', subtopicId: question.subtopicId, estSeconds: 600 }];
+          case 'ORANGE':
+            // The sub-topic rides along so the child's list can say what the
+            // video is ON, rather than "Video" and a bare URL.
+            return [
+              {
+                type: 'VIDEO',
+                ref: question.videoRef ?? '',
+                subtopicId: question.subtopicId,
+                estSeconds: 420,
+              },
+            ];
+          case 'BLUE':
+            // The sub-topic as well as the question, or the list can only say
+            // "practise this topic" — to the teacher and to the child.
+            return [
+              {
+                type: 'PRACTICE',
+                questionId: row.questionId,
+                subtopicId: question.subtopicId,
+                estSeconds: 300,
+              },
+            ];
+          case 'PURPLE':
+            return [{ type: 'SPEED_DRILL', subtopicId: question.subtopicId, estSeconds: 240 }];
+          default:
+            return [];
+        }
+      });
+
+    // Anything the teacher pinned to a sub-topic in the Practice helpline, for
+    // the children who are actually behind on it. This is what makes "Pick"
+    // there mean *assign* rather than *bookmark*: one teacher decision, applied
+    // to exactly the children the sheet says need it, and to nobody else.
+    const behindOn = new Set(
+      plan.topics
+        .flatMap((topic) => topic.rows)
+        .filter((row) => row.attempted && (row.bin === 'ORANGE' || row.bin === 'PINK'))
+        .map((row) => questionById.get(row.questionId)?.subtopicId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const assigned: HomeworkItem[] = [];
+    for (const subtopicId of behindOn) {
+      for (const _href of ASSIGNED_PRACTICE.get(subtopicId) ?? []) {
+        assigned.push({ type: 'PRACTICE', subtopicId, estSeconds: 900 });
+      }
+    }
+
+    const { items: capped, heldBack } = capItems(assigned, items);
+    const homeworkId = `hw_${paper.id}_${option.studentId}`;
+
+    // The two flags the table already knows how to label.
+    //
+    // Fired on a single question of the band, these appeared on 18 of 20
+    // rows — the flag that means "don't send this one yet" was on almost
+    // every one, so it stopped being a flag. They now need the band to be a
+    // real share of that child's paper, not one question out of eight.
+    const flags = [
+      ...(bandShare(plan.binCounts, 'PINK') >= NEEDS_TEACHER_SHARE ? ['pink_needs_teacher'] : []),
+      ...(bandShare(plan.binCounts, 'ORANGE') >= NEEDS_TEACHER_SHARE
+        ? ['orange_pending_reteach']
+        : []),
+    ];
+
+    return {
+      homeworkId,
+      studentId: option.studentId,
+      paperId: paper.id,
+      paperTitle: paper.title,
+      items: capped,
+      estTotalSeconds: capped.reduce((sum, item) => sum + item.estSeconds, 0),
+      heldBack,
+      flags,
+      message: draftMessage({
+        firstName: option.studentName.split(' ')[0],
+        paperTitle: paper.title,
+        items: capped,
+        heldBack,
+        flags,
+      }),
+      sentAt: sent[homeworkId]?.sentAt ?? null,
+    };
+  });
+});
+route('POST', /^\/teacher\/subtopics\/([^/]+)\/picks$/, ({ params, body }) => {
+  const kind = String(body.kind ?? 'video');
+  const url = String(body.url ?? '');
+  const store = kind === 'practice' ? ASSIGNED_PRACTICE : PICKED_VIDEOS;
+  const set = store.get(params[0]) ?? new Set<string>();
+  if (set.has(url)) set.delete(url);
+  else set.add(url);
+  store.set(params[0], set);
+  savePicks(PICKED_VIDEOS, ASSIGNED_PRACTICE);
+  return { picked: [...set] };
+});
+
+route('GET', /^\/teacher\/subtopics\/([^/]+)\/picks$/, ({ params }) => ({
+  videos: [...(PICKED_VIDEOS.get(params[0]) ?? [])],
+  practice: [...(ASSIGNED_PRACTICE.get(params[0]) ?? [])],
+}));
+
+/**
+ * Everything the teacher can reach FROM one question on the class report.
+ *
+ * The client's four helplines, named their way: **TEAM** (Tips, Explanations,
+ * the Answer with its expected standard, common Mistakes), then Watch, then
+ * Practice, then the AI tutor. Every part of it was already in the question
+ * bank — the gap the call identified was naming and surfacing, not authoring.
+ *
+ * Teacher-only, and that is load-bearing: `markingScheme` and `correctAnswer`
+ * are the answer key. The product redacts both from student payloads, so this
+ * endpoint must never back a student surface.
+ */
+route('GET', /^\/teacher\/questions\/([^/]+)\/helplines$/, ({ params, query }): HelplineBundle => {
+  const question = questionById.get(params[0]);
+  if (!question) throw new Error('No such question.');
+  const st = subtopicById.get(question.subtopicId);
+  const chapter = st ? chapterById.get(st.chapterId) : undefined;
+  const subject = chapter ? subjectById.get(chapter.subjectId) : undefined;
+  const topic = st?.name ?? question.subtopicName ?? '';
+  // Opened from a class report, the counts are that class's; without a paper
+  // there is no class, and the panel prints no "in this class" at all.
+  const paperId = query.get('paperId');
+  const cls = paperId ? classOnQuestion(paperId, question.id) : null;
+
   return {
-    id: `ptm_${student.id}`,
-    studentId: student.id,
-    studentName: student.name,
-    teacherId: me().account.id,
-    board: student.board,
-    grade: student.grade,
-    termStart: '2026-04-01',
-    termEnd: '2026-08-20',
-    effortData: { totalHours: 58, avgSessionMin: 31, daysPerWeek: 4 },
-    progressData: chapters.map((c) => ({
-      topicId: c.id,
-      topicName: c.name,
-      startBand: pickOne(`${c.id}start`, ['ORANGE_PINK', 'BLUE'] as const),
-      endBand: pickOne(`${c.id}end`, ['BLUE', 'GREEN'] as const),
-      papersCount: pick(`${c.id}papers`, 2, 6),
-    })),
-    strengthTopics: chapters.slice(0, 2).map((c) => ({ topicId: c.id, name: c.name })),
-    growthTopics: chapters.slice(-2).map((c) => ({ topicId: c.id, name: c.name })),
-    nextSteps: [
-      'Twenty minutes of speed drills on trigonometric identities, three days a week.',
-      'Re-attempt the two Orange questions from unit test 2 before the next class.',
-      'Sit the 2024 board paper under timed conditions by the end of the month.',
+    questionId: question.id,
+    subtopicId: question.subtopicId,
+    subtopicName: topic,
+    topicName: chapter?.name ?? question.topicName ?? '',
+    maxMarks: question.maxMarks,
+
+    tips: [question.tipsText, question.strongHintText].filter((t): t is string => Boolean(t)),
+    theoryRef: question.theoryRef ?? '',
+    workedExamples: question.workedExamples,
+    scaffoldHref: `/learn/basics/${question.subtopicId}`,
+    reached: cls?.reached,
+    correctAnswer: question.correctAnswer,
+    markingScheme: cls?.steps ?? question.markingScheme,
+    commonErrors: cls?.mistakes ?? question.commonErrors,
+
+    // Three framings of the same sub-topic rather than one link, because the
+    // ask was "2–3 videos per topic, teacher picks". A curated repository is
+    // still [backend]; these are searches, and the panel says so.
+    videos: [
+      {
+        title: `${topic} — explained from scratch`,
+        url: videoSearchFor(subject?.name ?? '', chapter?.name ?? '', topic),
+      },
+      {
+        title: `${topic} — worked board questions`,
+        url: videoSearchFor(subject?.name ?? '', chapter?.name ?? '', `${topic} solved questions`),
+      },
+      {
+        title: `${topic} — 5-minute revision`,
+        url: videoSearchFor(subject?.name ?? '', chapter?.name ?? '', `${topic} revision`),
+      },
+    ],
+
+    // Student routes that exist — a practice list that 404s is worse than a
+    // short one. Two of these once did not (`/practice/topic/:id` and
+    // `/practice/weekly` are not routes), and `/practice` takes no topic, so
+    // that item names the topic for the child to pick.
+    practice: [
+      {
+        title: `${topic} — pick it in Practice`,
+        kind: 'Practice',
+        href: '/practice',
+        estMinutes: 15,
+      },
+      {
+        title: `Past board questions on ${chapter?.name ?? topic}`,
+        kind: 'Past papers',
+        href: '/tests/past-papers',
+        estMinutes: 40,
+      },
+      {
+        title: 'This week’s generated sheet',
+        kind: 'Worksheet',
+        href: '/practice/weekly-sheet',
+        estMinutes: 25,
+      },
     ],
   };
 });
-route('POST', /^\/teacher\/ptm-reports\/([^/]+)\/pdf$/, ({ params }) => ({
-  url: `/__prototype-upload/ptm/${params[0]}.pdf`,
-  filename: `ptm-report-${params[0]}.pdf`,
-}));
+
+/**
+ * Send one child's list — as the teacher left it, items dropped and note edited.
+ *
+ * Keyed on the homework id, which is paper × child, so a double-click or a
+ * "Send again" replaces the list rather than stacking a second one (the
+ * product's `Homework(tenantId, paperId, studentId)` rule).
+ */
+route('POST', /^\/teacher\/homework\/([^/]+)\/send$/, ({ params, body }) => {
+  // The id is `hw_{paperId}_{studentId}`, and both ids contain underscores, so
+  // it is read against the known papers rather than split.
+  const paper = ALL_PAPERS.find((p) => params[0].startsWith(`hw_${p.id}_`));
+  if (!paper) throw new Error('No homework by that id.');
+  const studentId = params[0].slice(`hw_${paper.id}_`.length);
+  if (!studentById.get(studentId)) throw new Error('No student by that id.');
+
+  const sent = loadSent();
+  sent[params[0]] = {
+    homeworkId: params[0],
+    studentId,
+    paperId: paper.id,
+    paperTitle: paper.title,
+    teacherName: me().account.name ?? 'Your teacher',
+    message: String(body.message ?? ''),
+    items: Array.isArray(body.items) ? (body.items as HomeworkItem[]) : [],
+    sentAt: new Date().toISOString(),
+  };
+  saveSent(sent);
+  return { ok: true, sentAt: sent[params[0]].sentAt };
+});
+
+/**
+ * The child's own homework — what their teachers have actually sent.
+ *
+ * The product has no such read: its Send only flips a status. [backend].
+ */
+route('GET', /^\/me\/homework$/, () => {
+  const mine = Object.values(loadSent())
+    .filter((h) => h.studentId === me().account.id)
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt));
+  return mine.map((h) => ({ ...h, items: h.items.map(forStudent) }));
+});
+route('POST', /^\/teacher\/mini-tests$/, () => ({ id: `mini_${Date.now()}` }));
+
+/**
+ * What this teacher may read about ONE child, resolved on that child's room.
+ *
+ * `readingScope` unions every room in the grade, which is right for a paper
+ * picker and wrong for a child: being class teacher of 10-A grants nothing in
+ * 10-B. Null means this is not a child the caller teaches.
+ *
+ * A teacher who holds no room ANYWHERE — the first-party workspace's — reads
+ * everything, the fallback `readingScope` makes so that console is never empty.
+ * Keyed on anywhere, not on this grade: keyed per grade, a Grade 10 teacher
+ * with no Grade 12 room fell through to it and could read any Grade 12 child.
+ */
+function scopeForChild(student: { classroomId: string }) {
+  const account = me().account;
+  if (account.membership?.role !== 'TEACHER') return { subjectIds: undefined };
+  const membershipId = account.membership.id;
+  const holdsARoom = CLASSROOMS.some(
+    (c) =>
+      CLASS_TEACHER_OF[c.id] === membershipId ||
+      c.scope.some((s) => s.membershipId === membershipId),
+  );
+  if (!holdsARoom) return { subjectIds: undefined };
+  const room = CLASSROOMS.find((c) => c.id === student.classroomId);
+  if (!room) return null;
+  // The class teacher answers for the whole child at a PTM — theirs is the full
+  // copy, not a copy that happens to list every subject.
+  if (CLASS_TEACHER_OF[room.id] === membershipId) return { subjectIds: undefined };
+  const mine = room.scope.filter((s) => s.membershipId === membershipId);
+  return mine.length ? { subjectIds: new Set(mine.map((s) => s.subjectId)) } : null;
+}
+
+/**
+ * The parents' evening report — one child across the term.
+ *
+ * A read, so a GET: the product's `POST /teacher/ptm-reports` stores the report
+ * it builds, and this mock stores nothing, so a POST would claim a write that
+ * never happens. Its PDF route is gone with it — the product serves HTML now
+ * (Puppeteer was retired), and the prototype's page prints instead.
+ */
+route('GET', /^\/teacher\/ptm-reports\/([^/]+)$/, ({ params }) => {
+  // No fallback child: an unknown id once produced a complete, confident report
+  // about somebody else under the requested child's URL.
+  const student = studentById.get(params[0]);
+  if (!student) throw new Error('No student by that id in this class.');
+  const scope = scopeForChild(student);
+  if (!scope) throw new Error('You do not teach this student’s class.');
+  const report = buildPtmReport(student.id, scope.subjectIds);
+  if (!report) throw new Error('No report for that student.');
+  return report;
+});
 
 // ─────────────── teacher custom papers (upload → review → publish) ───────────────
 
-function customPaperList(): CustomPaperListItem[] {
-  return teacherPapers().map((p) => ({
-    id: p.id,
-    title: p.title,
-    fileName: p.source === 'UPLOAD' ? `${p.title}.pdf` : null,
-    board: p.board,
-    grade: p.grade,
-    status: p.status,
-    source: p.source,
-    classroomId: p.classroomId,
-    classroomName: p.classroomName,
-    subjectId: p.subjectId,
-    subjectName: p.subjectName,
-    publishedPaperId: p.paperId,
-    questionCount: p.questionCount,
-    totalMarks: p.totalMarks,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
-  }));
+/** Edits made in the editor — kept across loads, with the papers they belong to. */
+const customPaperEdits = new Map<string, TeamItem[]>(STORED.edits);
+
+function persistPapers(): void {
+  writePapers({
+    created: CREATED_PAPERS,
+    edits: [...customPaperEdits],
+    published: [...PUBLISHED],
+  });
 }
 
-/** Edits made in the review table, held for the life of the page. */
-const customPaperEdits = new Map<string, CustomPaperDetail['items']>();
+function customPaperList(): CustomPaperListItem[] {
+  return teacherPapers().map((p) => {
+    // A paper the teacher has edited counts what is in it now, not what it
+    // was cut from — a blank draft with three questions added says three.
+    const edited = customPaperEdits.get(p.id);
+    return {
+      id: p.id,
+      title: p.title,
+      fileName: p.source === 'UPLOAD' ? `${p.title}.pdf` : null,
+      board: p.board,
+      grade: p.grade,
+      status: p.status,
+      source: p.source,
+      classroomId: p.classroomId,
+      classroomName: p.classroomName,
+      subjectId: p.subjectId,
+      subjectName: p.subjectName,
+      publishedPaperId: p.paperId,
+      questionCount: edited ? edited.length : p.questionCount,
+      totalMarks: edited ? edited.reduce((s, i) => s + (i.marks ?? 0), 0) : p.totalMarks,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+    };
+  });
+}
 
-function customPaperDetail(id: string): CustomPaperDetail {
-  const row = customPaperList().find((p) => p.id === id) ?? customPaperList()[0];
-  const paperId = row.publishedPaperId ?? ALL_PAPERS[0].id;
+/**
+ * A paper's rows before anyone has edited them.
+ *
+ * A published paper carries its whole TEAM, from the bank. A paper still in
+ * review is what the PDF reader leaves: the question, its answer and a hint or
+ * two — no explanation, no scheme, no mistakes — which is exactly the gap
+ * "Generate TEAM" exists to fill, so it has something to fill in a demo.
+ */
+function itemsAsFound(paperId: string, published: boolean): TeamItem[] {
+  return questionsOf(paperId).map((q, i) => {
+    const item = itemFromQuestion(q, i + 1);
+    if (published) return item;
+    return {
+      ...item,
+      explanation: '',
+      markingScheme: [],
+      mistakes: [],
+      // The reader finds a hint on some questions and not others.
+      ...(i % 2 === 1 ? { lightHint: '', strongHint: '' } : {}),
+    };
+  });
+}
+
+function customPaperDetail(id: string): Omit<CustomPaperDetail, 'items'> & { items: TeamItem[] } {
+  // No fallback to the first paper: an unknown id answering with somebody
+  // else's paper is the PTM report's "wrong child" bug in another place.
+  const row = customPaperList().find((p) => p.id === id);
+  if (!row) throw new Error('No paper by that id.');
+  const source = SOURCE_PAPER.get(id);
   const items =
-    customPaperEdits.get(id) ??
-    questionsOf(paperId).map((q, i) => ({
-      index: i + 1,
-      type: q.type === 'AUDIO' ? ('SHORT_DESC' as const) : q.type,
-      question: q.text,
-      answer: q.correctAnswer,
-      marks: q.maxMarks,
-      lightHint: q.tipsText ?? undefined,
-      strongHint: q.strongHintText ?? undefined,
-      concept: q.subtopicName,
-      options: q.options ?? null,
-      correctOptionIdx: q.correctOptionIdx ?? null,
-    }));
+    customPaperEdits.get(id) ?? (source ? itemsAsFound(source, row.status === 'published') : []);
   return { ...row, id, error: null, items };
+}
+
+function createPaper(
+  body: Record<string, unknown>,
+  source: 'MANUAL' | 'UPLOAD',
+): TeacherPaperListItem {
+  // Only a room the caller teaches, and only a subject they hold in it — the
+  // same list the form offers, checked again here rather than trusted.
+  const classroom = myClassrooms().find((c) => c.id === body.classroomId);
+  const subject = subjectById.get(String(body.subjectId ?? ''));
+  if (!classroom || !subject) throw new Error('Choose a classroom and subject.');
+  if (!subjectsHeld(classroom).some((s) => s.subjectId === subject.id)) {
+    throw new Error(`You don’t teach ${subject.name} in ${classroom.name}.`);
+  }
+  const now = new Date().toISOString();
+  const row: TeacherPaperListItem = {
+    id: `cp_new_${Date.now()}`,
+    paperId: null,
+    title: String(body.title ?? 'Untitled paper'),
+    board: classroom.board,
+    grade: classroom.grade,
+    source,
+    status: source === 'UPLOAD' ? 'review' : 'draft',
+    classroomId: classroom.id,
+    classroomName: classroom.name,
+    subjectId: subject.id,
+    subjectName: subject.name,
+    questionCount: 0,
+    totalMarks: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+  CREATED_PAPERS.unshift(row);
+  return row;
 }
 
 route('GET', /^\/teacher\/custom-papers$/, () => customPaperList());
 route('GET', /^\/teacher\/custom-papers\/([^/]+)$/, ({ params }) => customPaperDetail(params[0]));
-route('POST', /^\/teacher\/custom-papers$/, () => ({ id: customPaperList()[0].id }));
+route('POST', /^\/teacher\/custom-papers$/, ({ body }) => {
+  // With items, it is a paper built from the teacher's own material — only the
+  // questions she ticked — and it lands ready to review, like an upload.
+  const items = Array.isArray(body.items) ? (body.items as TeamItem[]) : null;
+  const row = createPaper(body, items ? 'UPLOAD' : 'MANUAL');
+  customPaperEdits.set(
+    row.id,
+    (items ?? []).map((item, i) => ({ ...item, index: i + 1 })),
+  );
+  persistPapers();
+  return { id: row.id };
+});
+
+/**
+ * Read a teacher's material — pasted notes, or a chapter or booklet — into
+ * candidate questions. Nothing is kept: the page shows them for ticking, and
+ * only the ticked ones reach a paper. See `mock/contentIngest.ts` for what the
+ * prototype can and cannot read.
+ */
+route('POST', /^\/teacher\/content-ingest$/, ({ body }) =>
+  readContent({
+    text: typeof body.text === 'string' ? body.text : undefined,
+    fileNames: Array.isArray(body.fileNames) ? (body.fileNames as string[]) : undefined,
+    subjectId: String(body.subjectId ?? ''),
+    chapterId: body.chapterId ? String(body.chapterId) : undefined,
+    mode: (['FROM_CONTENT', 'SAME', 'SIMILAR'].includes(String(body.mode))
+      ? body.mode
+      : 'FROM_CONTENT') as IngestMode,
+    count: Math.min(12, Math.max(1, Number(body.count) || 5)),
+  }),
+);
 route('PATCH', /^\/teacher\/custom-papers\/([^/]+)$/, ({ params, body }) => {
   if (Array.isArray(body.items)) {
-    customPaperEdits.set(params[0], body.items as CustomPaperDetail['items']);
+    // Published is read-only, as the editor says: a paper students are sitting
+    // must not change under them.
+    if (PUBLISHED.has(params[0])) throw new Error('This paper is published and can’t be edited.');
+    customPaperEdits.set(params[0], body.items as TeamItem[]);
+    persistPapers();
   }
   return customPaperDetail(params[0]);
 });
-route('POST', /^\/teacher\/custom-papers\/([^/]+)\/generate-content$/, ({ params }) =>
-  customPaperDetail(params[0]),
+
+/** How many times each question has been drafted, so a regenerate reads differently. */
+const DRAFTS = new Map<string, number>();
+
+/**
+ * Draft TEAM parts into one question — shared by the paper editor and the
+ * Author page, so "fill" and "rewrite" mean the same thing in both.
+ */
+function applyDraft(
+  item: TeamItem,
+  asked: readonly string[],
+  rewrite: boolean,
+  subjectId: string | null,
+  key: string,
+): TeamItem {
+  const parts = TEAM_PARTS.filter((p) => asked.includes(p));
+  const want = rewrite ? parts : parts.filter((p) => blankParts(item).includes(p));
+  if (want.length === 0) return item;
+  // A first rewrite of bank content starts one wording along, or it would
+  // hand back the very text it was asked to replace.
+  const variant = DRAFTS.get(key) ?? (rewrite ? 1 : 0);
+  DRAFTS.set(key, variant + 1);
+  return {
+    ...item,
+    ...draftTeam(item, want, variant, subjectId),
+    aiDrafted: [...new Set([...(item.aiDrafted ?? []), ...want])],
+  };
+}
+
+/** The workspace a request is in: the URL's, or the persona's own in a test. */
+const workspaceHere = (): string | null =>
+  urlWorkspace === undefined ? me().tenantSlug : urlWorkspace;
+
+/**
+ * Draft TEAM for one question.
+ *
+ * The product's route takes `{ index }` and fills only blank answer, hint and
+ * concept fields — and this mock used to answer with the paper unchanged, so
+ * the button did nothing at all. It now takes which parts and whether to fill
+ * or rewrite: "fill" leaves anything the teacher wrote alone; "rewrite" is
+ * asked for explicitly, per part or for all four.
+ */
+route('POST', /^\/teacher\/custom-papers\/([^/]+)\/generate-content$/, ({ params, body }) => {
+  const detail = customPaperDetail(params[0]);
+  const index = Number(body.index);
+  const asked = Array.isArray(body.parts) ? (body.parts as string[]) : [...TEAM_PARTS];
+  const items = detail.items.map((item) =>
+    item.index === index
+      ? applyDraft(item, asked, body.mode === 'rewrite', detail.subjectId, `${params[0]}__${index}`)
+      : item,
+  );
+  customPaperEdits.set(params[0], items);
+  persistPapers();
+  return customPaperDetail(params[0]);
+});
+
+/** The same draft for a question that is not on a paper yet — the Author page. */
+route('POST', /^\/teacher\/team-draft$/, ({ body }) => {
+  const item = body.item as TeamItem;
+  const asked = Array.isArray(body.parts) ? (body.parts as string[]) : [...TEAM_PARTS];
+  const subjectId = body.subjectId ? String(body.subjectId) : null;
+  return applyDraft(item, asked, body.mode === 'rewrite', subjectId, `author__${item.question}`);
+});
+
+/** Tag a question that is not on a paper yet. */
+route('POST', /^\/teacher\/tag$/, ({ body }) =>
+  tagConcept(String(body.text ?? ''), String(body.subjectId ?? '')),
 );
-route('POST', /^\/teacher\/custom-papers\/([^/]+)\/publish$/, ({ params }) => ({
-  paperId: customPaperDetail(params[0]).publishedPaperId ?? ALL_PAPERS[0].id,
-}));
-route('POST', /^\/teacher\/custom-upload$/, () => ({
-  customPaperId: customPaperList()[0].id,
-  status: 'processing',
-}));
+
+/** Re-read one question and tag it with the sub-topic it is actually about. */
+route('POST', /^\/teacher\/custom-papers\/([^/]+)\/tag$/, ({ params, body }) => {
+  const detail = customPaperDetail(params[0]);
+  const index = Number(body.index);
+  let tag: ReturnType<typeof tagConcept> = null;
+  const items = detail.items.map((item) => {
+    if (item.index !== index) return item;
+    tag = detail.subjectId ? tagConcept(item.question, detail.subjectId) : null;
+    return tag ? { ...item, concept: tag.name, subtopicId: tag.subtopicId } : item;
+  });
+  customPaperEdits.set(params[0], items);
+  persistPapers();
+  return { ...customPaperDetail(params[0]), tag };
+});
+
+route('GET', /^\/teacher\/concepts$/, ({ query }) => conceptsFor(query.get('subjectId') ?? ''));
+
+/**
+ * The bank, for "Add from bank".
+ *
+ * Teacher-only, and that is load-bearing: a bank question carries its answer
+ * key and scheme, which is what lets it arrive in the paper with TEAM filled.
+ */
+route('GET', /^\/teacher\/question-bank$/, ({ query }) => {
+  const subjectId = query.get('subjectId') ?? '';
+  const subject = subjectById.get(subjectId);
+  return {
+    ...searchBank({
+      subjectId,
+      workspace: workspaceHere(),
+      q: query.get('q') ?? undefined,
+      chapterId: query.get('chapterId') || undefined,
+      type: query.get('type') || undefined,
+    }),
+    chapters: (subject?.units ?? []).flatMap((u) =>
+      u.chapters.map((c) => ({ id: c.id, name: c.name })),
+    ),
+  };
+});
+
+/**
+ * Publish: the paper becomes one the class can sit.
+ *
+ * It used to flip a status and nothing more, so no student ever saw a paper a
+ * teacher made here. Now it builds the paper from exactly what the editor
+ * saved — question, answer, marks, time, type, reading window — registers it
+ * where the exam routes read, and keeps it across loads.
+ *
+ * Idempotent: a paper already live answers with its id and is not rebuilt, so
+ * a double-click cannot fork it.
+ */
+route('POST', /^\/teacher\/custom-papers\/([^/]+)\/publish$/, ({ params }) => {
+  const detail = customPaperDetail(params[0]);
+  if (detail.publishedPaperId) return { paperId: detail.publishedPaperId };
+  if (detail.items.length === 0) throw new Error('Add a question before publishing.');
+  if (!detail.classroomId || !detail.subjectId) throw new Error('Choose a classroom and subject.');
+  const built = publishedPaper({
+    id: `paper_custom_${params[0]}`,
+    title: detail.title,
+    subjectId: detail.subjectId,
+    subjectName: detail.subjectName ?? '',
+    board: detail.board,
+    grade: detail.grade,
+    classroomId: detail.classroomId,
+    items: detail.items,
+  });
+  registerPaper(built.paper, built.questions);
+  PUBLISHED.set(params[0], built);
+  // Freeze what was published — a seeded paper's rows were derived, not stored.
+  customPaperEdits.set(params[0], detail.items);
+  const created = CREATED_PAPERS.find((p) => p.id === params[0]);
+  if (created) {
+    created.status = 'published';
+    created.paperId = built.paper.id;
+    created.updatedAt = new Date().toISOString();
+  }
+  persistPapers();
+  return { paperId: built.paper.id };
+});
+
+/**
+ * "Upload a PDF" — the reader, faked: the paper lands ready to review, holding
+ * a board paper's questions from the same subject with the answers and some
+ * hints it found, and none of the TEAM parts a PDF does not carry.
+ */
+route('POST', /^\/teacher\/custom-upload$/, ({ body }) => {
+  const row = createPaper(body, 'UPLOAD');
+  const found = papersFor(row.board, row.grade).find((p) => p.subjectId === row.subjectId);
+  // The rows go into the edits now rather than being derived on each read from
+  // a map that does not survive a reload — or the upload would come back empty.
+  if (found) customPaperEdits.set(row.id, itemsAsFound(found.id, false));
+  persistPapers();
+  return { customPaperId: row.id, status: 'review' };
+});
 
 // ─────────────────────────── question review queue ───────────────────────────
 
@@ -1461,7 +2266,26 @@ route('GET', /^\/admin\/reports$/, () =>
 );
 route('PATCH', /^\/admin\/reports\/([^/]+)$/, () => ({ ok: true }));
 route('PATCH', /^\/admin\/questions\/([^/]+)$/, () => ({ ok: true }));
-route('POST', /^\/admin\/questions$/, () => ({ id: `q_authored_${Date.now()}` }));
+/**
+ * Save an authored question into this workspace's bank.
+ *
+ * It used to answer with an id and keep nothing. It now keeps the question —
+ * TEAM, time and all — for "Add from bank" to offer back, in the workspace it
+ * was written in only. In the product this route is the platform's, and a
+ * school teacher authoring into their own school's bank has no route: [backend].
+ */
+route('POST', /^\/admin\/questions$/, ({ body }) => {
+  const subtopicId = String(body.subtopicId ?? '');
+  if (!subtopicById.get(subtopicId)) throw new Error('Tag the question with a sub-topic first.');
+  const id = `q_authored_${Date.now()}`;
+  const payload = body as unknown as TeamItem & { board: Board; grade: Grade; tags?: string[] };
+  AUTHORED.unshift({
+    question: authoredQuestion({ ...payload, id, subtopicId, tags: payload.tags ?? [] }),
+    workspace: workspaceHere(),
+    author: me().account.name ?? 'You',
+  });
+  return { id };
+});
 
 // ─────────────────────────── platform console ───────────────────────────
 
@@ -1516,7 +2340,21 @@ const TENANTS = [
   },
 ];
 
-route('GET', /^\/platform\/tenants$/, () => TENANTS);
+/**
+ * Every workspace on the platform — for the platform's own staff, and nobody else.
+ *
+ * A school admin no longer reaches the platform console by typing `/admin` —
+ * `accountHere()` reports no membership at the root, so AuthGate sends them to
+ * the workspace chooser. This check stays anyway: authentication is not
+ * authorization, and the refusal belongs on the read, not only on the route
+ * that happened to reach it.
+ */
+route('GET', /^\/platform\/tenants$/, () => {
+  if (me().account.platformRole !== 'PLATFORM_SUPER_ADMIN') {
+    throw new Error('Your account administers one school, not the platform.');
+  }
+  return TENANTS;
+});
 route('POST', /^\/platform\/tenants$/, ({ body }) => ({
   tenantId: `tenant_${Date.now()}`,
   slug: String(body.slug ?? 'new-school'),

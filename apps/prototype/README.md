@@ -32,10 +32,11 @@ its own error state and logs `[prototype] no mock for GET /…` to the console.
 
 ## Signing in
 
-`/login` (and the landing page's "Sign in") shows six personas, in two groups:
+`/login` (and the landing page's "Sign in") shows the personas in two groups:
 
-- **CWY · the platform's own workspace** — platform super admin, CWY teacher,
-  CWY student. These live at the root domain.
+- **CWY · the platform's own workspace** — platform super admin, at the root
+  domain. The B2C student is off the menu; the email sign-in form still lands
+  you as them.
 - **A school · Delhi Public School, R. K. Puram** — school admin, school
   teacher, school student. Picking one navigates to `/school/dps-rkp/…`, because
   the workspace is resolved from the URL once per page load, exactly as it is in
