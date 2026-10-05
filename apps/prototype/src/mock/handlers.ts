@@ -53,6 +53,13 @@ import type {
   WeeklySheetDTO,
 } from '@cwy/config/contracts';
 import { currentPersona, PERSONAS, SCHOOL_NAME, SCHOOL_SLUG } from '~/mock/personas';
+import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
+import {
+  buildClassActionPlan,
+  buildStudentActionPlan,
+  listClassPlans,
+  listStudentPlans,
+} from '~/mock/actionPlans';
 import {
   ACADEMIC_YEAR,
   ACADEMIC_YEARS,
@@ -69,6 +76,7 @@ import {
   STUDENTS,
   STUDENT_PAPERS,
   getStudentPaper,
+  answeredQuestion,
   attemptsFor,
   binFor,
   chapterById,
@@ -84,6 +92,7 @@ import {
   resultsFor,
   stripQuestion,
   studentById,
+  submittedPaper,
   studentPaperId,
   subjectById,
   subjectsFor,
@@ -463,6 +472,22 @@ const BAND_OF: Record<BinColor, 'greenPurple' | 'blue' | 'orangePink'> = {
   ORANGE: 'orangePink',
   PINK: 'orangePink',
 };
+
+/**
+ * The mastery sheet — the only report the prototype's student surfaces open.
+ *
+ * The four endpoints below still answer, because `apps/web` components other
+ * than ReportPage read them (the dashboard's analytics card, the teacher's
+ * views). What changed is where a submitted paper LANDS.
+ */
+route('GET', /^\/reports\/([^/]+)\/mastery-sheet$/, ({ params }) => {
+  const sheet = buildMasterySheet(params[0]);
+  if (!sheet) throw new Error('That paper has not been submitted yet.');
+  return sheet;
+});
+
+/** The Progress tab's paper picker. */
+route('GET', /^\/students\/([^/]+)\/mastery-sheets$/, ({ params }) => listMasterySheets(params[0]));
 
 route('GET', /^\/reports\/([^/]+)\/marks-breakdown$/, ({ params }): MarksBreakdownReport => {
   const rows = reportRows(params[0]);
@@ -1188,7 +1213,7 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/students$/, ({ params }): PaperStuden
     rows: STUDENTS.slice(0, 20).map((student) => {
       const marks = questions.map((q, i) => {
         // One student mid-paper, so the "in progress" state is visible.
-        if (student.rollNumber === '07' && i > 4) return null;
+        if (!answeredQuestion(student, i)) return null;
         const bin = binFor(student.id, q.questionId);
         return {
           questionId: q.questionId,
@@ -1199,7 +1224,7 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/students$/, ({ params }): PaperStuden
       return {
         studentId: student.id,
         studentName: student.name,
-        status: student.rollNumber === '07' ? ('in_progress' as const) : ('submitted' as const),
+        status: submittedPaper(student) ? ('submitted' as const) : ('in_progress' as const),
         marks,
         total: marks.reduce((s, m) => s + (m?.earnedMarks ?? 0), 0),
         totalMax: questions.reduce((s, q) => s + q.maxMarks, 0),
@@ -1257,6 +1282,32 @@ route('GET', /^\/teacher\/roster$/, ({ query }): TeacherRosterResponse => {
     return { studentId: student.id, studentName: student.name, bucketCounts: counts };
   });
   return { bucketCounts, students, byBucket };
+});
+
+// ── The teacher's two action plans ──
+// The class plan and the student plan are the same paper read two ways, and
+// both are derived from `binFor()` — so a teacher who adds up the twenty printed
+// student sheets gets the class average printed on the other one.
+
+route('GET', /^\/teacher\/class-plans$/, ({ query }) => {
+  const { board, grade } = scopeFromQueryOrMe(query);
+  return listClassPlans(board, grade);
+});
+
+route('GET', /^\/teacher\/papers\/([^/]+)\/class-action-plan$/, ({ params }) => {
+  const plan = buildClassActionPlan(params[0]);
+  if (!plan) throw new Error('No class plan for that paper.');
+  return plan;
+});
+
+route('GET', /^\/teacher\/papers\/([^/]+)\/student-plans$/, ({ params }) =>
+  listStudentPlans(params[0]),
+);
+
+route('GET', /^\/teacher\/student-papers\/([^/]+)\/action-plan$/, ({ params }) => {
+  const plan = buildStudentActionPlan(params[0]);
+  if (!plan) throw new Error('No action plan for that student paper.');
+  return plan;
 });
 
 route('POST', /^\/teacher\/homework\/generate$/, (): HomeworkPreview[] =>

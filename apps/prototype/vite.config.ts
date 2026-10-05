@@ -50,6 +50,24 @@ export default defineConfig({
       { find: /^@\/lib\/apiOrigin$/, replacement: path.join(here, 'mock/apiOrigin.ts') },
       // "Log in" is a persona picker rather than a credentials form.
       { find: /^@\/pages\/LoginPage$/, replacement: path.join(here, 'pages/PersonaLoginPage.tsx') },
+      // One report, not five tabs: every submitted paper lands on the mastery
+      // sheet, and the tabbed report is unreachable here.
+      {
+        find: /^@\/pages\/ReportPage$/,
+        replacement: path.join(here, 'pages/MasterySheetReportPage.tsx'),
+      },
+      // Progress is a sheet browser here, not a second set of charts.
+      {
+        find: /^@\/pages\/ProgressDashboardPage$/,
+        replacement: path.join(here, 'pages/ProgressSheetPage.tsx'),
+      },
+      // The teacher console's analytics route is the two action plans — the
+      // class sheet and the student sheet — rather than seven charts of the
+      // same paper.
+      {
+        find: /^@\/pages\/TeacherAnalyticsPage$/,
+        replacement: path.join(here, 'pages/TeacherActionPlansPage.tsx'),
+      },
       // No SSE server to connect to; exam progress is simulated locally.
       { find: /^@\/hooks\/useExamEvents$/, replacement: path.join(here, 'mock/useExamEvents.ts') },
       { find: /^~\//, replacement: `${here}/` },
