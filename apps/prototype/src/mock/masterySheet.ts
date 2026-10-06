@@ -256,7 +256,9 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       taskCards: REVIEW_CARDS[bin],
       bin,
       // A question that scored full marks has no error left to analyse.
-      commonError: missedMarks > 0 ? question.commonErrors[0].description : null,
+      // A teacher's own question may carry no mistakes yet — an uploaded paper
+      // arrives without them — and the sheet must not fall over on it.
+      commonError: missedMarks > 0 ? (question.commonErrors[0]?.description ?? null) : null,
     };
   });
 

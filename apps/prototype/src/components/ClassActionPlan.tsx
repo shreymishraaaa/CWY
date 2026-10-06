@@ -38,9 +38,11 @@ import {
   STANDING_NOTE,
   WORK_ORDER,
   largestRemainder,
+  type BandStudent,
   type ClassActionPlanReport,
   type ClassQuestionRow,
   type ClassTopicSection,
+  type ReteachBin,
 } from '~/mock/actionPlans';
 import {
   BandLegend,
@@ -293,8 +295,13 @@ function ReteachList({
       )}
       <span className="block text-[11px] leading-snug" style={{ color: 'var(--ink-2)' }}>
         {row.reteachStudents.map((s, i) => (
-          <span key={s.studentId}>
-            {i > 0 && ' · '}
+          <span
+            key={s.studentId}
+            className="font-semibold"
+            style={{ color: TONE[s.bin].text }}
+            title={BIN_LABEL[s.bin]}
+          >
+            {i > 0 && <span style={{ color: 'var(--ink-3)' }}> · </span>}
             {onOpenStudent ? (
               <button
                 type="button"
@@ -311,6 +318,185 @@ function ReteachList({
         ))}
       </span>
     </>
+  );
+}
+
+/** The two re-teach bands' colour stops. */
+const TONE: Record<ReteachBin, { bg: string; border: string; text: string; fill: string; deep: string }> = {
+  PINK: {
+    bg: 'var(--pink-bg)',
+    border: 'var(--pink-border)',
+    text: 'var(--pink-text)',
+    fill: 'var(--pink-fill)',
+    deep: 'var(--pink-deep)',
+  },
+  ORANGE: {
+    bg: 'var(--orange-bg)',
+    border: 'var(--orange-border)',
+    text: 'var(--orange-text)',
+    fill: 'var(--orange-fill)',
+    deep: 'var(--orange-deep)',
+  },
+};
+
+/** What each group means, and what to do with it. Pink first: it is the worse. */
+const SPLIT: { bin: ReteachBin; title: string; meaning: string }[] = [
+  {
+    bin: 'PINK',
+    title: 'Pink — not solved yet',
+    meaning: 'At least one question still unsolved after three attempts.',
+  },
+  {
+    bin: 'ORANGE',
+    title: 'Orange — solved on the third attempt',
+    meaning: 'Nothing left unsolved, but some only came on the last try.',
+  },
+];
+
+function QuestionChips({ numbers, bin }: { numbers: number[]; bin: ReteachBin }) {
+  return (
+    <>
+      {numbers.map((q) => (
+        <span
+          key={q}
+          data-numeric=""
+          className="rounded-md px-1.5 py-0.5 text-[10.5px] font-bold"
+          style={{ background: TONE[bin].fill, color: TONE[bin].deep }}
+          title={`Q${q} — ${BIN_LABEL[bin]}`}
+        >
+          Q{q}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function BandGroup({
+  bin,
+  title,
+  meaning,
+  students,
+  onOpenStudent,
+}: {
+  bin: ReteachBin;
+  title: string;
+  meaning: string;
+  students: BandStudent[];
+  onOpenStudent?: (studentId: string) => void;
+}) {
+  const tone = TONE[bin];
+  return (
+    <section
+      className="flex flex-col rounded-[14px]"
+      style={{ background: tone.bg, border: `1px solid ${tone.border}` }}
+      aria-label={title}
+    >
+      <header className="px-3 py-2.5" style={{ borderBottom: `1px solid ${tone.border}` }}>
+        <div className="flex items-center gap-2">
+          <span style={{ color: tone.text }}>
+            <BinGlyph bin={DS_BIN[bin]} size={10} color="currentColor" title={null} />
+          </span>
+          <h4 className="text-sm font-bold" style={{ color: tone.deep }}>
+            {title}
+          </h4>
+          <span
+            data-numeric=""
+            className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold"
+            style={{ background: tone.fill, color: tone.deep }}
+          >
+            {students.length} {students.length === 1 ? 'student' : 'students'}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px]" style={{ color: tone.text }}>
+          {meaning} <strong>{BAND_ACTION[bin]}.</strong>
+        </p>
+      </header>
+
+      {students.length === 0 ? (
+        <p className="px-3 py-4 text-xs" style={{ color: 'var(--ink-3)' }}>
+          Nobody on this paper.
+        </p>
+      ) : (
+        <ul>
+          {students.map((s, i) => (
+            <li
+              key={s.studentId}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2"
+              style={i > 0 ? { borderTop: `1px solid ${tone.border}` } : undefined}
+            >
+              <span data-numeric="" className="w-6 text-[11px]" style={{ color: 'var(--ink-3)' }}>
+                {s.rollNumber}
+              </span>
+              {onOpenStudent ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenStudent(s.studentId)}
+                  className="text-sm font-semibold underline-offset-2 hover:underline print:no-underline"
+                  style={{ color: 'var(--text-strong)' }}
+                >
+                  {s.name}
+                </button>
+              ) : (
+                <span className="text-sm font-semibold" style={{ color: 'var(--text-strong)' }}>
+                  {s.name}
+                </span>
+              )}
+              <span className="ml-auto flex flex-wrap justify-end gap-1">
+                <QuestionChips numbers={s.pink} bin="PINK" />
+                <QuestionChips numbers={s.orange} bin="ORANGE" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The class bifurcated into Pink and Orange — who the teacher goes back to.
+ *
+ * The per-question "Re-teach to" lists answer "who, for this question"; this
+ * answers "who, for this paper", which is the list a teacher calls a group
+ * from. Each child appears once, under the worse band they reached, with every
+ * question that put them there.
+ */
+function BandSplit({
+  data,
+  onOpenStudent,
+}: {
+  data: ClassActionPlanReport;
+  onOpenStudent?: (studentId: string) => void;
+}) {
+  const clear = data.clearOfReteach;
+  return (
+    <div style={{ borderTop: '1.5px solid var(--border-strong)' }}>
+      <div className="px-4 pt-3">
+        <p
+          className="text-[10px] font-bold uppercase tracking-[0.08em]"
+          style={{ color: 'var(--ink-3)' }}
+        >
+          Who needs you — the class in Pink and Orange
+        </p>
+        <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-3)' }}>
+          Each student is listed once, under the worse band they reached on this paper, with the
+          questions that put them there.{' '}
+          {clear > 0
+            ? `${clear} ${clear === 1 ? 'student has' : 'students have'} nothing in either.`
+            : 'Every student has something in one or the other.'}
+        </p>
+      </div>
+      <div className="grid gap-3 p-4 md:grid-cols-2">
+        {SPLIT.map((group) => (
+          <BandGroup
+            key={group.bin}
+            {...group}
+            students={data.bandStudents[group.bin]}
+            onOpenStudent={onOpenStudent}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -900,6 +1086,8 @@ export function ClassActionPlan({
           tone={footer.notAttempted ? 'var(--pink-text)' : undefined}
         />
       </div>
+
+      <BandSplit data={data} onOpenStudent={onOpenStudent} />
 
       <div
         className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3"

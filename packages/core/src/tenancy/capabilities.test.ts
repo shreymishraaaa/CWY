@@ -40,6 +40,7 @@ describe('capabilities', () => {
       expect(can(student(), 'read:tenant-students')).toBe(false);
       expect(can(student(), 'read:assigned-students')).toBe(false);
       expect(can(student(), 'author:content')).toBe(false);
+      expect(can(student(), 'author:tenant-content')).toBe(false);
       expect(can(student(), 'reset:student-credential')).toBe(false);
       expect(can(student(), 'create:student')).toBe(false);
     });
@@ -87,6 +88,13 @@ describe('capabilities', () => {
       expect(can(teacher(), 'author:content')).toBe(false);
       expect(can(teacher({ tenantType: 'FIRST_PARTY' }), 'author:content')).toBe(true);
     });
+
+    it("author into their own school's bank, in any workspace", () => {
+      expect(can(teacher({ tenantType: 'SCHOOL' }), 'author:tenant-content')).toBe(true);
+      expect(can(teacher({ tenantType: 'FIRST_PARTY' }), 'author:tenant-content')).toBe(true);
+      // A suspended teacher keeps their questions, not the right to add more.
+      expect(can(teacher({ membershipActive: false }), 'author:tenant-content')).toBe(false);
+    });
   });
 
   describe('counsellors', () => {
@@ -99,6 +107,7 @@ describe('capabilities', () => {
       };
       expect(can(counsellor, 'read:assigned-students')).toBe(true);
       expect(can(counsellor, 'author:content')).toBe(false);
+      expect(can(counsellor, 'author:tenant-content')).toBe(false);
       // The tenant policy names TEACHERS. A counsellor must not inherit it.
       expect(can(counsellor, 'create:student')).toBe(false);
       expect(can(counsellor, 'reset:student-credential')).toBe(false);

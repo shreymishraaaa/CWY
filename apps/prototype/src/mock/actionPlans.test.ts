@@ -166,6 +166,27 @@ describe('buildClassActionPlan', () => {
     }
   });
 
+  it('bifurcates the class into Pink and Orange, each child once', () => {
+    const { PINK, ORANGE } = plan.bandStudents;
+    const rows = plan.topics.flatMap((t) => t.rows);
+    // Every Pink and Orange answer on the sheet is accounted for, in its own band.
+    expect(PINK.concat(ORANGE).reduce((n, s) => n + s.pink.length, 0)).toBe(
+      rows.reduce((n, r) => n + r.binCounts.PINK, 0),
+    );
+    expect(PINK.concat(ORANGE).reduce((n, s) => n + s.orange.length, 0)).toBe(
+      rows.reduce((n, r) => n + r.binCounts.ORANGE, 0),
+    );
+    // A child is in the group of the worse band they reached — never both.
+    expect(PINK.every((s) => s.pink.length > 0)).toBe(true);
+    expect(ORANGE.every((s) => s.pink.length === 0 && s.orange.length > 0)).toBe(true);
+    const ids = PINK.concat(ORANGE).map((s) => s.studentId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length + plan.clearOfReteach).toBe(plan.totalStudents);
+    // Most to chase first.
+    const counts = PINK.map((s) => s.pink.length);
+    expect([...counts].sort((a, b) => b - a)).toEqual(counts);
+  });
+
   it('is the sum of the student plans under it', () => {
     // The invariant the whole module exists for.
     const students = listStudentPlans(paperId);

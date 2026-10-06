@@ -24,6 +24,7 @@ import {
   pick,
   subjectById,
   subtopicById,
+  videoSearchFor,
   type MockPaper,
   type MockQuestion,
 } from '~/mock/data';
@@ -92,6 +93,20 @@ export function paperSeconds(items: TeamItem[]): number {
 }
 
 /**
+ * A link the exam can play in place, or null.
+ *
+ * The exam panel embeds only a link that names one video — a watch, share or
+ * embed URL — and silently shows nothing for anything else, a search included.
+ * That is `youTubeEmbed` in `components/exam/AnswerPanel.tsx`, restated because
+ * the product keeps it private; if one changes, change both.
+ */
+export function embeddableVideo(ref: string | null | undefined): string | null {
+  if (!ref) return null;
+  const id = /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(ref)?.[1];
+  return id ?? (/^[\w-]{11}$/.test(ref) ? ref : null);
+}
+
+/**
  * Words in an answer, as a limit counts them.
  *
  * A formula in `$…$` is one word however long its LaTeX is — a student writes
@@ -128,6 +143,8 @@ export interface TeamItem extends CustomPaperItem {
   wordLimit?: number | null;
   /** The reading window before the answer box opens. See `readingSeconds`. */
   answerUnlockSeconds?: number | null;
+  /** A video the teacher chose for the third-attempt lifeline. Blank means the sub-topic's. */
+  videoRef?: string | null;
   /** The sub-topic the concept names — the tag, as opposed to its label. */
   subtopicId?: string | null;
   /** The bank question this row was taken from, so the bank can say "in this paper". */
@@ -357,8 +374,13 @@ export function authoredQuestion(
 ): MockQuestion {
   const st = subtopicById.get(p.subtopicId);
   const chapter = st ? chapterById.get(st.chapterId) : undefined;
+  const subject = chapter ? subjectById.get(chapter.subjectId) : undefined;
   const [theoryRef = '', ...steps] = (p.explanation ?? '').split('\n').filter((l) => l.trim());
   const type = p.type ?? 'SHORT_DESC';
+  // The two lifelines a question must never arrive without. A paper read off
+  // a PDF has no explanation and no video, so both fall back to the sub-topic
+  // — the same reference every bank question carries — rather than to nothing.
+  const where = [subject?.name, chapter?.name, st?.name].filter(Boolean).join(' · ');
   return {
     id: p.id,
     subtopicId: p.subtopicId,
@@ -373,8 +395,10 @@ export function authoredQuestion(
     correctAnswer: p.answer,
     tipsText: p.lightHint ?? '',
     strongHintText: p.strongHint ?? '',
-    theoryRef,
-    videoRef: null,
+    theoryRef: theoryRef || where,
+    videoRef:
+      p.videoRef?.trim() ||
+      (subject && chapter && st ? videoSearchFor(subject.name, chapter.name, st.name) : null),
     topicName: chapter?.name ?? '',
     subtopicName: st?.name ?? p.concept ?? '',
     frequencyCount: 0,
@@ -409,6 +433,8 @@ export interface BankQuestion {
   markingScheme: { step: string; marks: number }[];
   mistakes: string[];
   answerUnlockSeconds: number | null;
+  /** Only a link someone chose — the generated sub-topic search is not carried into a paper. */
+  videoRef: string | null;
   authored: boolean;
 }
 
@@ -441,6 +467,7 @@ function toBank(q: MockQuestion, authored: boolean): BankQuestion | null {
     markingScheme: q.markingScheme,
     mistakes: q.commonErrors.map((e) => e.description),
     answerUnlockSeconds: q.answerUnlockSeconds ?? null,
+    videoRef: embeddableVideo(q.videoRef) ? (q.videoRef ?? null) : null,
     authored,
   };
 }
@@ -508,6 +535,7 @@ export function bankToItem(b: BankQuestion, index: number): TeamItem {
     allocatedSeconds: null,
     wordLimit: null,
     answerUnlockSeconds: b.answerUnlockSeconds,
+    videoRef: b.videoRef,
     bankId: b.id,
     aiDrafted: [],
   };

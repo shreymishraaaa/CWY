@@ -1146,7 +1146,60 @@ export function openSession(paperId: string, studentId: string): MockStudentPape
  */
 export const ranOverTime = (bin: BinColor): boolean => bin === 'PURPLE' || bin === 'ORANGE';
 
+// ─────────────── what a live session actually earned ───────────────
+
+/**
+ * Every attempt and every closed question of a session started in this tab,
+ * as the grader decided them.
+ *
+ * A live session used to read its outcome from `binFor` like a seeded one, so
+ * the report a student landed on after submitting showed rolled bins — not the
+ * Green they had just earned — and a resumed paper came back blank. Keyed on
+ * the attempt's natural key, so a re-sent attempt replaces itself (rule 3).
+ */
+const LIVE_LOG = new Map<string, Attempt[]>();
+const LIVE_RESULTS = new Map<string, Map<string, QuestionResult>>();
+
+export function recordLiveAttempt(attempt: Attempt, result?: QuestionResult): void {
+  const log = (LIVE_LOG.get(attempt.studentPaperId) ?? []).filter(
+    (a) => !(a.questionId === attempt.questionId && a.attemptIndex === attempt.attemptIndex),
+  );
+  LIVE_LOG.set(attempt.studentPaperId, [...log, attempt]);
+  if (result) {
+    const closed = LIVE_RESULTS.get(result.studentPaperId) ?? new Map<string, QuestionResult>();
+    closed.set(result.questionId, result);
+    LIVE_RESULTS.set(result.studentPaperId, closed);
+  }
+}
+
+const isLive = (sp: MockStudentPaper): boolean => sp.id.startsWith('sp_live_');
+
+/**
+ * A live session's results: what was closed, and — once submitted — Pink for
+ * every question never answered, which is what submitting does to them.
+ */
+function liveResults(sp: MockStudentPaper): QuestionResult[] {
+  const closed = LIVE_RESULTS.get(sp.id);
+  return (paperById.get(sp.paperId)?.questionIds ?? []).flatMap((questionId) => {
+    const result = closed?.get(questionId);
+    if (result) return [result];
+    if (sp.status !== 'submitted') return [];
+    return [
+      {
+        studentPaperId: sp.id,
+        questionId,
+        finalBin: 'PINK' as const,
+        earnedMarks: 0,
+        attemptsUsed: 0,
+        overTime: false,
+        scaffoldActive: true,
+      },
+    ];
+  });
+}
+
 export function resultsFor(sp: MockStudentPaper): QuestionResult[] {
+  if (isLive(sp)) return liveResults(sp);
   if (sp.status !== 'submitted') return [];
   const paper = paperById.get(sp.paperId);
   if (!paper) return [];
@@ -1194,6 +1247,7 @@ export function secondsSpentOn(studentId: string, questionId: string): number {
 }
 
 export function attemptsFor(sp: MockStudentPaper): Attempt[] {
+  if (isLive(sp)) return LIVE_LOG.get(sp.id) ?? [];
   return resultsFor(sp).flatMap((result) => {
     const q = questionById.get(result.questionId)!;
     return Array.from({ length: result.attemptsUsed }, (_, i) => ({

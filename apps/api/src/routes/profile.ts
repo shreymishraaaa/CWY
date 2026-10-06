@@ -10,7 +10,7 @@ import {
 } from '@cwy/config';
 import { fromNodeHeaders } from 'better-auth/node';
 import { academicScopeBody, profileBody } from '@cwy/config/contracts';
-import { capabilitiesFor, listMemberships } from '@cwy/core';
+import { capabilitiesFor, listMemberships, listStudentHomework } from '@cwy/core';
 import { auth } from '../auth';
 import { requireAuth, requireTenantContext, capabilityContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -416,6 +416,21 @@ profileRouter.patch(
     });
 
     ok(res, { board, grade, reason, archived: work });
+  }),
+);
+
+/**
+ * GET /api/v1/me/homework — the lists the caller's teachers have sent, here.
+ *
+ * The other half of "Send" on the teacher's homework preview, which used to
+ * flip a status and reach nobody. Only SENT lists, only in this workspace, and
+ * every link on them was built by the server when the list was generated.
+ */
+profileRouter.get(
+  '/homework',
+  requireTenantContext,
+  asyncHandler(async (req, res) => {
+    ok(res, await listStudentHomework(req.tenant!.id, req.user!.id));
   }),
 );
 

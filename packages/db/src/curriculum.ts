@@ -201,7 +201,10 @@ export async function upsertSubTopic(
  *
  * Idempotent on the paper title: re-publishing finds the same chapter.
  */
-const UPLOAD_UNIT_NAME = 'Uploaded papers';
+// Exported so the concept picker can leave these out: a paper's own sub-topics
+// are not syllabus, and tagging a new question with one would file it under
+// somebody's old test.
+export const UPLOAD_UNIT_NAME = 'Uploaded papers';
 
 export async function ensureUploadChapter(
   db: Db,

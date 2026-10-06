@@ -235,6 +235,14 @@ enum HomeworkStatus {
   COMPLETED
 }
 
+// What a teacher's pick is FOR. A video is curation — marked for the next
+// teacher who opens the sub-topic. Practice is assignment — the homework
+// generator hands it to exactly the children who are Orange or Pink there.
+enum ResourcePickKind {
+  VIDEO
+  PRACTICE
+}
+
 enum ReportStatus {
   OPEN
   RESOLVED
@@ -521,6 +529,7 @@ model Tenant {
   ptmReports      PTMReport[]
   customPapers    CustomPaper[]
   questionReports QuestionReport[]
+  resourcePicks   TeacherResourcePick[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1008,6 +1017,7 @@ model SubTopic {
   ownerTenant    Tenant?         @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   questions      Question[]
   scaffoldLevels ScaffoldLevel[]
+  resourcePicks  TeacherResourcePick[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1034,6 +1044,13 @@ model Question {
 
   allocatedSeconds Int
   maxMarks         Float
+
+  // Set by the teacher, and display-only — they say HOW to answer, not what,
+  // so both ship with the question before submission. Null means none.
+  // `answerUnlockSeconds` is a subjective question's reading window: its answer
+  // box opens, and the Green/Purple clock starts, only once it has run.
+  wordLimit           Int?
+  answerUnlockSeconds Int?
 
   // Classification metadata (safe to expose to clients — never answer-key data).
   difficulty Difficulty?
@@ -1564,6 +1581,12 @@ model Homework {
   timeCap         Int
   flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
   status          HomeworkStatus @default(PREVIEW)
+  // The note that goes with the list, in the teacher's voice. Drafted from the
+  // items at generate time and edited before Send; what the child reads.
+  message         String?
+  // Items that did not fit under `timeCap`. Counted rather than dropped, so the
+  // teacher can see what waits for the next set.
+  heldBack        Int            @default(0)
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
@@ -1688,4 +1711,27 @@ model QuestionReport {
   @@index([tenantId, status, createdAt])
   @@index([questionId])
   @@index([tenantId, studentId])
+}
+
+// A resource a teacher has vetted for one sub-topic, shared across the school.
+//
+// Toggled, not versioned: picking twice un-picks, and the unique key is what
+// makes a double-click converge instead of stacking rows. Per tenant, not per
+// teacher — the point of picking is that the next colleague to open the same
+// sub-topic finds the two or three that were already checked.
+model TeacherResourcePick {
+  id         String           @id @default(cuid())
+  tenantId   String
+  subtopicId String
+  kind       ResourcePickKind
+  url        String
+  pickedBy   String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, subtopicId, kind, url])
+  @@index([tenantId, subtopicId])
 }

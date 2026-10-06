@@ -69,7 +69,7 @@ future mobile          ─┤
 
 | Path                 | Role                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 22 routers, 134 endpoints. |
+| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 24 routers, 150 endpoints. |
 | `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                            |
 | `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
 | `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |

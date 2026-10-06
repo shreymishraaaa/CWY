@@ -11,6 +11,7 @@ import { useGarden, weekActivity, DAILY_GOAL } from '@/hooks/useGarden';
 import { Card, Button, StudentPage, StudentPageHeader } from '@/components/ds';
 import { TodayHero, MasterySackGrid, Ring, WeekStrip, Icon } from '@/components/garden';
 import { StickyQuote } from '@/components/StickyQuote';
+import { HomeworkBanner } from '@/components/dashboard/HomeworkFromTeacher';
 
 const REFERENCE_PAPER_ID = 'paper_cbse10_mock1';
 
@@ -90,6 +91,9 @@ export function DashboardPage() {
           </span>
         }
       />
+
+      {/* Homework a teacher sent. Renders nothing until one has. */}
+      <HomeworkBanner />
 
       <Card title="Where your concepts stand">
         <MasterySackGrid byBin={byBin} />

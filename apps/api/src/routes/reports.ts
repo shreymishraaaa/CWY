@@ -1,10 +1,18 @@
 import { Router } from 'express';
 import { getOrSetReport } from '@cwy/utilities';
-import { computeEffort, reportService } from '@cwy/core';
+import {
+  buildMasterySheet,
+  computeEffort,
+  loadMasterySheetInput,
+  loadStudentSheetInputs,
+  reportService,
+  sheetOption,
+} from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { canAccessPaper, canAccessStudent, scopeOfStudent } from '../lib/access';
+import { subjectsReadableForStudent } from '../lib/teacherScope';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -69,6 +77,27 @@ reportsRouter.get(
   }),
 );
 
+/**
+ * GET /api/v1/reports/:spId/mastery-sheet — the one report a paper lands on.
+ *
+ * Not cached like the four tab reports above: those are read once at
+ * submission, while this one carries the live review-queue column, and a
+ * cached copy would tell a student a card is still waiting after they cleared
+ * it. A teacher reads it only for a subject they hold in the child's class.
+ */
+reportsRouter.get(
+  '/:spId/mastery-sheet',
+  asyncHandler(async (req, res) => {
+    const spId = param(req, 'spId');
+    if (!(await canAccessPaper(req, spId))) return fail(res, 404, 'Report not found.');
+    const input = await loadMasterySheetInput(req.tenant!.id, spId);
+    if (!input) return fail(res, 404, 'Report not found.');
+    const subjects = await subjectsReadableForStudent(req, input.studentId);
+    if (subjects && !subjects.has(input.subject)) return fail(res, 404, 'Report not found.');
+    ok(res, buildMasterySheet(input));
+  }),
+);
+
 // ── Student-level reports, mounted at /api/v1/students ──
 
 export const studentReportsRouter: Router = Router();
@@ -98,6 +127,25 @@ studentReportsRouter.get(
           reportService.generateProgressDashboard(tenantId, studentId, scope.board, scope.grade),
       ),
     );
+  }),
+);
+
+/**
+ * GET /api/v1/students/:studentId/mastery-sheets — the Progress tab's picker.
+ *
+ * Every paper the child has started here, newest first, each card carrying the
+ * figures of the sheet it opens. Narrowed on the server to the subjects the
+ * caller may read — the teacher's console filtering it would only hide what
+ * had already been sent.
+ */
+studentReportsRouter.get(
+  '/:studentId/mastery-sheets',
+  asyncHandler(async (req, res) => {
+    const studentId = param(req, 'studentId');
+    if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
+    const subjects = await subjectsReadableForStudent(req, studentId);
+    const inputs = await loadStudentSheetInputs(req.tenant!.id, studentId, subjects);
+    ok(res, inputs.map(sheetOption));
   }),
 );
 

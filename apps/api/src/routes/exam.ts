@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { attemptBody } from '@cwy/config/contracts';
+import { attemptBody, readingSeconds } from '@cwy/config/contracts';
 import {
   finalizeAttempt,
   recomputeConfidenceBands,
@@ -60,12 +60,18 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
  *
  * Falls back to clamping the client value when no timing row exists, so a client
  * that never calls `/start` still works.
+ *
+ * A subjective question's reading window (`answerUnlockSeconds`) is not
+ * answering time: the answer box is shut while it runs, and the Green/Purple
+ * clock starts when it opens. So the first attempt's server time is measured
+ * from the end of the window — reading must never cost a student Green.
  */
 async function resolveSecondsTaken(
   studentPaperId: string,
   questionId: string,
   clientSeconds: number,
   allocatedSeconds: number,
+  readingWindowSeconds = 0,
 ): Promise<number> {
   const cap = allocatedSeconds * 2;
   const clampedClient = Math.min(Math.max(0, clientSeconds), cap);
@@ -75,7 +81,8 @@ async function resolveSecondsTaken(
   });
   if (!timing) return clampedClient;
 
-  const serverSeconds = Math.floor((Date.now() - new Date(timing.lastEventAt).getTime()) / 1000);
+  const elapsed = Math.floor((Date.now() - new Date(timing.lastEventAt).getTime()) / 1000);
+  const serverSeconds = timing.attemptsSeen === 0 ? elapsed - readingWindowSeconds : elapsed;
   await prisma.questionTiming.update({
     where: { studentPaperId_questionId: { studentPaperId, questionId } },
     data: { lastEventAt: new Date(), attemptsSeen: { increment: 1 } },
@@ -468,6 +475,7 @@ examRouter.post(
       body.questionId,
       body.secondsTaken,
       question.allocatedSeconds,
+      readingSeconds(question),
     );
 
     // The student is explicitly closing the ladder without another guess.

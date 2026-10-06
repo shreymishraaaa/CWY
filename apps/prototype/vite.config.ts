@@ -75,14 +75,6 @@ export default defineConfig({
         find: /^@\/pages\/PTMReportPage$/,
         replacement: path.join(here, 'pages/PTMReportPage.tsx'),
       },
-      // Homework a teacher sent, where the child will see it: a banner on
-      // Today (which wraps the product's page rather than copying it) and the
-      // full list on Assigned papers.
-      { find: /^@\/pages\/DashboardPage$/, replacement: path.join(here, 'pages/TodayPage.tsx') },
-      {
-        find: /^@\/pages\/AssignedPapersPage$/,
-        replacement: path.join(here, 'pages/AssignedPapersPage.tsx'),
-      },
       // Authoring for every teacher, into their own workspace's bank — the
       // product offers it in CWY's workspace only.
       {
@@ -101,12 +93,6 @@ export default defineConfig({
       {
         find: /^@\/components\/teacher\/CustomPaperPanel$/,
         replacement: path.join(here, 'components/paper/PaperEditor.tsx'),
-      },
-      // A subjective question's reading window: the answer box opens, and the
-      // Green/Purple timer starts, only once the teacher's countdown ends.
-      {
-        find: /^@\/components\/exam\/AnswerPanel$/,
-        replacement: path.join(here, 'components/exam/AnswerPanel.tsx'),
       },
       // No SSE server to connect to; exam progress is simulated locally.
       { find: /^@\/hooks\/useExamEvents$/, replacement: path.join(here, 'mock/useExamEvents.ts') },

@@ -1,0 +1,274 @@
+import type { Request } from 'express';
+import { prisma } from '@cwy/db';
+import { can, type SittingTarget } from '@cwy/core';
+import type { Board, Grade } from '@cwy/config';
+import { capabilityContext } from '../middleware/tenant';
+
+/**
+ * What a member of staff may READ about a class's work.
+ *
+ * The rule is AGENTS.md rule 5, applied to results: a paper is set FOR a
+ * classroom, and read by its author, that classroom's teachers of that
+ * subject, and the school admin. So every report a teacher opens is a
+ * (paper × classroom) pair, and the caller must hold the paper's subject IN
+ * THAT CLASSROOM. Holding it in 10-A says nothing about 10-B.
+ *
+ * Subjects are matched by id OR name. A seeded paper's subject is one academic
+ * year's row, and a class can run another year's; the existing paper guard in
+ * the teacher router falls back to the name for the same reason.
+ *
+ * "Reads everything" is a capability, not a role name: whoever holds
+ * `read:tenant-students` here (a school admin, or a platform operator inside an
+ * audited support action) reads every class in THIS workspace and no other.
+ */
+
+export function readsWholeTenant(req: Request): boolean {
+  return can(capabilityContext(req), 'read:tenant-students');
+}
+
+export interface HeldClassroom {
+  id: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  /** Null for a whole-tenant reader: every subject. */
+  subjectIds: Set<string> | null;
+  subjectNames: Set<string> | null;
+  studentIds: string[];
+}
+
+/** The classrooms this caller may read in a cohort, with what they hold in each. */
+export async function heldClassrooms(
+  req: Request,
+  filter: { board?: Board; grade?: Grade } = {},
+): Promise<HeldClassroom[]> {
+  const tenantId = req.tenant!.id;
+  const whole = readsWholeTenant(req);
+  const rooms = await prisma.classroom.findMany({
+    where: {
+      tenantId,
+      archivedAt: null,
+      ...(filter.board ? { board: filter.board } : {}),
+      ...(filter.grade ? { grade: filter.grade } : {}),
+      ...(whole ? {} : { teacherScope: { some: { tenantId, membershipId: req.membership!.id } } }),
+    },
+    orderBy: [{ grade: 'asc' }, { code: 'asc' }],
+    select: {
+      id: true,
+      name: true,
+      board: true,
+      grade: true,
+      teacherScope: {
+        where: { tenantId, membershipId: req.membership!.id },
+        select: { subjectId: true, subject: { select: { name: true } } },
+      },
+      enrollments: {
+        where: {
+          tenantId,
+          leftAt: null,
+          membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
+        },
+        select: { membership: { select: { userId: true } } },
+      },
+    },
+  });
+  return rooms.map((room) => ({
+    id: room.id,
+    name: room.name,
+    board: room.board,
+    grade: room.grade,
+    subjectIds: whole ? null : new Set(room.teacherScope.map((s) => s.subjectId)),
+    subjectNames: whole ? null : new Set(room.teacherScope.map((s) => s.subject.name)),
+    studentIds: room.enrollments.map((e) => e.membership.userId),
+  }));
+}
+
+const holds = (room: HeldClassroom, subject: { id: string; name: string }) =>
+  room.subjectIds === null ||
+  room.subjectIds.has(subject.id) ||
+  room.subjectNames!.has(subject.name);
+
+/**
+ * Every (paper × classroom) this caller may read in a cohort.
+ *
+ * A class paper is listed for its own class even before anyone sits it — the
+ * teacher set it and wants to see it fill up. A seeded board paper reaches a
+ * cohort rather than a class, so it is listed for a class only once someone in
+ * that class has started it.
+ */
+export async function readableTargets(
+  req: Request,
+  filter: { board?: Board; grade?: Grade; classroomId?: string },
+): Promise<(SittingTarget & { classroomId: string })[]> {
+  const tenantId = req.tenant!.id;
+  const { classroomId, ...cohort } = filter;
+  const rooms = (await heldClassrooms(req, cohort)).filter(
+    (room) => !classroomId || room.id === classroomId,
+  );
+  if (rooms.length === 0) return [];
+
+  const enrolled = [...new Set(rooms.flatMap((r) => r.studentIds))];
+  const [setForClass, sat] = await Promise.all([
+    prisma.paper.findMany({
+      where: { ownerTenantId: tenantId, classroomId: { in: rooms.map((r) => r.id) } },
+      select: {
+        id: true,
+        classroomId: true,
+        createdBy: true,
+        subjectId: true,
+        subject: { select: { name: true } },
+      },
+    }),
+    enrolled.length
+      ? prisma.studentPaper.findMany({
+          where: {
+            tenantId,
+            studentId: { in: enrolled },
+            paper: {
+              ...cohort,
+              classroomId: null,
+              OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }],
+            },
+          },
+          distinct: ['paperId', 'studentId'],
+          select: {
+            studentId: true,
+            paper: {
+              select: {
+                id: true,
+                board: true,
+                grade: true,
+                subjectId: true,
+                subject: { select: { name: true } },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const out = new Map<string, SittingTarget & { classroomId: string }>();
+  const add = (paperId: string, room: HeldClassroom) =>
+    out.set(`${paperId}:${room.id}`, { paperId, classroomId: room.id });
+
+  for (const paper of setForClass) {
+    const room = rooms.find((r) => r.id === paper.classroomId);
+    if (!room) continue;
+    if (
+      paper.createdBy === req.user!.id ||
+      holds(room, { id: paper.subjectId, name: paper.subject.name })
+    ) {
+      add(paper.id, room);
+    }
+  }
+  for (const sp of sat) {
+    for (const room of rooms) {
+      if (!room.studentIds.includes(sp.studentId)) continue;
+      // A board paper reaches a cohort; it is this class's only if it is this
+      // class's cohort — a child who also sat a Grade 12 paper does not put it
+      // on the Grade 10 class's list.
+      if (sp.paper.board !== room.board || sp.paper.grade !== room.grade) continue;
+      if (holds(room, { id: sp.paper.subjectId, name: sp.paper.subject.name }))
+        add(sp.paper.id, room);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * May the caller read this paper as this classroom sat it?
+ *
+ * The paper must be visible in this workspace, the classroom must be this
+ * workspace's and of the paper's cohort, and a paper set for a class is read
+ * only for that class. Then: a whole-tenant reader, the paper's author, or
+ * someone holding its subject in the class.
+ */
+export async function canReadPaperClass(
+  req: Request,
+  paperId: string,
+  classroomId: string,
+): Promise<boolean> {
+  const tenantId = req.tenant!.id;
+  const [paper, room] = await Promise.all([
+    prisma.paper.findFirst({
+      where: { id: paperId, OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }] },
+      select: {
+        board: true,
+        grade: true,
+        classroomId: true,
+        createdBy: true,
+        subjectId: true,
+        subject: { select: { name: true } },
+      },
+    }),
+    prisma.classroom.findFirst({
+      where: { id: classroomId, tenantId, archivedAt: null },
+      select: {
+        board: true,
+        grade: true,
+        teacherScope: {
+          where: { tenantId, membershipId: req.membership!.id },
+          select: { subjectId: true, subject: { select: { name: true } } },
+        },
+      },
+    }),
+  ]);
+  if (!paper || !room) return false;
+  if (paper.board !== room.board || paper.grade !== room.grade) return false;
+  if (paper.classroomId && paper.classroomId !== classroomId) return false;
+  if (readsWholeTenant(req)) return true;
+  if (paper.classroomId && paper.createdBy === req.user!.id) return true;
+  return room.teacherScope.some(
+    (s) => s.subjectId === paper.subjectId || s.subject.name === paper.subject.name,
+  );
+}
+
+/**
+ * The subjects the caller may read for ONE student, or null for all of them.
+ *
+ * The student themselves and a whole-tenant reader see everything. A teacher
+ * sees what they hold in the classes that child is enrolled in — so the child's
+ * Mathematics teacher does not get their English marks.
+ */
+export async function subjectsReadableForStudent(
+  req: Request,
+  studentId: string,
+): Promise<Set<string> | null> {
+  if (req.user!.id === studentId || readsWholeTenant(req)) return null;
+  const tenantId = req.tenant!.id;
+  const scope = await prisma.classroomTeacherScope.findMany({
+    where: {
+      tenantId,
+      membershipId: req.membership!.id,
+      classroom: {
+        tenantId,
+        archivedAt: null,
+        enrollments: {
+          some: { tenantId, leftAt: null, membership: { tenantId, userId: studentId } },
+        },
+      },
+    },
+    select: { subject: { select: { name: true } } },
+  });
+  return new Set(scope.map((s) => s.subject.name));
+}
+
+/** The class a student is enrolled in for a cohort, if any. */
+export async function classroomOfStudent(
+  tenantId: string,
+  studentId: string,
+  board: Board,
+  grade: Grade,
+): Promise<{ id: string; section: string | null } | null> {
+  const enrolment = await prisma.classroomEnrollment.findFirst({
+    where: {
+      tenantId,
+      leftAt: null,
+      membership: { tenantId, userId: studentId },
+      classroom: { tenantId, archivedAt: null, board, grade },
+    },
+    orderBy: { enrolledAt: 'desc' },
+    select: { classroom: { select: { id: true, section: true } } },
+  });
+  return enrolment?.classroom ?? null;
+}

@@ -123,6 +123,7 @@ import {
   questionById,
   questionsOf,
   recentDayKeys,
+  recordLiveAttempt,
   registerPaper,
   resultsFor,
   stripQuestion,
@@ -446,53 +447,71 @@ route('GET', /^\/student-papers\/([^/]+)$/, ({ params }) => {
  * wait for, and a demo that spins for five seconds teaches the wrong thing about
  * the product. The ladder itself is real: attempt 1 → 2 → 3 maps to
  * Green/Purple → Blue → Orange, and a wrong third attempt lands in Pink.
- */
-/**
- * How far up the ladder each question has climbed, this session.
  *
- * A live paper has no attempts on file — `resultsFor` only answers for a
- * submitted one — so the support endpoint has nothing to read unless the grader
- * leaves a note of where it got to. Keyed per student paper AND question,
- * because the ladder is per question.
+ * Without an AI to read the answer, a written one is right when it has some
+ * substance — more than a few words — and a scan is taken as right, since a
+ * photo cannot be read here. That rule used to accept anything from attempt 2
+ * on, so a written question could never reach Orange or Pink.
+ *
+ * "Mark as unanswered" and "Submit anyway" send SKIPPED, which closes the
+ * question in Pink whatever the attempt — as `routes/exam.ts` does. The mock
+ * used to grade it like an answer, so skipping on attempt 2 scored Blue.
  */
-const LIVE_ATTEMPTS = new Map<string, number>();
-
 route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ params, body }) => {
   const attempt = body as unknown as AttemptBody;
   const question = questionById.get(attempt.questionId);
   const attemptIndex = attempt.attemptIndex ?? 1;
-  LIVE_ATTEMPTS.set(`${params[0]}__${attempt.questionId}`, attemptIndex);
-  const correct =
-    question?.type === 'MCQ'
+  const skipped = attempt.answerMethod === 'SKIPPED';
+  const correct = skipped
+    ? false
+    : question?.type === 'MCQ'
       ? Number(attempt.answer) === question.correctOptionIdx
-      : // A typed answer of any substance is generously accepted from attempt 2 on,
-        // so a demo can show both branches without knowing the answer key.
-        String(attempt.answer ?? '').trim().length > 24 || attemptIndex >= 2;
+      : attempt.answerMethod === 'SCAN' ||
+        String(attempt.answer ?? '').trim().split(/\s+/).filter(Boolean).length > 4;
 
-  if (correct || attemptIndex >= 3) {
-    // Right first time splits on the bucket timer: inside the question's time
-    // is Green, past it is Purple. `secondsTaken` is counted from when the
-    // answer box opened, so a reading window never costs a student Green.
-    const overTime =
-      attemptIndex === 1 && (attempt.secondsTaken ?? 0) > (question?.allocatedSeconds ?? Infinity);
-    const bin: BinColor = !correct
-      ? 'PINK'
-      : attemptIndex === 1
-        ? overTime
-          ? 'PURPLE'
-          : 'GREEN'
-        : attemptIndex === 2
-          ? 'BLUE'
-          : 'ORANGE';
-    return {
-      finalized: true,
+  const finalized = correct || skipped || attemptIndex >= 3;
+  // Right first time splits on the bucket timer: inside the question's time
+  // is Green, past it is Purple. `secondsTaken` is counted from when the
+  // answer box opened, so a reading window never costs a student Green.
+  const overTime =
+    attemptIndex === 1 && (attempt.secondsTaken ?? 0) > (question?.allocatedSeconds ?? Infinity);
+  const bin: BinColor = !correct
+    ? 'PINK'
+    : attemptIndex === 1
+      ? overTime
+        ? 'PURPLE'
+        : 'GREEN'
+      : attemptIndex === 2
+        ? 'BLUE'
+        : 'ORANGE';
+  const result = {
+    studentPaperId: params[0],
+    questionId: attempt.questionId,
+    finalBin: bin,
+    earnedMarks: Math.round((question?.maxMarks ?? 1) * BIN_MARK_FRACTION[bin]),
+    attemptsUsed: attemptIndex,
+    overTime: bin === 'PURPLE',
+    scaffoldActive: bin === 'PINK',
+  };
+  recordLiveAttempt(
+    {
+      id: `att_${params[0]}_${attempt.questionId}_${attemptIndex}`,
+      studentPaperId: params[0],
+      questionId: attempt.questionId,
+      attemptIndex,
+      submittedAnswer: attempt.answer ?? null,
+      answerMethod: attempt.answerMethod,
       isCorrect: correct,
-      finalBin: bin,
-      earnedMarks: Math.round((question?.maxMarks ?? 1) * BIN_MARK_FRACTION[bin]),
-      attemptsUsed: attemptIndex,
-      overTime: bin === 'PURPLE',
-      scaffoldActive: bin === 'PINK',
-    };
+      secondsTaken: attempt.secondsTaken ?? 0,
+      partialMarks: null,
+      aiHint: null,
+    },
+    finalized ? result : undefined,
+  );
+
+  if (finalized) {
+    const { studentPaperId: _sp, questionId: _q, ...outcome } = result;
+    return { finalized: true, isCorrect: correct, ...outcome };
   }
 
   return {
@@ -504,17 +523,27 @@ route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ params, body }) => {
   };
 });
 
+/**
+ * A blank lifeline is absent, not empty.
+ *
+ * The panel shows `strongHintText ?? tipsText`, and `??` does not step past an
+ * empty string — so a question whose teacher wrote a light hint but no strong
+ * one showed an empty box on attempt 3. The API sends null for what is not
+ * there; so does this.
+ */
+const present = (text: string | null | undefined): string | null => (text?.trim() ? text : null);
+
 function supportFor(question: MockQuestion | undefined, attemptIndex: number) {
   if (!question) return null;
   return attemptIndex === 1
-    ? { tier: 'HINTS' as const, content: { tipsText: question.tipsText } }
+    ? { tier: 'HINTS' as const, content: { tipsText: present(question.tipsText) } }
     : {
         tier: 'CONTENT' as const,
         content: {
-          tipsText: question.tipsText,
-          strongHintText: question.strongHintText,
-          theoryRef: question.theoryRef,
-          videoRef: question.videoRef,
+          tipsText: present(question.tipsText),
+          strongHintText: present(question.strongHintText),
+          theoryRef: present(question.theoryRef),
+          videoRef: present(question.videoRef),
           workedExamples: question.workedExamples,
         },
       };
@@ -533,11 +562,8 @@ function supportFor(question: MockQuestion | undefined, attemptIndex: number) {
  */
 route('GET', /^\/student-papers\/([^/]+)\/support\/([^/]+)$/, ({ params }) => {
   const question = questionById.get(params[1]);
-  const live = LIVE_ATTEMPTS.get(`${params[0]}__${params[1]}`);
-  if (live !== undefined) return { support: supportFor(question, live) };
-
-  // A submitted paper has its attempts on file; the last one is what they got
-  // to before the question closed.
+  // Live or submitted, the attempts are on file; the last wrong one is how far
+  // up the ladder the question has climbed.
   const sp = getStudentPaper(params[0]);
   const wrong = sp ? attemptsFor(sp).filter((a) => a.questionId === params[1] && !a.isCorrect) : [];
   const last = wrong.at(-1);

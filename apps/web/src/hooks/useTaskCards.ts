@@ -105,7 +105,8 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['task-cards', sid] });
-      void queryClient.invalidateQueries({ queryKey: ['analytics-summary'] });
+      // The mastery sheet's Task cards column reads the review queue live.
+      void queryClient.invalidateQueries({ queryKey: ['report'] });
     },
   });
 

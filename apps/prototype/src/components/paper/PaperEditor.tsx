@@ -15,6 +15,7 @@
  *    Answer with its marking scheme, common Mistakes — that AI can fill or
  *    rewrite, part by part, and that stays editable;
  *  - a **concept tag** that points at a sub-topic, with a pencil and a re-tag;
+ *  - a **video** for the third-attempt lifeline, defaulting to the sub-topic's;
  *  - **Add from bank**, so a teacher can reuse what the bank already holds.
  *
  * The model and its rules live in `~/mock/paperAuthoring.ts`, shared with the
@@ -37,6 +38,7 @@ import {
   bankToItem,
   blankParts,
   defaultAllocatedSeconds,
+  embeddableVideo,
   paperSeconds,
   readingSeconds,
   schemeTotal,
@@ -106,6 +108,7 @@ function normalizeItem(item: TeamItem, index: number): TeamItem {
     allocatedSeconds: item.allocatedSeconds ?? null,
     wordLimit: item.wordLimit ?? null,
     answerUnlockSeconds: item.answerUnlockSeconds ?? null,
+    videoRef: item.videoRef ?? null,
     subtopicId: item.subtopicId ?? null,
     bankId: item.bankId ?? null,
     aiDrafted: item.aiDrafted ?? [],
@@ -154,6 +157,7 @@ export function serializeItems(items: TeamItem[]): TeamItem[] {
         .map((s) => ({ step: s.step.trim(), marks: Number(s.marks) || 0 }))
         .filter((s) => s.step),
       mistakes: (item.mistakes ?? []).map((m) => m.trim()).filter(Boolean),
+      videoRef: item.videoRef?.trim() || null,
     };
   });
 }
@@ -445,9 +449,20 @@ function PaperReview({
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    const warning = off.length
-      ? `\n\nThe marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
-      : '';
+    // The hints are the first two lifelines; a question without them gives a
+    // student a stock line on attempts 2 and 3 instead of help.
+    const hintless = items.filter((i) => !i.lightHint?.trim() && !i.strongHint?.trim());
+    const warning = [
+      off.length
+        ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
+        : '',
+      hintless.length
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hints — “Generate TEAM with AI” can write them.`
+        : '',
+    ]
+      .filter(Boolean)
+      .map((line) => `\n\n${line}`)
+      .join('');
     if (
       window.confirm(
         `Publish this paper? Students in the selected class will be able to attempt it.${warning}`,
@@ -859,6 +874,23 @@ export function PaperItemEditor({
         onPatch={onPatch}
         onGenerate={onGenerate}
       />
+
+      <label className="mt-3 block">
+        <span className={`${LABEL} text-slate-500`}>Video · the third-attempt lifeline</span>
+        <input
+          value={item.videoRef ?? ''}
+          disabled={locked}
+          placeholder="YouTube link — leave blank for this sub-topic’s videos"
+          onChange={(event) => onPatch(item.index, { videoRef: event.target.value })}
+          className={INPUT}
+        />
+        {item.videoRef?.trim() && !embeddableVideo(item.videoRef) && (
+          <span className="mt-1 block text-[11px] text-bin-orange-text">
+            Not a link to one video, so it can’t play in the exam — students will get a search
+            instead. Paste a watch or share link.
+          </span>
+        )}
+      </label>
 
       <ConceptTag
         item={item}

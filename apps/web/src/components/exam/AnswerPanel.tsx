@@ -1,7 +1,8 @@
 // (5) Orchestrator for the attempt ladder:
-// IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
+// [READING →] IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { readingSeconds, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Attempt, BinColor, Question, SupportPayload } from '@/types';
 import { nextAttemptIndex, useExamStore } from '@/store/examStore';
@@ -24,11 +25,91 @@ type AttemptResponse =
 
 const NO_ATTEMPTS: Attempt[] = [];
 
-function youTubeEmbed(ref?: string | null): string | null {
-  if (!ref) return null;
-  const idMatch = ref.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/);
-  const id = idMatch ? idMatch[1] : /^[\w-]{11}$/.test(ref) ? ref : null;
-  return id ? `https://www.youtube.com/embed/${id}` : null;
+/**
+ * When each question was first opened in this tab, per session. Outside the
+ * component so "← All questions" and back carries on a reading countdown
+ * rather than restarting it.
+ */
+const OPENED = new Map<string, number>();
+
+const clock = (seconds: number): string => {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/**
+ * The answer panel, with a reading window in front of it.
+ *
+ * A subjective question can carry `answerUnlockSeconds`, set by the teacher.
+ * Then two clocks run one after the other: first the reading countdown, with
+ * the question on screen and no answer box; then the ladder below mounts, and
+ * its question timer — the one that separates Green from Purple — starts from
+ * that moment, so reading never costs a student Green. The server measures the
+ * first attempt from the end of the window too (`resolveSecondsTaken`).
+ *
+ * Holding the ladder back until the window ends is the whole mechanism: its
+ * timer starts on mount. A question with no window, or one already attempted,
+ * goes straight to the ladder.
+ */
+export function AnswerPanel({ onClose }: { onClose: () => void }) {
+  const activeId = useExamStore((s) => s.activeQuestionId);
+  // Keyed so each question starts with its own clocks.
+  return <ReadingGate key={activeId ?? ''} onClose={onClose} />;
+}
+
+function ReadingGate({ onClose }: { onClose: () => void }) {
+  const spId = useExamStore((s) => s.spId);
+  const activeId = useExamStore((s) => s.activeQuestionId);
+  const question = useExamStore((s) => s.questions.find((q) => q.id === s.activeQuestionId));
+  const touched = useExamStore((s) =>
+    activeId ? Boolean(s.results[activeId]) || (s.attempts[activeId]?.length ?? 0) > 0 : false,
+  );
+
+  const windowSeconds = question ? readingSeconds(question) : 0;
+  const timed = windowSeconds > 0 && !touched;
+
+  const [mountedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => {
+    const key = `${spId}__${activeId}`;
+    const at = OPENED.get(key) ?? mountedAt;
+    OPENED.set(key, at);
+    return at;
+  });
+  const [now, setNow] = useState(mountedAt);
+  const opensAt = openedAt + windowSeconds * 1000;
+  const reading = timed && now < opensAt;
+
+  // A local clock tick, not a write.
+  useEffect(() => {
+    if (!reading) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [reading]);
+
+  if (!question || !reading) return <AnswerLadder onClose={onClose} />;
+
+  return (
+    <div className="mx-auto max-w-2xl px-3 py-4">
+      <button onClick={onClose} className="mb-3 text-sm text-slate-500 hover:text-ink">
+        ← All questions
+      </button>
+      <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
+        <QuestionDisplay question={question} />
+        <div className="mt-4 rounded-xl border border-line bg-paper-sunk p-4 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Reading time
+          </p>
+          <p className="mt-1 text-3xl font-bold text-ink" data-numeric="">
+            {clock((opensAt - now) / 1000)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Read the question carefully. The answer box opens when this reaches zero, and your
+            question timer starts then.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Increment an effort counter by 1s while `active` is true. */
@@ -41,7 +122,7 @@ function useEffortTimer(type: 'hint' | 'video' | 'theory', active: boolean) {
   }, [type, active, increment]);
 }
 
-export function AnswerPanel({ onClose }: { onClose: () => void }) {
+function AnswerLadder({ onClose }: { onClose: () => void }) {
   const spId = useExamStore((s) => s.spId);
   const questions = useExamStore((s) => s.questions);
   const activeId = useExamStore((s) => s.activeQuestionId);
@@ -277,7 +358,11 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
   // Inline support (live) takes precedence; the resolver query is the reload fallback.
   const activeSupport: SupportPayload | null = support ?? supportQuery.data?.support ?? null;
-  const embed = youTubeEmbed(activeSupport?.content.videoRef);
+  const videoRef = activeSupport?.content.videoRef ?? null;
+  const embed = youTubeEmbedUrl(videoRef);
+  // Only a limit the paper actually set. A bank question with none must not
+  // suddenly tell a student "40 words" because that is the editor's default.
+  const wordLimit = question.wordLimit ? wordLimitFor(question) : null;
   const previousTypedAnswer = [...questionAttempts]
     .reverse()
     .find((attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer)?.submittedAnswer;
@@ -376,6 +461,20 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                       ▶ Watch concept video
                     </button>
                   ))}
+                {/* A ref that names no single video — a search on the
+                    sub-topic, which is what publish sets when the teacher
+                    chose none — cannot play in place, so it opens instead.
+                    Without this the lifeline silently vanished. */}
+                {!embed && videoRef && /^https?:\/\//.test(videoRef) && (
+                  <a
+                    href={videoRef}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    ▶ Watch videos on this sub-topic
+                  </a>
+                )}
                 <div className="flex gap-2">
                   <button
                     onClick={() => setTheoryOpen(true)}
@@ -412,6 +511,9 @@ export function AnswerPanel({ onClose }: { onClose: () => void }) {
                     Scan / Upload
                   </button>
                 </div>
+                {wordLimit !== null && (
+                  <p className="mb-2 text-xs text-slate-500">Answer in about {wordLimit} words.</p>
+                )}
                 {scanMode === 'typed' ? (
                   <TypedInput
                     key={question.id}

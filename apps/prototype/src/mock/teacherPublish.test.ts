@@ -253,3 +253,126 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
     expect(ids).not.toContain(paperId);
   });
 });
+
+/**
+ * A student sits a paper exactly as a teacher uploaded it — no TEAM generated,
+ * hints on only some questions — through every question, every bucket and
+ * every lifeline, and the report says what they earned.
+ */
+describe('the student’s side of an uploaded paper', () => {
+  type Support = {
+    tier: 'HINTS' | 'CONTENT';
+    content: Record<string, string | null | undefined>;
+  } | null;
+  type Graded = { finalized: boolean; finalBin?: string; earnedMarks?: number; support?: Support };
+
+  it('goes through every question, every bucket and every lifeline', async () => {
+    let call = caller(await load());
+    signInAs('school-subject-teacher');
+    const { customPaperId } = call<{ customPaperId: string }>('POST', '/teacher/custom-upload', {
+      title: 'Uploaded as is',
+      classroomId: room.id,
+      subjectId: science,
+      s3Key: 'x',
+    });
+    const { paperId } = call<{ paperId: string }>(
+      'POST',
+      `/teacher/custom-papers/${customPaperId}/publish`,
+    );
+
+    call = caller(await load());
+    signInAs('school-student');
+    const { questionById } = await import('~/mock/data');
+    const listed = () =>
+      call<{ id: string; attempt: { studentPaperId: string; status: string } | null }[]>(
+        'GET',
+        '/papers?board=CBSE&grade=TEN&source=teacher',
+      ).find((p) => p.id === paperId);
+    expect(listed()?.attempt).toBeNull();
+
+    const { id: spId } = call<{ id: string }>('POST', '/student-papers', { paperId });
+    const { questions } = call<{ questions: StudentQuestion[] }>('GET', `/papers/${paperId}`);
+    expect(questions.length).toBeGreaterThanOrEqual(7);
+
+    const send = (q: StudentQuestion, attemptIndex: number, how: 'right' | 'wrong' | 'skip', slow = false) => {
+      const key = questionById.get(q.id)!;
+      const mcq = key.type === 'MCQ';
+      const answer =
+        how === 'skip'
+          ? null
+          : mcq
+            ? String(how === 'right' ? key.correctOptionIdx : (key.correctOptionIdx! + 1) % 4)
+            : how === 'right'
+              ? 'Light bends at the boundary because its speed changes in the new medium.'
+              : 'no idea';
+      return call<Graded>('POST', `/student-papers/${spId}/attempts`, {
+        questionId: q.id,
+        attemptIndex,
+        answer,
+        answerMethod: how === 'skip' ? 'SKIPPED' : mcq ? 'OPTION' : 'TYPED',
+        secondsTaken: slow ? key.allocatedSeconds + 30 : 10,
+      });
+    };
+
+    // Lifelines climb with the ladder: a hint after the first miss, then the
+    // strong hint, theory and a video after the second. Every question carries
+    // theory and a video even though the PDF gave it neither.
+    const climb = (q: StudentQuestion) => {
+      const first = send(q, 1, 'wrong');
+      expect(first.finalized).toBe(false);
+      expect(first.support?.tier).toBe('HINTS');
+      const second = send(q, 2, 'wrong');
+      expect(second.finalized).toBe(false);
+      expect(second.support?.tier).toBe('CONTENT');
+      expect(second.support?.content.theoryRef).toBeTruthy();
+      expect(second.support?.content.videoRef).toBeTruthy();
+      // Blank is absent, never an empty box.
+      for (const v of Object.values(second.support!.content)) expect(v).not.toBe('');
+      return second;
+    };
+
+    const [green, purple, blue, orange, pink, skipped, keptAsIs] = questions;
+    expect(send(green, 1, 'right').finalBin).toBe('GREEN');
+    expect(send(purple, 1, 'right', true).finalBin).toBe('PURPLE');
+    send(blue, 1, 'wrong');
+    expect(send(blue, 2, 'right').finalBin).toBe('BLUE');
+    climb(orange);
+    expect(send(orange, 3, 'right').finalBin).toBe('ORANGE');
+    climb(pink);
+    // The lifeline endpoint, re-read on a reload, says the same as the response.
+    const reread = call<{ support: Support }>('GET', `/student-papers/${spId}/support/${pink.id}`);
+    expect(reread.support?.tier).toBe('CONTENT');
+    expect(send(pink, 3, 'wrong').finalBin).toBe('PINK');
+    // "Mark as unanswered" on attempt 1, and "Submit anyway" on attempt 2,
+    // both close in Pink — never in Blue.
+    expect(send(skipped, 1, 'skip').finalBin).toBe('PINK');
+    send(keptAsIs, 1, 'wrong');
+    expect(send(keptAsIs, 2, 'skip').finalBin).toBe('PINK');
+
+    // Leaving and coming back: the session remembers what is closed.
+    const resumed = call<{ results: { questionId: string; finalBin: string }[] }>(
+      'GET',
+      `/student-papers/${spId}`,
+    );
+    expect(resumed.results).toHaveLength(7);
+    expect(listed()?.attempt?.status).toBe('in_progress');
+
+    // Submitting closes the rest in Pink, and the report is what was earned.
+    call('POST', `/student-papers/${spId}/submit`);
+    expect(listed()?.attempt).toEqual({ studentPaperId: spId, status: 'submitted' });
+    const sheet = call<{ rows: { questionId: string; bin: string }[]; binCounts: Record<string, number> }>(
+      'GET',
+      `/reports/${spId}/mastery-sheet`,
+    );
+    expect(sheet.rows).toHaveLength(questions.length);
+    expect(sheet.binCounts).toEqual({
+      GREEN: 1,
+      PURPLE: 1,
+      BLUE: 1,
+      ORANGE: 1,
+      PINK: questions.length - 4,
+    });
+    const binOf = (q: StudentQuestion) => sheet.rows.find((r) => r.questionId === q.id)?.bin;
+    expect([green, purple, blue, orange].map(binOf)).toEqual(['GREEN', 'PURPLE', 'BLUE', 'ORANGE']);
+  });
+});

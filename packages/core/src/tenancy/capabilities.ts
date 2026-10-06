@@ -53,7 +53,11 @@ export type Capability =
   | 'reset:student-credential'
   | 'reset:staff-credential'
   // Content
+  // CWY's shared bank (GLOBAL), first-party only.
   | 'author:content'
+  // A workspace's OWN bank (TENANT, owned by that workspace) — where a school
+  // teacher's authored questions go, visible inside that school alone.
+  | 'author:tenant-content'
   | 'publish:content'
   | 'create:paper'
   | 'publish:paper'
@@ -109,6 +113,9 @@ const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability,
     'create:paper': 'direct',
     'publish:paper': 'direct',
     'author:content': 'direct',
+    // Every teacher authors into their own workspace's bank; only CWY's own
+    // teachers reach the shared one (FIRST_PARTY_ONLY below).
+    'author:tenant-content': 'direct',
     'publish:content': 'direct',
     'moderate:reports': 'direct',
     'read:assigned-students': 'direct',

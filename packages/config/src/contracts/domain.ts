@@ -56,6 +56,13 @@ export interface Question {
   /** Denormalised labels for the picker tooltip. */
   topicName?: string;
   subtopicName?: string;
+  /**
+   * Display fields the teacher set, safe before submission (they say how to
+   * answer, not what): "answer in ≤ N words", and the reading window in seconds
+   * before a subjective question's answer box opens. Null means none.
+   */
+  wordLimit?: number | null;
+  answerUnlockSeconds?: number | null;
 }
 
 export interface Attempt {
@@ -456,6 +463,26 @@ export interface CustomPaperItem {
   /** MCQ choices + 0-based correct index (a validated pair, or absent). */
   options?: string[] | null;
   correctOptionIdx?: number | null;
+  /** TEAM's E — a line of theory, then the worked steps, one per line. */
+  explanation?: string;
+  /** TEAM's A — where the marks are. Must total `marks`. */
+  markingScheme?: { step: string; marks: number }[];
+  /** TEAM's M — the slips this question invites, most common first. */
+  mistakes?: string[];
+  /** Set by the teacher. Null means `defaultAllocatedSeconds`. */
+  allocatedSeconds?: number | null;
+  /** Null means `WORD_LIMIT` for the type. */
+  wordLimit?: number | null;
+  /** The reading window before a subjective answer box opens. See `readingSeconds`. */
+  answerUnlockSeconds?: number | null;
+  /** The third-attempt video. Blank means a search for the sub-topic. */
+  videoRef?: string | null;
+  /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
+  subtopicId?: string | null;
+  /** The bank question this row was copied from, so the picker can say "in this paper". */
+  bankId?: string | null;
+  /** TEAM parts the AI wrote and the teacher has not touched since. */
+  aiDrafted?: ('T' | 'E' | 'A' | 'M')[];
 }
 
 export interface CustomPaperListItem {

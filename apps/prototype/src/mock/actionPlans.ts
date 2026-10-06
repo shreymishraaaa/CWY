@@ -174,7 +174,7 @@ export interface ClassQuestionRow extends QuestionBase {
    * report. A name alone sent the teacher back to the student strip to find
    * them, which is the round trip this column exists to save.
    */
-  reteachStudents: { studentId: string; name: string }[];
+  reteachStudents: { studentId: string; name: string; bin: ReteachBin }[];
   /** Half the class or more is in Orange/Pink: this one is whole-class time. */
   wholeClass: boolean;
   /** What the paper allows for this question. */
@@ -201,6 +201,20 @@ export interface ClassTopicSection {
   };
 }
 
+/** The two bands that need the teacher rather than practice. */
+export type ReteachBin = 'ORANGE' | 'PINK';
+
+/** One child in the overall Pink / Orange split. */
+export interface BandStudent {
+  studentId: string;
+  name: string;
+  rollNumber: string;
+  /** Question numbers this child left in Pink, in paper order. */
+  pink: number[];
+  /** Question numbers this child closed in Orange, in paper order. */
+  orange: number[];
+}
+
 export interface ClassActionPlanReport {
   header: ActionPlanHeader;
   /** Uploaded / total, as the paper report prints it. */
@@ -221,6 +235,19 @@ export interface ClassActionPlanReport {
     marksLost: number;
     marksLostNote: string;
   };
+  /**
+   * The class, bifurcated by the two bands that need the teacher.
+   *
+   * Each child is in ONE group — the worse band they reached anywhere on the
+   * paper — so the two lists add up to a headcount rather than repeating
+   * names. Pink means at least one question still unsolved; Orange means
+   * everything was solved but something took all three attempts. Each child
+   * still carries both lists of questions, because a Pink child's Orange ones
+   * are the next lesson after the re-teach.
+   */
+  bandStudents: Record<ReteachBin, BandStudent[]>;
+  /** Children with nothing in Orange or Pink on this paper. */
+  clearOfReteach: number;
 }
 
 export interface StudentQuestionRow extends QuestionBase {
@@ -469,7 +496,7 @@ function earnedFrom(counts: BinCounts, maxMarks: number): number {
 /** The class's numbers on one question, computed once and read by both plans. */
 function classStatsFor(slot: Slot, roster: MockStudent[]) {
   const binCounts = emptyCounts();
-  const reteachStudents: { studentId: string; name: string }[] = [];
+  const reteachStudents: { studentId: string; name: string; bin: ReteachBin }[] = [];
   let notAttempted = 0;
   let secondsSpent = 0;
 
@@ -481,7 +508,9 @@ function classStatsFor(slot: Slot, roster: MockStudent[]) {
     const bin = binFor(student.id, slot.question.id);
     binCounts[bin] += 1;
     secondsSpent += secondsSpentOn(student.id, slot.question.id);
-    if (isReteach(bin)) reteachStudents.push({ studentId: student.id, name: student.name });
+    if (bin === 'ORANGE' || bin === 'PINK') {
+      reteachStudents.push({ studentId: student.id, name: student.name, bin });
+    }
   }
 
   const attempted = totalOf(binCounts);
@@ -530,7 +559,7 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
       wholeClass: stats.wholeClass,
       allocatedSeconds: slot.question.allocatedSeconds,
       averageSeconds: stats.averageSeconds,
-      commonError: slot.question.commonErrors[0].description,
+      commonError: slot.question.commonErrors[0]?.description ?? '',
     };
   });
 
@@ -581,6 +610,7 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
 
   const marksLost = roster.length ? Math.round((possible - earned) / roster.length) : 0;
   const weakest = topics.filter((t) => isReteach(t.bin));
+  const bandStudents = splitByBand(rows, roster);
 
   return {
     header: headerFor(paper),
@@ -611,6 +641,39 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
         ? `${marksLost} of ${paper.totalMarks} marks per student are still on the table.`
         : 'Nothing left on the table — this class has the whole paper.',
     },
+    bandStudents,
+    clearOfReteach: roster.length - bandStudents.PINK.length - bandStudents.ORANGE.length,
+  };
+}
+
+/**
+ * Read the per-question re-teach lists back as children.
+ *
+ * Derived from the rows, not rolled again, so a name in the split is exactly a
+ * name under that question's "Re-teach to" — the two cannot disagree.
+ */
+function splitByBand(rows: ClassQuestionRow[], roster: MockStudent[]): ClassActionPlanReport['bandStudents'] {
+  const byStudent = new Map<string, BandStudent>();
+  for (const row of [...rows].sort((a, b) => a.qNumber - b.qNumber)) {
+    for (const s of row.reteachStudents) {
+      const entry = byStudent.get(s.studentId) ?? {
+        studentId: s.studentId,
+        name: s.name,
+        rollNumber: roster.find((r) => r.id === s.studentId)?.rollNumber ?? '—',
+        pink: [],
+        orange: [],
+      };
+      (s.bin === 'PINK' ? entry.pink : entry.orange).push(row.qNumber);
+      byStudent.set(s.studentId, entry);
+    }
+  }
+  const all = [...byStudent.values()];
+  // Most to chase first; the register's order breaks a tie.
+  const order = (key: 'pink' | 'orange') => (a: BandStudent, b: BandStudent) =>
+    b[key].length - a[key].length || a.rollNumber.localeCompare(b.rollNumber);
+  return {
+    PINK: all.filter((s) => s.pink.length > 0).sort(order('pink')),
+    ORANGE: all.filter((s) => s.pink.length === 0).sort(order('orange')),
   };
 }
 

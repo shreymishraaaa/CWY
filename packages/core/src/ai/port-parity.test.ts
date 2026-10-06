@@ -16,8 +16,8 @@ import {
   doubtSystemPrompt,
   gradingHumanPrompt,
   gradingSystemPrompt,
-  mcqHintsSystemPrompt,
-  paperItemContentSystemPrompt,
+  contentIngestSystemPrompt,
+  teamDraftSystemPrompt,
   paperSystemPrompt,
   tutorSystemPrompt,
 } from './prompts';
@@ -103,6 +103,8 @@ describe('prompts that guardrails fingerprint', () => {
   it.each([
     ['grading', gradingSystemPrompt('CBSE', 'TEN')],
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
+    ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
+    ['content ingest', contentIngestSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
   });
@@ -121,10 +123,18 @@ describe('prompts that guardrails fingerprint', () => {
     ['doubt', doubtSystemPrompt('CBSE', 'TEN')],
     ['tutor', tutorSystemPrompt('CBSE', 'TEN')],
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
-    ['mcq hints', mcqHintsSystemPrompt()],
-    ['paper item content', paperItemContentSystemPrompt('CBSE', 'TEN')],
+    ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
+    ['content ingest', contentIngestSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
+  });
+
+  // The TEAM draft writes hints a student meets on the same ladder as the
+  // grader's, so it must carry the one shared definition of light vs strong.
+  it('team draft prompt carries the shared hint ladder', () => {
+    const prompt = teamDraftSystemPrompt('ICSE', 'TEN');
+    expect(prompt).toContain('A light hint gives only a conceptual nudge');
+    expect(prompt).toContain('use the teacher-provided correct option index');
   });
 
   it('paper prompt reads the original PDF as multimodal input', () => {

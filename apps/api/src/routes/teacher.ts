@@ -3,27 +3,24 @@ import { z } from 'zod';
 import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
-  teacherPaperDraftBody,
+  paperSeconds,
+  teacherPaperCreateBody,
   teacherPaperEditBody,
   teacherPaperGenerateBody,
+  teacherPaperTagBody,
   teacherPaperUploadBody,
   zBoard,
   zGrade,
 } from '@cwy/config/contracts';
-import type { TeacherClassroomDTO } from '@cwy/config/contracts';
+import type { CustomPaperItem, TeacherClassroomDTO } from '@cwy/config/contracts';
 import {
-  DEFAULT_TIME_CAP,
-  allocatedSecondsFor,
   computeOverview,
-  generateHomework,
-  generatePeerPairs,
-  generatePtmReport,
+  questionFieldsFromItem,
   questionTypeFor,
-  renderPtmHtml,
   resolveStudentNames,
-  staffTeachesStudent,
+  tagConcept,
 } from '@cwy/core';
-import { generatePaperItemContent, type PaperSolveItem } from '@cwy/core/ai';
+import type { PaperSolveItem } from '@cwy/core/ai';
 import {
   enqueueCustomPaperExtract,
   getOrSetTeacherOverview,
@@ -41,6 +38,9 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
+import { aiFailure, conceptsForSubject, draftRowTeam, placeOf } from '../lib/paperAuthoring';
+import { teacherReportsRouter } from './teacherReports';
+import { teacherAuthoringRouter } from './teacherAuthoring';
 
 /**
  * Teacher surfaces: custom-paper upload and publish, class overview, roster,
@@ -54,11 +54,13 @@ import { fail, ok } from '../lib/envelope';
  *    the worker fetches, parses and solves. `multer` and `pdf-parse` leave this
  *    process entirely, and the content-hash dedupe moves into the worker, which
  *    is the first place the extracted text exists.
- * 2. **Ownership guards were missing on several endpoints.** Peer-pair generate,
- *    read and activate, and the homework overview, all took a `paperId` straight
- *    from the path with no check that the caller owned that paper — so any
- *    teacher could read or mutate another teacher's class data. They all run
- *    `loadTeacherPaper` now.
+ * 2. **Ownership guards were missing on several endpoints.** A `paperId` was
+ *    taken straight from the path with no check that the caller owned that
+ *    paper — so any teacher could read another teacher's class data. Every
+ *    per-paper route here runs `loadTeacherPaper`.
+ *
+ * Peer pairing, homework and the term report live in `teacherReports.ts`, read
+ * per (paper × classroom) like the action plans they come from.
  */
 export const teacherRouter: Router = Router();
 teacherRouter.use(requireAuth);
@@ -68,6 +70,11 @@ teacherRouter.use(requireAuth);
 // routes that allow it.
 teacherRouter.use(requireTenantContext);
 teacherRouter.use(requireCapability('read:assigned-students'));
+// Action plans, strugglers, pairing, helplines and the term report.
+teacherRouter.use(teacherReportsRouter);
+// Concepts, tagging, TEAM drafts, the question bank, content → questions, and
+// authoring into the bank.
+teacherRouter.use(teacherAuthoringRouter);
 
 /** Drafts and extracted papers that are safe for a teacher to edit or publish. */
 const REVIEWABLE = ['draft', 'review', 'done'] as const;
@@ -334,13 +341,17 @@ teacherRouter.get(
 
 // ────────────────── Custom papers (PDF → AI solve) ──────────────────
 
-/** POST /api/v1/teacher/custom-papers — start a blank manual paper draft. */
+/**
+ * POST /api/v1/teacher/custom-papers — start a paper draft: blank, or holding
+ * the questions a teacher ticked from her own material ("From your content"),
+ * which lands ready to review like an upload.
+ */
 teacherRouter.post(
   '/custom-papers',
   requireCapability('create:paper'),
   requireVerified,
   asyncHandler(async (req, res) => {
-    const parsed = teacherPaperDraftBody.safeParse(req.body);
+    const parsed = teacherPaperCreateBody.safeParse(req.body);
     if (!parsed.success) {
       return fail(res, 400, parsed.error.issues.map((issue) => issue.message).join('; '));
     }
@@ -352,6 +363,9 @@ teacherRouter.post(
     }
     if (audience.kind === 'forbidden') return fail(res, 403, NO_SUBJECT_MSG);
 
+    // Renumbered from 1 whatever the client sent: every per-row call finds
+    // its row by `index`.
+    const items = (parsed.data.items ?? []).map((item, i) => ({ ...item, index: i + 1 }));
     const paper = await prisma.customPaper.create({
       data: {
         tenantId: req.tenant!.id,
@@ -360,11 +374,11 @@ teacherRouter.post(
         board: audience.classroom.board,
         grade: audience.classroom.grade,
         title: parsed.data.title,
-        fileName: 'Manual entry',
-        status: 'draft',
+        fileName: items.length ? 'From your content' : 'Manual entry',
+        status: items.length ? 'review' : 'draft',
         s3Key: null,
         subjectId: audience.subject.id,
-        items: [],
+        items: items as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -555,7 +569,9 @@ function marksForItems(items: unknown): number {
   }, 0);
 }
 
-function normalizeMcqItem(item: PaperSolveItem): PaperSolveItem {
+function normalizeMcqItem<T extends Pick<PaperSolveItem, 'options' | 'correctOptionIdx'>>(
+  item: T,
+): T {
   if (!Array.isArray(item.options)) return item;
   const originalOptions = item.options;
   const options = originalOptions.map((option) => option.trim()).filter(Boolean);
@@ -671,9 +687,24 @@ teacherRouter.patch(
   }),
 );
 
+/** A draft's stored rows, in the editor's shape. Old extractions stored one `hint`. */
+function editorItems(raw: unknown): CustomPaperItem[] {
+  const stored = Array.isArray(raw)
+    ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
+    : [];
+  return stored.map(({ hint, ...item }) => ({
+    ...item,
+    lightHint: item.lightHint || hint || '',
+    strongHint: item.strongHint || '',
+  }));
+}
+
 /**
- * POST /api/v1/teacher/custom-papers/:id/generate-content — fill only blank
- * answer, hint and concept fields for one row, leaving teacher edits intact.
+ * POST /api/v1/teacher/custom-papers/:id/generate-content — draft TEAM for one
+ * row. `fill` writes only the asked parts that are blank and leaves what the
+ * teacher wrote; `rewrite` replaces the asked parts. Whatever AI wrote is
+ * flagged `aiDrafted` until the teacher edits it, and an MCQ key is never the
+ * AI's. Rows are found by their 1-based `index`.
  */
 teacherRouter.post(
   '/custom-papers/:id/generate-content',
@@ -690,35 +721,31 @@ teacherRouter.post(
     if (!paper) return fail(res, 404, 'Paper not found.');
     if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
 
-    const storedItems = Array.isArray(paper.items)
-      ? (paper.items as unknown as Array<PaperSolveItem & { hint?: string }>)
-      : [];
-    const items = storedItems.map((item) => ({
-      ...item,
-      lightHint: item.lightHint || item.hint || '',
-      strongHint: item.strongHint || '',
-    }));
+    const items = editorItems(paper.items);
     const itemIndex = items.findIndex((item) => item.index === parsed.data.index);
     if (itemIndex < 0) return fail(res, 404, 'Question not found in this paper.');
     const item = items[itemIndex]!;
-    if (!item.question?.trim())
-      return fail(res, 400, 'Add the question before generating AI content.');
+    if (!item.question?.trim()) {
+      return fail(res, 400, 'Write the question before asking AI for its TEAM.');
+    }
 
-    const generated = await generatePaperItemContent({
-      board: paper.board,
-      grade: paper.grade,
-      question: item.question,
-      options: item.options,
-      correctOptionIdx: item.correctOptionIdx,
-    });
-
-    items[itemIndex] = {
-      ...item,
-      answer: item.answer?.trim() || generated.answer,
-      lightHint: item.lightHint?.trim() || generated.lightHint,
-      strongHint: item.strongHint?.trim() || generated.strongHint,
-      concept: item.concept?.trim() || generated.concept,
-    };
+    const subjectNames = await subjectNameMap([paper.subjectId]);
+    const concepts = paper.subjectId
+      ? await conceptsForSubject(req.tenant!.id, paper.subjectId)
+      : [];
+    try {
+      items[itemIndex] = await draftRowTeam({
+        board: paper.board,
+        grade: paper.grade,
+        subjectName: subjectNames.get(paper.subjectId ?? '') ?? '',
+        item,
+        parts: parsed.data.parts,
+        mode: parsed.data.mode,
+        concepts,
+      });
+    } catch (err) {
+      return aiFailure(req, res, err, 'team');
+    }
 
     const updated = await prisma.customPaper.update({
       where: { id: paper.id },
@@ -744,7 +771,6 @@ teacherRouter.post(
         updatedAt: true,
       },
     });
-    const subjectNames = await subjectNameMap([detail?.subjectId ?? null]);
     ok(
       res,
       detail
@@ -754,6 +780,73 @@ teacherRouter.post(
           })
         : null,
     );
+  }),
+);
+
+/**
+ * POST /api/v1/teacher/custom-papers/:id/tag — re-read one row and tag it with
+ * the real sub-topic it names. Deterministic (a word match against the
+ * subject's syllabus), so it works with no AI and costs nothing. A row nothing
+ * matches keeps its tag, and the response says so (`tag: null`).
+ */
+teacherRouter.post(
+  '/custom-papers/:id/tag',
+  requireCapability('create:paper'),
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 60, label: 'paper-tag', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperTagBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+
+    const items = editorItems(paper.items);
+    const itemIndex = items.findIndex((item) => item.index === parsed.data.index);
+    if (itemIndex < 0) return fail(res, 404, 'Question not found in this paper.');
+
+    const concepts = paper.subjectId
+      ? await conceptsForSubject(req.tenant!.id, paper.subjectId)
+      : [];
+    const tag = tagConcept(items[itemIndex]!.question, concepts);
+    let saved = paper;
+    if (tag) {
+      items[itemIndex] = { ...items[itemIndex]!, subtopicId: tag.subtopicId, concept: tag.name };
+      const updated = await prisma.customPaper.update({
+        where: { id: paper.id },
+        data: { items: items as unknown as Prisma.InputJsonValue },
+        select: { items: true, updatedAt: true },
+      });
+      saved = { ...paper, ...updated };
+    }
+    const subjectNames = await subjectNameMap([paper.subjectId]);
+    ok(res, {
+      ...customPaperDetail({
+        ...saved,
+        subjectName: subjectNames.get(paper.subjectId ?? '') ?? null,
+      }),
+      tag,
+    });
   }),
 );
 
@@ -789,9 +882,15 @@ teacherRouter.post(
       return fail(res, 400, 'This upload has no class. Upload it again to choose one.');
     }
 
-    const items = ((cp.items as unknown as PaperSolveItem[]) ?? [])
-      .slice()
+    const items = editorItems(cp.items)
       .map(normalizeMcqItem)
+      // An MCQ's answer IS its marked option; a teacher who ticked the option
+      // and left the Answer box blank has still said what the answer is.
+      .map((item) =>
+        item.type === 'MCQ' && !item.answer?.trim() && item.correctOptionIdx != null
+          ? { ...item, answer: item.options?.[item.correctOptionIdx] ?? '' }
+          : item,
+      )
       .sort((a, b) => a.index - b.index);
     if (items.length === 0) return fail(res, 400, 'This paper has no questions to publish.');
     const bad = items
@@ -825,6 +924,30 @@ teacherRouter.post(
       );
     }
 
+    // A row tagged with a REAL sub-topic of this subject is published under
+    // it, so its results land in the syllabus the class report reads. The id
+    // is re-checked against the subject's own list rather than trusted: a
+    // stale or foreign id falls back to the concept label like an untagged row.
+    const concepts = await conceptsForSubject(req.tenant!.id, subjectId);
+    const conceptById = new Map(concepts.map((c) => [c.subtopicId, c]));
+    const subjectName = (await subjectNameMap([subjectId])).get(subjectId) ?? '';
+    const taggedIds = [
+      ...new Set(
+        items
+          .map((item) => item.subtopicId)
+          .filter((id): id is string => Boolean(id && conceptById.has(id))),
+      ),
+    ];
+    const taggedRows = await prisma.subTopic.findMany({
+      where: { id: { in: taggedIds } },
+      select: { id: true, conceptKey: true },
+    });
+    const conceptKeys = new Map(taggedRows.map((row) => [row.id, row.conceptKey]));
+    const realTag = (item: CustomPaperItem) =>
+      item.subtopicId && conceptKeys.has(item.subtopicId)
+        ? conceptById.get(item.subtopicId)
+        : undefined;
+
     const paperId = await prisma.$transaction(async (tx) => {
       // Atomic claim. The pre-checks above raced outside the transaction, so two
       // concurrent publishes could both see a null publishedPaperId. Only ONE can
@@ -835,27 +958,42 @@ teacherRouter.post(
       });
       if (claimed.count === 0) return null;
 
-      // One chapter per uploaded paper, named after it, with one subtopic per
-      // distinct concept — the dashboard's sack chips group by those. Both are
-      // created through the curriculum service so they carry the same keys as
-      // seeded nodes; a question tagged against a hand-made node with no
-      // conceptKey would vanish at the next syllabus roll-over.
+      // Untagged rows only: one chapter per paper, named after it, with one
+      // subtopic per distinct concept — the dashboard's sack chips group by
+      // those. Created through the curriculum service so they carry the same
+      // keys as seeded nodes; a question tagged against a hand-made node with
+      // no conceptKey would vanish at the next syllabus roll-over.
       const conceptNames = [
-        ...new Set(items.map((item) => (item.concept ?? '').trim() || 'General')),
+        ...new Set(
+          items
+            .filter((item) => !realTag(item))
+            .map((item) => (item.concept ?? '').trim() || 'General'),
+        ),
       ];
-      const materialized = await ensureUploadChapter(tx, subjectId, cp.title, conceptNames);
+      const materialized = conceptNames.length
+        ? await ensureUploadChapter(tx, subjectId, cp.title, conceptNames)
+        : null;
 
       const questionIds: string[] = [];
       let totalMarks = 0;
-      let totalSeconds = 0;
       for (const item of items) {
         const type = questionTypeFor(item);
-        const marks = item.marks ?? 1;
-        const seconds = allocatedSecondsFor(type, marks);
+        const tagged = realTag(item);
         const concept = (item.concept ?? '').trim() || 'General';
-        const anchor = materialized.subtopics.get(concept)!;
+        const anchor = tagged
+          ? { id: tagged.subtopicId, conceptKey: conceptKeys.get(tagged.subtopicId)! }
+          : materialized!.subtopics.get(concept)!;
+        const fields = questionFieldsFromItem(
+          item,
+          type,
+          placeOf(cp.board, cp.grade, subjectName, cp.title, tagged, concept),
+        );
         const question = await tx.question.create({
           data: {
+            ...fields,
+            options: fields.options as Prisma.InputJsonValue | undefined,
+            workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
+            commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
             subtopicId: anchor.id,
             conceptKey: anchor.conceptKey,
             // Teacher-authored, so TENANT-owned: visible only inside this
@@ -864,28 +1002,17 @@ teacherRouter.post(
             ownerTenantId: cp.tenantId,
             board: cp.board,
             grade: cp.grade,
-            type,
-            allocatedSeconds: seconds,
-            maxMarks: marks,
-            prompt: item.question.trim(),
-            // The AI answer doubles as the marking scheme for descriptive grading.
-            correctAnswer: item.answer.trim(),
-            markingScheme: item.answer.trim(),
-            tipsText: (item.lightHint ?? '').trim() || null,
-            strongHintText: (item.strongHint ?? '').trim() || null,
-            ...(type === 'MCQ'
-              ? {
-                  options: item.options as unknown as Prisma.InputJsonValue,
-                  correctOptionIdx: item.correctOptionIdx!,
-                }
-              : {}),
             tags: ['teacher_upload', `custom:${cp.id}`],
           },
         });
         questionIds.push(question.id);
-        totalMarks += marks;
-        totalSeconds += seconds;
+        totalMarks += fields.maxMarks;
       }
+      // The clock a student counts down from: each question's time plus its
+      // reading window — the same figure the editor showed as "about N min".
+      const totalSeconds = paperSeconds(
+        items.map((item) => ({ ...item, type: questionTypeFor(item) })),
+      );
 
       const paper = await tx.paper.create({
         data: {
@@ -1250,298 +1377,6 @@ teacherRouter.get(
       .sort((a, b) => b.total - a.total || a.studentName.localeCompare(b.studentName));
 
     ok(res, { paperId: paper.id, paperTitle: paper.title, questions: columns, rows });
-  }),
-);
-
-// ─────────────────────────── Peer pairing ───────────────────────────
-
-/** POST /api/v1/teacher/papers/:paperId/peer-pairs/generate */
-teacherRouter.post(
-  '/papers/:paperId/peer-pairs/generate',
-  asyncHandler(async (req, res) => {
-    const paperId = param(req, 'paperId');
-    if (!(await loadTeacherPaper(req, paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-    ok(res, await generatePeerPairs(req.tenant!.id, paperId, req.user!.id));
-  }),
-);
-
-/** GET /api/v1/teacher/papers/:paperId/peer-pairs */
-teacherRouter.get(
-  '/papers/:paperId/peer-pairs',
-  asyncHandler(async (req, res) => {
-    const paperId = param(req, 'paperId');
-    if (!(await loadTeacherPaper(req, paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-
-    const pairs = await prisma.peerPair.findMany({
-      where: { paperId },
-      orderBy: { createdAt: 'asc' },
-    });
-    const names = await resolveStudentNames(
-      pairs.flatMap((pair) => [pair.teachStudentId, ...pair.helpStudentIds]),
-    );
-    const named = (id: string) => ({ id, name: names.get(id) ?? id });
-
-    ok(
-      res,
-      pairs.map((pair) => ({
-        id: pair.id,
-        questionId: pair.questionId,
-        status: pair.status,
-        teach: named(pair.teachStudentId),
-        help: pair.helpStudentIds.map(named),
-      })),
-    );
-  }),
-);
-
-const overridePair = z.object({
-  teachStudentId: z.string().min(1).optional(),
-  helpStudentIds: z.array(z.string().min(1)).max(3).optional(),
-});
-
-/** PATCH /api/v1/teacher/papers/:paperId/peer-pairs/:pairId */
-teacherRouter.patch(
-  '/papers/:paperId/peer-pairs/:pairId',
-  asyncHandler(async (req, res) => {
-    const paperId = param(req, 'paperId');
-    if (!(await loadTeacherPaper(req, paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-
-    const parsed = overridePair.safeParse(req.body);
-    if (!parsed.success) {
-      return fail(res, 400, 'Provide teachStudentId and/or helpStudentIds (max 3).');
-    }
-
-    const pair = await prisma.peerPair.findUnique({ where: { id: param(req, 'pairId') } });
-    if (!pair || pair.paperId !== paperId) return fail(res, 404, 'Pair not found.');
-
-    ok(res, await prisma.peerPair.update({ where: { id: pair.id }, data: parsed.data }));
-  }),
-);
-
-/** POST /api/v1/teacher/papers/:paperId/peer-pairs/activate */
-teacherRouter.post(
-  '/papers/:paperId/peer-pairs/activate',
-  asyncHandler(async (req, res) => {
-    const paperId = param(req, 'paperId');
-    if (!(await loadTeacherPaper(req, paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-
-    const parsed = z.object({ pairIds: z.array(z.string().min(1)).min(1) }).safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'pairIds are required.');
-
-    const result = await prisma.peerPair.updateMany({
-      where: { id: { in: parsed.data.pairIds }, paperId },
-      data: { status: 'ACTIVE' },
-    });
-    logger.info('Peer pairs activated', { paperId, count: result.count });
-    ok(res, { activated: result.count });
-  }),
-);
-
-// ─────────────────────────── Homework ───────────────────────────
-
-const genHomework = z.object({
-  paperId: z.string().min(1),
-  timeCap: z.number().int().positive().optional(),
-});
-
-/** POST /api/v1/teacher/homework/generate */
-teacherRouter.post(
-  '/homework/generate',
-  asyncHandler(async (req, res) => {
-    const parsed = genHomework.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'paperId is required.');
-    if (!(await loadTeacherPaper(req, parsed.data.paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-
-    ok(
-      res,
-      await generateHomework(
-        req.tenant!.id,
-        parsed.data.paperId,
-        req.user!.id,
-        parsed.data.timeCap ?? DEFAULT_TIME_CAP,
-      ),
-    );
-  }),
-);
-
-/** GET /api/v1/teacher/homework/:homeworkId */
-teacherRouter.get(
-  '/homework/:homeworkId',
-  asyncHandler(async (req, res) => {
-    const homework = await prisma.homework.findFirst({
-      where: { id: param(req, 'homeworkId'), tenantId: req.tenant!.id },
-    });
-    if (!homework) return fail(res, 404, 'Homework not found.');
-    if (homework.teacherId !== req.user!.id && req.membership!.role !== 'SCHOOL_ADMIN') {
-      return fail(res, 403, 'Forbidden.');
-    }
-    ok(res, homework);
-  }),
-);
-
-/** POST /api/v1/teacher/homework/:homeworkId/send */
-teacherRouter.post(
-  '/homework/:homeworkId/send',
-  asyncHandler(async (req, res) => {
-    const homework = await prisma.homework.findFirst({
-      where: { id: param(req, 'homeworkId'), tenantId: req.tenant!.id },
-    });
-    if (!homework) return fail(res, 404, 'Homework not found.');
-    if (homework.teacherId !== req.user!.id && req.membership!.role !== 'SCHOOL_ADMIN') {
-      return fail(res, 403, 'Forbidden.');
-    }
-
-    const updated = await prisma.homework.update({
-      where: { id: homework.id },
-      data: { status: 'SENT', sentAt: new Date() },
-    });
-    logger.info('Homework sent', { homeworkId: homework.id, studentId: homework.studentId });
-    ok(res, updated);
-  }),
-);
-
-/** GET /api/v1/teacher/papers/:paperId/homework-overview */
-teacherRouter.get(
-  '/papers/:paperId/homework-overview',
-  asyncHandler(async (req, res) => {
-    const paperId = param(req, 'paperId');
-    if (!(await loadTeacherPaper(req, paperId))) {
-      return fail(res, 403, 'You do not have access to this paper.');
-    }
-
-    const homeworks = await prisma.homework.findMany({ where: { paperId } });
-    const names = await resolveStudentNames(homeworks.map((h) => h.studentId));
-    const completed = homeworks.filter((h) => h.status === 'COMPLETED').length;
-
-    ok(res, {
-      total: homeworks.length,
-      completionRate: homeworks.length ? Math.round((completed / homeworks.length) * 100) : 0,
-      rows: homeworks.map((homework) => ({
-        homeworkId: homework.id,
-        studentId: homework.studentId,
-        studentName: names.get(homework.studentId) ?? homework.studentId,
-        status: homework.status,
-        estTotalSeconds: homework.estTotalSeconds,
-        itemCount: (homework.items as unknown[]).length,
-        flags: homework.flags,
-      })),
-    });
-  }),
-);
-
-// ─────────────────────────── PTM reports ───────────────────────────
-
-const ptmBody = z
-  .object({
-    studentId: z.string().min(1),
-    termStart: z.string(),
-    termEnd: z.string(),
-  })
-  .refine((value) => new Date(value.termStart) < new Date(value.termEnd), {
-    message: 'termStart must be before termEnd.',
-    path: ['termEnd'],
-  });
-
-/** POST /api/v1/teacher/ptm-reports */
-teacherRouter.post(
-  '/ptm-reports',
-  asyncHandler(async (req, res) => {
-    const parsed = ptmBody.safeParse(req.body);
-    if (!parsed.success) {
-      return fail(
-        res,
-        400,
-        parsed.error.issues[0]?.message ?? 'studentId, termStart and termEnd (ISO) are required.',
-      );
-    }
-
-    // A teacher may only report on students ENROLLED IN THEIR CLASSROOMS.
-    // Previously this was "students who sat one of their papers", which meant
-    // publishing a paper that a stranger opened made that stranger reportable —
-    // and a PTM report is the single most sensitive document the product makes.
-    if (
-      req.membership!.role !== 'SCHOOL_ADMIN' &&
-      !(await staffTeachesStudent(req.tenant!.id, req.membership!.id, parsed.data.studentId))
-    ) {
-      return fail(res, 403, 'You can only generate reports for students in your classes.');
-    }
-
-    ok(
-      res,
-      await generatePtmReport(
-        req.tenant!.id,
-        parsed.data.studentId,
-        req.user!.id,
-        new Date(parsed.data.termStart),
-        new Date(parsed.data.termEnd),
-      ),
-      201,
-    );
-  }),
-);
-
-/** Strict guard: the TEACHER role AND the owner. Never students or parents. */
-async function loadOwnedReport(req: Parameters<typeof requireAuth>[0], reportId: string) {
-  const report = await prisma.pTMReport.findFirst({
-    where: { id: reportId, tenantId: req.tenant!.id },
-  });
-  if (!report) return { error: 404 as const };
-  if (req.membership?.role !== 'TEACHER' || req.user?.id !== report.teacherId) {
-    return { error: 403 as const };
-  }
-  return { report };
-}
-
-/** GET /api/v1/teacher/ptm-reports/:reportId */
-teacherRouter.get(
-  '/ptm-reports/:reportId',
-  asyncHandler(async (req, res) => {
-    const { report, error } = await loadOwnedReport(req, param(req, 'reportId'));
-    if (error === 404) return fail(res, 404, 'Report not found.');
-    if (error === 403) return fail(res, 403, 'Forbidden.');
-    ok(res, report);
-  }),
-);
-
-/**
- * GET /api/v1/teacher/ptm-reports/:reportId/html
- *
- * Replaces the old `/pdf` endpoint. That one rendered the report with headless
- * Chromium, uploaded it to S3 and handed back a presigned URL — a browser and a
- * bucket round-trip to produce a document the browser can already print. This
- * returns the same HTML for the teacher to print or save as PDF.
- */
-teacherRouter.get(
-  '/ptm-reports/:reportId/html',
-  asyncHandler(async (req, res) => {
-    const { report, error } = await loadOwnedReport(req, param(req, 'reportId'));
-    if (error === 404) return fail(res, 404, 'Report not found.');
-    if (error === 403) return fail(res, 403, 'Forbidden.');
-
-    const names = await resolveStudentNames([report!.studentId]);
-    const html = renderPtmHtml({
-      ...report!,
-      studentName: names.get(report!.studentId) ?? report!.studentId,
-      termStart: report!.termStart.toISOString(),
-      termEnd: report!.termEnd.toISOString(),
-      effortData: report!.effortData as never,
-      progressData: report!.progressData as never,
-      strengthTopics: report!.strengthTopics as never,
-      growthTopics: report!.growthTopics as never,
-    } as never);
-
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.send(html);
   }),
 );
 
