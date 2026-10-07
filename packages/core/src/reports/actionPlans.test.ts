@@ -167,19 +167,73 @@ describe('class action plan', () => {
   });
 });
 
-describe('where the marks went, step by step', () => {
+describe('the class on one question', () => {
   const sitting = sittingFrom(CLASS, QUESTIONS);
 
-  it('loses the last step for exactly the children below full marks', () => {
-    const cls = classOnQuestion(sitting, 'q4')!;
-    // Q4 reached by 4: PINK 0, ORANGE 1, BLUE 2, GREEN 4.
-    expect(cls.reached).toBe(4);
-    expect(cls.steps.map((s) => s.lostBy)).toEqual([1, 2, 3, 3]);
+  it('reports who reached it, and nothing it cannot observe', () => {
+    // Q4 reached by 4; s4 never got there. Marks carry the attempt multiplier
+    // — a correct Blue answer earns half — so no step or slip count is read
+    // off them.
+    expect(classOnQuestion(sitting, 'q4')).toEqual({ reached: 4 });
   });
 
-  it('never counts more slips than children who dropped marks', () => {
-    const cls = classOnQuestion(sitting, 'q4')!;
-    expect(cls.mistakes.reduce((s, m) => s + m.frequency, 0)).toBe(3);
+  it('has nothing for a question that is not on the paper', () => {
+    expect(classOnQuestion(sitting, 'not-on-this-paper')).toBeNull();
+  });
+});
+
+describe('one denominator, everywhere', () => {
+  // One right, one never touched, equally weighted, and the paper SUBMITTED.
+  const two = [question(1, 'A', 2), question(2, 'A', 2)];
+  const sitting = sittingFrom([['GREEN', null]], two);
+  sitting.sittings.get('s1')!.submitted = true;
+
+  it('counts a submitted blank as nought, the same on every teacher figure', () => {
+    expect(buildClassActionPlan(sitting).classAveragePercent).toBe(50);
+    expect(listStudentPlans(sitting)[0]!.percent).toBe(50);
+    const own = buildStudentActionPlan(sitting, 's1')!;
+    expect(own.header.totalPossible).toBe(4);
+    expect(own.header.percent).toBe(50);
+    expect(own.topics[0]!.averagePercent).toBe(50);
+  });
+
+  it('agrees with the mastery sheet', () => {
+    const sheet = buildMasterySheet({
+      ...SHEET_BASE,
+      submittedAt: '2026-09-01T00:00:00.000Z',
+      questions: [1, 2].map(sheetQuestion),
+      results: new Map([[`q1`, { ...SHEET_RESULT, bin: 'GREEN' as const, earnedMarks: 2 }]]),
+    });
+    expect(sheet.footer.average).toBe(listStudentPlans(sitting)[0]!.percent);
+  });
+
+  it('leaves a blank out while the paper is still in progress, on both', () => {
+    const open = sittingFrom([['GREEN', null]], two);
+    expect(listStudentPlans(open)[0]!.percent).toBe(100);
+    const sheet = buildMasterySheet({
+      ...SHEET_BASE,
+      submittedAt: null,
+      questions: [1, 2].map(sheetQuestion),
+      results: new Map([[`q1`, { ...SHEET_RESULT, bin: 'GREEN' as const, earnedMarks: 2 }]]),
+    });
+    expect(sheet.footer.average).toBe(100);
+  });
+
+  it('carries into the term report', () => {
+    const report = buildTermReport(
+      {
+        id: 's1',
+        name: 'Student 1',
+        rollNumber: '01',
+        gradeSection: 'Grade 10 · A',
+        board: 'CBSE',
+        grade: 'TEN',
+      },
+      [sitting],
+      null,
+      { totalHours: 0, avgSessionMin: 0, daysPerWeek: 0 },
+    );
+    expect(report.averagePercent).toBe(50);
   });
 });
 
@@ -262,6 +316,41 @@ describe('repeat strugglers and the term report', () => {
     ).toEqual(['Topic A']);
     expect(report.strengths.map((s) => s.topicName)).toEqual(['Topic B']);
   });
+});
+
+const SHEET_BASE = {
+  studentPaperId: 'sp',
+  studentId: 's',
+  studentName: 'S',
+  gradeSection: 'Grade 10',
+  subject: 'Mathematics',
+  paperTitle: 'P',
+  board: 'CBSE' as const,
+  grade: 'TEN' as const,
+  mode: 'EXAM' as const,
+};
+
+const SHEET_RESULT = {
+  earnedMarks: 0,
+  attemptsUsed: 1,
+  overTime: false,
+  secondsTaken: 30,
+  inReview: false,
+};
+
+const sheetQuestion = (n: number) => ({
+  id: `q${n}`,
+  qNumber: n,
+  prompt: '',
+  type: 'SHORT_DESC' as const,
+  maxMarks: 2,
+  allocatedSeconds: 60,
+  subtopicId: 'st',
+  subtopicName: 'St',
+  topicName: 'T',
+  frequencyCount: 0,
+  commonError: 'Sign error',
+  videosOnHand: 0,
 });
 
 describe('mastery sheet', () => {

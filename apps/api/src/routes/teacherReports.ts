@@ -171,21 +171,31 @@ teacherReportsRouter.get(
  * GET /teacher/questions/:questionId/helplines?paperId=&classroomId=
  *
  * TEAM, Watch and Practice for one question. TEACHER-ONLY: it carries the
- * answer and its marking scheme. Read from a class report, the step and
- * mistake counts are that class's; without one, they are absent.
+ * answer and its marking scheme, so it is opened from a class report and from
+ * nowhere else. The class and paper are REQUIRED, and the question must be on
+ * that paper: with either one optional, any teacher could read any answer key
+ * in the bank by leaving them off, or by naming a paper they do teach next to a
+ * question from one they do not.
  */
 teacherReportsRouter.get(
   '/questions/:questionId/helplines',
   asyncHandler(async (req, res) => {
-    const parsed = z
-      .object({ paperId: z.string().min(1).optional(), classroomId: z.string().min(1).optional() })
-      .safeParse(req.query);
-    if (!parsed.success) return fail(res, 400, 'Invalid request.');
+    const parsed = classQuery.extend({ paperId: z.string().min(1) }).safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Open this from a class report.');
     const tenantId = req.tenant!.id;
+    const questionId = param(req, 'questionId');
+    const { paperId, classroomId } = parsed.data;
+
+    if (!(await canReadPaperClass(req, paperId, classroomId))) return fail(res, 404, NOT_YOURS);
+    const sitting = await loadPaperSitting(tenantId, { paperId, classroomId });
+    const cls = sitting ? classOnQuestion(sitting, questionId) : null;
+    // Null for a question that is not on this paper — the same answer as one
+    // that does not exist, since which questions exist is not what was asked.
+    if (!cls) return fail(res, 404, 'Question not found.');
 
     const question = await prisma.question.findFirst({
       where: {
-        id: param(req, 'questionId'),
+        id: questionId,
         OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }],
       },
       select: {
@@ -211,14 +221,6 @@ teacherReportsRouter.get(
       },
     });
     if (!question) return fail(res, 404, 'Question not found.');
-
-    const { paperId, classroomId } = parsed.data;
-    let cls: ReturnType<typeof classOnQuestion> = null;
-    if (paperId && classroomId) {
-      if (!(await canReadPaperClass(req, paperId, classroomId))) return fail(res, 404, NOT_YOURS);
-      const sitting = await loadPaperSitting(tenantId, { paperId, classroomId });
-      cls = sitting ? classOnQuestion(sitting, question.id) : null;
-    }
 
     const picks = await prisma.teacherResourcePick.findMany({
       where: { tenantId, subtopicId: question.subtopicId, kind: 'VIDEO' },
@@ -259,10 +261,10 @@ teacherReportsRouter.get(
       theoryRef: question.theoryRef ?? '',
       workedExamples: examples,
       scaffoldHref: `/learn/basics/${question.subtopicId}`,
-      reached: cls?.reached,
+      reached: cls.reached,
       correctAnswer: question.correctAnswer ?? '',
-      markingScheme: cls?.steps ?? parseMarkingScheme(question.markingScheme, question.maxMarks),
-      commonErrors: cls?.mistakes ?? errors,
+      markingScheme: parseMarkingScheme(question.markingScheme, question.maxMarks),
+      commonErrors: errors,
       videos: [
         ...vetted.map((url, i) => ({
           title:
@@ -397,7 +399,9 @@ teacherReportsRouter.post(
  *
  * The body names which of the generated items to KEEP, by index, and the note.
  * It cannot add an item: a list on a child's Today is a set of links they will
- * open, and every one of them was built by the server.
+ * open, and every one of them was built by the server. It names the draft too,
+ * and a list regenerated since answers 409 rather than having those indexes
+ * read against items the teacher never saw.
  */
 teacherReportsRouter.post(
   '/homework/:homeworkId/send',
@@ -424,7 +428,15 @@ teacherReportsRouter.post(
         return fail(res, 404, 'Homework not found.');
       }
     }
-    ok(res, await sendHomework(homework.id, parsed.data.keep, parsed.data.message));
+    const sent = await sendHomework(req.tenant!.id, homework.id, parsed.data);
+    if (!sent) {
+      return fail(
+        res,
+        409,
+        'A list here was regenerated after you opened it. Open the new preview and send from there.',
+      );
+    }
+    ok(res, sent);
   }),
 );
 

@@ -26,7 +26,9 @@
  *   - a child with no sitting has not started the paper — they count toward
  *     "submitted of total" and nowhere else;
  *   - a child who started but has no result on a question did not reach it —
- *     that is QNA, never a band. Pink means three attempts and no solve.
+ *     that is QNA, never a band. Pink means three attempts and no solve;
+ *   - an unreached question still costs its marks once the paper is
+ *     submitted (`countsTowardMarks`), exactly as it does on the mastery sheet.
  */
 import type {
   ActionPlanHeader,
@@ -58,10 +60,8 @@ import {
   REPORT_BIN_ORDER,
   binTotal,
   emptyBinCounts,
-  largestRemainder,
   medianBin,
 } from '@cwy/config/contracts';
-import { parseMarkingScheme } from './markingScheme';
 
 // ─────────────────────────── the input ───────────────────────────
 
@@ -115,6 +115,17 @@ export interface PaperSitting {
 // ─────────────────────────── small helpers ───────────────────────────
 
 const isReteach = (bin: BinColor): boolean => NEEDS_RETEACH.includes(bin);
+
+/**
+ * Whether a question's marks belong in a child's denominator. One they reached
+ * always does. One they did not reach counts as nought once the paper is
+ * SUBMITTED — the chance has passed — and not before, while it is still ahead
+ * of them. The mastery sheet reads this same rule: when the teacher's figure
+ * left submitted blanks out, a child with one of two questions right read 100%
+ * here and 50% on their own sheet.
+ */
+export const countsTowardMarks = (reached: boolean, submitted: boolean): boolean =>
+  reached || submitted;
 
 const percent = (earned: number, possible: number): number =>
   possible > 0 ? Math.round((earned / possible) * 100) : 0;
@@ -181,22 +192,22 @@ interface QuestionStats {
   averagePercent: number;
   averageSeconds: number;
   wholeClass: boolean;
-  /** Marks earned by each child who reached it — the step analysis reads this. */
-  earnedByStudent: number[];
 }
 
 /** The class's numbers on one question, computed once and read by every plan. */
 function classStatsFor(sitting: PaperSitting, question: SittingQuestion): QuestionStats {
   const binCounts = emptyBinCounts();
   const reteachStudents: ReteachStudent[] = [];
-  const earnedByStudent: number[] = [];
   let notAttempted = 0;
   let earned = 0;
+  let possible = 0;
   let seconds = 0;
 
   for (const student of sitting.roster) {
-    if (!sitting.sittings.has(student.id)) continue;
-    const result = resultOf(sitting, student.id, question.id);
+    const own = sitting.sittings.get(student.id);
+    if (!own) continue;
+    const result = own.results.get(question.id) ?? null;
+    if (countsTowardMarks(Boolean(result), own.submitted)) possible += question.maxMarks;
     if (!result) {
       notAttempted += 1;
       continue;
@@ -204,14 +215,12 @@ function classStatsFor(sitting: PaperSitting, question: SittingQuestion): Questi
     binCounts[result.bin] += 1;
     earned += result.earnedMarks;
     seconds += result.secondsTaken;
-    earnedByStudent.push(result.earnedMarks);
     if (result.bin === 'ORANGE' || result.bin === 'PINK') {
       reteachStudents.push({ studentId: student.id, name: student.name, bin: result.bin });
     }
   }
 
   const reached = binTotal(binCounts);
-  const possible = reached * question.maxMarks;
   return {
     binCounts,
     earned,
@@ -225,7 +234,6 @@ function classStatsFor(sitting: PaperSitting, question: SittingQuestion): Questi
     // Half the class or more in Orange/Pink is no longer a list of names; it
     // is the lesson.
     wholeClass: reached > 0 && (binCounts.ORANGE + binCounts.PINK) * 2 >= reached,
-    earnedByStudent,
   };
 }
 
@@ -384,54 +392,26 @@ export function classPlanOption(sitting: PaperSitting): ClassPlanOption {
 }
 
 export interface ClassOnQuestion {
-  /** Children in this class who reached the question — the base for every count. */
+  /** Children in this class who reached the question. */
   reached: number;
-  steps: { step: string; marks: number; lostBy: number }[];
-  /** The question's common mistakes, counted for THIS class. */
-  mistakes: { description: string; frequency: number }[];
 }
 
 /**
- * Where one class lost the marks on one question, step by step.
+ * How many of one class reached one question — the only class figure the
+ * helplines can stand behind.
  *
- * Step marking awards a scheme's parts in order — method before working,
- * working before answer — so a child who earned 2 of 4 holds the steps worth
- * the first 2 and lost the rest. A step is "lost by" everyone who reached the
- * question and stopped short of it, so the last step is lost by exactly the
- * children below full marks.
- *
- * The mistakes are the bank's, but their counts are this class's: the children
- * who dropped marks, split across the listed slips in the bank's proportions.
- * Never more children than got the question wrong.
+ * It used to go further: "lost by" per marking step and a count per common
+ * mistake. Neither had evidence under it. Marks are stored per question, not
+ * per step or per slip, and they carry the attempt multiplier — a right answer
+ * on the second attempt earns half — so a correct Blue answer read as a child
+ * who stopped halfway through the scheme, and the mistake counts were the
+ * dropped marks shared out in the bank's proportions. The panel now shows the
+ * scheme and the mistakes uncounted rather than counts nobody observed.
  */
 export function classOnQuestion(sitting: PaperSitting, questionId: string): ClassOnQuestion | null {
   const question = sitting.questions.find((q) => q.id === questionId);
   if (!question) return null;
-  const stats = classStatsFor(sitting, question);
-
-  const scheme = parseMarkingScheme(question.markingScheme, question.maxMarks);
-  let upTo = 0;
-  const steps = scheme.map((s) => {
-    upTo += s.marks;
-    // A hair under, so 2.9999 from a float sum still holds a 3-mark step.
-    const lostBy = stats.earnedByStudent.filter((e) => e < upTo - 1e-6).length;
-    return { ...s, lostBy };
-  });
-
-  const droppedMarks = stats.earnedByStudent.filter((e) => e < question.maxMarks - 1e-6).length;
-  const split = largestRemainder(
-    question.commonErrors.map((e) => e.weight || 1),
-    droppedMarks,
-  );
-
-  return {
-    reached: stats.earnedByStudent.length,
-    steps,
-    mistakes: question.commonErrors.map((e, i) => ({
-      description: e.description,
-      frequency: split[i] ?? 0,
-    })),
-  };
+  return { reached: binTotal(classStatsFor(sitting, question).binCounts) };
 }
 
 // ─────────────────────────── the student plan ───────────────────────────
@@ -467,10 +447,10 @@ export function buildStudentActionPlan(
       let earned = 0;
       let possible = 0;
       for (const row of group.rows) {
+        if (countsTowardMarks(row.attempted, own.submitted)) possible += row.maxMarks;
         if (!row.bin) continue;
         binCounts[row.bin] += 1;
         earned += row.marksObtained;
-        possible += row.maxMarks;
       }
       return {
         topicId: group.topicId,
@@ -495,7 +475,10 @@ export function buildStudentActionPlan(
   const binCounts = emptyBinCounts();
   for (const row of rows) if (row.bin) binCounts[row.bin] += 1;
   const totalEarned = round1(rows.reduce((sum, r) => sum + r.marksObtained, 0));
-  const totalPossible = rows.reduce((sum, r) => sum + (r.attempted ? r.maxMarks : 0), 0);
+  const totalPossible = rows.reduce(
+    (sum, r) => sum + (countsTowardMarks(r.attempted, own.submitted) ? r.maxMarks : 0),
+    0,
+  );
   const paperMarks = sitting.questions.reduce((sum, q) => sum + q.maxMarks, 0);
   const marksWaiting = round1(paperMarks - totalEarned);
   const focus = topics.filter((t) => isReteach(t.bin));
@@ -538,10 +521,10 @@ export function listStudentPlans(sitting: PaperSitting): StudentPlanOption[] {
       let possible = 0;
       for (const q of sitting.questions) {
         const result = own?.results.get(q.id);
+        if (own && countsTowardMarks(Boolean(result), own.submitted)) possible += q.maxMarks;
         if (!result) continue;
         binCounts[result.bin] += 1;
         earned += result.earnedMarks;
-        possible += q.maxMarks;
       }
       return {
         studentPaperId: own?.studentPaperId ?? null,
@@ -743,10 +726,10 @@ function tallyRepeats(sittings: PaperSitting[]): Map<string, RepeatTally> {
       const wrong = new Map<string, number>();
       for (const q of sitting.questions) {
         const result = own.results.get(q.id);
+        if (countsTowardMarks(Boolean(result), own.submitted)) tally.possible += q.maxMarks;
         if (!result) continue;
         asked.set(q.topicId, (asked.get(q.topicId) ?? 0) + 1);
         tally.earned += result.earnedMarks;
-        tally.possible += q.maxMarks;
         if (!isReteach(result.bin)) continue;
 
         tally.reteachQuestions += 1;
@@ -865,11 +848,11 @@ export function buildTermReport(
 
     for (const q of sitting.questions) {
       const result = own.results.get(q.id);
+      if (countsTowardMarks(Boolean(result), own.submitted)) paperPossible += q.maxMarks;
       if (!result) continue;
       binCounts[result.bin] += 1;
       subject.binCounts[result.bin] += 1;
       paperEarned += result.earnedMarks;
-      paperPossible += q.maxMarks;
 
       const counts = perTopic.get(q.topicId) ?? emptyBinCounts();
       counts[result.bin] += 1;

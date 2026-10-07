@@ -1576,17 +1576,27 @@ model Homework {
   teacherId       String
   board           Board
   grade           Grade
-  items           Json[] // [{ type, ref?, subtopicId?, questionId?, estSeconds }]
+  // The DRAFT: what the generator built, [{ type, ref?, subtopicId?, questionId?,
+  // estSeconds }]. Only a regenerate replaces it — Send reads indexes into it and
+  // never writes it back, or a second Send would index a list the first had
+  // already shortened.
+  items           Json[]
   estTotalSeconds Int            @default(0)
   timeCap         Int
   flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
   status          HomeworkStatus @default(PREVIEW)
-  // The note that goes with the list, in the teacher's voice. Drafted from the
-  // items at generate time and edited before Send; what the child reads.
+  // The draft's note, in the teacher's voice, drafted from the items.
   message         String?
   // Items that did not fit under `timeCap`. Counted rather than dropped, so the
   // teacher can see what waits for the next set.
   heldBack        Int            @default(0)
+  // Which draft `items` is. Send must name it, so a teacher's indexes are never
+  // read against a list regenerated after they opened the preview.
+  draftedAt       DateTime       @default(now())
+  // The SENT copy: what the child reads. Separate from the draft so that a
+  // regenerate drafts the next list without withdrawing the one already sent.
+  sentItems       Json[]         @default([])
+  sentMessage     String?
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)

@@ -15,7 +15,9 @@
  * Send sends the list AS THE TEACHER LEFT IT — items dropped, note edited — and
  * it lands on the child's Today and Assigned papers. It sends which items to
  * KEEP, by index, never the items themselves: every link a child is sent was
- * built by the server.
+ * built by the server. The indexes are into the draft this preview was built
+ * from, named by `draftedAt`, which no send changes — so "Send again" sends
+ * the same list, and a draft regenerated elsewhere is refused, not misread.
  */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -37,6 +39,12 @@ const FLAG_LABEL: Record<string, string> = {
 };
 
 const mins = (seconds: number): number => Math.round(seconds / 60);
+
+/** The API's own sentence, when it sent one — a stale draft says what to do next. */
+function serverMessage(err: unknown): string | null {
+  const message = (err as { response?: { data?: { error?: unknown } } }).response?.data?.error;
+  return typeof message === 'string' ? message : null;
+}
 
 export function HomeworkPanel({
   previews,
@@ -62,6 +70,7 @@ export function HomeworkPanel({
         await apiPost(`/teacher/homework/${row.homeworkId}/send`, {
           keep: row.items.map((item) => item.at),
           message: row.message,
+          draftedAt: row.draftedAt,
         });
         setSent((s) => new Set(s).add(row.homeworkId));
       }
@@ -222,7 +231,7 @@ export function HomeworkPanel({
 
       {send.isError && (
         <p className="px-4 py-2 text-xs" style={{ color: 'var(--danger)' }}>
-          Some lists didn't send. Try again.
+          {serverMessage(send.error) ?? "Some lists didn't send. Try again."}
         </p>
       )}
     </div>

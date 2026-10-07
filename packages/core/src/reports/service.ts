@@ -542,9 +542,11 @@ const subtopicNameFor = (sitting: PaperSitting) => {
  * Build and store one list per child who sat the paper.
  *
  * Upserts on `Homework(tenantId, paperId, studentId)`, so a double-click or a
- * regenerate replaces the preview instead of stacking a second one. A list that
- * was already SENT keeps its sent copy until the teacher sends again — a
- * regenerate is a new draft, not an unsend.
+ * regenerate replaces the draft instead of stacking a second one. A list that
+ * was already SENT keeps its sent copy, and its status, until the teacher sends
+ * again — a regenerate is a new draft, not an unsend. It used to reset the row
+ * to PREVIEW, which took the list off the child's Today before any replacement
+ * had gone out.
  */
 export async function generateBucketHomework(
   tenantId: string,
@@ -584,6 +586,7 @@ export async function generateBucketHomework(
       topicOf,
     });
     const estTotalSeconds = items.reduce((s, i) => s + i.estSeconds, 0);
+    const draftedAt = new Date();
 
     const hw = await prisma.homework.upsert({
       where: { tenantId_paperId_studentId: { tenantId, paperId, studentId: student.id } },
@@ -600,8 +603,11 @@ export async function generateBucketHomework(
         flags,
         message,
         heldBack,
+        draftedAt,
         status: 'PREVIEW',
       },
+      // The draft only. Status, sentAt and the sent copy describe what the
+      // child already has, and drafting the next list does not change that.
       update: {
         teacherId,
         items: items as unknown as object[],
@@ -610,7 +616,7 @@ export async function generateBucketHomework(
         flags,
         message,
         heldBack,
-        status: 'PREVIEW',
+        draftedAt,
       },
       select: { id: true, sentAt: true },
     });
@@ -625,41 +631,53 @@ export async function generateBucketHomework(
       heldBack,
       flags,
       message,
+      draftedAt: draftedAt.toISOString(),
       sentAt: hw.sentAt?.toISOString() ?? null,
     });
   }
   return drafts;
 }
 
-/** Send one list as the teacher left it: a subset of its items, and her note. */
+/**
+ * Send one list as the teacher left it: a subset of its draft, and her note.
+ *
+ * Writes the SENT copy and leaves the draft alone, so the indexes in `keep`
+ * mean the same thing however many times this runs — a retry or a second Send
+ * converges. Null when `draftedAt` no longer names the stored draft: someone
+ * regenerated it after this teacher opened the preview, and their indexes point
+ * into a list they never saw.
+ */
 export async function sendHomework(
+  tenantId: string,
   homeworkId: string,
-  keep: number[],
-  message: string,
-): Promise<{ sentAt: string }> {
-  const homework = await prisma.homework.findUniqueOrThrow({
-    where: { id: homeworkId },
+  body: { keep: number[]; message: string; draftedAt: string },
+): Promise<{ sentAt: string } | null> {
+  const draftedAt = new Date(body.draftedAt);
+  const homework = await prisma.homework.findFirst({
+    where: { id: homeworkId, tenantId, draftedAt },
     select: { items: true },
   });
-  const stored = homework.items as unknown as HomeworkItem[];
+  if (!homework) return null;
+  const draft = homework.items as unknown as HomeworkItem[];
   // Indexes, not items: the teacher may DROP what the generator built, never
   // write a new href that would then sit on a child's list as a trusted link.
-  const kept = [...new Set(keep)]
-    .filter((i) => Number.isInteger(i) && i >= 0 && i < stored.length)
+  const kept = [...new Set(body.keep)]
+    .filter((i) => Number.isInteger(i) && i >= 0 && i < draft.length)
     .sort((a, b) => a - b)
-    .map((i) => stored[i]!);
+    .map((i) => draft[i]!);
   const sentAt = new Date();
-  await prisma.homework.update({
-    where: { id: homeworkId },
+  // Guarded on the draft again: a regenerate landing between the read and this
+  // write must not have its new draft marked as sent with the old items.
+  const { count } = await prisma.homework.updateMany({
+    where: { id: homeworkId, tenantId, draftedAt },
     data: {
-      items: kept as unknown as object[],
-      estTotalSeconds: kept.reduce((s, i) => s + i.estSeconds, 0),
-      message: message.trim(),
+      sentItems: kept as unknown as object[],
+      sentMessage: body.message.trim(),
       status: 'SENT',
       sentAt,
     },
   });
-  return { sentAt: sentAt.toISOString() };
+  return count ? { sentAt: sentAt.toISOString() } : null;
 }
 
 /** What a child's teachers have actually sent them here, newest first. */
@@ -674,13 +692,13 @@ export async function listStudentHomework(
     select: {
       id: true,
       paperId: true,
-      items: true,
-      message: true,
+      sentItems: true,
+      sentMessage: true,
       sentAt: true,
       teacher: { select: { name: true } },
     },
   });
-  const items = rows.flatMap((r) => r.items as unknown as HomeworkItem[]);
+  const items = rows.flatMap((r) => r.sentItems as unknown as HomeworkItem[]);
   const [papers, subtopics] = await Promise.all([
     prisma.paper.findMany({
       where: { id: { in: rows.map((r) => r.paperId) } },
@@ -701,8 +719,8 @@ export async function listStudentHomework(
     paperId: r.paperId,
     paperTitle: titleOf.get(r.paperId) ?? 'a paper',
     teacherName: r.teacher.name,
-    message: r.message ?? '',
-    items: (r.items as unknown as HomeworkItem[]).map((item) =>
+    message: r.sentMessage ?? '',
+    items: (r.sentItems as unknown as HomeworkItem[]).map((item) =>
       forStudent(item, (item.subtopicId && nameOf.get(item.subtopicId)) || 'this topic'),
     ),
     sentAt: r.sentAt!.toISOString(),

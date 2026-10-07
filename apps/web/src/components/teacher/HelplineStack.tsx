@@ -212,26 +212,15 @@ function TeamPanel({
               <span className="flex-1" style={{ color: 'var(--ink-2)' }}>
                 {m.step}
               </span>
-              {m.lostBy !== undefined && (
-                // Where the marks went is the reading, so a step nobody lost is
-                // quiet and one the class lost is in Orange.
-                <span
-                  data-numeric=""
-                  className="flex-none text-[11px] font-bold"
-                  style={{ color: m.lostBy > 0 ? 'var(--orange-text)' : 'var(--ink-3)' }}
-                >
-                  {m.lostBy > 0 ? `lost by ${m.lostBy}` : 'all secured'}
-                </span>
-              )}
             </li>
           ))}
         </ul>
-        {data.reached !== undefined && (
-          <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
-            Of the {data.reached} who reached it, read from their marks with the steps taken in
-            order — the way step marking awards them.
-          </p>
-        )}
+        {/* No per-step counts: marks are kept per question, with the attempt
+            multiplier in them, so a step "lost by" would be a guess. */}
+        <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+          {data.reached} in this class reached it. Marks are recorded per question, not per step, so
+          where each child lost theirs is in their working, not here.
+        </p>
         <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
           Teacher copy. The answer and its scheme are stripped from anything a student can open.
         </p>
@@ -242,9 +231,6 @@ function TeamPanel({
           {data.commonErrors.map((e) => (
             <li key={e.description} className="text-[12px]" style={{ color: 'var(--ink-2)' }}>
               {e.description}
-              {e.frequency !== undefined && (
-                <span style={{ color: 'var(--ink-3)' }}> · {e.frequency} in this class</span>
-              )}
             </li>
           ))}
         </ul>

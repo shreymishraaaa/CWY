@@ -541,13 +541,17 @@ export interface HelplineBundle {
   theoryRef: string;
   workedExamples: { step: string; explanation: string }[];
   scaffoldHref: string;
-  /** Children in this class who reached it; absent when read outside a class. */
-  reached?: number;
-  /** A — the answer, where its marks are, and where this class lost them. */
+  /** Children in this class who reached it. */
+  reached: number;
+  /**
+   * A — the answer and where its marks are. No per-step "lost by": marks are
+   * stored per question, with the attempt multiplier in them, so a step count
+   * would be a guess presented as a reading.
+   */
   correctAnswer: string;
-  markingScheme: { step: string; marks: number; lostBy?: number }[];
-  /** M — what goes wrong, with this class's count when read from a class. */
-  commonErrors: { description: string; frequency?: number }[];
+  markingScheme: { step: string; marks: number }[];
+  /** M — what tends to go wrong, from the bank. Uncounted, for the same reason. */
+  commonErrors: { description: string }[];
   videos: { title: string; url: string }[];
   practice: { title: string; kind: string; href: string; estMinutes: number }[];
 }
@@ -575,6 +579,11 @@ export interface HomeworkDraft {
   flags: string[];
   /** A note in the teacher's voice, drafted from the list. Editable. */
   message: string;
+  /**
+   * Which draft this is. Send echoes it back, so `keep` is only ever read
+   * against the list the teacher was looking at — never one regenerated since.
+   */
+  draftedAt: string;
   sentAt: string | null;
 }
 
@@ -602,10 +611,14 @@ export interface StudentHomework {
  * Send one list. `keep` names the generated items to send, by index — the
  * teacher can drop what the generator built and reword the note, but never add
  * a link of her own to a child's list.
+ *
+ * The indexes are into the DRAFT named by `draftedAt`, which a send never
+ * changes, so sending the same body twice sends the same list twice.
  */
 export const homeworkSendBody = z.object({
   keep: z.array(z.number().int().min(0)).max(60),
   message: z.string().max(1200),
+  draftedAt: z.string().datetime(),
 });
 export type HomeworkSendBody = z.infer<typeof homeworkSendBody>;
 

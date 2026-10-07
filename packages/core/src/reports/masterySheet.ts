@@ -22,7 +22,9 @@
  *
  * A question the student never reached has no band. It is listed after the
  * five bands, not dropped and not filed under Pink — Pink means three attempts
- * and no solve, and the class report already calls it QNA.
+ * and no solve, and the class report already calls it QNA. Its marks join the
+ * Average's denominator once the paper is submitted, by `countsTowardMarks` —
+ * the same rule every teacher figure uses, so the two never disagree.
  */
 import type {
   BinColor,
@@ -35,6 +37,7 @@ import type {
   QuestionType,
 } from '@cwy/config/contracts';
 import { QUESTION_DESCRIPTOR, REPORT_BIN_ORDER, emptyBinCounts } from '@cwy/config/contracts';
+import { countsTowardMarks } from './actionPlans';
 
 export interface SheetQuestion {
   id: string;
@@ -115,8 +118,12 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
   const binCounts = emptyBinCounts();
   for (const row of rows) if (row.bin) binCounts[row.bin] += 1;
 
+  const submitted = input.submittedAt !== null;
   const totalEarned = round1(rows.reduce((s, r) => s + r.marksObtained, 0));
-  const totalPossible = rows.reduce((s, r) => s + r.maxMarks, 0);
+  const totalPossible = rows.reduce(
+    (s, r) => s + (countsTowardMarks(r.bin !== null, submitted) ? r.maxMarks : 0),
+    0,
+  );
   // What is recoverable sits only in Blue, Orange and Pink — summed directly so
   // the footer shows its own working rather than a subtraction of totals.
   const marksWaiting = round1(
@@ -167,7 +174,7 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
 export function sheetOption(
   input: Pick<
     SheetInput,
-    'studentPaperId' | 'questions' | 'results' | 'paperTitle' | 'subject' | 'mode'
+    'studentPaperId' | 'questions' | 'results' | 'paperTitle' | 'subject' | 'mode' | 'submittedAt'
   > & {
     paperId: string;
     date: string;
@@ -177,8 +184,8 @@ export function sheetOption(
   let earned = 0;
   let possible = 0;
   for (const q of input.questions) {
-    possible += q.maxMarks;
     const result = input.results.get(q.id);
+    if (countsTowardMarks(Boolean(result), input.submittedAt !== null)) possible += q.maxMarks;
     if (!result) continue;
     binCounts[result.bin] += 1;
     earned += result.earnedMarks;
@@ -190,7 +197,7 @@ export function sheetOption(
     subject: input.subject,
     mode: input.mode,
     date: input.date,
-    // Over the whole paper, so the card's figure is the sheet's own Average.
+    // The same denominator as the sheet, so the card's figure is its Average.
     percentage: possible ? Math.round((earned / possible) * 100) : 0,
     binCounts,
   };
