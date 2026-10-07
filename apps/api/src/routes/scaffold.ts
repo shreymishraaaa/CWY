@@ -1,11 +1,20 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
-import { stripQuestionForExam } from '@cwy/core';
+import {
+  offeredSubTopicWhere,
+  offeredTopicWhere,
+  prisma,
+  questionsUnderWhere,
+  sameConceptWhere,
+  scaffoldLevelsOf,
+  subtopicConcepts,
+} from '@cwy/db';
+import { confidenceBandsFor, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { studentScope } from '../lib/access';
+import { questionInOpenSitting, studentScope } from '../lib/access';
+import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -49,34 +58,49 @@ scaffoldRouter.get(
     }
 
     const topics = await prisma.topic.findMany({
-      where: { subjectId },
+      where: { subjectId, ...offeredTopicWhere(req.tenant!) },
       orderBy: { order: 'asc' },
       select: {
         id: true,
         name: true,
         order: true,
+        conceptKey: true,
         subtopics: {
-          select: { id: true, name: true, scaffoldLevels: { where: { board: s.board, grade: s.grade }, select: { id: true }, take: 1 } },
+          where: offeredSubTopicWhere(req.tenant!),
+          select: { id: true, name: true, conceptKey: true },
         },
       },
     });
 
+    // Scaffold content is filed under whichever year's sub-topic it was
+    // authored against, so "has content" is asked of the concept: one query
+    // for the whole picker.
+    const authored = await prisma.scaffoldLevel.findMany({
+      where: {
+        board: s.board,
+        grade: s.grade,
+        subtopic: sameConceptWhere(topics.flatMap((t) => t.subtopics)),
+      },
+      select: { subtopic: { select: { conceptKey: true } } },
+      distinct: ['subtopicId'],
+    });
+    const hasContent = new Set(authored.map((row) => row.subtopic.conceptKey));
+
     const withContent = topics
-      .map((t) => ({ ...t, subtopics: t.subtopics.filter((st) => st.scaffoldLevels.length > 0) }))
+      .map((t) => ({ ...t, subtopics: t.subtopics.filter((st) => hasContent.has(st.conceptKey)) }))
       .filter((t) => t.subtopics.length > 0);
 
-    const bands = await prisma.confidenceBand.findMany({
-      where: { studentId: req.user!.id, board: s.board, grade: s.grade, topicId: { in: withContent.map((t) => t.id) } },
-      select: { topicId: true, band: true },
-    });
-    const bandByTopic = new Map(bands.map((b) => [b.topicId, b.band]));
+    const bands = await confidenceBandsFor(
+      { tenantId: req.tenant!.id, studentId: req.user!.id, board: s.board, grade: s.grade },
+      withContent,
+    );
 
     const result = withContent.map((t) => ({
       topicId: t.id,
       name: t.name,
       order: t.order,
       isPrerequisite: fromOrder !== null ? t.order < fromOrder : false,
-      confidenceBand: bandByTopic.get(t.id) ?? null,
+      confidenceBand: bands.get(t.id)?.band ?? null,
       subtopics: t.subtopics.map((st) => ({ subtopicId: st.id, name: st.name })),
     }));
     return ok(res, result);
@@ -90,12 +114,20 @@ scaffoldRouter.get(
     const s = studentScope(req);
     if (!s) return fail(res, 400, 'Student board/grade missing from token.');
 
-    const levels = await prisma.scaffoldLevel.findMany({
-      where: { subtopicId: param(req, 'subtopicId'), board: s.board, grade: s.grade },
-      orderBy: { level: 'asc' },
-      select: { id: true, level: true, theoryNote: true, board: true, grade: true },
-    });
-    return ok(res, levels);
+    // The id may be any year's sub-topic — the picker hands out the reader's
+    // year, a task card or a wrong attempt the question's own — so the levels
+    // are the concept's.
+    const levels = await scaffoldLevelsOf(prisma, param(req, 'subtopicId'), s);
+    return ok(
+      res,
+      levels.map(({ id, level, theoryNote, board, grade }) => ({
+        id,
+        level,
+        theoryNote,
+        board,
+        grade,
+      })),
+    );
   }),
 );
 
@@ -110,10 +142,11 @@ scaffoldRouter.get(
       return fail(res, 400, 'level must be 0–3.');
     }
 
-    const sl = await prisma.scaffoldLevel.findFirst({
-      where: { subtopicId: param(req, 'subtopicId'), level: levelNum, board: s.board, grade: s.grade },
-    });
+    const sl = (await scaffoldLevelsOf(prisma, param(req, 'subtopicId'), s)).find(
+      (row) => row.level === levelNum,
+    );
     if (!sl) return fail(res, 404, 'Scaffold level not found for your board/grade.');
+    const subtopics = await subtopicConcepts(prisma, [param(req, 'subtopicId')]);
 
     // Practice questions for this level (answer keys stripped).
     const practiceQuestions = sl.practiceQIds.length
@@ -122,7 +155,15 @@ scaffoldRouter.get(
 
     // Side-branch: extra same-subtopic practice ranked by frequency, excluding the level's set.
     const sidebranch = await prisma.question.findMany({
-      where: { subtopicId: param(req, 'subtopicId'), board: s.board, grade: s.grade, id: { notIn: sl.practiceQIds } },
+      where: {
+        ...questionsUnderWhere(subtopics),
+        board: s.board,
+        grade: s.grade,
+        id: { notIn: sl.practiceQIds },
+        // CWY's shared bank or this school's own, and only what can be graded here.
+        ...visibleTo(req.tenant!.id),
+        type: 'MCQ',
+      },
       orderBy: { frequencyCount: 'desc' },
       take: 5,
     });
@@ -154,8 +195,26 @@ scaffoldRouter.post(
     const parsed = attemptBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid attempt payload.');
 
-    const question = await prisma.question.findUnique({ where: { id: parsed.data.questionId } });
+    // Only a question this scaffold could have served: its own sub-topic's
+    // concept (any year's row of it), in the student's cohort. Not any id in
+    // the bank.
+    const subtopics = await subtopicConcepts(prisma, [param(req, 'subtopicId')]);
+    const question = subtopics.length
+      ? await prisma.question.findFirst({
+          where: {
+            id: parsed.data.questionId,
+            ...questionsUnderWhere(subtopics),
+            board: s.board,
+            grade: s.grade,
+          },
+        })
+      : null;
     if (!question) return fail(res, 404, 'Question not found.');
+    // The side-branch serves any question of the sub-topic, which can include
+    // one a paper the student has open is still asking.
+    if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
 
     // MCQ grades immediately; typed answers would route to the AI service.
     let isCorrect: boolean;

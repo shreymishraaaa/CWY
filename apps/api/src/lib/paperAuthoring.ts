@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
-import { prisma, UPLOAD_UNIT_NAME } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
-  GRADE_LABEL,
+  gradeLabel,
+  isEnabledQuestionType,
   wordLimitFor,
   type Board,
   type ConceptOption,
@@ -10,7 +10,14 @@ import {
   type Grade,
   type TeamPart,
 } from '@cwy/config/contracts';
-import { applyTeamDraft, partsToDraft, tagConcept, type QuestionPlace } from '@cwy/core';
+import {
+  applyTeamDraft,
+  partsToDraft,
+  questionTypeFor,
+  subjectConcepts,
+  tagConcept,
+  type QuestionPlace,
+} from '@cwy/core';
 import {
   AiContentRefused,
   GeminiNotConfigured,
@@ -43,20 +50,8 @@ export async function conceptsForSubject(
   tenantId: string,
   subjectId: string,
 ): Promise<ConceptOption[]> {
-  const rows = await prisma.subTopic.findMany({
-    where: {
-      ...visibleTo(tenantId),
-      topic: { subjectId, unit: { name: { not: UPLOAD_UNIT_NAME } } },
-    },
-    select: { id: true, name: true, topic: { select: { id: true, name: true } } },
-    orderBy: [{ topic: { unit: { order: 'asc' } } }, { topic: { order: 'asc' } }, { order: 'asc' }],
-  });
-  return rows.map((row) => ({
-    subtopicId: row.id,
-    name: row.name,
-    chapterId: row.topic.id,
-    chapterName: row.topic.name,
-  }));
+  // One query, in core, because the extraction worker tags with the same list.
+  return subjectConcepts(subjectId, { tenantId });
 }
 
 /** Subject · Topic · Sub-topic, as far as the row is tagged. */
@@ -115,6 +110,97 @@ export async function draftRowTeam(args: {
   return next;
 }
 
+/** A draft's stored rows, in the editor's shape. Old extractions stored one `hint`. */
+export function editorItems(raw: unknown): CustomPaperItem[] {
+  const stored = Array.isArray(raw)
+    ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
+    : [];
+  return stored.map(({ hint, ...item }) => ({
+    ...item,
+    lightHint: item.lightHint || hint || '',
+    strongHint: item.strongHint || '',
+  }));
+}
+
+/** Blank options dropped, and the correct choice re-found by its text among the rest. */
+export function normalizeMcqItem<
+  T extends { options?: string[] | null; correctOptionIdx?: number | null },
+>(item: T): T {
+  if (!Array.isArray(item.options)) return item;
+  const originalOptions = item.options;
+  const options = originalOptions.map((option) => option.trim()).filter(Boolean);
+  const selectedOption =
+    item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
+      ? originalOptions[item.correctOptionIdx]?.trim()
+      : undefined;
+  return {
+    ...item,
+    options,
+    correctOptionIdx: selectedOption ? options.indexOf(selectedOption) : null,
+  };
+}
+
+/**
+ * A draft's rows as they will be published, or the sentence that says why
+ * they cannot be. One rule for every paper a person publishes — a teacher's
+ * for her class, an operator's for every school — so "ready to publish"
+ * cannot mean two things: text and an answer on every row, two options and a
+ * marked choice on every MCQ, and only the question types a paper may carry.
+ */
+export function publishableItems(
+  raw: unknown,
+): { ok: true; items: CustomPaperItem[] } | { ok: false; error: string } {
+  const items = editorItems(raw)
+    .map(normalizeMcqItem)
+    // An MCQ's answer IS its marked option; a teacher who ticked the option
+    // and left the Answer box blank has still said what the answer is.
+    .map((item) =>
+      item.type === 'MCQ' && !item.answer?.trim() && item.correctOptionIdx != null
+        ? { ...item, answer: item.options?.[item.correctOptionIdx] ?? '' }
+        : item,
+    )
+    .sort((a, b) => a.index - b.index);
+  if (items.length === 0) return { ok: false, error: 'This paper has no questions to publish.' };
+  const bad = items
+    .filter((item) => !item.question?.trim() || !item.answer?.trim())
+    .map((item) => item.index);
+  if (bad.length) {
+    return {
+      ok: false,
+      error: `Questions ${bad.join(', ')} are missing text or an answer — fix them before publishing.`,
+    };
+  }
+  const badMcq = items
+    .filter((item) => {
+      if (item.type !== 'MCQ') return false;
+      const options = Array.isArray(item.options)
+        ? item.options.filter((option) => option.trim().length > 0)
+        : [];
+      return (
+        options.length < 2 || item.correctOptionIdx === null || item.correctOptionIdx === undefined
+      );
+    })
+    .map((item) => item.index);
+  if (badMcq.length) {
+    return {
+      ok: false,
+      error: `Questions ${badMcq.join(', ')} need at least two options and a correct choice.`,
+    };
+  }
+  // Papers carry MCQs only, for now. Typed by the same rule publish uses, so a
+  // row the editor showed as written cannot slip through as one.
+  const notOffered = items
+    .filter((item) => !isEnabledQuestionType(questionTypeFor(item)))
+    .map((item) => item.index);
+  if (notOffered.length) {
+    return {
+      ok: false,
+      error: `Questions ${notOffered.join(', ')} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+    };
+  }
+  return { ok: true, items };
+}
+
 /** Where a tagged or untagged row sits, for its theory fallback and video search. */
 export function placeOf(
   board: Board,
@@ -126,7 +212,7 @@ export function placeOf(
 ): QuestionPlace {
   return {
     boardLabel: board,
-    gradeLabel: GRADE_LABEL[grade],
+    gradeLabel: gradeLabel(grade),
     subjectName,
     chapterName: tagged?.chapterName ?? fallbackChapter,
     subtopicName: tagged?.name ?? concept,

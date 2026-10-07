@@ -1,9 +1,27 @@
 # CWY — project instructions
 
 Compete With Yourself: an adaptive assessment and mastery platform for Indian
-school students. **MVP scope is hard: Grades 10 and 12 only, boards ICSE and CBSE
-only.** The `Grade` and `Board` Prisma enums enforce that at the database level,
-backed by redundant named CHECK constraints.
+school students. **Boards and grades are data, not enums.** They live in the
+`CurriculumBoard` / `CurriculumGrade` tables, added by a platform operator in the
+curriculum console (`/curriculum/levels`); every board/grade column is a plain
+code with a foreign key to its row, and `Board` / `Grade` are `string`. CBSE and
+ICSE, Grades 10 and 12, are what the seed starts with — not a limit. Never write
+a board or grade list in code: read the tables. A code is permanent once used,
+because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
+`10` and `G9` into `9`, and must keep doing exactly that for existing codes).
+
+**Papers are multiple choice only, for now.** `ENABLED_QUESTION_TYPES` in
+`packages/config/src/contracts/authoring.ts` is the one switch. It is enforced
+where `Paper.questionIds` is WRITTEN — the seed, teacher publish, the admin paper
+route, practice, drills, the diagnostic, mini tests — and in the authoring
+forms and bank pickers, never per reader: a paper that only holds MCQs makes the
+exam, reports and cards correct without knowing the rule. Written questions stay
+in the bank, and written-answer grading stays in the code, unreachable from a
+paper; widening the list is the whole of turning it back on. An exam has exactly
+two clocks — the paper's, and each question's Green/Purple clock. The written
+reading window that once ran before the latter is retired; its column
+(`Question.answerUnlockSeconds`) awaits a contract migration and must not be
+read again.
 
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
@@ -69,12 +87,12 @@ future mobile          ─┤
 
 | Path                 | Role                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 24 routers, 150 endpoints. |
+| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 24 routers, 154 endpoints. |
 | `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                            |
 | `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
 | `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |
 | `packages/db`        | Prisma schema, migrations, shared client.                                                                                                     |
-| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading.                                         |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini and OpenAI (tutors only) providers, prompts, guardrails, grading.                |
 | `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                  |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
@@ -86,7 +104,7 @@ Violating any of these has broken something real.
 1. **Never send answer keys to the client pre-submission.** `Question.options` is
    display text and ships by design; `correctOptionIdx` and `correctAnswer` are
    the answer key and are stripped on the way out. Exam delivery additionally
-   strips all seven learning-support fields — hints and re-teach content appear
+   strips all eight learning-support fields (`ASSIST_FIELDS`) — hints and re-teach content appear
    only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
    `stripQuestionAnswerFields()` from `@cwy/core`.
 
@@ -106,7 +124,11 @@ Violating any of these has broken something real.
    as an all-data bypass, and `teacherTeachesStudent()`, which inferred a roster
    from paper history. A platform super admin is **not** an implicit admin of
    every school — tenant data requires an explicit audited support action.
-   Five teacher endpoints once shipped without an ownership check — assume a new
+   That action is `requireTenantContextOrSupport`, mounted on the
+   `/tenant-admin` router and nowhere else: a super admin sending a SCHOOL's
+   slug there acts with no membership (`req.supportAccess`), and the school's
+   activity log gets a `SUPPORT_ACCESS` row per operator per half hour. Never
+   mount it on a router that reads papers, attempts or reports. Five teacher endpoints once shipped without an ownership check — assume a new
    one is missing it until you have looked.
 
 3. **Assessment writes are idempotent.** Each has a natural unique key and upserts
@@ -139,12 +161,27 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
 
    The rule this replaced, `TeacherAssignment(membership, subject)`, could only
    say "Priya teaches Mathematics somewhere in this school", which does not
-   answer who may set a paper or read its results. Staff creation takes a name,
-   an address and a role — nothing about what they teach.
+   answer who may set a paper or read its results. Staff creation MAY say what a
+   teacher takes (classroom · subject · units) and which class they look after,
+   but it writes those into `ClassroomTeacherScope` and `Classroom.classTeacher`
+   through the same normalization the classroom editor uses
+   (`writeTeacherClasses` / `normalizeScopeRows` in `packages/core/src/tenancy`)
+   — there is still no school-wide record of what anyone teaches.
 
    A paper is set FOR a classroom, and read by its author, that classroom's
-   teachers of that subject, and the school admin. Students see it only if they
-   are enrolled in that class.
+   teachers of that subject, that classroom's **class teacher** (every subject —
+   a relationship to the room, not a role), and the school admin. Students see
+   it only if they are enrolled in that class. A class teacher also adds
+   students to, and resets passwords in, their own class whatever the school's
+   teacher toggles say (`manage:class-roster` + `isClassTeacherOf*`).
+
+   **Accounts CWY creates are CWY's.** A membership with
+   `provisionedByPlatform` (a school's first admin, anyone CWY adds through
+   support or the platform console) cannot be suspended, removed, re-roled or
+   reset from inside the school — only through `req.supportAccess` or the
+   platform routes. **Boards are CWY's too**: a school's `TenantBoard` rows are
+   written only by `setTenantBoards()`, and its curriculum selection and
+   classrooms are refused under any other board.
 
    **`COUNSELLOR` is not creatable.** It is absent from `PLATFORM_STAFF_ROLES`
    and from `createStaffBody`, so neither console can make one: the role has no
@@ -169,7 +206,9 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    presigned URLs directly between client and S3. The API validates ownership,
    content type and size, then **chooses** the key — it never accepts one from the
    client. Keys are student-scoped (`scans/{userId}/…`) and the prefix check
-   **is** the ownership check.
+   **is** the ownership check. Class books are the one category owned by a
+   classroom rather than a person (`books/{classroomId}/…`, `bookKey()`), and
+   registering one checks the key against the classroom in the path.
 
 8. **AI calls are bounded.** Input clamped before the prompt is built, output
    tokens capped, retries finite, quota errors never retried. Guardrails run on
@@ -278,12 +317,50 @@ than redirecting. The mapping from role to console lives in `surfaceForRole()`,
 and the mapping from console to entrance in `LOGIN_PATH` — both in `apps/web`,
 each defined once.
 
+A school is created with its **boards** (`TenantBoard`, set by CWY only — a
+school cannot choose or change one), and gets every grade CWY teaches under each
+board at once. It then _follows_ CWY's tree: a topic the
+platform adds later reaches every school on that board, and when the school
+starts a new academic year its selection carries across by `conceptKey`. All
+three moments live in `packages/db/src/offerings.ts` and nowhere else.
+
+**A school rolls over to CWY's year; CWY does not roll schools.** The platform
+opens a year by cloning the tree (Curriculum → Open next year); that moves
+nobody, and "making a year current" only changes the year NEW schools start on.
+A school's year is `Tenant.currentAcademicYearId`, read through
+`academicYearOfTenant()` in `@cwy/db` — never `getActiveAcademicYear()` in a
+tenant-scoped read. Its admin starts the next year from **Academic year** in
+the school console (`startAcademicYear()` in `packages/core/src/tenancy/rollover.ts`):
+curriculum selection, classes (same codes), class teachers and teacher scopes
+copy forward by conceptKey; old enrolments end and old classes are archived;
+students keep their accounts and are imported again per grade. Idempotent.
+A previous year is read-only — every write against an archived classroom
+answers 409 — and teachers read it with the console's year switcher (`?year=`).
+
 The school console is ordered the way a school is actually set up, because each
-step reads the one above it: **Curriculum** (tick what you run) → **Staff** (add
+step reads the one above it: **Curriculum** (untick what you skip) → **Staff** (add
 the people) → **Classrooms** (board · grade · section, and which subjects each
 teacher takes here) → **Students** (import `name, class code, roll number,
 password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
-carries the board because a workspace can run two.
+carries the board because a workspace can run two. Nobody types a student's
+sign-in ID: it is generated as `<first>.<last>@<slug>_<roll>`
+(`aarav.sharma@dps-rkp_01`), falling back to `…_<grade><section><roll>` and then
+`-2`, `-3` on a clash, by `pickStudentLoginId()` in
+`packages/config/src/studentLoginId.ts` and nowhere else. Roll numbers are
+unique per class, not per school.
+
+The super admin reaches the same four screens for any active school from the
+platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes
+render the school console's own pages; the API client attaches the school's slug
+to `/tenant-admin` calls made from under that path, and only those.
+
+A school's curriculum selection is **enforced**, not advisory: the student
+pickers (`/subjects`, `/topics`, `/subtopics`, practice, scaffold) read through
+`offered*Where()` in `packages/db/src/offerings.ts`. Sub-topics are selected by
+_exclusion_ (`TenantSubTopicExclusion`), so a sub-topic CWY adds later still
+reaches every school offering its topic. The first-party workspace sees the
+whole tree. Both see ONE year — the workspace's own — or a school with
+offerings in two years lists every topic twice.
 
 A URL never carries a role, and neither does a form: `/staff` asks for an email and
 nothing else. A person holds exactly one role per workspace, `GET /me` reports it,
@@ -338,11 +415,16 @@ the `whisper-grade` queue and audio stub, `prom-client` and `/metrics`, WhatsApp
 and FCM delivery, Puppeteer PDF rendering, `multer`, Terraform/ECS, and
 `INTERNAL_API_TOKEN`.
 
-**Gemini is the only AI provider.** OpenAI and Google Cloud Vision are gone.
+**Two AI providers, split by surface.** The two student tutors — the topic
+tutor (`POST /tutor/topic`) and the Pink-card tutor (`POST /tutor/session`) —
+run on OpenAI through `providers/openai.ts`. Everything else — grading, OCR,
+doubt solving, paper extraction, TEAM and content drafting, and any new AI
+surface unless decided otherwise — runs on Gemini. The old GPT-4o photo-doubt
+path and Google Cloud Vision stay gone.
 
 ## Working with the old repository
 
 `../CWY` is the pre-migration source. It is **read-only** — never modify it. It is
 useful for archaeology (why a rule exists, what a screen used to do), but it is not
 the current design: it predates Better Auth, SSE, presigned uploads and the
-Gemini-only AI surface.
+current AI surface.

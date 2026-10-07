@@ -2,12 +2,14 @@ import { Worker, type Job } from 'bullmq';
 import { env, logger } from '@cwy/config';
 import {
   AI_JOB_RETRY,
+  COMMON_ERRORS_JOBS,
   NOTIFICATION_JOBS,
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
   customPaperExtractJobSchema,
   reportJobSchema,
+  topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
 import { processDailyStudyPlans } from '@cwy/core';
 import {
@@ -28,6 +30,7 @@ import {
   processParentDigest,
   processWeeklySheets,
 } from './jobs/notifications';
+import { processCommonErrorsSweep, processTopicCommonErrors } from './jobs/commonErrors';
 
 /**
  * The background worker: every BullMQ consumer plus the repeatable cron
@@ -162,6 +165,29 @@ async function main(): Promise<void> {
       { connection },
     ),
     'study-plan',
+  );
+
+  register(
+    new Worker(
+      QUEUE_NAMES.COMMON_ERRORS,
+      async (job: Job) => {
+        switch (job.name) {
+          case COMMON_ERRORS_JOBS.SWEEP:
+            return processCommonErrorsSweep();
+          case COMMON_ERRORS_JOBS.REFRESH_TOPIC:
+            // Validate in place, as everywhere else.
+            job.data = topicCommonErrorsJobSchema.parse(job.data);
+            return processTopicCommonErrors(job);
+          default:
+            logger.warn('Unknown common-errors job', { name: job.name });
+            return null;
+        }
+      },
+      // Serial: one paid model call at a time is plenty for a nightly batch,
+      // and two at once mostly buys rate-limit errors.
+      { connection, concurrency: 1 },
+    ),
+    'common-errors',
   );
 
   await scheduleRepeatableJobs();

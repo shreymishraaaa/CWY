@@ -24,7 +24,7 @@ import type {
   MembershipRole,
   PlatformRole,
 } from '@cwy/config/contracts';
-import { MEMBERSHIP_ROLE_LABEL, PLATFORM_ROLE_LABEL } from '@cwy/config/contracts';
+import { MEMBERSHIP_ROLE_LABEL, PLATFORM_ROLE_LABEL, gradeLabel } from '@cwy/config/contracts';
 
 /** The shape the components already expect. `sub` is kept as the user id. */
 export interface Claims {
@@ -98,12 +98,11 @@ export function decodeClaims(): Claims | null {
   return cached;
 }
 
-const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
 
 /** "CBSE · Class 10", or an empty string when the scope is not set yet. */
 export function boardGradeLabel(claims: Claims | null): string {
   if (!claims?.board || !claims.grade) return '';
-  return `${claims.board} · Class ${GRADE_LABEL[claims.grade] ?? claims.grade}`;
+  return `${claims.board} · Class ${gradeLabel(claims.grade)}`;
 }
 
 /**

@@ -18,7 +18,7 @@ import { signOut } from '@/lib/session';
 import { pathInTenant, tenant } from '@/lib/tenant';
 import { AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
 import { AuthSplash } from '@/components/AuthGate';
-import { MEMBERSHIP_ROLE_LABEL, GRADE_LABEL } from '@cwy/config/contracts';
+import { MEMBERSHIP_ROLE_LABEL, gradeLabel } from '@cwy/config/contracts';
 
 export function ChooseWorkspacePage() {
   const account = useAccount(true);
@@ -46,7 +46,7 @@ export function ChooseWorkspacePage() {
             const isCurrent = membership.tenantSlug === current;
             const scope =
               membership.board && membership.grade
-                ? `${membership.board} · Class ${GRADE_LABEL[membership.grade]}`
+                ? `${membership.board} · Class ${gradeLabel(membership.grade)}`
                 : null;
 
             return (

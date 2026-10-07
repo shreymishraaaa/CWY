@@ -4,10 +4,16 @@
  */
 
 import { z } from 'zod';
-import { BOARDS, GRADES } from '../constants';
+import { LEVEL_CODE_RE } from '../constants';
 
-export const zBoard = z.enum(BOARDS);
-export const zGrade = z.enum(GRADES);
+/**
+ * A board or grade code, by shape. Whether it EXISTS is the database's answer —
+ * every board/grade column has a foreign key to its table — so a request naming
+ * a board nobody created is refused where it is written, not guessed at here.
+ * The one definition: `tenancy.ts` and `@cwy/core/ai` import these.
+ */
+export const zBoard = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown board.' });
+export const zGrade = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown grade.' });
 
 /** Required board+grade filter. Every content query is scoped by board. */
 export const boardGradeQuery = z.object({
@@ -31,6 +37,33 @@ export const PDF_CONTENT_TYPE = 'application/pdf' as const;
 
 /** 10 MB, matching the old multer limit on teacher paper uploads. */
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/**
+ * 100 MB, for a class book. A separate limit rather than a raised
+ * `MAX_PDF_BYTES`: a whole textbook is ten times a question paper, and a paper
+ * is read by a paid AI call that should never be handed one.
+ */
+export const MAX_BOOK_BYTES = 100 * 1024 * 1024;
+
+/**
+ * A PDF book for one classroom — `POST /tenant-admin/classrooms/:id/books/presign`.
+ * The classroom comes from the path and is re-loaded with the tenant; the key
+ * comes back from the server.
+ */
+export const classBookPresignBody = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.literal(PDF_CONTENT_TYPE, { error: 'Books are PDF files.' }),
+  sizeBytes: z.number().int().positive().max(MAX_BOOK_BYTES),
+});
+
+/** Registers a book after the browser has uploaded it directly to S3. */
+export const classBookRegisterBody = z.object({
+  title: z.string().trim().min(1, 'Give the book a title.').max(200),
+  s3Key: z.string().min(1).max(400),
+  fileName: z.string().trim().min(1).max(255),
+  sizeBytes: z.number().int().positive().max(MAX_BOOK_BYTES),
+});
+export type ClassBookRegisterBody = z.infer<typeof classBookRegisterBody>;
 
 export const scanPresignBody = z.object({
   studentPaperId: z.string().min(1),
@@ -96,7 +129,6 @@ export const teacherPaperItemBody = z
     mistakes: z.array(z.string().max(300)).max(10).optional().default([]),
     allocatedSeconds: z.number().int().min(15).max(3_600).nullish(),
     wordLimit: z.number().int().min(5).max(1_000).nullish(),
-    answerUnlockSeconds: z.number().int().min(0).max(600).nullish(),
     videoRef: z.string().trim().max(500).nullish(),
     subtopicId: z.string().max(64).nullish(),
     bankId: z.string().max(64).nullish(),
@@ -279,6 +311,11 @@ export const doubtBody = z
     message: 'Provide either a typed question or an uploaded photo.',
   });
 
+/**
+ * The tutor is stateless, so the client resends the conversation. A `tutor` turn
+ * here is therefore only a CLAIM about what the tutor said: the server screens
+ * every turn, whatever its role, before any of it reaches the model.
+ */
 export const tutorTurnSchema = z.object({
   role: z.enum(['student', 'tutor']),
   message: z.string().max(1_000),

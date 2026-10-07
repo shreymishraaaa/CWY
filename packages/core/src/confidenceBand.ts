@@ -1,5 +1,5 @@
 import type { BandLevel, BinColor, Board, Grade } from '@cwy/db';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma, topicsOfYearByConcept } from '@cwy/db';
 import { logger } from '@cwy/config';
 
 /**
@@ -101,17 +101,31 @@ export async function recomputeConfidenceBands(
     select: {
       studentPaperId: true,
       finalBin: true,
-      question: { select: { subtopic: { select: { topicId: true } } } },
+      question: {
+        select: { subtopic: { select: { topic: { select: { id: true, conceptKey: true } } } } },
+      },
     },
   });
 
-  // Group by topicId.
-  const byTopic = new Map<string, BandInputResult[]>();
+  // Group by the topic's CONCEPT, not its row: questions filed under last
+  // year's copy of a chapter and this year's are one topic to the student. The
+  // band is stored under the workspace's own year's topic id, which is the id
+  // its pickers read it back by; a concept that year does not carry keeps the
+  // question's own topic id.
+  const byConcept = new Map<string, { topicId: string; results: BandInputResult[] }>();
   for (const r of results) {
-    const topicId = r.question.subtopic.topicId;
-    const list = byTopic.get(topicId) ?? [];
-    list.push({ studentPaperId: r.studentPaperId, finalBin: r.finalBin });
-    byTopic.set(topicId, list);
+    const topic = r.question.subtopic.topic;
+    const entry = byConcept.get(topic.conceptKey) ?? { topicId: topic.id, results: [] };
+    entry.results.push({ studentPaperId: r.studentPaperId, finalBin: r.finalBin });
+    byConcept.set(topic.conceptKey, entry);
+  }
+  const year = byConcept.size > 0 ? await academicYearOfTenant(prisma, tenantId) : null;
+  const ownYear = year
+    ? await topicsOfYearByConcept(prisma, year.id, byConcept.keys())
+    : new Map<string, { id: string }>();
+  const byTopic = new Map<string, BandInputResult[]>();
+  for (const [conceptKey, entry] of byConcept) {
+    byTopic.set(ownYear.get(conceptKey)?.id ?? entry.topicId, entry.results);
   }
 
   let upserts = 0;
@@ -138,4 +152,61 @@ export async function recomputeConfidenceBands(
 
   logger.info('Confidence bands recomputed', { tenantId, studentId, board, grade, topics: upserts });
   return upserts;
+}
+
+/** A stored band, as a reader gets it. */
+export interface ConfidenceBandRead {
+  band: BandLevel | null;
+  papersCount: number;
+  computedAt: Date;
+}
+
+/**
+ * A student's confidence bands in one workspace, keyed by the READER's topic
+ * ids — `topics` is what the reader is showing (its own year's chapters).
+ *
+ * Matched by concept, because a band's `topicId` is whichever year's topic it
+ * was last computed under: one stored before a school rolled over names last
+ * year's chapter, and is still this year's band for the same chapter. Where two
+ * years both hold one (computed before and after the rollover), the newer wins.
+ */
+export async function confidenceBandsFor(
+  scope: { tenantId: string; studentId: string; board: Board; grade: Grade },
+  topics: readonly { id: string; conceptKey: string }[],
+): Promise<Map<string, ConfidenceBandRead>> {
+  if (topics.length === 0) return new Map();
+  const bands = await prisma.confidenceBand.findMany({
+    where: {
+      tenantId: scope.tenantId,
+      studentId: scope.studentId,
+      board: scope.board,
+      grade: scope.grade,
+    },
+    select: { topicId: true, band: true, papersCount: true, computedAt: true },
+  });
+  if (bands.length === 0) return new Map();
+
+  // ConfidenceBand.topicId has no relation, so its concept is one lookup.
+  const conceptOf = new Map(
+    (
+      await prisma.topic.findMany({
+        where: { id: { in: [...new Set(bands.map((b) => b.topicId))] } },
+        select: { id: true, conceptKey: true },
+      })
+    ).map((t) => [t.id, t.conceptKey]),
+  );
+  const byConcept = new Map<string, ConfidenceBandRead>();
+  for (const { topicId, ...band } of bands) {
+    const conceptKey = conceptOf.get(topicId);
+    if (!conceptKey) continue;
+    const held = byConcept.get(conceptKey);
+    if (!held || band.computedAt > held.computedAt) byConcept.set(conceptKey, band);
+  }
+
+  const out = new Map<string, ConfidenceBandRead>();
+  for (const topic of topics) {
+    const band = byConcept.get(topic.conceptKey);
+    if (band) out.set(topic.id, band);
+  }
+  return out;
 }

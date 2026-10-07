@@ -44,6 +44,23 @@ function PersonaButton({ persona }: { persona: Persona }) {
   );
 }
 
+/**
+ * Forget everything made in this browser — papers set, uploads, sittings,
+ * homework, picks — so a rehearsed demo starts again from the seed. Every
+ * mock store keeps its state under a `cwy_prototype_` key.
+ */
+function resetDemo(): void {
+  if (!window.confirm('Clear every paper, upload and attempt made in this browser?')) return;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('cwy_prototype_')) localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage blocked: there is nothing stored to clear.
+  }
+  window.location.reload();
+}
+
 export function LoginPage(_props: LoginPageProps) {
   const navigate = useNavigate();
   const firstParty = PERSONAS.filter((p) => p.tenantSlug === null);
@@ -86,6 +103,10 @@ export function LoginPage(_props: LoginPageProps) {
         Prefer the marketing page?{' '}
         <button type="button" className="underline" onClick={() => navigate('/')}>
           Back to the landing page
+        </button>
+        {' · '}
+        <button type="button" className="underline" onClick={resetDemo}>
+          Reset demo data
         </button>
       </p>
     </AuthLayout>

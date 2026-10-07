@@ -199,6 +199,9 @@ export async function consumeRateLimit({
   }
 }
 
+const dailyQuotaKey = (scope: string, userId: string, dayKey: string): string =>
+  `quota:${scope}:${userId}:${dayKey}`;
+
 /**
  * Per-day counter for the tutor caps. Separate from the window limiter because
  * the key must survive to the end of the IST day rather than a rolling window.
@@ -221,7 +224,7 @@ export async function consumeDailyQuota({
   max: number;
 }): Promise<boolean> {
   try {
-    const key = `quota:${scope}:${userId}:${dayKey}`;
+    const key = dailyQuotaKey(scope, userId, dayKey);
     const [count] = (await getRedis().eval(
       WINDOW_SCRIPT,
       1,
@@ -237,4 +240,93 @@ export async function consumeDailyQuota({
     });
     return true;
   }
+}
+
+/** Decrement only a key that exists — DECR on a missing one would mint a TTL-less -1. */
+const REFUND_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then
+  return redis.call('DECR', KEYS[1])
+end
+return 0
+`;
+
+/**
+ * Give back one unit consumed by `consumeDailyQuota`, for a call that failed
+ * before the student got anything for it. Pass the SAME `dayKey` the consume
+ * used, so a call straddling midnight refunds the day it was charged to.
+ * Best-effort: a refund that cannot reach Redis costs the student one turn.
+ */
+export async function refundDailyQuota({
+  scope,
+  userId,
+  dayKey,
+}: {
+  scope: string;
+  userId: string;
+  dayKey: string;
+}): Promise<void> {
+  try {
+    await getRedis().eval(REFUND_SCRIPT, 1, dailyQuotaKey(scope, userId, dayKey));
+  } catch (err) {
+    logger.warn('Daily quota refund unavailable', { scope, err: (err as Error).message });
+  }
+}
+
+/** An AI hint depends only on the question (and an option), and changes only if they do. */
+const AI_HINT_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Cache the third-attempt video search for one wrong option of one question.
+ *
+ * No tenant in the key, deliberately, and this is the exception the
+ * tenant-in-every-key rule allows: the value is a function of the question's
+ * own text and one option index — no student, no result, no roster goes in —
+ * and a question id is a globally unique cuid that a school's private question
+ * never shares. Every school asking about the same shared past-paper question
+ * gets the same search, which is the point of caching it.
+ *
+ * A null (the model refused, failed or quoted an option) is NOT cached: the
+ * sub-topic search is the fallback for this student, not a verdict for the next.
+ */
+export async function getOrSetVideoHint<T>(
+  questionId: string,
+  optionIdx: number,
+  compute: () => Promise<T | null>,
+): Promise<T | null> {
+  return getOrSetAiHint(`video-hint:${questionId}:${optionIdx}`, compute);
+}
+
+/**
+ * Cache the third-attempt theory note for one question.
+ *
+ * Keyed by the question alone — the note teaches the idea the question tests,
+ * whichever option was chosen — and tenant-free for the reason the video hint
+ * is: nothing but the question's own text goes in. A published question's
+ * text never changes, so the note cannot go stale under it. A null is not
+ * cached, as above.
+ */
+export async function getOrSetTheoryHint<T>(
+  questionId: string,
+  compute: () => Promise<T | null>,
+): Promise<T | null> {
+  return getOrSetAiHint(`theory-hint:${questionId}`, compute);
+}
+
+async function getOrSetAiHint<T>(key: string, compute: () => Promise<T | null>): Promise<T | null> {
+  const redis = getRedis();
+  try {
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as T;
+  } catch (err) {
+    logger.warn('Cache read failed; recomputing', { key, err: (err as Error).message });
+  }
+
+  const fresh = await compute();
+  if (fresh === null) return null;
+  try {
+    await redis.set(key, JSON.stringify(fresh), 'EX', AI_HINT_TTL_SECONDS);
+  } catch (err) {
+    logger.warn('Cache write failed', { key, err: (err as Error).message });
+  }
+  return fresh;
 }

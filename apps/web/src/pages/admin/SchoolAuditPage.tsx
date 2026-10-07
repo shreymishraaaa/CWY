@@ -39,11 +39,27 @@ const ACTION_LABEL: Record<string, string> = {
   SESSIONS_REVOKED: 'signed someone out everywhere',
   CREDENTIAL_MODE_CONVERTED: 'moved to a self-managed account',
   DEVELOPMENT_BYPASS_LOGIN: 'signed in using the development bypass',
+  SUPPORT_ACCESS: 'opened this school’s console as CWY support',
+};
+
+/**
+ * Changes recorded under a broader action, told apart by `metadata.event` —
+ * class books are written as TENANT_UPDATED until the audit enum (a Postgres
+ * type) gains actions of their own.
+ */
+const EVENT_LABEL: Record<string, (meta: Record<string, unknown>) => string> = {
+  CLASS_BOOK_ADDED: (meta) =>
+    `added the book “${String(meta.title ?? '')}”${meta.classroom ? ` to ${String(meta.classroom)}` : ''}`,
+  CLASS_BOOK_REMOVED: (meta) => `removed the book “${String(meta.title ?? '')}”`,
 };
 
 function describe(entry: AuditEntry): string {
   const actor = entry.actorUser?.name ?? 'Someone';
-  const action = ACTION_LABEL[entry.action] ?? entry.action.toLowerCase().replace(/_/g, ' ');
+  const event =
+    typeof entry.metadata?.event === 'string' ? EVENT_LABEL[entry.metadata.event] : null;
+  const action = event
+    ? event(entry.metadata!)
+    : (ACTION_LABEL[entry.action] ?? entry.action.toLowerCase().replace(/_/g, ' '));
   const target = entry.targetUser?.name;
   return target ? `${actor} ${action} — ${target}` : `${actor} ${action}`;
 }
@@ -73,7 +89,8 @@ export function SchoolAuditPage() {
           // Credential and bypass events are the ones a school should notice.
           const notable =
             entry.action === 'PASSWORD_RESET_ISSUED' ||
-            entry.action === 'DEVELOPMENT_BYPASS_LOGIN';
+            entry.action === 'DEVELOPMENT_BYPASS_LOGIN' ||
+            entry.action === 'SUPPORT_ACCESS';
           return (
             <Card key={entry.id} padding="10px 14px">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

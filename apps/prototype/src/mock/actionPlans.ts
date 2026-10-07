@@ -25,17 +25,21 @@
  * who adds up twenty printed sheets gets the number on the class plan.
  */
 import type { Board, BinColor, Grade, PaperMode, QuestionType } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import {
   BIN_MARK_FRACTION,
   BIN_ORDER,
   CLASSROOMS,
   CLASS_TEACHER_OF,
+  PUBLISHED_PAPERS,
   STAFF,
   STUDENTS,
   answeredQuestion,
   binFor,
   chapterById,
   getStudentPaper,
+  isLivePaper,
+  liveSessionId,
   paperById,
   papersFor,
   pick,
@@ -411,7 +415,6 @@ function classroomOf(paper: MockPaper) {
   );
 }
 
-const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
 
 function headerFor(paper: MockPaper): ActionPlanHeader {
   const classroom = classroomOf(paper);
@@ -424,7 +427,7 @@ function headerFor(paper: MockPaper): ActionPlanHeader {
     board: paper.board,
     grade: paper.grade,
     mode: paper.mode,
-    gradeSection: `Grade ${GRADE_LABEL[paper.grade] ?? paper.grade} · ${classroom.section}`,
+    gradeSection: `Grade ${gradeLabel(paper.grade)} · ${classroom.section}`,
     className: classroom.name,
     principal: STAFF.find((s) => s.role === 'SCHOOL_ADMIN')?.name ?? '—',
     // The class teacher is a named person, not "whoever this room lists first" —
@@ -501,7 +504,7 @@ function classStatsFor(slot: Slot, roster: MockStudent[]) {
   let secondsSpent = 0;
 
   for (const student of roster) {
-    if (!answeredQuestion(student, slot.index)) {
+    if (!answeredQuestion(student, slot.index, slot.question.id)) {
       notAttempted += 1;
       continue;
     }
@@ -614,7 +617,7 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
 
   return {
     header: headerFor(paper),
-    submitted: roster.filter(submittedPaper).length,
+    submitted: roster.filter((student) => submittedPaper(student, paper.id)).length,
     totalStudents: roster.length,
     classAveragePercent: percent(earned, possible),
     binCounts,
@@ -753,7 +756,7 @@ export function buildStudentActionPlan(spId: string): StudentActionPlanReport | 
   const classRoster = student ? paperRoster(paper) : [];
 
   const rows: StudentQuestionRow[] = slots.map((slot) => {
-    const attempted = student ? answeredQuestion(student, slot.index) : true;
+    const attempted = student ? answeredQuestion(student, slot.index, slot.question.id) : true;
     const bin = binFor(sp.studentId, slot.question.id);
     return {
       questionId: slot.question.id,
@@ -822,7 +825,7 @@ export function buildStudentActionPlan(spId: string): StudentActionPlanReport | 
       totalPossible,
       percent: percent(totalEarned, totalPossible),
       classAveragePercent: classPlan?.classAveragePercent ?? 0,
-      submitted: student ? submittedPaper(student) : true,
+      submitted: student ? submittedPaper(student, paper.id) : true,
     },
     binCounts,
     topics,
@@ -862,7 +865,12 @@ export function listClassPlans(
   grade: Grade,
   subjectIds?: Set<string>,
 ): ClassPlanOption[] {
-  return papersFor(board, grade)
+  // The papers teachers published here, then the seeded ones. A published
+  // paper lives in `PUBLISHED_PAPERS`, not the seed's list — reading only the
+  // seed is why a paper a class had just sat never reached the analytics.
+  const published = PUBLISHED_PAPERS.filter((p) => p.board === board && p.grade === grade);
+  const seeded = papersFor(board, grade).filter((p) => !published.some((q) => q.id === p.id));
+  return [...published, ...seeded]
     .filter((paper) => !subjectIds || subjectIds.has(paper.subjectId))
     .map((paper): ClassPlanOption | null => {
       const plan = buildClassActionPlan(paper.id);
@@ -961,7 +969,7 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
 
   // Who sat each question, and in which band.
   const binAt = (student: MockStudent, slot: Slot): BinColor | null =>
-    answeredQuestion(student, slot.index) ? binFor(student.id, slot.question.id) : null;
+    answeredQuestion(student, slot.index, slot.question.id) ? binFor(student.id, slot.question.id) : null;
 
   const reteachQuestions: PairingPlan['reteachQuestions'] = [];
   const pairable: Slot[] = [];
@@ -1226,7 +1234,7 @@ function tallyRepeats(
       const wrongThisPaper = new Map<string, number>();
 
       for (const slot of slots) {
-        if (!answeredQuestion(student, slot.index)) continue;
+        if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
         askedThisPaper.set(slot.topicId, (askedThisPaper.get(slot.topicId) ?? 0) + 1);
         const bin = binFor(student.id, slot.question.id);
         tally.earned += marksFor(slot.question, bin);
@@ -1274,19 +1282,22 @@ export function listStudentPlans(paperId: string): StudentPlanOption[] {
       let earned = 0;
       let possible = 0;
       for (const slot of slots) {
-        if (!answeredQuestion(student, slot.index)) continue;
+        if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
         const bin = binFor(student.id, slot.question.id);
         binCounts[bin] += 1;
         earned += marksFor(slot.question, bin);
         possible += slot.question.maxMarks;
       }
       return {
-        studentPaperId: studentPaperId(student.id, paper.id),
+        // A paper published here opens the student's real sitting.
+        studentPaperId: isLivePaper(paper.id)
+          ? liveSessionId(student.id, paper.id)
+          : studentPaperId(student.id, paper.id),
         studentId: student.id,
         studentName: student.name,
         rollNumber: student.rollNumber,
         percent: percent(earned, possible),
-        submitted: submittedPaper(student),
+        submitted: submittedPaper(student, paper.id),
         binCounts,
       };
     })
@@ -1405,7 +1416,7 @@ export function buildPtmReport(studentId: string, subjectIds?: Set<string>): Ptm
     };
 
     for (const slot of slotsOf(paper)) {
-      if (!answeredQuestion(student, slot.index)) continue;
+      if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
       const bin = binFor(student.id, slot.question.id);
       binCounts[bin] += 1;
       subject.binCounts[bin] += 1;

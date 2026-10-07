@@ -19,7 +19,7 @@
  * differently, or joined on '/', would produce keys that look right and match
  * nothing — and the failure would be silent: content simply never appears.
  */
-import { GRADE_LABEL, type Board, type Grade } from './constants';
+import { gradeLabel, type Board, type Grade } from './constants';
 
 /** Separator for path segments. A segment may therefore never contain a dot. */
 const SEPARATOR = '.';
@@ -82,14 +82,14 @@ function tail(path: CurriculumPath): string[] {
 
 /** Year-specific node identity. The upsert key. */
 export function curriculumKey(path: CurriculumPath & { yearSlug: string }): string {
-  return [path.board.toLowerCase(), path.yearSlug, GRADE_LABEL[path.grade], ...tail(path)].join(
+  return [path.board.toLowerCase(), path.yearSlug, gradeLabel(path.grade), ...tail(path)].join(
     SEPARATOR,
   );
 }
 
 /** Year-independent identity. What content is tagged with. */
 export function conceptKey(path: CurriculumPath): string {
-  return [path.board.toLowerCase(), GRADE_LABEL[path.grade], ...tail(path)].join(SEPARATOR);
+  return [path.board.toLowerCase(), gradeLabel(path.grade), ...tail(path)].join(SEPARATOR);
 }
 
 /**
@@ -120,14 +120,14 @@ export function academicYearSlug(label: string): string {
  * unique index happened to keep.
  */
 export function classroomCode(board: Board, grade: Grade, section?: string | null): string {
-  const base = `${board.toLowerCase()}-grade-${GRADE_LABEL[grade]}`;
+  const base = `${board.toLowerCase()}-grade-${gradeLabel(grade)}`;
   const suffix = section ? curriculumSlug(section) : '';
   return suffix ? `${base}_${suffix}` : base;
 }
 
 /** The display name that pairs with `classroomCode`. */
 export function classroomName(board: Board, grade: Grade, section?: string | null): string {
-  const base = `${board} Grade ${GRADE_LABEL[grade]}`;
+  const base = `${board} Grade ${gradeLabel(grade)}`;
   return section ? `${base} ${section.trim()}` : base;
 }
 

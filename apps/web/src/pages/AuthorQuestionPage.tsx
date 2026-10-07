@@ -6,7 +6,7 @@
 // only says where the question will land.
 //
 // The question itself is edited by the paper editor's own `PaperItemEditor`
-// (type, marks, time, reading window, word limit, maths preview, TEAM with AI,
+// (type, marks, time, word limit, maths preview, TEAM with AI,
 // video, concept tag), so a question authored here and one written into a
 // paper cannot drift: they are one component. Around it: which subject, the
 // other sub-topics it also tests, and difficulty. Saved questions come back in
@@ -14,7 +14,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { GRADE_LABEL } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAccount } from '@/hooks/useSession';
 import { isFirstParty } from '@/lib/tenant';
@@ -237,7 +237,7 @@ export function AuthorQuestionPage() {
         >
           {subjects.map((s) => (
             <option key={s.id} value={s.id}>
-              {isFirstParty ? s.name : `${s.name} · ${s.board} ${GRADE_LABEL[s.grade]}`}
+              {isFirstParty ? s.name : `${s.name} · ${s.board} ${gradeLabel(s.grade)}`}
             </option>
           ))}
         </select>
@@ -285,7 +285,6 @@ export function AuthorQuestionPage() {
                 type,
                 options: type === 'MCQ' ? ['', '', '', ''] : null,
                 correctOptionIdx: null,
-                ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
               }))
             }
             onGenerate={(parts, mode) => generate.mutate({ parts, mode })}

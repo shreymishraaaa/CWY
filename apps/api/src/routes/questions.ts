@@ -1,8 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import {
+  frequencyByConcept,
+  offeredSubTopicWhere,
+  offeredSubjectWhere,
+  offeredTopicWhere,
+  onePerScaffoldLevel,
+  prisma,
+} from '@cwy/db';
 import { logger } from '@cwy/config';
-import { boardGradeQuery, zBoard, zGrade } from '@cwy/config/contracts';
+import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
 import { stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -75,7 +82,14 @@ questionsRouter.get(
       );
     }
     const { board, grade } = parsed.data;
-    ok(res, await prisma.subject.findMany({ where: { board, grade }, orderBy: { name: 'asc' } }));
+    // A school sees the subjects it offers; see offeredSubjectWhere.
+    ok(
+      res,
+      await prisma.subject.findMany({
+        where: { board, grade, ...offeredSubjectWhere(req.tenant!) },
+        orderBy: { name: 'asc' },
+      }),
+    );
   }),
 );
 
@@ -93,7 +107,7 @@ questionsRouter.get(
     ok(
       res,
       await prisma.topic.findMany({
-        where: { subjectId, subject: { board, grade } },
+        where: { subjectId, subject: { board, grade }, ...offeredTopicWhere(req.tenant!) },
         orderBy: { order: 'asc' },
       }),
     );
@@ -111,18 +125,22 @@ questionsRouter.get(
     const { topicId, board, grade } = parsed.data;
 
     const subtopics = await prisma.subTopic.findMany({
-      where: { topicId, topic: { subject: { board, grade } } },
+      where: {
+        topicId,
+        AND: [{ topic: { subject: { board, grade } } }, offeredSubTopicWhere(req.tenant!)],
+      },
       orderBy: { name: 'asc' },
-      include: { questions: { where: { board, grade }, select: { frequencyCount: true } } },
     });
 
     // Weightage: how often questions from this subtopic have appeared in past
-    // board papers, summed across its questions.
+    // board papers, summed across its questions — every year's questions on
+    // the concept, since the bank stays filed under the year it was written in.
+    const frequency = await frequencyByConcept(prisma, subtopics, { board, grade });
     ok(
       res,
-      subtopics.map(({ questions, ...subtopic }) => ({
+      subtopics.map((subtopic) => ({
         ...subtopic,
-        frequencyCount: questions.reduce((total, q) => total + q.frequencyCount, 0),
+        frequencyCount: frequency.get(subtopic.conceptKey) ?? 0,
       })),
     );
   }),
@@ -255,22 +273,24 @@ questionsRouter.get(
   asyncHandler(async (req, res) => {
     const question = await prisma.question.findFirst({
       where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
-      select: { subtopicId: true, workedExamples: true },
+      select: { subtopicId: true, conceptKey: true, workedExamples: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
 
     const examples: unknown[] = [...((question.workedExamples as unknown[]) ?? [])];
     if (examples.length < 3) {
-      const [siblings, scaffolds] = await Promise.all([
+      // Siblings by concept: the same sub-topic in any year, not just the row
+      // this question happens to be filed under.
+      const [siblings, scaffoldRows] = await Promise.all([
         prisma.question.findMany({
-          where: { subtopicId: question.subtopicId },
+          where: { conceptKey: question.conceptKey },
           select: { workedExamples: true },
         }),
         prisma.scaffoldLevel.findMany({
-          where: { subtopicId: question.subtopicId },
-          select: { workedExamples: true },
+          where: { subtopic: { conceptKey: question.conceptKey } },
         }),
       ]);
+      const scaffolds = onePerScaffoldLevel(scaffoldRows, question.subtopicId);
       for (const sibling of siblings) {
         examples.push(...((sibling.workedExamples as unknown[]) ?? []));
       }
@@ -335,7 +355,7 @@ questionsRouter.post(
     // Every referenced question must exist and share the paper's board+grade.
     const questions = await prisma.question.findMany({
       where: { id: { in: body.questionIds } },
-      select: { id: true, board: true, grade: true },
+      select: { id: true, board: true, grade: true, type: true },
     });
     if (questions.length !== body.questionIds.length) {
       return fail(res, 400, 'One or more questionIds do not exist.');
@@ -343,6 +363,10 @@ questionsRouter.post(
     const mismatch = questions.find((q) => q.board !== body.board || q.grade !== body.grade);
     if (mismatch) {
       return fail(res, 400, `Question ${mismatch.id} board/grade does not match the paper.`);
+    }
+    const notOffered = questions.find((q) => !isEnabledQuestionType(q.type));
+    if (notOffered) {
+      return fail(res, 400, `Question ${notOffered.id} is not multiple choice; papers are MCQ only.`);
     }
 
     const paper = await prisma.paper.create({
@@ -393,6 +417,7 @@ questionsRouter.get(
           board,
           grade,
           source: 'TEACHER_UPLOAD',
+          withdrawnAt: null,
           visibility: 'TENANT',
           ownerTenantId: req.tenant!.id,
           ...audienceOf(req.membership!.id),
@@ -445,6 +470,12 @@ questionsRouter.get(
       where: {
         board,
         grade,
+        // Withdrawn papers leave every list; sittings and reports keep working.
+        withdrawnAt: null,
+        // CWY's shared papers, or this school's own — and of those, only one set
+        // for the caller's class. Without both, another school's papers (and
+        // another class's) were listed here by title.
+        AND: [visibleToTenant(req.tenant!.id), audienceOf(req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'

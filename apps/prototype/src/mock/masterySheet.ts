@@ -17,6 +17,7 @@
  * the dashboard and the teacher's matrix agree with each other.
  */
 import type { Board, BinColor, Grade, PaperMode, QuestionType } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import {
   BIN_ORDER,
   attemptsFor,
@@ -121,7 +122,6 @@ export interface MasterySheetOption {
   binCounts: Record<BinColor, number>;
 }
 
-const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
 
 /**
  * What the question asked the student to DO.
@@ -202,7 +202,7 @@ function whoSatIt(studentId: string): { name: string; gradeSection: string } {
   if (rostered) {
     return {
       name: rostered.name,
-      gradeSection: `Grade ${GRADE_LABEL[rostered.grade] ?? rostered.grade} · ${rostered.section}`,
+      gradeSection: `Grade ${gradeLabel(rostered.grade)} · ${rostered.section}`,
     };
   }
   // A B2C student belongs to no classroom, so there is no section to print.
@@ -210,7 +210,7 @@ function whoSatIt(studentId: string): { name: string; gradeSection: string } {
   const grade = persona?.account.membership?.grade;
   return {
     name: persona?.account.name ?? 'Student',
-    gradeSection: grade ? `Grade ${GRADE_LABEL[grade] ?? grade}` : '—',
+    gradeSection: grade ? `Grade ${gradeLabel(grade)}` : '—',
   };
 }
 

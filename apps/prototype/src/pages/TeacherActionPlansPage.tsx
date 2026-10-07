@@ -18,7 +18,7 @@
  * in a row, and every point on that trend opens.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { decodeClaims } from '@/lib/auth';
@@ -90,7 +90,9 @@ export function TeacherAnalyticsPage() {
   const grade = (claims?.grade ?? 'TEN') as Grade;
 
   const [view, setView] = useState<View>('class');
-  const [pickedPaper, setPickedPaper] = useState<string | null>(null);
+  // "View analytics" on a paper lands here as `?paperId=` — open that one.
+  const [searchParams] = useSearchParams();
+  const [pickedPaper, setPickedPaper] = useState<string | null>(() => searchParams.get('paperId'));
   const [pickedStudent, setPickedStudent] = useState<string | null>(null);
   const [previews, setPreviews] = useState<HomeworkDraft[] | null>(null);
 

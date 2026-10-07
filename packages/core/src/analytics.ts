@@ -12,7 +12,7 @@
  */
 
 import type { Board, Grade } from '@cwy/db';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma } from '@cwy/db';
 import type { AnalyticsSummary, BandLevel, BinColor } from '@cwy/config';
 
 const MASTER_BINS: BinColor[] = ['GREEN', 'PURPLE'];
@@ -26,6 +26,14 @@ export const DOMINANT_TO_BAND: Record<BinColor, BandLevel> = {
   ORANGE: 'ORANGE_PINK',
   PINK: 'ORANGE_PINK',
 };
+
+const TOPIC_FOR_ANALYTICS = {
+  id: true,
+  name: true,
+  subjectId: true,
+  conceptKey: true,
+  subject: { select: { name: true, conceptKey: true } },
+} as const;
 
 interface AnalyticsAgg {
   attempts: number;
@@ -49,14 +57,25 @@ export async function computeAnalyticsSummary(
   // FIRST. A brand-new student — or one who has not touched a given subject yet
   // — must see their full curriculum at 0%, not have it silently disappear from
   // the breakdown.
+  //
+  // The workspace's OWN year: once a second year is cloned, an unscoped read
+  // listed every subject and topic twice. Results are then attributed to that
+  // year's node by concept (`inYear` below), since a question stays filed under
+  // the year it was written in.
+  const year = await academicYearOfTenant(prisma, tenantId);
   const [allSubjects, allTopics] = await Promise.all([
-    prisma.subject.findMany({ where: { board, grade }, select: { id: true, name: true } }),
+    prisma.subject.findMany({
+      where: { board, grade, academicYearId: year.id },
+      select: { id: true, name: true, conceptKey: true },
+    }),
     prisma.topic.findMany({
-      where: { subject: { board, grade } },
-      select: { id: true, name: true, subjectId: true },
+      where: { subject: { board, grade, academicYearId: year.id } },
+      select: { id: true, name: true, subjectId: true, conceptKey: true },
     }),
   ]);
   const subjectNameById = new Map(allSubjects.map((s) => [s.id, s.name]));
+  const subjectByConcept = new Map(allSubjects.map((s) => [s.conceptKey, s.id]));
+  const topicByConcept = new Map(allTopics.map((t) => [t.conceptKey, t]));
 
   const bySubject = new Map<string, AnalyticsAgg>();
   const byTopic = new Map<string, AnalyticsAgg & { topicName: string; subjectId: string }>();
@@ -78,9 +97,7 @@ export async function computeAnalyticsSummary(
         question: {
           select: {
             commonErrors: true,
-            subtopic: {
-              select: { name: true, topic: { select: { id: true, name: true, subjectId: true } } },
-            },
+            subtopic: { select: { name: true, topic: { select: TOPIC_FOR_ANALYTICS } } },
           },
         },
       },
@@ -100,13 +117,28 @@ export async function computeAnalyticsSummary(
         select: {
           id: true,
           commonErrors: true,
-          subtopic: {
-            select: { name: true, topic: { select: { id: true, name: true, subjectId: true } } },
-          },
+          subtopic: { select: { name: true, topic: { select: TOPIC_FOR_ANALYTICS } } },
         },
       })
     : [];
   const practiceQById = new Map(practiceQuestions.map((q) => [q.id, q]));
+
+  /** A question's own topic, as the node of the workspace's year it is. */
+  function inYear(topic: {
+    id: string;
+    name: string;
+    subjectId: string;
+    conceptKey: string;
+    subject: { name: string; conceptKey: string };
+  }): { id: string; name: string; subjectId: string } {
+    const own = topicByConcept.get(topic.conceptKey);
+    if (own) return own;
+    // A concept the year does not carry (a dropped chapter, an uploaded
+    // paper's unit): its own row, under this year's subject where there is one.
+    const subjectId = subjectByConcept.get(topic.subject.conceptKey) ?? topic.subjectId;
+    if (!subjectNameById.has(subjectId)) subjectNameById.set(subjectId, topic.subject.name);
+    return { id: topic.id, name: topic.name, subjectId };
+  }
 
   const errorAgg = new Map<
     string,
@@ -149,7 +181,7 @@ export async function computeAnalyticsSummary(
       result.finalBin,
       (result.question.commonErrors as unknown[]) ?? [],
       result.question.subtopic.name,
-      result.question.subtopic.topic,
+      inYear(result.question.subtopic.topic),
     );
   }
   for (const practice of practiceResults) {
@@ -161,7 +193,7 @@ export async function computeAnalyticsSummary(
       practice.bin,
       (question.commonErrors as unknown[]) ?? [],
       question.subtopic.name,
-      question.subtopic.topic,
+      inYear(question.subtopic.topic),
     );
   }
 

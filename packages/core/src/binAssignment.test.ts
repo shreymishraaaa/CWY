@@ -146,9 +146,10 @@ describe('assignBin — progressive support unlock', () => {
     });
   });
 
-  test('HINTS reveals the light hint; CONTENT reveals the strong hint and re-teach material', () => {
+  test('HINTS reveals the hint; CONTENT keeps it and adds the re-teach material', () => {
     expect(SUPPORT_FIELDS.HINTS).toEqual(['tipsText']);
     expect(SUPPORT_FIELDS.CONTENT).toEqual([
+      'tipsText',
       'strongHintText',
       'videoRef',
       'theoryRef',

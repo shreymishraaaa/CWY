@@ -18,7 +18,7 @@
  * `curriculumSlug()` — so this file stays a syllabus and re-running the seed
  * upserts onto the same rows rather than duplicating the tree.
  */
-import { Board, Grade } from '@prisma/client';
+import type { Board, Grade } from '@cwy/config';
 
 export interface SeedChapter {
   name: string;
@@ -53,8 +53,8 @@ export const ACADEMIC_YEARS: { label: string; isActive: boolean }[] = [
 export const CURRICULUM: SeedCurriculum[] = [
   // ─────────────────────────────── CBSE · Class 10 · Mathematics ───────────────────────────────
   {
-    board: Board.CBSE,
-    grade: Grade.TEN,
+    board: 'CBSE',
+    grade: 'TEN',
     subjects: [
       {
         name: 'Mathematics',
@@ -196,8 +196,8 @@ export const CURRICULUM: SeedCurriculum[] = [
 
   // ─────────────────────────────── CBSE · Class 12 · Mathematics ───────────────────────────────
   {
-    board: Board.CBSE,
-    grade: Grade.TWELVE,
+    board: 'CBSE',
+    grade: 'TWELVE',
     subjects: [
       {
         name: 'Mathematics',
@@ -349,8 +349,8 @@ export const CURRICULUM: SeedCurriculum[] = [
 
   // ─────────────────────────────── ICSE · Class 10 · Mathematics ───────────────────────────────
   {
-    board: Board.ICSE,
-    grade: Grade.TEN,
+    board: 'ICSE',
+    grade: 'TEN',
     subjects: [
       {
         name: 'Mathematics',
@@ -513,8 +513,8 @@ export const CURRICULUM: SeedCurriculum[] = [
 
   // ─────────────────────────────── ISC · Class 12 · Mathematics (board=ICSE, grade=TWELVE) ───────────────────────────────
   {
-    board: Board.ICSE,
-    grade: Grade.TWELVE,
+    board: 'ICSE',
+    grade: 'TWELVE',
     subjects: [
       {
         name: 'Mathematics',

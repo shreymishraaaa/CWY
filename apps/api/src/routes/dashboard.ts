@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import { prisma, subjectInYear } from '@cwy/db';
 import { isoWeekKey, istDayKey, logger, type BinColor } from '@cwy/config';
 import {
   computeAnalyticsSummary,
   computeEffort,
   computeProgressTimeline,
+  confidenceBandsFor,
   generateDailyStudyPlan,
   scheduleCard,
 } from '@cwy/core';
@@ -52,6 +53,12 @@ dashboardRouter.get(
     if (!parsed.success) return fail(res, 400, 'Invalid filters.');
     const { subject, bin, due } = parsed.data;
     const onlyDue = due === 'true' || due === '1';
+    // A subject id names one year's row, a card's question another year's: the
+    // filter is the subject's concept.
+    const subjectConcept = subject
+      ? ((await prisma.subject.findUnique({ where: { id: subject }, select: { conceptKey: true } }))
+          ?.conceptKey ?? null)
+      : null;
 
     const cards = await prisma.taskCard.findMany({
       where: {
@@ -60,7 +67,15 @@ dashboardRouter.get(
         question: {
           board: scope.board,
           grade: scope.grade,
-          ...(subject ? { subtopic: { topic: { subjectId: subject } } } : {}),
+          ...(subject
+            ? {
+                subtopic: {
+                  topic: subjectConcept
+                    ? { subject: { conceptKey: subjectConcept } }
+                    : { subjectId: subject },
+                },
+              }
+            : {}),
         },
         ...(bin ? { currentBin: bin } : {}),
         ...(onlyDue ? { dueDate: { lte: new Date() } } : {}),
@@ -372,12 +387,20 @@ dashboardRouter.get(
     const scope = scopeFor(req, req.query);
     if (!scope) return fail(res, 400, 'board and grade are required.');
 
+    // Keyed by the reader's own year's topics; a band stored under last
+    // year's copy of a chapter is this year's band for it (see
+    // confidenceBandsFor).
+    const topics = await prisma.topic.findMany({
+      where: { subject: { board: scope.board, grade: scope.grade, ...subjectInYear(req.tenant!) } },
+      select: { id: true, conceptKey: true },
+    });
+    const bands = await confidenceBandsFor(
+      { tenantId: req.tenant!.id, studentId, board: scope.board, grade: scope.grade },
+      topics,
+    );
     ok(
       res,
-      await prisma.confidenceBand.findMany({
-        where: { studentId, board: scope.board, grade: scope.grade },
-        select: { topicId: true, band: true, computedAt: true, papersCount: true },
-      }),
+      [...bands].map(([topicId, band]) => ({ topicId, ...band })),
     );
   }),
 );

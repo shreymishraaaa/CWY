@@ -17,7 +17,7 @@
  */
 
 import type { Board, Grade, PrismaClient, Prisma, DailyStudyPlan } from '@cwy/db';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma, topicsOfYearByConcept } from '@cwy/db';
 import { istDayKey, logger, type BinColor } from '@cwy/config';
 
 const MAX_ITEMS = 10;
@@ -86,18 +86,46 @@ export async function generateDailyStudyPlan(
       select: {
         finalBin: true,
         question: {
-          select: { subtopic: { select: { topic: { select: { id: true, name: true } } } } },
+          select: {
+            subtopic: {
+              select: { topic: { select: { id: true, name: true, conceptKey: true } } },
+            },
+          },
         },
       },
     });
 
-    const byTopic = new Map<string, { name: string; struggle: number; total: number }>();
+    // By concept: last year's copy of a chapter and this year's are one topic
+    // to the student. The item names the workspace's own year's topic, which is
+    // the id its pickers know; a concept that year lacks keeps its own.
+    const byConcept = new Map<
+      string,
+      { id: string; name: string; struggle: number; total: number }
+    >();
     for (const result of results) {
       const topic = result.question.subtopic.topic;
-      const agg = byTopic.get(topic.id) ?? { name: topic.name, struggle: 0, total: 0 };
+      const agg = byConcept.get(topic.conceptKey) ?? {
+        id: topic.id,
+        name: topic.name,
+        struggle: 0,
+        total: 0,
+      };
       agg.total += 1;
       if (STRUGGLE_BINS.includes(result.finalBin)) agg.struggle += 1;
-      byTopic.set(topic.id, agg);
+      byConcept.set(topic.conceptKey, agg);
+    }
+    const ownYear =
+      byConcept.size > 0
+        ? await topicsOfYearByConcept(
+            db,
+            (await academicYearOfTenant(db, tenantId)).id,
+            byConcept.keys(),
+          )
+        : new Map<string, { id: string; name: string }>();
+    const byTopic = new Map<string, { name: string; struggle: number; total: number }>();
+    for (const [conceptKey, { id, name, struggle, total }] of byConcept) {
+      const own = ownYear.get(conceptKey);
+      byTopic.set(own?.id ?? id, { name: own?.name ?? name, struggle, total });
     }
 
     const weakest = [...byTopic.entries()]

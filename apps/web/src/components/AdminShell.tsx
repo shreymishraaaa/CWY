@@ -13,24 +13,20 @@
 // forward to the first nav entry when signed in.
 //
 // A platform operator has no roster or settings to show for any SCHOOL, because
-// managing tenants gives them no view inside one. Curriculum and Classrooms are
-// not exceptions to that: the tree is CWY's own, and the classes are the
-// first-party workspace's own — CWY's teachers, teaching CWY's direct students.
+// managing tenants gives them no view inside one — inside a school is Schools →
+// Manage, audited support. Classes live there too, per school: the platform
+// menu has no Classrooms entry. CWY's own classes (the first-party workspace)
+// are reached from the CWY row of the Schools list.
 import { useClaims } from '@/hooks/useSession';
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { isFirstParty } from '@/lib/tenant';
 
-// Classrooms is here for the same reason it is in a school's nav: CWY's own
-// workspace has teachers and students, and a teacher reaches a class by holding
-// a subject in it. It sits after Staff because it reads that list.
 const PLATFORM_NAV: ShellNavItem[] = [
-  // Schools takes 'home' so that Classrooms can keep the 'layers' glyph it has
-  // in the school console — the same destination should not change icon
-  // depending on which console you are in.
   { to: '/admin/schools', label: 'Schools', icon: 'home' },
   { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
+  // CWY's own board papers, for every school — authored like the curriculum.
+  { to: '/admin/papers', label: 'Past papers', icon: 'file-text' },
   { to: '/admin/staff', label: 'Staff', icon: 'users' },
-  { to: '/admin/classrooms', label: 'Classrooms', icon: 'layers' },
 ];
 
 // Ordered the way a new school is actually set up: choose what you teach, add
@@ -41,6 +37,8 @@ const SCHOOL_NAV: ShellNavItem[] = [
   { to: '/admin/staff', label: 'Staff', icon: 'user' },
   { to: '/admin/classrooms', label: 'Classrooms', icon: 'layers' },
   { to: '/admin/students', label: 'Students', icon: 'users' },
+  // After the four set-up steps, because starting a year copies them.
+  { to: '/admin/academic-year', label: 'Academic year', icon: 'arrow-up' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
   { to: '/admin/audit', label: 'Activity', icon: 'file-text' },
 ];
@@ -64,6 +62,21 @@ export function AdminShell() {
       nav={usePlatformNav ? PLATFORM_NAV : SCHOOL_NAV}
       homeTo="/admin"
       collapseKey="cwy-admin-sidebar-collapsed"
+      // A platform operator inside a school's own URL had no way back: the
+      // school nav, a logo that resolves under the school, and no workspace
+      // switcher (they hold no membership). A plain anchor, not a router link —
+      // the router's base is /school/:slug, and this must leave it.
+      headerExtras={
+        platform && !isFirstParty ? (
+          <a
+            href="/admin/schools"
+            className="text-sm font-semibold no-underline"
+            style={{ color: 'var(--text-accent)' }}
+          >
+            ← CWY admin
+          </a>
+        ) : undefined
+      }
     />
   );
 }

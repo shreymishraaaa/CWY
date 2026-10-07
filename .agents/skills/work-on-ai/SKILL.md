@@ -1,11 +1,15 @@
 ---
 name: work-on-ai
-description: Change anything in packages/core/src/ai — prompts, guardrails, the Gemini provider, grading, OCR, doubt, tutor or paper solving. Use when editing a prompt, adjusting model behaviour, adding an AI surface, or debugging a grading result. Covers the verbatim-prompt rule and the parity gate.
+description: Change anything in packages/core/src/ai — prompts, guardrails, the Gemini and OpenAI providers, grading, OCR, doubt, tutor or paper solving. Use when editing a prompt, adjusting model behaviour, adding an AI surface, or debugging a grading result. Covers the verbatim-prompt rule and the parity gate.
 ---
 
 # Work on the AI surface
 
-Gemini is the only provider. Every AI feature runs through
+Two providers, split by surface: the two student tutors (`tutor.ts` — topic
+and Pink-card) run on OpenAI via `providers/openai.ts`; everything else —
+grading, OCR, doubt, paper solve, TEAM/content drafting, common errors and the
+video hint (`videoHint.ts`) — runs on Gemini via `providers/gemini.ts`. A new
+surface goes on Gemini unless that is decided deliberately. Every AI feature runs through
 `packages/core/src/ai`, and every one of them is wrapped by two independent
 guardrail layers.
 
@@ -50,13 +54,17 @@ question cannot discard a 60-question paper.
 ## Adding or changing a surface
 
 1. Put the prompt in `prompts.ts` with its injection guard. Each surface has its
-   own delimiter tag (`<student_answer>`, `<problem>`, `<history>`,
-   `<paper_text>`).
+   own delimiter tag (`<student_answer>`, `<problem>`, `<history>`, `<question>`,
+   `<paper_text>`, `<question_content>`, `<teaching_material>`, `<practice_data>`,
+   `<mistake_data>`).
+   Add every new tag to `tag_injection` in `guardrails.ts`, or a student can
+   type its closing tag.
 2. Add the Zod response schema **and** the paired JSON Schema in `schemas.ts`.
    They sit adjacent on purpose: the JSON Schema constrains what the model emits,
    the Zod schema is what actually validates it, and a mismatch lets malformed
    output through.
-3. Call `generateJson()` from `providers/gemini.ts`. Never call the SDK directly —
+3. Call `generateJson()` from `providers/gemini.ts` (or, for the tutors only,
+   `generateOpenAiJson()` from `providers/openai.ts`). Never call an SDK directly —
    the retry ladder, quota classification, timeout and validation live there.
 4. Screen the output with `screenOutput()` before returning it.
 5. Add tests. Deterministic behaviour gets a test; a model call does not.
@@ -71,6 +79,12 @@ question cannot discard a 60-question paper.
   exception, for a full solved paper.
 - The client is lazy: importing the module never requires a key. A call without
   one throws `GeminiNotConfigured`, which routes surface as a 503.
+- The OpenAI provider mirrors this for an interactive surface: 3 attempts at
+  1/2s backoff, a 30s per-attempt timeout, the SDK's own retries off, strict
+  Structured Outputs, `insufficient_quota` never retried, and `message.refusal`
+  returned as a refusal. Both providers' "not configured" and "quota" errors
+  extend `AiNotConfigured` / `AiQuotaExhausted` in `providers/errors.ts` — match
+  on those in a route.
 
 ## The parity gate — do not skip it
 

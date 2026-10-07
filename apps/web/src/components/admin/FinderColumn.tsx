@@ -36,6 +36,8 @@ export interface FinderColumnProps {
    * product is deliberately icon-light.
    */
   onRename?: (id: string) => void;
+  /** Remove this row. Selected row only, for the same reason as rename. */
+  onRemove?: (id: string) => void;
   emptyLabel?: string;
 }
 
@@ -47,6 +49,7 @@ export function FinderColumn({
   onToggle,
   footer,
   onRename,
+  onRemove,
   emptyLabel = 'Nothing here yet',
 }: FinderColumnProps) {
   return (
@@ -111,6 +114,15 @@ export function FinderColumn({
                   onClick={() => onRename(item.id)}
                 >
                   Rename
+                </button>
+              )}
+              {onRemove && active && (
+                <button
+                  type="button"
+                  className="shrink-0 text-[11px] font-semibold text-danger underline"
+                  onClick={() => onRemove(item.id)}
+                >
+                  Remove
                 </button>
               )}
             </div>

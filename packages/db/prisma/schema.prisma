@@ -80,17 +80,67 @@ enum PeerStatus {
   DONE
 }
 
-// MVP: only these two boards are supported.
-enum Board {
-  ICSE
-  CBSE
+// Boards and grades are DATA, not enums. They began as `enum Board { ICSE CBSE }`
+// and `enum Grade { TEN TWELVE }` — the MVP scope enforced by the database type
+// itself — and became tables so a platform operator can add a board or a grade
+// from the curriculum console without a migration.
+//
+// Every board/grade column is still a plain code (`'CBSE'`, `'TEN'`) with a
+// foreign key here, so no stored value changed, and `curriculumKey()` builds
+// exactly the keys it always did. A code is immutable once used: the keys of
+// every curriculum node and the content tagged with them are built from it.
+model CurriculumBoard {
+  code      String   @id
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  studentScopePeriodRows       StudentScopePeriod[]
+  studentMembershipProfileRows StudentMembershipProfile[]
+  classroomRows                Classroom[]
+  tenantGradeOfferingRows      TenantGradeOffering[]
+  subjectRows                  Subject[]
+  questionRows                 Question[]
+  scaffoldLevelRows            ScaffoldLevel[]
+  paperRows                    Paper[]
+  confidenceBandRows           ConfidenceBand[]
+  practiceResultRows           PracticeResult[]
+  notificationRows             Notification[]
+  dailyStudyPlanRows           DailyStudyPlan[]
+  weeklySheetRows              WeeklySheet[]
+  peerPairRows                 PeerPair[]
+  homeworkRows                 Homework[]
+  pTMReportRows                PTMReport[]
+  customPaperRows              CustomPaper[]
+  questionReportRows           QuestionReport[]
+  tenantBoards                 TenantBoard[]
 }
 
-// MVP: only Grade 10 and Grade 12 are supported. Enum (not Int) so the
-// database type itself forbids any out-of-scope grade.
-enum Grade {
-  TEN
-  TWELVE
+model CurriculumGrade {
+  code      String   @id
+  /// What a person reads — "Grade 9". Keys use `gradeLabel(code)`, never this.
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  studentScopePeriodRows       StudentScopePeriod[]
+  studentMembershipProfileRows StudentMembershipProfile[]
+  classroomRows                Classroom[]
+  tenantGradeOfferingRows      TenantGradeOffering[]
+  subjectRows                  Subject[]
+  questionRows                 Question[]
+  scaffoldLevelRows            ScaffoldLevel[]
+  paperRows                    Paper[]
+  confidenceBandRows           ConfidenceBand[]
+  practiceResultRows           PracticeResult[]
+  notificationRows             Notification[]
+  dailyStudyPlanRows           DailyStudyPlan[]
+  weeklySheetRows              WeeklySheet[]
+  peerPairRows                 PeerPair[]
+  homeworkRows                 Homework[]
+  pTMReportRows                PTMReport[]
+  customPaperRows              CustomPaper[]
+  questionReportRows           QuestionReport[]
 }
 
 // ───────────────────────────── Tenancy ─────────────────────────────
@@ -386,8 +436,10 @@ model StudentScopePeriod {
   id           String            @id @default(cuid())
   tenantId     String
   membershipId String
-  board        Board
-  grade        Grade
+  board        String
+  boardRef     CurriculumBoard   @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade        String
+  gradeRef     CurriculumGrade   @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   reason       ScopeChangeReason
 
   startedAt DateTime  @default(now())
@@ -494,6 +546,14 @@ model Tenant {
   logoUrl    String?
   themeColor String?
 
+  /// The school's own academic year. CWY opens and publishes years (the
+  /// syllabus); a school moves onto a published one when ITS year starts —
+  /// "Start 2027-28" in the school console — and runs on it until the next.
+  /// Null only for a row older than this column, which reads the global active
+  /// year.
+  currentAcademicYearId String?
+  currentAcademicYear   AcademicYear? @relation("TenantCurrentYear", fields: [currentAcademicYearId], references: [id], onDelete: Restrict)
+
   domains            TenantDomain[]
   memberships        TenantMembership[]
   loginIdentifiers   TenantLoginIdentifier[]
@@ -503,8 +563,10 @@ model Tenant {
   scopePeriods       StudentScopePeriod[]
   managedCredentials User[]                  @relation("CredentialManager")
 
-  gradeOfferings   TenantGradeOffering[]
-  chapterOfferings TenantChapterOffering[]
+  boards             TenantBoard[]
+  gradeOfferings     TenantGradeOffering[]
+  chapterOfferings   TenantChapterOffering[]
+  subTopicExclusions TenantSubTopicExclusion[]
 
   // Always empty today — the curriculum is CWY-maintained and a school selects
   // from it. Present so school-authored curriculum is a policy change later.
@@ -513,29 +575,47 @@ model Tenant {
   ownedTopics    Topic[]
   ownedSubTopics SubTopic[]
 
-  ownedQuestions  Question[]
-  ownedPapers     Paper[]
-  studentPapers   StudentPaper[]
-  taskCards       TaskCard[]
-  confidenceBands ConfidenceBand[]
-  practiceResults PracticeResult[]
-  jobs            Job[]
-  notifications   Notification[]
-  gardenStates    GardenState[]
-  dailyStudyPlans DailyStudyPlan[]
-  weeklySheets    WeeklySheet[]
-  peerPairs       PeerPair[]
-  homework        Homework[]
-  ptmReports      PTMReport[]
-  customPapers    CustomPaper[]
-  questionReports QuestionReport[]
-  resourcePicks   TeacherResourcePick[]
+  ownedQuestions    Question[]
+  ownedPapers       Paper[]
+  studentPapers     StudentPaper[]
+  taskCards         TaskCard[]
+  confidenceBands   ConfidenceBand[]
+  practiceResults   PracticeResult[]
+  jobs              Job[]
+  notifications     Notification[]
+  gardenStates      GardenState[]
+  dailyStudyPlans   DailyStudyPlan[]
+  weeklySheets      WeeklySheet[]
+  peerPairs         PeerPair[]
+  homework          Homework[]
+  ptmReports        PTMReport[]
+  customPapers      CustomPaper[]
+  questionReports   QuestionReport[]
+  resourcePicks     TeacherResourcePick[]
+  topicCommonErrors TopicCommonErrors[]
+  classBooks        ClassBook[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([type, status])
+}
+
+/// The boards a school teaches — set by CWY when the school is created, and
+/// changed only by a platform operator. The school's curriculum selection may
+/// tick grades and topics under these boards and no other: a principal chooses
+/// WHAT they teach, never which board.
+model TenantBoard {
+  tenantId String
+  board    String
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, board])
 }
 
 // A custom hostname pointing at a tenant. The platform-controlled
@@ -575,6 +655,11 @@ model TenantMembership {
   // signups.
   createdByMembershipId String?
 
+  /// Created by a CWY platform operator — a school's first admin, or one CWY
+  /// put in to replace them. Nobody inside the school can suspend, remove or
+  /// demote this membership; only CWY can, through support.
+  provisionedByPlatform Boolean @default(false)
+
   joinedAt DateTime  @default(now())
   leftAt   DateTime?
 
@@ -587,6 +672,8 @@ model TenantMembership {
   studentProfile      StudentMembershipProfile?
   classroomScope      ClassroomTeacherScope[]
   classroomEnrollment ClassroomEnrollment[]
+  classTeacherOf      Classroom[]               @relation("ClassTeacher")
+  booksUploaded       ClassBook[]
   scopePeriods        StudentScopePeriod[]
   auditEvents         TenantAuditLog[]          @relation("AuditActorMembership")
 
@@ -608,8 +695,10 @@ model StudentMembershipProfile {
   membershipId String @unique
   tenantId     String
 
-  board Board
-  grade Grade
+  board    String
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade    String
+  gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
   section         String?
   // School-local roster numbers. Unique within a tenant only — see the partial
@@ -644,18 +733,27 @@ model Classroom {
   // import names, so it has to be something an admin can type from a
   // spreadsheet, and it is derived once by `classroomCode()` in @cwy/config
   // rather than assembled at each call site.
-  code    String
-  name    String
-  board   Board
-  grade   Grade
+  code     String
+  name     String
+  board    String
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade    String
+  gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   // Optional because schools label sections inconsistently and some do not
   // stream at all. Free text for the same reason: 'A', '1', 'Blue' are all real.
-  section String?
+  section  String?
+
+  /// The class teacher: a relationship to THIS room, not a role. They read
+  /// every subject's work in it and look after its roster — what a subject
+  /// teacher (a ClassroomTeacherScope row) does not.
+  classTeacherMembershipId String?
 
   archivedAt DateTime?
 
   tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  classTeacher TenantMembership?       @relation("ClassTeacher", fields: [classTeacherMembershipId], references: [id], onDelete: SetNull)
+  books        ClassBook[]
   teacherScope ClassroomTeacherScope[]
   enrollments  ClassroomEnrollment[]
   papers       Paper[]
@@ -745,11 +843,13 @@ model ClassroomEnrollment {
 // any chapter beneath it is. One less table to keep consistent, at the cost of
 // not being able to offer a subject with no chapters — which is not a thing.
 model TenantGradeOffering {
-  id             String @id @default(cuid())
+  id             String          @id @default(cuid())
   tenantId       String
   academicYearId String
-  board          Board
-  grade          Grade
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
@@ -773,6 +873,32 @@ model TenantChapterOffering {
   @@unique([tenantId, topicId])
   @@index([tenantId])
   @@index([topicId])
+}
+
+// A sub-topic a school SKIPS inside a topic it offers.
+//
+// An exclusion rather than a second offering list, because sub-topics follow
+// their topic: a school that offers "Quadratic Equations" gets every sub-topic
+// CWY adds to it later without anyone ticking it, and only what it has
+// deliberately unticked stays out. An offering list would need a fourth
+// "follow" moment in offerings.ts and would silently withhold every new
+// sub-topic from every school until it got one.
+//
+// Meaningless without the topic's own offering, and read only together with it
+// — see `offeredSubTopicWhere` in packages/db/src/offerings.ts.
+model TenantSubTopicExclusion {
+  id         String @id @default(cuid())
+  tenantId   String
+  subtopicId String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, subtopicId])
+  @@index([tenantId])
+  @@index([subtopicId])
 }
 
 // How a school-local login ID resolves to a person.
@@ -893,22 +1019,26 @@ model AcademicYear {
   subjects   Subject[]
   classrooms Classroom[]
   offerings  TenantGradeOffering[]
+  /// Schools running this as their current year.
+  tenants    Tenant[]              @relation("TenantCurrentYear")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model Subject {
-  id             String @id @default(cuid())
+  id             String          @id @default(cuid())
   academicYearId String
   name           String
   slug           String
   key            String
   conceptKey     String
-  languageCode   String @default("en")
-  board          Board
-  grade          Grade
-  order          Int    @default(0)
+  languageCode   String          @default("en")
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  order          Int             @default(0)
 
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
@@ -1013,11 +1143,12 @@ model SubTopic {
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
-  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  ownerTenant    Tenant?         @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  topic          Topic                     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  ownerTenant    Tenant?                   @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   questions      Question[]
   scaffoldLevels ScaffoldLevel[]
   resourcePicks  TeacherResourcePick[]
+  exclusions     TenantSubTopicExclusion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1029,7 +1160,7 @@ model SubTopic {
 }
 
 model Question {
-  id         String       @id @default(cuid())
+  id         String          @id @default(cuid())
   subtopicId String
   // The year-independent curriculum address this question teaches — the
   // subtopic's `conceptKey`. `subtopicId` points at ONE year's row and is what
@@ -1038,18 +1169,22 @@ model Question {
   // next year's tree. Both are written together by the curriculum service, from
   // the same subtopic, so they cannot disagree.
   conceptKey String
-  board      Board
-  grade      Grade
+  board      String
+  boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade      String
+  gradeRef   CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   type       QuestionType
 
   allocatedSeconds Int
   maxMarks         Float
 
-  // Set by the teacher, and display-only — they say HOW to answer, not what,
-  // so both ship with the question before submission. Null means none.
-  // `answerUnlockSeconds` is a subjective question's reading window: its answer
-  // box opens, and the Green/Purple clock starts, only once it has run.
+  // Set by the teacher, and display-only — it says HOW to answer, not what, so
+  // it ships with the question before submission. Null means none.
   wordLimit           Int?
+  // RETIRED — the written-answer reading window, removed with its countdown.
+  // Nothing reads or writes it; it stays only so a rolling deploy's old
+  // instances keep working (expand/contract, rule 10). Drop it in the next
+  // contract migration. Do not wire it back up.
   answerUnlockSeconds Int?
 
   // Classification metadata (safe to expose to clients — never answer-key data).
@@ -1108,12 +1243,14 @@ model Question {
 }
 
 model ScaffoldLevel {
-  id             String   @id @default(cuid())
+  id             String          @id @default(cuid())
   subtopicId     String
   // Scaffold content is authored per board+grade and only surfaces to the
   // matching student.
-  board          Board
-  grade          Grade
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   level          Int // 0–3
   theoryNote     String
   workedExamples Json[]
@@ -1130,16 +1267,18 @@ model ScaffoldLevel {
 }
 
 model Paper {
-  id           String    @id @default(cuid())
+  id           String          @id @default(cuid())
   title        String
   subjectId    String
-  board        Board
-  grade        Grade
+  board        String
+  boardRef     CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade        String
+  gradeRef     CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   questionIds  String[]
   totalMarks   Float
   totalSeconds Int
-  timerMode    TimerMode @default(ADVISORY)
-  mode         PaperMode @default(EXAM)
+  timerMode    TimerMode       @default(ADVISORY)
+  mode         PaperMode       @default(EXAM)
   topicFilter  String?
   // Set for past-year board papers (PYQ practice); null for mocks/custom papers.
   examYear     Int?
@@ -1148,7 +1287,7 @@ model Paper {
   // with no corresponding user row.
   createdBy    String
   // 'SEED' (seeded mocks/PYQ/mini-tests) | 'TEACHER_UPLOAD' (published CustomPaper).
-  source       String    @default("SEED")
+  source       String          @default("SEED")
 
   // Replaces the old `school` slug string. A SEED paper is GLOBAL and reaches
   // every student in the board+grade; a published teacher upload is TENANT and
@@ -1163,6 +1302,10 @@ model Paper {
   // who may read its results, which is the author plus whoever else holds that
   // subject in that classroom.
   classroomId String?
+
+  /// Taken off every list. A paper students have sat is never deleted — their
+  /// reports and cards point at it — so "remove" means this.
+  withdrawnAt DateTime?
 
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   ownerTenant   Tenant?        @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
@@ -1306,16 +1449,18 @@ model TaskCard {
 }
 
 model ConfidenceBand {
-  id          String     @id @default(cuid())
+  id          String          @id @default(cuid())
   tenantId    String
   studentId   String
   topicId     String
-  board       Board
-  grade       Grade
+  board       String
+  boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade       String
+  gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   // Null until the student has ≥ 3 papers for this topic.
   band        BandLevel?
-  papersCount Int        @default(0)
-  computedAt  DateTime   @default(now())
+  papersCount Int             @default(0)
+  computedAt  DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1331,17 +1476,19 @@ model ConfidenceBand {
 // Practice / Scaffold results. Kept SEPARATE from QuestionResult so practice
 // NEVER affects Exam Mode bins.
 model PracticeResult {
-  id         String   @id @default(cuid())
+  id         String          @id @default(cuid())
   tenantId   String
   studentId  String
   questionId String
   sessionId  String // the practice StudentPaper id (or scaffold pseudo-session)
-  board      Board
-  grade      Grade
+  board      String
+  boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade      String
+  gradeRef   CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   bin        BinColor
   level      Int? // scaffold level if sourced from a scaffold attempt
-  source     String   @default("practice") // practice | scaffold | task_reattempt
-  createdAt  DateTime @default(now())
+  source     String          @default("practice") // practice | scaffold | task_reattempt
+  createdAt  DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1444,8 +1591,10 @@ model Notification {
   // Delivery channels attempted. WhatsApp and FCM were retired with the
   // migration; the surviving channels are "IN_APP" and "EMAIL".
   channels  String[]
-  board     Board
-  grade     Grade
+  board     String
+  boardRef  CurriculumBoard    @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade     String
+  gradeRef  CurriculumGrade    @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   status    NotificationStatus @default(SENT)
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1499,16 +1648,18 @@ model GardenState {
 // nightly. Ranks today's due spaced-repetition reviews first, then fills the
 // remaining slots with the student's weakest topics.
 model DailyStudyPlan {
-  id              String   @id @default(cuid())
+  id              String          @id @default(cuid())
   tenantId        String
   studentId       String
-  board           Board
-  grade           Grade
+  board           String
+  boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade           String
+  gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   dayKey          String // IST calendar day, e.g. "2026-08-14"
   items           Json[] // [{ type: 'due_review'|'weak_topic', questionId?, topicId?, label, estSeconds }]
-  focusTopics     String[] @default([])
-  estTotalSeconds Int      @default(0)
-  generatedAt     DateTime @default(now())
+  focusTopics     String[]        @default([])
+  estTotalSeconds Int             @default(0)
+  generatedAt     DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1521,15 +1672,17 @@ model DailyStudyPlan {
 
 // Weekly cheat / revision / formula sheet — one row per (student, ISO week).
 model WeeklySheet {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   tenantId    String
   studentId   String
-  board       Board
-  grade       Grade
+  board       String
+  boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade       String
+  gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   weekKey     String // ISO week, e.g. "2026-W33"
   // [{ subtopicId, subtopicName, formulas: string[], commonErrors: string[], workedExample? }]
   sections    Json[]
-  generatedAt DateTime @default(now())
+  generatedAt DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1544,17 +1697,19 @@ model WeeklySheet {
 // A peer-learning group for one question: one helper (teach) + 1–3 learners
 // (help). Group size never exceeds 4.
 model PeerPair {
-  id             String     @id @default(cuid())
+  id             String          @id @default(cuid())
   tenantId       String
   paperId        String
   questionId     String
-  board          Board
-  grade          Grade
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   teachStudentId String
   // A scalar list cannot carry a foreign key, so the helper ids are validated
   // in application code rather than by the database.
   helpStudentIds String[]
-  status         PeerStatus @default(SUGGESTED)
+  status         PeerStatus      @default(SUGGESTED)
   createdBy      String
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1569,33 +1724,35 @@ model PeerPair {
 }
 
 model Homework {
-  id              String         @id @default(cuid())
+  id              String          @id @default(cuid())
   tenantId        String
   studentId       String
   paperId         String
   teacherId       String
-  board           Board
-  grade           Grade
+  board           String
+  boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade           String
+  gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   // The DRAFT: what the generator built, [{ type, ref?, subtopicId?, questionId?,
   // estSeconds }]. Only a regenerate replaces it — Send reads indexes into it and
   // never writes it back, or a second Send would index a list the first had
   // already shortened.
   items           Json[]
-  estTotalSeconds Int            @default(0)
+  estTotalSeconds Int             @default(0)
   timeCap         Int
   flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
-  status          HomeworkStatus @default(PREVIEW)
+  status          HomeworkStatus  @default(PREVIEW)
   // The draft's note, in the teacher's voice, drafted from the items.
   message         String?
   // Items that did not fit under `timeCap`. Counted rather than dropped, so the
   // teacher can see what waits for the next set.
-  heldBack        Int            @default(0)
+  heldBack        Int             @default(0)
   // Which draft `items` is. Send must name it, so a teacher's indexes are never
   // read against a list regenerated after they opened the preview.
-  draftedAt       DateTime       @default(now())
+  draftedAt       DateTime        @default(now())
   // The SENT copy: what the child reads. Separate from the draft so that a
   // regenerate drafts the next list without withdrawing the one already sent.
-  sentItems       Json[]         @default([])
+  sentItems       Json[]          @default([])
   sentMessage     String?
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1618,12 +1775,14 @@ model Homework {
 // parents. Rendered as printable HTML; the headless-Chromium PDF renderer was
 // retired with the migration.
 model PTMReport {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
   tenantId  String
   studentId String
   teacherId String
-  board     Board
-  grade     Grade
+  board     String
+  boardRef  CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade     String
+  gradeRef  CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   termStart DateTime
   termEnd   DateTime
 
@@ -1651,18 +1810,20 @@ model PTMReport {
 // extracts the questions and produces model answers. Both paths share the same
 // teacher editor before publishing into a real Paper.
 model CustomPaper {
-  id               String  @id @default(cuid())
+  id               String          @id @default(cuid())
   tenantId         String
   teacherId        String
-  board            Board
-  grade            Grade
+  board            String
+  boardRef         CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade            String
+  gradeRef         CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   title            String
   fileName         String
   // draft → manual entry · processing → worker running · review → awaiting teacher review/publish ·
   // publishing → publish transaction claimed · published → materialized into a
   // Paper · failed → see `error`.
   // ('done' is the legacy pre-review value; treated the same as 'review'.)
-  status           String  @default("processing")
+  status           String          @default("processing")
   // S3 object key of the uploaded PDF.
   s3Key            String?
   // Extracted PDF text the AI job solves from. Nulled once solving completes to
@@ -1672,7 +1833,7 @@ model CustomPaper {
   // re-upload of the same PDF is detected without re-running a paid solve.
   contentHash      String?
   // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
-  items            Json    @default("[]")
+  items            Json            @default("[]")
   error            String?
   // The class this paper is being set for, and the subject within it. Both are
   // chosen at upload and both are checked against the teacher's scope in that
@@ -1683,6 +1844,12 @@ model CustomPaper {
   subjectId        String?
   // Paper id created at publish time; non-null guards double-publish.
   publishedPaperId String?
+
+  /// A platform past paper being staged: set by a CWY operator for EVERY school
+  /// on its board, published GLOBAL with `examYear`, never tied to a class.
+  /// Held in the first-party workspace, like everything CWY itself owns.
+  isGlobal Boolean @default(false)
+  examYear Int?
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   teacher   User       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
@@ -1695,20 +1862,23 @@ model CustomPaper {
   @@index([classroomId])
   @@index([tenantId, contentHash])
   @@index([tenantId, board, grade])
+  @@index([isGlobal, board, grade])
 }
 
 // Student-flagged quality reports → teacher/admin moderation queue.
 // One OPEN report per (question, student) is enforced in application code.
 model QuestionReport {
-  id             String       @id @default(cuid())
+  id             String          @id @default(cuid())
   tenantId       String
   questionId     String
   studentId      String
-  board          Board
-  grade          Grade
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   reason         String // wrong_answer | typo | unclear | off_syllabus | other
   note           String?
-  status         ReportStatus @default(OPEN)
+  status         ReportStatus    @default(OPEN)
   resolvedBy     String?
   resolutionNote String?
 
@@ -1744,4 +1914,110 @@ model TeacherResourcePick {
 
   @@unique([tenantId, subtopicId, kind, url])
   @@index([tenantId, subtopicId])
+}
+
+enum TheoryNoteLevel {
+  CHAPTER
+  SUBTOPIC
+}
+
+// The theory a student reads when the attempt ladder reaches its third rung —
+// a structured JSON document per topic or sub-topic, uploaded by CWY in the
+// curriculum console. The format is `theoryNoteSchema` in @cwy/config.
+//
+// Keyed by `conceptKey`, not by node id, for the same reason questions are:
+// opening next academic year clones the tree with fresh ids and unchanged
+// concept keys, so a note written once carries into every later year. A
+// sub-topic note wins over its topic's; the topic's covers every sub-topic
+// that has none of its own.
+//
+// No tenant: this is CWY's content, like the tree it hangs off. Schools read
+// it; nobody but the platform writes it.
+model TheoryNote {
+  id         String          @id @default(cuid())
+  conceptKey String          @unique
+  level      TheoryNoteLevel
+  content    Json
+  // What the operator uploaded, so the console can say which file is live.
+  fileName   String?
+  updatedBy  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// "Common errors" for one Practice topic at one school: an AI summary of the
+// wrong options that school's students chose in Practice → Practice by topic,
+// rebuilt at most once a day by the `common-errors` cron in apps/worker.
+//
+// Keyed by the TOPIC's `conceptKey`, not its row id — the same reasoning as
+// TheoryNote and Question. Opening next academic year mints new Topic rows with
+// the same concept keys, and the questions the errors were seen on travel with
+// them, so a school's error profile for "quadratic equations" stays on screen
+// across the roll-over instead of vanishing until a fresh cohort has practised.
+// The aggregation reads every year's rows under that concept, bounded by its
+// own look-back window, so last year's attempts age out on their own.
+//
+// Pooled per TENANT, never across schools: what one school's students get
+// wrong is that school's data. The tenant is in the unique key (rule 6).
+//
+// `checkedAt` is when the job last LOOKED; `refreshedAt` is when the model last
+// WROTE `errors`. They differ when a look finds too little data to summarise
+// (the old summary is kept) — and the split is what lets the nightly sweep
+// skip a topic with nothing new since its last look, and a re-delivered job
+// skip one it already looked at today.
+model TopicCommonErrors {
+  id         String @id @default(cuid())
+  tenantId   String
+  conceptKey String
+
+  // `topicCommonErrorsSchema` in @cwy/config/contracts. [] until a summary
+  // has been written. Never holds an answer key — see core/commonErrors.ts.
+  errors       Json      @default("[]")
+  // Wrong attempts and distinct students the CURRENT `errors` were built from.
+  sampleSize   Int       @default(0)
+  studentCount Int       @default(0)
+  // The model that wrote `errors`; null until one has.
+  model        String?
+  refreshedAt  DateTime?
+  checkedAt    DateTime
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Leads with the tenant, so it also serves every per-tenant read.
+  @@unique([tenantId, conceptKey])
+}
+
+/// A book a class reads, as a PDF — uploaded by the school, shown on the
+/// dashboard of every student enrolled in the class.
+///
+/// The file goes straight to S3 on a presigned PUT under the school's own
+/// prefix (`…/tenants/{tenantId}/books/{classroomId}/…`), and students fetch it
+/// on a presigned GET after an enrolment check; the API never carries the bytes.
+/// "Remove" stamps `removedAt` and deletes the object: a removed book is gone
+/// for students, and the row is the audit trail of who put it there.
+model ClassBook {
+  id          String @id @default(cuid())
+  tenantId    String
+  classroomId String
+
+  title     String
+  fileName  String
+  s3Key     String @unique
+  sizeBytes Int
+
+  uploadedByMembershipId String?
+  removedAt              DateTime?
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classroom  Classroom         @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  uploadedBy TenantMembership? @relation(fields: [uploadedByMembershipId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, classroomId, removedAt])
 }

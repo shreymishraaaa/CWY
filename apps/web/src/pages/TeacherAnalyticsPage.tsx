@@ -33,6 +33,7 @@ import { BandRamp, MODE_LABEL } from '@/components/reports/ActionPlanKit';
 import { HomeworkPanel } from '@/components/teacher/HomeworkPanel';
 import { PeerPairs } from '@/components/teacher/PeerPairs';
 import { RepeatStrugglers } from '@/components/teacher/RepeatStrugglers';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 
 type View = 'class' | 'student';
 
@@ -97,16 +98,19 @@ export function TeacherAnalyticsPage() {
   const [pickedStudent, setPickedStudent] = useState<string | null>(null);
   const [previews, setPreviews] = useState<HomeworkDraft[] | null>(null);
   const linkedPaperId = searchParams.get('paperId');
+  // One academic year, the header's — last year's classes read the same way,
+  // they simply cannot be set new work.
+  const { yearParam } = useTeacherYear();
 
   const scopeQuery = useQuery({
-    queryKey: ['reading-scope'],
-    queryFn: () => apiGet<ReadingScope>('/teacher/reading-scope'),
+    queryKey: ['reading-scope', yearParam],
+    queryFn: () => apiGet<ReadingScope>(withYear('/teacher/reading-scope', yearParam)),
   });
   const scope = scopeQuery.data;
 
   const papersQuery = useQuery({
-    queryKey: ['class-plans'],
-    queryFn: () => apiGet<ClassPlanOption[]>('/teacher/class-plans'),
+    queryKey: ['class-plans', yearParam],
+    queryFn: () => apiGet<ClassPlanOption[]>(withYear('/teacher/class-plans', yearParam)),
   });
 
   const rooms = useMemo(() => {

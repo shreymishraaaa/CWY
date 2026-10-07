@@ -169,7 +169,9 @@ export async function computeOverview(paperId: string): Promise<TeacherOverview>
       paperTitle: paper.title,
       board: paper.board,
       grade: paper.grade,
-      markingSchemeTerm: BOARD_SCHEME_TERM[paper.board],
+      // A board added after these two has no term of its own yet.
+      markingSchemeTerm:
+        BOARD_SCHEME_TERM[paper.board as keyof typeof BOARD_SCHEME_TERM] ?? 'marking scheme',
     },
     totalStudents,
     classStats: { avgScore, avgPercentage, topBinCounts },

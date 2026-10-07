@@ -18,6 +18,7 @@
 import { Queue, type JobsOptions } from 'bullmq';
 import {
   AI_JOB_RETRY,
+  COMMON_ERRORS_JOBS,
   JOB_RETENTION,
   NOTIFICATION_JOBS,
   QUEUE_NAMES,
@@ -25,12 +26,14 @@ import {
   aiGradeJobSchema,
   customPaperExtractJobSchema,
   reportJobSchema,
+  topicCommonErrorsJobSchema,
   type AiGradeJobData,
   type CustomPaperExtractJobData,
   type QueueName,
   type ReportJobData,
+  type TopicCommonErrorsJobData,
 } from '@cwy/config/contracts';
-import { env, logger } from '@cwy/config';
+import { env, istDayKey, logger } from '@cwy/config';
 import { redisConnectionOptions } from '../redis';
 
 const queues = new Map<QueueName, Queue>();
@@ -122,6 +125,27 @@ export async function enqueueCustomPaperExtract(
 }
 
 /**
+ * Enqueue one (tenant, topic) common-errors refresh. Called by the nightly sweep.
+ *
+ * The job id is the natural key plus the IST day, so the sweep re-ticking, or a
+ * second worker running it, lands on the job already queued for tonight
+ * instead of paying for a second model call. The processor additionally
+ * short-circuits on a pair it already looked at in the window. The tenant is in
+ * the key because the same topic at two schools is two pieces of work.
+ */
+export async function enqueueTopicCommonErrors(data: TopicCommonErrorsJobData): Promise<string> {
+  const payload = topicCommonErrorsJobSchema.parse(data);
+  // BullMQ rejects most ids containing ':', so the parts are joined with '__'.
+  const jobId = ['common-errors', payload.tenantId, istDayKey(), payload.conceptKey].join('__');
+  await getQueue(QUEUE_NAMES.COMMON_ERRORS).add(COMMON_ERRORS_JOBS.REFRESH_TOPIC, payload, {
+    jobId,
+    ...AI_JOB_RETRY,
+    ...JOB_RETENTION,
+  });
+  return jobId;
+}
+
+/**
  * Register the repeatable cron jobs. Called once at worker boot.
  *
  * All schedules run in Asia/Kolkata: these are student-facing nudges, so "18:00"
@@ -130,6 +154,7 @@ export async function enqueueCustomPaperExtract(
 export async function scheduleRepeatableJobs(): Promise<void> {
   const notifications = getQueue(QUEUE_NAMES.NOTIFICATIONS);
   const studyPlan = getQueue(QUEUE_NAMES.STUDY_PLAN);
+  const commonErrors = getQueue(QUEUE_NAMES.COMMON_ERRORS);
 
   const cron = (pattern: string): JobsOptions => ({
     repeat: { pattern, tz: 'Asia/Kolkata' },
@@ -147,9 +172,16 @@ export async function scheduleRepeatableJobs(): Promise<void> {
     { repeat: { every: 90 * 86_400_000 }, ...JOB_RETENTION },
   );
   await studyPlan.add(STUDY_PLAN_JOB, {}, cron(env.STUDY_PLAN_CRON));
+  await commonErrors.add(COMMON_ERRORS_JOBS.SWEEP, {}, cron(env.COMMON_ERRORS_CRON));
 
   logger.info('Repeatable jobs registered');
 }
 
-export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB };
-export type { AiGradeJobData, ReportJobData, CustomPaperExtractJobData, QueueName };
+export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB, COMMON_ERRORS_JOBS };
+export type {
+  AiGradeJobData,
+  ReportJobData,
+  CustomPaperExtractJobData,
+  TopicCommonErrorsJobData,
+  QueueName,
+};

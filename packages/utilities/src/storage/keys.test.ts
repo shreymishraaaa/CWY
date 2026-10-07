@@ -12,7 +12,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { doubtKey, isKeyOwnedBy, paperKey, presignPut, S3_ENV, scanKey } from './index';
+import {
+  bookKey,
+  doubtKey,
+  isKeyOwnedBy,
+  paperKey,
+  pastPaperKey,
+  presignPut,
+  S3_ENV,
+  scanKey,
+} from './index';
 
 const TENANT = 'tnt_school1';
 const OTHER_TENANT = 'tnt_school2';
@@ -99,6 +108,78 @@ describe('key construction', () => {
 
     const paper = paperKey({ tenantId: TENANT, teacherId: USER });
     expect(isKeyOwnedBy(paper, TENANT, USER, 'papers')).toBe(true);
+
+    const pastPaper = pastPaperKey({ tenantId: TENANT, operatorId: USER });
+    expect(isKeyOwnedBy(pastPaper, TENANT, USER, 'past-papers')).toBe(true);
+  });
+
+  it('keeps a platform past paper and a teacher paper apart', () => {
+    // A teacher's upload must never be registered as a paper for every school.
+    const teacher = paperKey({ tenantId: TENANT, teacherId: USER });
+    const platform = pastPaperKey({ tenantId: TENANT, operatorId: USER });
+    expect(platform).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/past-papers/${USER}/[0-9a-f-]{36}\\.pdf$`),
+    );
+    expect(isKeyOwnedBy(teacher, TENANT, USER, 'past-papers')).toBe(false);
+    expect(isKeyOwnedBy(platform, TENANT, USER, 'papers')).toBe(false);
+  });
+});
+
+describe('class books', () => {
+  // A book is owned by a classroom, not a person: the owner segment is the
+  // class id, and the prefix check answers "this school, this class".
+  const ROOM = 'class_10a';
+  const OTHER_ROOM = 'class_10b';
+
+  it('scopes a book key to the tenant and the classroom', () => {
+    expect(bookKey({ tenantId: TENANT, classroomId: ROOM })).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/books/${ROOM}/[0-9a-f-]{36}\\.pdf$`),
+    );
+  });
+
+  it('round-trips under its own tenant and classroom', () => {
+    const key = bookKey({ tenantId: TENANT, classroomId: ROOM });
+    expect(isKeyOwnedBy(key, TENANT, ROOM, 'books')).toBe(true);
+  });
+
+  it('rejects the same classroom id under another tenant', () => {
+    const key = bookKey({ tenantId: OTHER_TENANT, classroomId: ROOM });
+    expect(isKeyOwnedBy(key, TENANT, ROOM, 'books')).toBe(false);
+  });
+
+  it('rejects another classroom’s book in the same tenant', () => {
+    const key = bookKey({ tenantId: TENANT, classroomId: OTHER_ROOM });
+    expect(isKeyOwnedBy(key, TENANT, ROOM, 'books')).toBe(false);
+    // Nor does a class id that is merely a string prefix of another match.
+    const longer = bookKey({ tenantId: TENANT, classroomId: `${ROOM}x` });
+    expect(isKeyOwnedBy(longer, TENANT, ROOM, 'books')).toBe(false);
+  });
+
+  it('rejects traversal out of the classroom prefix', () => {
+    expect(
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${TENANT}/books/${ROOM}/../${OTHER_ROOM}/a.pdf`,
+        TENANT,
+        ROOM,
+        'books',
+      ),
+    ).toBe(false);
+    expect(
+      isKeyOwnedBy(
+        `${S3_ENV}/tenants/${TENANT}/books/${ROOM}/../../../${OTHER_TENANT}/books/${ROOM}/a.pdf`,
+        TENANT,
+        ROOM,
+        'books',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps a book and a teacher paper apart', () => {
+    // A paper key can never be registered as a book, nor the other way round.
+    const paper = paperKey({ tenantId: TENANT, teacherId: ROOM });
+    const book = bookKey({ tenantId: TENANT, classroomId: ROOM });
+    expect(isKeyOwnedBy(paper, TENANT, ROOM, 'books')).toBe(false);
+    expect(isKeyOwnedBy(book, TENANT, ROOM, 'papers')).toBe(false);
   });
 });
 

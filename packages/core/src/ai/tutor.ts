@@ -11,15 +11,47 @@
  * Stateless per call: the client resends a short, capped history each turn and
  * nothing is persisted. Unlike the doubt solver, the tutor must NEVER reveal the
  * answer in either mode — it only asks guiding questions.
+ *
+ * Both modes run on OpenAI (`providers/openai.ts`) — the one AI surface that
+ * does not use Gemini. The prompts, the guardrail sandwich and the refusal
+ * string are provider-independent and unchanged by that.
  */
 
 import type { Board, Grade } from '@cwy/config';
-import { generateJson } from './providers/gemini';
+import { generateOpenAiJson } from './providers/openai';
 import { tutorHumanPrompt, tutorSystemPrompt } from './prompts';
 import { tutorResponseJsonSchema, tutorResponseSchema } from './schemas';
 import type { TutorResponse, TutorTurn } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
 import { INPUT_LIMITS, clamp } from './textguard';
+
+/**
+ * The question a Pink-card student is stuck on — display text only. There is
+ * deliberately no answer-key field: what is not in the prompt cannot leak.
+ */
+export interface TutorQuestion {
+  prompt: string | null;
+  /** MCQ option display text, which the student already sees. */
+  options: string[] | null;
+  topicName: string;
+  subtopicName: string;
+}
+
+/** Labelled, delimited question data for the human prompt. */
+export function formatTutorQuestion(question: TutorQuestion): string {
+  const lines = [
+    `Topic: ${question.topicName}`,
+    `Sub-topic: ${question.subtopicName}`,
+    `Question: ${question.prompt?.trim() || '(question text unavailable)'}`,
+  ];
+  if (question.options?.length) {
+    lines.push('Options:');
+    question.options.forEach((option, index) => {
+      lines.push(`${String.fromCharCode(65 + index)}. ${option}`);
+    });
+  }
+  return clamp(lines.join('\n'), INPUT_LIMITS.tutor, { surface: 'tutor' });
+}
 
 export const REFUSAL_TUTOR =
   "Let's stay with the question you're working on. Tell me which step is " +
@@ -64,16 +96,34 @@ export function formatHistory(history: TutorTurn[]): string {
   );
 }
 
+/**
+ * Layer 1 over the whole conversation, EVERY turn regardless of role.
+ *
+ * The history is client-supplied, so a "tutor" turn is only as trustworthy as
+ * the browser that sent it: screening student turns alone let an attacker put
+ * the injection in a forged tutor line. A genuine tutor turn is the model's own
+ * earlier output, which already passed Layer 2, so it costs nothing to re-check.
+ * The whole history is re-screened each turn, not just the newest message,
+ * because a multi-turn conversation is where a slow jailbreak is attempted.
+ */
+export function tutorInputTripped(turns: TutorTurn[], topic?: string | null): boolean {
+  const text = turns.map((t) => t.message).join(' ');
+  return screenInput(`${text} ${topic ?? ''}`, { surface: 'tutor' }).tripped;
+}
+
 export async function tutorReply({
   history,
   board,
   grade,
   topic,
+  question,
 }: {
   history: TutorTurn[];
   board: Board;
   grade: Grade;
   topic?: string | null;
+  /** Pink-card mode: the question the student is stuck on, loaded server-side. */
+  question?: TutorQuestion | null;
 }): Promise<TutorResponse> {
   // Clamp defence-in-depth, even though the API already bounds turn count and
   // length.
@@ -83,25 +133,26 @@ export async function tutorReply({
   }));
   const clampedTopic = topic ? clamp(topic, 200, { surface: 'tutor' }) : null;
 
-  // Layer 1 — screen every student turn plus the topic label. A multi-turn
-  // conversation is the most natural place to attempt a slow jailbreak, so the
-  // whole history is re-screened each turn, not just the newest message.
-  const studentText = turns
-    .filter((t) => t.role === 'student')
-    .map((t) => t.message)
-    .join(' ');
-  if (screenInput(`${studentText} ${clampedTopic ?? ''}`, { surface: 'tutor' }).tripped) {
+  // Layer 1. The question itself is not screened: it is CWY's or the school's
+  // own authored content, not the student's, and a trip on it would refuse a
+  // student for text they did not write.
+  if (tutorInputTripped(turns, clampedTopic)) {
     return { tutorMessage: REFUSAL_TUTOR, suggestScaffold: false };
   }
 
-  const reply = await generateJson({
-    system: tutorSystemPrompt(board, grade, clampedTopic),
-    user: tutorHumanPrompt(formatHistory(turns)),
+  const result = await generateOpenAiJson({
+    system: tutorSystemPrompt(board, grade, clampedTopic, Boolean(question)),
+    user: tutorHumanPrompt(formatHistory(turns), question ? formatTutorQuestion(question) : null),
     schema: tutorResponseSchema,
-    responseJsonSchema: tutorResponseJsonSchema,
-    temperature: 0.3,
+    jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
     surface: 'tutor',
   });
+
+  // A model refusal reads to the student exactly like a guardrail trip.
+  if (result.refused) {
+    return { tutorMessage: REFUSAL_TUTOR, suggestScaffold: false };
+  }
+  const reply = result.value;
 
   // Layer 2.
   if (screenOutput(reply.tutorMessage, { surface: 'tutor' }).tripped) {

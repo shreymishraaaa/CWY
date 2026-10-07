@@ -12,15 +12,16 @@
  * so an id from another workspace finds nothing rather than relying on the
  * route alone.
  */
-import { prisma } from '@cwy/db';
+import { prisma, resourcePicksOf } from '@cwy/db';
 import type {
   BinColor,
   HomeworkDraft,
   HomeworkItem,
   PaperMode,
   StudentHomework,
+  Grade,
 } from '@cwy/config/contracts';
-import { GRADE_LABEL, HOMEWORK_CAP_SECONDS, paperCodeFor } from '@cwy/config/contracts';
+import { gradeLabel, HOMEWORK_CAP_SECONDS, paperCodeFor } from '@cwy/config/contracts';
 import { resolveStudentNames } from '../students';
 import type {
   PaperSitting,
@@ -49,8 +50,8 @@ export interface SittingTarget {
 
 const targetKey = (t: SittingTarget) => `${t.paperId}:${t.classroomId ?? ''}`;
 
-const gradeSection = (grade: 'TEN' | 'TWELVE', section: string | null | undefined): string =>
-  `Grade ${GRADE_LABEL[grade]}${section ? ` · ${section}` : ''}`;
+const gradeSection = (grade: Grade, section: string | null | undefined): string =>
+  `Grade ${gradeLabel(grade)}${section ? ` · ${section}` : ''}`;
 
 function asCommonErrors(value: unknown[]): { description: string; weight: number }[] {
   return value
@@ -471,13 +472,9 @@ async function videoPickCounts(
   tenantId: string,
   subtopicIds: string[],
 ): Promise<Map<string, number>> {
-  if (subtopicIds.length === 0) return new Map();
-  const rows = await prisma.teacherResourcePick.groupBy({
-    by: ['subtopicId'],
-    where: { tenantId, kind: 'VIDEO', subtopicId: { in: subtopicIds } },
-    _count: { _all: true },
-  });
-  return new Map(rows.map((r) => [r.subtopicId, r._count._all]));
+  // By concept: a pick made on last year's row of a sub-topic still counts.
+  const picks = await resourcePicksOf(prisma, tenantId, subtopicIds, 'VIDEO');
+  return new Map([...picks].map(([subtopicId, list]) => [subtopicId, list.length]));
 }
 
 /**
@@ -522,15 +519,9 @@ async function practicePicks(
   tenantId: string,
   subtopicIds: string[],
 ): Promise<Map<string, string[]>> {
-  if (subtopicIds.length === 0) return new Map();
-  const rows = await prisma.teacherResourcePick.findMany({
-    where: { tenantId, kind: 'PRACTICE', subtopicId: { in: subtopicIds } },
-    orderBy: { createdAt: 'asc' },
-    select: { subtopicId: true, url: true },
-  });
-  const out = new Map<string, string[]>();
-  for (const r of rows) out.set(r.subtopicId, [...(out.get(r.subtopicId) ?? []), r.url]);
-  return out;
+  // By concept: a pick made on last year's row of a sub-topic still counts.
+  const picks = await resourcePicksOf(prisma, tenantId, subtopicIds, 'PRACTICE');
+  return new Map([...picks].map(([subtopicId, list]) => [subtopicId, list.map((p) => p.url)]));
 }
 
 const subtopicNameFor = (sitting: PaperSitting) => {

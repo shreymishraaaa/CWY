@@ -143,7 +143,10 @@ export function PracticeModePage() {
 
         {stage === 'brief' && topic && (
           <div className="flex flex-col gap-3">
-            <PreSessionBriefing onStart={() => startSession.mutate(topic.topicId)} />
+            <PreSessionBriefing
+              topic={topic}
+              onStart={() => startSession.mutate(topic.topicId)}
+            />
             <button
               onClick={() => navigate(`/learn/basics?fromTopicId=${topic.topicId}`)}
               className="text-center text-sm font-medium"

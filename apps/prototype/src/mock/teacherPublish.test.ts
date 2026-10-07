@@ -40,17 +40,18 @@ const subjectNamed = (name: string) => room.scope.find((s) => s.subjectName === 
 const maths = subjectNamed('Mathematics');
 const science = subjectNamed('Science');
 
+// Papers are multiple choice only, so a row typed by hand is one by default.
 const typed = (overrides: Partial<TeamItem>): TeamItem => ({
   index: 1,
-  type: 'SHORT_DESC',
+  type: 'MCQ',
   question: '',
   answer: '',
   marks: 1,
   lightHint: '',
   strongHint: '',
   concept: '',
-  options: null,
-  correctOptionIdx: null,
+  options: ['First', 'Second', 'Third', 'Fourth'],
+  correctOptionIdx: 0,
   ...overrides,
 });
 
@@ -62,7 +63,17 @@ beforeEach(() => {
     removeItem: (k: string) => store.delete(k),
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+/** Let the simulated PDF read finish — what the editor's poll sees 30s on. */
+function afterTheRead() {
+  const later = Date.now() + 31_000;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(later);
+}
 
 describe('what a teacher may set a paper for', () => {
   it('offers each teacher only the subjects they hold in the room', async () => {
@@ -106,12 +117,12 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
       items: [
         typed({
           index: 1,
-          type: 'LONG_DESC',
-          question: 'Prove that the roots of $x^2 - 5x + 6 = 0$ are 2 and 3.',
-          answer: 'Factorise as (x − 2)(x − 3) = 0.',
+          question: 'The roots of $x^2 - 5x + 6 = 0$ are',
+          answer: '2 and 3',
           marks: 4,
+          options: ['2 and 3', '1 and 6', '−2 and −3', '3 and 4'],
+          correctOptionIdx: 0,
           allocatedSeconds: 240,
-          answerUnlockSeconds: 45,
         }),
         typed({
           index: 2,
@@ -122,8 +133,6 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
           options: ['0', '4', '−4', '1'],
           correctOptionIdx: 2,
           allocatedSeconds: 60,
-          // An MCQ has no reading window, whatever arrives.
-          answerUnlockSeconds: 30,
         }),
       ],
     });
@@ -139,19 +148,31 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
       '/teacher/custom-upload',
       { title: 'Light — unit test', classroomId: room.id, subjectId: science, s3Key: 'x' },
     );
-    const found = call<Detail>('GET', `/teacher/custom-papers/${uploadId}`).items;
+    // The reader takes its time: nothing to edit, and nothing to publish, yet.
+    const reading = call<Detail>('GET', `/teacher/custom-papers/${uploadId}`);
+    expect(reading.status).toBe('processing');
+    expect(reading.items).toEqual([]);
+    expect(() => call('POST', `/teacher/custom-papers/${uploadId}/publish`)).toThrow(/being read/);
+    afterTheRead();
+    const landed = call<Detail>('GET', `/teacher/custom-papers/${uploadId}`);
+    expect(landed.status).toBe('review');
+    const found = landed.items;
     expect(found.length).toBeGreaterThan(0);
     const edited = [
       {
         ...found[0],
-        type: 'MEDIUM_DESC' as const,
-        question: 'Explain why a spoon looks bent in a glass of water.',
-        answer: 'Light refracts as it passes from water to air.',
+        type: 'MCQ' as const,
+        question: 'A spoon looks bent in a glass of water because light',
+        answer: 'refracts as it passes from water to air',
         marks: 3,
-        options: null,
-        correctOptionIdx: null,
+        options: [
+          'reflects off the glass',
+          'refracts as it passes from water to air',
+          'is absorbed by the water',
+          'slows down only inside the spoon',
+        ],
+        correctOptionIdx: 1,
         allocatedSeconds: 180,
-        answerUnlockSeconds: 20,
       },
       ...found.slice(1),
     ];
@@ -194,27 +215,26 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
       );
     const quadratics = sit(typedPaper);
     expect(quadratics.paper.totalMarks).toBe(5);
-    expect(quadratics.paper.totalSeconds).toBe(240 + 45 + 60);
-    const [long, mcq] = quadratics.questions;
-    expect(long).toMatchObject({
-      type: 'LONG_DESC',
-      text: 'Prove that the roots of $x^2 - 5x + 6 = 0$ are 2 and 3.',
+    // Two clocks only: the paper's is the sum of the questions' own.
+    expect(quadratics.paper.totalSeconds).toBe(240 + 60);
+    const [roots, mcq] = quadratics.questions;
+    expect(roots).toMatchObject({
+      type: 'MCQ',
+      text: 'The roots of $x^2 - 5x + 6 = 0$ are',
       maxMarks: 4,
       allocatedSeconds: 240,
-      answerUnlockSeconds: 45,
     });
     expect(mcq).toMatchObject({ type: 'MCQ', options: ['0', '4', '−4', '1'], allocatedSeconds: 60 });
-    expect(mcq.answerUnlockSeconds).toBeNull();
+    for (const q of quadratics.questions) expect(q).not.toHaveProperty('answerUnlockSeconds');
     for (const q of quadratics.questions) {
       expect(q).not.toHaveProperty('correctAnswer');
       expect(q).not.toHaveProperty('correctOptionIdx');
     }
     expect(sit(uploadPaper).questions[0]).toMatchObject({
-      type: 'MEDIUM_DESC',
-      text: 'Explain why a spoon looks bent in a glass of water.',
+      type: 'MCQ',
+      text: 'A spoon looks bent in a glass of water because light',
       maxMarks: 3,
       allocatedSeconds: 180,
-      answerUnlockSeconds: 20,
     });
 
     // Sitting it: the MCQ is graded against the key the teacher picked, and
@@ -230,6 +250,56 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
       }).finalBin;
     expect(attempt(30)).toBe('GREEN');
     expect(attempt(90)).toBe('PURPLE');
+  });
+
+  it('refuses to publish a written-answer question — papers are MCQ only', async () => {
+    const call = caller(await load());
+    signInAs('school-teacher');
+    const { id } = call<{ id: string }>('POST', '/teacher/custom-papers', {
+      title: 'Has a written question',
+      classroomId: room.id,
+      subjectId: maths,
+    });
+    call('PATCH', `/teacher/custom-papers/${id}`, {
+      items: [
+        typed({ index: 1, question: 'HCF of 12 and 18 is', answer: '6' }),
+        typed({
+          index: 2,
+          type: 'SHORT_DESC',
+          question: 'State Euclid’s division lemma.',
+          answer: 'a = bq + r.',
+          options: null,
+          correctOptionIdx: null,
+        }),
+      ],
+    });
+    expect(() => call('POST', `/teacher/custom-papers/${id}/publish`)).toThrow(
+      /Questions 2 are written-answer/,
+    );
+  });
+
+  it('lets a student sit a teacher’s paper once, and keeps it out of Beat your best', async () => {
+    let call = caller(await load());
+    signInAs('school-teacher');
+    const { id } = call<{ id: string }>('POST', '/teacher/custom-papers', {
+      title: 'Sat once',
+      classroomId: room.id,
+      subjectId: maths,
+    });
+    call('PATCH', `/teacher/custom-papers/${id}`, {
+      items: [typed({ question: 'HCF of 12 and 18 is', answer: '6' })],
+    });
+    const { paperId } = call<{ paperId: string }>('POST', `/teacher/custom-papers/${id}/publish`);
+
+    call = caller(await load());
+    signInAs('school-student');
+    const { id: spId } = call<{ id: string }>('POST', '/student-papers', { paperId });
+    call('POST', `/student-papers/${spId}/submit`);
+    expect(() => call('POST', '/student-papers', { paperId })).toThrow(/already submitted/);
+
+    const offered = call<{ paperId: string }[]>('GET', '/challenge/papers').map((p) => p.paperId);
+    expect(offered).not.toContain(paperId);
+    expect(offered.every((p) => !p.includes('teacher') && !p.endsWith('_mini'))).toBe(true);
   });
 
   it('keeps a class’s paper from anyone outside it', async () => {
@@ -275,6 +345,7 @@ describe('the student’s side of an uploaded paper', () => {
       subjectId: science,
       s3Key: 'x',
     });
+    afterTheRead();
     const { paperId } = call<{ paperId: string }>(
       'POST',
       `/teacher/custom-papers/${customPaperId}/publish`,
@@ -331,12 +402,26 @@ describe('the student’s side of an uploaded paper', () => {
       return second;
     };
 
+    type Theory = { theory: { title: string; explanation: string; keyPoints: string[] } | null };
+    const theoryHint = (q: StudentQuestion) =>
+      call<Theory>('GET', `/student-papers/${spId}/theory-hint/${q.id}`).theory;
+
     const [green, purple, blue, orange, pink, skipped, keptAsIs] = questions;
+    // The note for THIS question opens with the theory rung, not before it.
+    expect(theoryHint(orange)).toBeNull();
     expect(send(green, 1, 'right').finalBin).toBe('GREEN');
     expect(send(purple, 1, 'right', true).finalBin).toBe('PURPLE');
     send(blue, 1, 'wrong');
     expect(send(blue, 2, 'right').finalBin).toBe('BLUE');
     climb(orange);
+    const note = theoryHint(orange);
+    expect(note?.title).toBeTruthy();
+    expect(note?.explanation).toBeTruthy();
+    // It teaches the idea; it never hands over an option.
+    const key = questionById.get(orange.id)!;
+    for (const option of key.options ?? []) {
+      expect(`${note!.explanation} ${note!.keyPoints.join(' ')}`).not.toContain(option);
+    }
     expect(send(orange, 3, 'right').finalBin).toBe('ORANGE');
     climb(pink);
     // The lifeline endpoint, re-read on a reload, says the same as the response.

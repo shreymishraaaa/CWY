@@ -2,15 +2,20 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { attemptBody, readingSeconds } from '@cwy/config/contracts';
+import { attemptBody, isEnabledQuestionType, videoSearchFor } from '@cwy/config/contracts';
 import {
+  closeOpenLadders,
   finalizeAttempt,
   recomputeConfidenceBands,
   revealSupportContent,
   supportAfterWrongAttempt,
+  theoryForSubtopic,
 } from '@cwy/core';
+import { theoryHintFor, videoHintFor } from '@cwy/core/ai';
 import {
   enqueueAiGrade,
+  getOrSetTheoryHint,
+  getOrSetVideoHint,
   enqueueReportGeneration,
   invalidateTeacherOverview,
   isKeyOwnedBy,
@@ -20,6 +25,7 @@ import {
 import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
+import { teacherSetPaperWhere } from '../lib/access';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 
@@ -60,18 +66,12 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
  *
  * Falls back to clamping the client value when no timing row exists, so a client
  * that never calls `/start` still works.
- *
- * A subjective question's reading window (`answerUnlockSeconds`) is not
- * answering time: the answer box is shut while it runs, and the Green/Purple
- * clock starts when it opens. So the first attempt's server time is measured
- * from the end of the window — reading must never cost a student Green.
  */
 async function resolveSecondsTaken(
   studentPaperId: string,
   questionId: string,
   clientSeconds: number,
   allocatedSeconds: number,
-  readingWindowSeconds = 0,
 ): Promise<number> {
   const cap = allocatedSeconds * 2;
   const clampedClient = Math.min(Math.max(0, clientSeconds), cap);
@@ -81,8 +81,7 @@ async function resolveSecondsTaken(
   });
   if (!timing) return clampedClient;
 
-  const elapsed = Math.floor((Date.now() - new Date(timing.lastEventAt).getTime()) / 1000);
-  const serverSeconds = timing.attemptsSeen === 0 ? elapsed - readingWindowSeconds : elapsed;
+  const serverSeconds = Math.floor((Date.now() - new Date(timing.lastEventAt).getTime()) / 1000);
   await prisma.questionTiming.update({
     where: { studentPaperId_questionId: { studentPaperId, questionId } },
     data: { lastEventAt: new Date(), attemptsSeen: { increment: 1 } },
@@ -150,6 +149,29 @@ examRouter.post(
     if (existing) {
       logger.info('StudentPaper resumed', { studentPaperId: existing.id, paperId: paper.id });
       return ok(res, existing, 200);
+    }
+
+    // A withdrawn paper cannot be started. Checked after the resume above, so
+    // a student mid-paper when it was withdrawn can still finish and submit.
+    if (paper.withdrawnAt) {
+      return fail(res, 410, 'This paper has been withdrawn and can no longer be started.');
+    }
+
+    // A paper a teacher set is sat once. Only CWY's own papers can be re-sat to
+    // beat a best; a second sitting of the teacher's would overwrite the reading
+    // they set it to take. Enforced here, not just by which pages show a button.
+    const satTeacherPaper = await prisma.studentPaper.findFirst({
+      where: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        status: 'submitted',
+        paper: teacherSetPaperWhere,
+      },
+      select: { id: true },
+    });
+    if (satTeacherPaper) {
+      return fail(res, 409, 'You have already submitted this paper. Your report is ready to view.');
     }
 
     const session = await prisma.studentPaper.create({
@@ -226,6 +248,223 @@ examRouter.get(
         content,
       },
     });
+  }),
+);
+
+/**
+ * GET /api/v1/student-papers/:spId/theory/:questionId — the "Read Theory" note.
+ *
+ * Theory is re-teach content, so it opens on the same rung as the rest of it:
+ * once a wrong attempt has unlocked the CONTENT tier for THIS question in THIS
+ * sitting. Decided from server-side attempt rows, never from the client. Once
+ * unlocked it stays readable for the rest of the sitting, including after the
+ * question closes — a student who was told to read it should be able to finish.
+ */
+examRouter.get(
+  '/student-papers/:spId/theory/:questionId',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    const wrong = await prisma.attempt.findMany({
+      where: { studentPaperId: session.id, questionId, isCorrect: false },
+      select: { attemptIndex: true },
+    });
+    const unlocked = wrong.some(
+      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
+    );
+    if (!unlocked) return fail(res, 403, 'Theory opens after your second try.');
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: { subtopicId: true },
+    });
+    if (!question) return fail(res, 404, 'Question not found.');
+
+    ok(res, { theory: await theoryForSubtopic(question.subtopicId) });
+  }),
+);
+
+/**
+ * GET /api/v1/student-papers/:spId/video-hint/:questionId — the third-attempt
+ * video, searched for the mistake the student's second answer showed.
+ *
+ * Opens on the same rung as the theory note (a wrong second attempt, read from
+ * server rows), and reads the option from that attempt — never from the
+ * client. Answers `{ video: null }` whenever there is nothing better than the
+ * sub-topic search the support payload already carries: no AI key, a refusal,
+ * a timeout. The exam shows that search meanwhile, so this never blocks a try.
+ */
+examRouter.get(
+  '/student-papers/:spId/video-hint/:questionId',
+  requireAuth,
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'video-hint', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    const wrong = await prisma.attempt.findMany({
+      where: { studentPaperId: session.id, questionId, isCorrect: false },
+      select: { attemptIndex: true, submittedAnswer: true, answerMethod: true },
+    });
+    const unlocking = wrong.find(
+      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
+    );
+    if (!unlocking) return fail(res, 403, 'The video opens after your second try.');
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: {
+        type: true,
+        prompt: true,
+        options: true,
+        board: true,
+        grade: true,
+        subtopic: {
+          select: {
+            name: true,
+            topic: { select: { name: true, subject: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    if (!question) return fail(res, 404, 'Question not found.');
+
+    const chosen = Number(unlocking.submittedAnswer);
+    const options = Array.isArray(question.options) ? question.options.map(String) : [];
+    if (
+      question.type !== 'MCQ' ||
+      unlocking.answerMethod !== 'OPTION' ||
+      !Number.isInteger(chosen) ||
+      chosen < 0 ||
+      chosen >= options.length
+    ) {
+      return ok(res, { video: null });
+    }
+
+    try {
+      const hint = await getOrSetVideoHint(questionId, chosen, () =>
+        videoHintFor({
+          board: question.board,
+          grade: question.grade,
+          subject: question.subtopic.topic.subject.name,
+          topic: question.subtopic.topic.name,
+          subtopic: question.subtopic.name,
+          question: question.prompt ?? '',
+          options,
+          chosen,
+        }),
+      );
+      ok(res, {
+        video: hint ? { url: videoSearchFor(hint.query), query: hint.query, focus: hint.focus } : null,
+      });
+    } catch (err) {
+      // Any failure falls back to the sub-topic search the student already has.
+      logger.warn('Video hint unavailable', {
+        studentPaperId: session.id,
+        questionId,
+        err: (err as Error).message,
+      });
+      ok(res, { video: null });
+    }
+  }),
+);
+
+/**
+ * GET /api/v1/student-papers/:spId/theory-hint/:questionId — the theory note
+ * for THIS question, beside the sub-topic's stored one.
+ *
+ * Opens on the same rung as the theory drawer (a wrong second attempt, read
+ * from server rows). The model is given the question and its options, never
+ * the key. Answers `{ theory: null }` whenever there is nothing better than
+ * the stored note: no AI key, a refusal, a timeout. The drawer shows that note
+ * meanwhile, so this never blocks a try.
+ */
+examRouter.get(
+  '/student-papers/:spId/theory-hint/:questionId',
+  requireAuth,
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'theory-hint', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    const wrong = await prisma.attempt.findMany({
+      where: { studentPaperId: session.id, questionId, isCorrect: false },
+      select: { attemptIndex: true },
+    });
+    const unlocked = wrong.some(
+      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
+    );
+    if (!unlocked) return fail(res, 403, 'Theory opens after your second try.');
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: {
+        type: true,
+        prompt: true,
+        options: true,
+        board: true,
+        grade: true,
+        subtopic: {
+          select: {
+            name: true,
+            topic: { select: { name: true, subject: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    if (!question?.prompt?.trim()) return ok(res, { theory: null });
+
+    const options =
+      question.type === 'MCQ' && Array.isArray(question.options)
+        ? question.options.map(String)
+        : [];
+    try {
+      const theory = await getOrSetTheoryHint(questionId, () =>
+        theoryHintFor({
+          board: question.board,
+          grade: question.grade,
+          subject: question.subtopic.topic.subject.name,
+          topic: question.subtopic.topic.name,
+          subtopic: question.subtopic.name,
+          question: question.prompt ?? '',
+          options,
+        }),
+      );
+      ok(res, { theory });
+    } catch (err) {
+      // Any failure falls back to the stored note the drawer already shows.
+      logger.warn('Theory hint unavailable', {
+        studentPaperId: session.id,
+        questionId,
+        err: (err as Error).message,
+      });
+      ok(res, { theory: null });
+    }
   }),
 );
 
@@ -363,6 +602,23 @@ examRouter.post(
     const updated = await prisma.studentPaper.findUniqueOrThrow({ where: { id: session.id } });
     if (claimed.count === 0) return ok(res, updated);
 
+    // Every question the student worked on becomes a card: a ladder left open
+    // (wrong, tries remaining) closes as Pink. After the claim, so no attempt
+    // can land behind it; before the report, so the report counts it. A
+    // failure here must not strand the report, so it is logged, not thrown.
+    try {
+      await closeOpenLadders({
+        tenantId: session.tenantId,
+        studentPaperId: session.id,
+        studentId: session.studentId,
+      });
+    } catch (err) {
+      logger.error('Closing open ladders at submit failed', {
+        studentPaperId: session.id,
+        err: (err as Error).message,
+      });
+    }
+
     await recordJobQueued({
       id: session.id,
       type: 'REPORT_GENERATION',
@@ -459,6 +715,26 @@ examRouter.post(
       }
     }
 
+    // One answer per rung. Without this, a wrong first answer could simply be
+    // posted again as attempt 1 with the next option — the hint it just unlocked
+    // in hand — until one was right, and the question would land Green at full
+    // marks. A graded attempt at this index is final. A PENDING one (written
+    // answer, grade in flight) falls through: re-posting it is how a failed
+    // grading job is retried, and the queue dedupes one still running.
+    const sameRung = await prisma.attempt.findUnique({
+      where: {
+        studentPaperId_questionId_attemptIndex: {
+          studentPaperId: session.id,
+          questionId: body.questionId,
+          attemptIndex: body.attemptIndex,
+        },
+      },
+      select: { isCorrect: true },
+    });
+    if (sameRung && sameRung.isCorrect !== null) {
+      return fail(res, 409, `Attempt ${body.attemptIndex} has already been answered.`);
+    }
+
     // Loaded WITH the answer-key fields — server-side only, never serialized.
     const question = await prisma.question.findUnique({ where: { id: body.questionId } });
     if (!question) return fail(res, 404, 'Question not found.');
@@ -467,7 +743,10 @@ examRouter.post(
       where: { id: session.paperId },
       select: { questionIds: true },
     });
-    if (!paper?.questionIds.includes(question.id))
+    // A question of a type papers no longer carry is answered as though it were
+    // not in the paper at all — a sitting started before the restriction must
+    // not reach a grader the product has switched off.
+    if (!paper?.questionIds.includes(question.id) || !isEnabledQuestionType(question.type))
       return fail(res, 404, 'Question not found in this paper.');
 
     const secondsTaken = await resolveSecondsTaken(
@@ -475,7 +754,6 @@ examRouter.post(
       body.questionId,
       body.secondsTaken,
       question.allocatedSeconds,
-      readingSeconds(question),
     );
 
     // The student is explicitly closing the ladder without another guess.
@@ -508,6 +786,11 @@ examRouter.post(
 
     // ── SCAN / TYPED → asynchronous AI grading ──
     if (body.answerMethod === 'SCAN' || body.answerMethod === 'TYPED') {
+      // An MCQ is graded by its key, never by a model reading typed or scanned
+      // text — which would grade it against an empty marking scheme.
+      if (question.type === 'MCQ') {
+        return fail(res, 400, 'Choose one of the options to answer this question.');
+      }
       if (body.answerMethod === 'SCAN' && !body.s3Key) {
         return fail(res, 400, 'A scanned answer requires an uploaded image.');
       }
@@ -613,7 +896,9 @@ examRouter.post(
 
       return ok(res, {
         finalized: true,
-        isCorrect: true,
+        // A finalized question is not necessarily a solved one: a wrong third
+        // attempt finalizes too, as Pink.
+        isCorrect,
         finalBin: result.finalBin,
         earnedMarks: result.earnedMarks,
         attemptsUsed: result.attemptsUsed,

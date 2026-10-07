@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import { prisma, resourcePicksOf } from '@cwy/db';
 import { zBoard, zGrade, homeworkSendBody, resourcePickBody } from '@cwy/config/contracts';
 import type {
   ClassPlanOption,
@@ -8,7 +8,7 @@ import type {
   ReadingScope,
   ResourcePicks,
 } from '@cwy/config/contracts';
-import { GRADE_LABEL } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import {
   buildClassActionPlan,
   buildPeerPairing,
@@ -37,6 +37,7 @@ import {
   readableTargets,
   readsWholeTenant,
   subjectsReadableForStudent,
+  teacherYear,
 } from '../lib/teacherScope';
 
 /**
@@ -62,6 +63,8 @@ const cohortQuery = z.object({
   board: zBoard.optional(),
   grade: zGrade.optional(),
   classroomId: z.string().min(1).optional(),
+  /** An academic year id; absent is the school's current year (see `teacherYear`). */
+  year: z.string().min(1).max(64).optional(),
 });
 const classQuery = z.object({ classroomId: z.string().min(1) });
 
@@ -73,7 +76,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const rooms = await heldClassrooms(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const rooms = await heldClassrooms(req, { ...parsed.data, year });
     ok(res, {
       readsEverySubject: readsWholeTenant(req),
       classrooms: rooms.map((room) => ({
@@ -91,7 +96,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const targets = await readableTargets(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const targets = await readableTargets(req, { ...parsed.data, year });
     const sittings = await loadPaperSittings(req.tenant!.id, targets);
     const options: ClassPlanOption[] = [...sittings.values()]
       .map(classPlanOption)
@@ -161,7 +168,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const targets = await readableTargets(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const targets = await readableTargets(req, { ...parsed.data, year });
     const sittings = await loadPaperSittings(req.tenant!.id, targets);
     ok(res, listRepeatStrugglers([...sittings.values()]));
   }),
@@ -222,17 +231,17 @@ teacherReportsRouter.get(
     });
     if (!question) return fail(res, 404, 'Question not found.');
 
-    const picks = await prisma.teacherResourcePick.findMany({
-      where: { tenantId, subtopicId: question.subtopicId, kind: 'VIDEO' },
-      orderBy: { createdAt: 'asc' },
-      select: { url: true },
-    });
+    // By concept: the school's picks on any year's row of this sub-topic.
+    const picks =
+      (await resourcePicksOf(prisma, tenantId, [question.subtopicId], 'VIDEO')).get(
+        question.subtopicId,
+      ) ?? [];
 
     const st = question.subtopic;
     const subject = st.topic.subject.name;
     const search = (extra: string) =>
       `https://www.youtube.com/results?search_query=${encodeURIComponent(
-        `${st.name} ${st.topic.name} ${subject} class ${GRADE_LABEL[question.grade]} ${question.board} ${extra}`.trim(),
+        `${st.name} ${st.topic.name} ${subject} class ${gradeLabel(question.grade)} ${question.board} ${extra}`.trim(),
       )}`;
     // The question's own video and the school's picks first — those are vetted.
     // The three searches after them are searches, and the panel says so.
@@ -308,7 +317,7 @@ teacherReportsRouter.get(
 async function visibleSubtopic(tenantId: string, subtopicId: string) {
   return prisma.subTopic.findFirst({
     where: { id: subtopicId, OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }] },
-    select: { id: true },
+    select: { id: true, conceptKey: true },
   });
 }
 
@@ -320,11 +329,8 @@ teacherReportsRouter.get(
     const subtopicId = param(req, 'subtopicId');
     if (!(await visibleSubtopic(tenantId, subtopicId)))
       return fail(res, 404, 'Sub-topic not found.');
-    const rows = await prisma.teacherResourcePick.findMany({
-      where: { tenantId, subtopicId },
-      orderBy: { createdAt: 'asc' },
-      select: { kind: true, url: true },
-    });
+    // By concept, so a pick made against last year's row still shows.
+    const rows = (await resourcePicksOf(prisma, tenantId, [subtopicId])).get(subtopicId) ?? [];
     ok(res, {
       videos: rows.filter((r) => r.kind === 'VIDEO').map((r) => r.url),
       practice: rows.filter((r) => r.kind === 'PRACTICE').map((r) => r.url),
@@ -346,12 +352,17 @@ teacherReportsRouter.post(
     if (!parsed.success) return fail(res, 400, 'That link cannot be picked.');
     const tenantId = req.tenant!.id;
     const subtopicId = param(req, 'subtopicId');
-    if (!(await visibleSubtopic(tenantId, subtopicId)))
-      return fail(res, 404, 'Sub-topic not found.');
+    const sub = await visibleSubtopic(tenantId, subtopicId);
+    if (!sub) return fail(res, 404, 'Sub-topic not found.');
 
     const kind = parsed.data.kind === 'video' ? 'VIDEO' : 'PRACTICE';
     const key = { tenantId, subtopicId, kind, url: parsed.data.url } as const;
-    const removed = await prisma.teacherResourcePick.deleteMany({ where: key });
+    // A toggle reads the pick the way every list does — by concept — so
+    // un-picking a link chosen against last year's row removes that row too,
+    // rather than adding a second copy here.
+    const removed = await prisma.teacherResourcePick.deleteMany({
+      where: { tenantId, kind, url: parsed.data.url, subtopic: { conceptKey: sub.conceptKey } },
+    });
     if (removed.count === 0) {
       // Upsert, not create: a double-click races two creates, and the unique
       // key makes the second one converge instead of failing.
@@ -361,11 +372,8 @@ teacherReportsRouter.post(
         update: {},
       });
     }
-    const rows = await prisma.teacherResourcePick.findMany({
-      where: { tenantId, subtopicId, kind },
-      orderBy: { createdAt: 'asc' },
-      select: { url: true },
-    });
+    const rows =
+      (await resourcePicksOf(prisma, tenantId, [subtopicId], kind)).get(subtopicId) ?? [];
     ok(res, { picked: rows.map((r) => r.url) });
   }),
 );
@@ -495,7 +503,7 @@ teacherReportsRouter.get(
           id: studentId,
           name: names.get(studentId) ?? 'Student',
           rollNumber: profile?.studentProfile?.rollNumber ?? '—',
-          gradeSection: `Grade ${GRADE_LABEL[scope.grade]}${section ? ` · ${section}` : ''}`,
+          gradeSection: `Grade ${gradeLabel(scope.grade)}${section ? ` · ${section}` : ''}`,
           board: scope.board,
           grade: scope.grade,
         },

@@ -31,6 +31,12 @@ export interface ResolvedTenant {
   studentsMayEditOwnName: boolean;
   logoUrl: string | null;
   themeColor: string | null;
+  /**
+   * The academic year this workspace is in — see `ownYearIdOf` in @cwy/db.
+   * Carried on the resolved tenant so the curriculum where-fragments can scope
+   * to it without another query per read.
+   */
+  currentAcademicYearId: string | null;
 }
 
 export interface ResolvedMembership {
@@ -55,6 +61,7 @@ const TENANT_SELECT = {
   studentsMayEditOwnName: true,
   logoUrl: true,
   themeColor: true,
+  currentAcademicYearId: true,
 } as const;
 
 /**

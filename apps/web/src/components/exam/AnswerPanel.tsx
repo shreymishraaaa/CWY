@@ -1,8 +1,9 @@
 // (5) Orchestrator for the attempt ladder:
-// [READING →] IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
+// IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { readingSeconds, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
+import { wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
+import type { ExamTheoryDTO } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Attempt, BinColor, Question, SupportPayload } from '@/types';
 import { nextAttemptIndex, useExamStore } from '@/store/examStore';
@@ -16,100 +17,40 @@ import { GradingSpinner } from '@/components/exam/GradingSpinner';
 import { BinReveal } from '@/components/exam/BinReveal';
 import { ScaffoldReveal } from '@/components/exam/ScaffoldReveal';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
+import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
+import { MathText } from '@/components/exam/MathText';
 import { MotivationBanner } from '@/components/MotivationBanner';
 
 type AttemptResponse =
-  | { finalized: true; isCorrect: boolean; finalBin: BinColor; earnedMarks: number; attemptsUsed: number; overTime: boolean; scaffoldActive: boolean }
-  | { finalized: false; isCorrect: false; nextState: string; nextAttemptIndex: number; support?: SupportPayload | null }
+  | {
+      finalized: true;
+      isCorrect: boolean;
+      finalBin: BinColor;
+      earnedMarks: number;
+      attemptsUsed: number;
+      overTime: boolean;
+      scaffoldActive: boolean;
+    }
+  | {
+      finalized: false;
+      isCorrect: false;
+      nextState: string;
+      nextAttemptIndex: number;
+      support?: SupportPayload | null;
+    }
   | { pending: true; jobId: string };
 
 const NO_ATTEMPTS: Attempt[] = [];
 
 /**
- * When each question was first opened in this tab, per session. Outside the
- * component so "← All questions" and back carries on a reading countdown
- * rather than restarting it.
- */
-const OPENED = new Map<string, number>();
-
-const clock = (seconds: number): string => {
-  const s = Math.max(0, Math.ceil(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
-/**
- * The answer panel, with a reading window in front of it.
- *
- * A subjective question can carry `answerUnlockSeconds`, set by the teacher.
- * Then two clocks run one after the other: first the reading countdown, with
- * the question on screen and no answer box; then the ladder below mounts, and
- * its question timer — the one that separates Green from Purple — starts from
- * that moment, so reading never costs a student Green. The server measures the
- * first attempt from the end of the window too (`resolveSecondsTaken`).
- *
- * Holding the ladder back until the window ends is the whole mechanism: its
- * timer starts on mount. A question with no window, or one already attempted,
- * goes straight to the ladder.
+ * The answer panel. An exam runs exactly two clocks: the paper's, in the
+ * header, and this question's — the one that separates Green from Purple,
+ * which starts when the ladder mounts.
  */
 export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const activeId = useExamStore((s) => s.activeQuestionId);
-  // Keyed so each question starts with its own clocks.
-  return <ReadingGate key={activeId ?? ''} onClose={onClose} />;
-}
-
-function ReadingGate({ onClose }: { onClose: () => void }) {
-  const spId = useExamStore((s) => s.spId);
-  const activeId = useExamStore((s) => s.activeQuestionId);
-  const question = useExamStore((s) => s.questions.find((q) => q.id === s.activeQuestionId));
-  const touched = useExamStore((s) =>
-    activeId ? Boolean(s.results[activeId]) || (s.attempts[activeId]?.length ?? 0) > 0 : false,
-  );
-
-  const windowSeconds = question ? readingSeconds(question) : 0;
-  const timed = windowSeconds > 0 && !touched;
-
-  const [mountedAt] = useState(() => Date.now());
-  const [openedAt] = useState(() => {
-    const key = `${spId}__${activeId}`;
-    const at = OPENED.get(key) ?? mountedAt;
-    OPENED.set(key, at);
-    return at;
-  });
-  const [now, setNow] = useState(mountedAt);
-  const opensAt = openedAt + windowSeconds * 1000;
-  const reading = timed && now < opensAt;
-
-  // A local clock tick, not a write.
-  useEffect(() => {
-    if (!reading) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [reading]);
-
-  if (!question || !reading) return <AnswerLadder onClose={onClose} />;
-
-  return (
-    <div className="mx-auto max-w-2xl px-3 py-4">
-      <button onClick={onClose} className="mb-3 text-sm text-slate-500 hover:text-ink">
-        ← All questions
-      </button>
-      <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
-        <QuestionDisplay question={question} />
-        <div className="mt-4 rounded-xl border border-line bg-paper-sunk p-4 text-center">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Reading time
-          </p>
-          <p className="mt-1 text-3xl font-bold text-ink" data-numeric="">
-            {clock((opensAt - now) / 1000)}
-          </p>
-          <p className="mt-1 text-sm text-slate-600">
-            Read the question carefully. The answer box opens when this reaches zero, and your
-            question timer starts then.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+  // Keyed so each question starts with its own clock.
+  return <AnswerLadder key={activeId ?? ''} onClose={onClose} />;
 }
 
 /** Increment an effort counter by 1s while `active` is true. */
@@ -236,7 +177,17 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     }
     pendingAttemptRef.current = null;
     setPendingJob(null);
-  }, [poller.data, pendingJobId, activeId, spId, question, scanMode, recordAttempt, recordResult, setPendingJob]);
+  }, [
+    poller.data,
+    pendingJobId,
+    activeId,
+    spId,
+    question,
+    scanMode,
+    recordAttempt,
+    recordResult,
+    setPendingJob,
+  ]);
 
   // Same wrong-but-open outcome, arriving over SSE instead. This is the fast path
   // — it lands as soon as the worker publishes, rather than on the next poll tick
@@ -288,6 +239,21 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       apiGet<{ support: SupportPayload | null }>(`/student-papers/${spId}/support/${activeId}`),
   });
 
+  // The third-attempt video, searched for the mistake the second answer
+  // showed. Asked for separately so the attempt response never waits on a
+  // model; until it arrives (or if it never does) the sub-topic search stands.
+  const videoHint = useQuery({
+    queryKey: ['video-hint', spId, activeId],
+    enabled:
+      Boolean(spId && activeId) && (attemptIndex ?? 1) >= 3 && !result && question?.type === 'MCQ',
+    staleTime: Infinity,
+    retry: false,
+    queryFn: () =>
+      apiGet<{ video: { url: string; query: string; focus: string } | null }>(
+        `/student-papers/${spId}/video-hint/${activeId}`,
+      ),
+  });
+
   useEffortTimer('hint', !result && (attemptIndex ?? 1) >= 2);
   useEffortTimer('video', showVideo && !result);
   useEffortTimer('theory', theoryOpen);
@@ -297,7 +263,11 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const secondsTaken = () => Math.max(1, Math.round((Date.now() - startRef.current) / 1000));
   const idx = attemptIndex ?? 1;
 
-  async function submit(payload: { answer: string | null; answerMethod: 'OPTION' | 'TYPED' | 'SCAN' | 'SKIPPED'; s3Key?: string }) {
+  async function submit(payload: {
+    answer: string | null;
+    answerMethod: 'OPTION' | 'TYPED' | 'SCAN' | 'SKIPPED';
+    s3Key?: string;
+  }) {
     if (!activeId || !spId) return;
     setSubmitting(true);
     const thisIndex = idx;
@@ -358,14 +328,21 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
   // Inline support (live) takes precedence; the resolver query is the reload fallback.
   const activeSupport: SupportPayload | null = support ?? supportQuery.data?.support ?? null;
+  const hint =
+    activeSupport?.content.tipsText?.trim() ||
+    activeSupport?.content.strongHintText?.trim() ||
+    null;
   const videoRef = activeSupport?.content.videoRef ?? null;
   const embed = youTubeEmbedUrl(videoRef);
+  const mistakeVideo = videoHint.data?.video ?? null;
   // Only a limit the paper actually set. A bank question with none must not
   // suddenly tell a student "40 words" because that is the editor's default.
   const wordLimit = question.wordLimit ? wordLimitFor(question) : null;
   const previousTypedAnswer = [...questionAttempts]
     .reverse()
-    .find((attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer)?.submittedAnswer;
+    .find(
+      (attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer,
+    )?.submittedAnswer;
   const submitAnyway = question.type !== 'MCQ' && idx >= 2;
 
   return (
@@ -418,17 +395,24 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             )}
 
             {idx >= 2 && (
-              <MotivationBanner attemptIndex={idx} topicName={question.topicName} questionId={question.id} />
+              <MotivationBanner
+                attemptIndex={idx}
+                topicName={question.topicName}
+                questionId={question.id}
+              />
             )}
 
+            {/* One hint, opened by the first wrong try and kept for the rest
+                of the question. A question written with two shows its first,
+                or its second when that is all it has. */}
             {idx >= 2 && (
               <div className="mb-4 rounded-xl border border-bin-orange-border bg-bin-orange-bg p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-bin-orange-text">
-                  {idx >= 3 ? 'Stronger hint' : 'Light hint'}
+                  Hint
                 </p>
-                {activeSupport?.content.strongHintText || activeSupport?.content.tipsText ? (
+                {hint ? (
                   <p className="mt-1 text-sm text-bin-orange-text">
-                    {activeSupport.content.strongHintText ?? activeSupport.content.tipsText}
+                    <MathText>{hint}</MathText>
                   </p>
                 ) : supportQuery.isLoading ? (
                   <p className="text-sm text-bin-orange-text">Loading a hint…</p>
@@ -461,11 +445,31 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                       ▶ Watch concept video
                     </button>
                   ))}
+                {/* Videos on the student's own mistake, once the search for
+                    it is back. Alongside a video the teacher chose, never
+                    instead of it. */}
+                {mistakeVideo && (
+                  <div>
+                    <a
+                      href={mistakeVideo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      ▶ Watch videos on your mistake
+                    </a>
+                    {mistakeVideo.focus && (
+                      <p className="mt-1.5 text-xs text-slate-600">
+                        Watch for: {mistakeVideo.focus}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {/* A ref that names no single video — a search on the
                     sub-topic, which is what publish sets when the teacher
                     chose none — cannot play in place, so it opens instead.
                     Without this the lifeline silently vanished. */}
-                {!embed && videoRef && /^https?:\/\//.test(videoRef) && (
+                {!embed && !mistakeVideo && videoRef && /^https?:\/\//.test(videoRef) && (
                   <a
                     href={videoRef}
                     target="_blank"
@@ -558,11 +562,113 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Theory note drawer (unlocked content during attempt 3). */}
-      <HelplineDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} title="Theory note" locked={false}>
-        <p className="text-sm leading-relaxed text-slate-700">
-          {activeSupport?.content.theoryRef ?? 'Theory note coming soon for this sub-topic.'}
-        </p>
+      <HelplineDrawer
+        open={theoryOpen}
+        onClose={() => setTheoryOpen(false)}
+        title="Theory note"
+        locked={false}
+      >
+        <TheoryDrawerBody
+          spId={spId}
+          questionId={activeId}
+          open={theoryOpen}
+          fallback={activeSupport?.content.theoryRef ?? null}
+        />
       </HelplineDrawer>
+    </div>
+  );
+}
+
+interface QuestionTheory {
+  title: string;
+  explanation: string;
+  keyPoints: string[];
+}
+
+/**
+ * The theory drawer: a note on the idea THIS question tests, then the
+ * uploaded note for its sub-topic (or its topic), or the one-line reference
+ * when CWY has not written one yet.
+ *
+ * Both are fetched when the drawer opens rather than with the question: the
+ * server releases them only once the ladder has unlocked the theory rung, so
+ * asking earlier would only be refused. The question's note is written by a
+ * model and can be slow or absent; the stored note never waits on it.
+ */
+function TheoryDrawerBody({
+  spId,
+  questionId,
+  open,
+  fallback,
+}: {
+  spId: string | null;
+  questionId: string | null;
+  open: boolean;
+  fallback: string | null;
+}) {
+  const theory = useQuery({
+    queryKey: ['exam-theory', spId, questionId],
+    enabled: open && Boolean(spId && questionId),
+    staleTime: Infinity,
+    queryFn: () =>
+      apiGet<{ theory: ExamTheoryDTO | null }>(`/student-papers/${spId}/theory/${questionId}`),
+  });
+  const forQuestion = useQuery({
+    queryKey: ['exam-theory-hint', spId, questionId],
+    enabled: open && Boolean(spId && questionId),
+    staleTime: Infinity,
+    retry: false,
+    queryFn: () =>
+      apiGet<{ theory: QuestionTheory | null }>(
+        `/student-papers/${spId}/theory-hint/${questionId}`,
+      ),
+  });
+
+  const questionNote = forQuestion.data?.theory ?? null;
+  const note = theory.data?.theory;
+  return (
+    <div className="flex flex-col gap-4">
+      {forQuestion.isLoading ? (
+        <p className="animate-pulse rounded-xl bg-slate-100 p-3 text-xs text-slate-500">
+          Writing a note on this question…
+        </p>
+      ) : (
+        questionNote && (
+          <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+              For this question
+            </p>
+            <h4 className="mt-1 text-sm font-semibold text-ink">
+              <MathText>{questionNote.title}</MathText>
+            </h4>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+              <MathText>{questionNote.explanation}</MathText>
+            </p>
+            {questionNote.keyPoints.length > 0 && (
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
+                {questionNote.keyPoints.map((point, i) => (
+                  <li key={i}>
+                    <MathText>{point}</MathText>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      )}
+
+      {theory.isLoading ? (
+        <div className="h-32 animate-pulse rounded-xl bg-slate-100" />
+      ) : note ? (
+        <TheoryNoteView
+          note={note.content}
+          scopeNote={note.scope === 'CHAPTER' ? `From the topic ${note.nodeName}.` : undefined}
+        />
+      ) : (
+        <p className="text-sm leading-relaxed text-slate-700">
+          {fallback ?? 'Theory note coming soon for this sub-topic.'}
+        </p>
+      )}
     </div>
   );
 }

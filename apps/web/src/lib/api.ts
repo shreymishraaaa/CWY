@@ -12,7 +12,7 @@
 import axios from 'axios';
 import { TENANT_HINT_HEADER, type ApiEnvelope } from '@cwy/config/contracts';
 import { apiOrigin } from '@/lib/apiOrigin';
-import { LOGIN_PATH, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
+import { LOGIN_PATH, supportSchoolSlug, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
 
 export const api = axios.create({
   baseURL: `${apiOrigin}/api/v1`,
@@ -32,8 +32,14 @@ export const api = axios.create({
  * different slug gets you a 403, not another school's data.
  */
 api.interceptors.request.use((config) => {
-  if (tenant.slug) {
-    config.headers.set(TENANT_HINT_HEADER, tenant.slug);
+  // Platform support sends the managed school's slug to the school console's
+  // routes and nowhere else: `/me`, the platform routes and the curriculum tree
+  // keep answering for the operator's own context. The API admits it only for a
+  // super admin, and records it in that school's activity log.
+  const support = config.url?.startsWith('/tenant-admin') ? supportSchoolSlug() : null;
+  const slug = tenant.slug ?? support;
+  if (slug) {
+    config.headers.set(TENANT_HINT_HEADER, slug);
   }
   return config;
 });
@@ -90,6 +96,29 @@ export async function apiPut<T>(url: string, body?: unknown): Promise<T> {
 export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
   const { data } = await api.patch<ApiEnvelope<T>>(url, body);
   return unwrap(data);
+}
+
+export async function apiDelete<T>(url: string): Promise<T> {
+  const { data } = await api.delete<ApiEnvelope<T>>(url);
+  return unwrap(data);
+}
+
+/**
+ * The sentence to show a person when a call fails.
+ *
+ * axios rejects a 4xx before `unwrap` sees the envelope, so its own message —
+ * "Request failed with status code 422" — is what reaches the screen unless the
+ * envelope's `error` is read off the response. The server writes those for
+ * people; use them.
+ */
+export function apiErrorMessage(err: unknown): string {
+  if (typeof err === 'object' && err !== null) {
+    const envelope = (err as { response?: { data?: { error?: unknown } } }).response?.data;
+    if (typeof envelope?.error === 'string' && envelope.error) return envelope.error;
+    const message = (err as { message?: string }).message;
+    if (message) return message;
+  }
+  return 'Something went wrong. Please try again.';
 }
 
 /**

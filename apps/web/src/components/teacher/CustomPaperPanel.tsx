@@ -21,6 +21,8 @@ import type {
   TeamPart,
 } from '@/types';
 import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 import { QuestionBankPicker } from '@/components/teacher/paper/QuestionBankPicker';
 import { OmrSheet, PrintablePaper, type PrintHeader } from '@/components/teacher/paper/PrintSheets';
 import {
@@ -80,9 +82,10 @@ function detailState(
 }
 
 export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onBack }: Props) {
+  const { yearParam } = useTeacherYear();
   const listQuery = useQuery({
-    queryKey: ['custom-papers'],
-    queryFn: () => apiGet<CustomPaperListItem[]>('/teacher/custom-papers'),
+    queryKey: ['custom-papers', yearParam],
+    queryFn: () => apiGet<CustomPaperListItem[]>(withYear('/teacher/custom-papers', yearParam)),
     refetchInterval: (query) =>
       (query.state.data ?? []).some((paper) => paper.status === 'processing') ? 5_000 : false,
   });
@@ -187,7 +190,10 @@ function CustomPaperReview({
   });
   const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
-  const editable = isReviewable(detail.status);
+  // A previous year's paper is history: it opens and prints, and nothing on
+  // it changes. The server refuses the writes too (409); this only stops the
+  // editor offering them.
+  const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['custom-papers'] });
@@ -296,8 +302,6 @@ function CustomPaperReview({
       type,
       options: type === 'MCQ' ? ['', '', '', ''] : null,
       correctOptionIdx: null,
-      // The reading window is a subjective question's; an MCQ never carries one.
-      ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
     });
   };
 
@@ -349,15 +353,15 @@ function CustomPaperReview({
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    // The hints are the first two lifelines; without them a student gets a
-    // stock line on attempts 2 and 3 instead of help.
-    const hintless = items.filter((i) => !i.lightHint?.trim() && !i.strongHint?.trim());
+    // The hint is the first lifeline; without it a student gets a stock line
+    // on attempts 2 and 3 instead of help.
+    const hintless = items.filter((i) => !i.lightHint?.trim());
     const warning = [
       off.length
         ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
         : '',
       hintless.length
-        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hints — “Generate TEAM with AI” can write them.`
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hint — “Generate TEAM with AI” can write one.`
         : '',
     ]
       .filter(Boolean)
@@ -392,6 +396,12 @@ function CustomPaperReview({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {detail.hasOriginal && (
+            <OriginalPdfButton
+              customPaperId={detail.id}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
           {(['paper', 'omr'] as const).map((kind) => (
             <button
               key={kind}
@@ -418,6 +428,13 @@ function CustomPaperReview({
       )}
       {error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+      )}
+
+      {detail.readOnly && (
+        <p className="rounded-xl border border-line bg-paper-sunk px-3 py-2 text-xs text-slate-600">
+          This paper belongs to a previous academic year, so it is read-only. Print it, or download
+          the PDF it was uploaded as.
+        </p>
       )}
 
       {editable && (
