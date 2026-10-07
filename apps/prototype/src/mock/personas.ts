@@ -6,8 +6,10 @@
  * route guard, shell and page in `apps/web` then behaves as it would for that
  * real person, because the account is the only thing they read.
  *
- * Six of them: three at the root domain (CWY's own B2C workspace) and three
- * inside a school, which is the distinction the login menu draws.
+ * The menu offers the platform super admin at the root domain and the people
+ * inside a school, which is the distinction the login menu draws. The B2C student
+ * is not on it, but stays defined: it is who the email sign-in form signs you in
+ * as, and who the mock API answers for before anyone has been chosen.
  */
 import type { AccountDTO, MembershipSummaryDTO, UserProfileDTO } from '@cwy/config/contracts';
 
@@ -135,42 +137,6 @@ export const PERSONAS: Persona[] = [
     membership: null,
   }),
   persona({
-    id: 'platform-teacher',
-    label: 'CWY teacher',
-    blurb: "Papers and analytics in CWY's own workspace",
-    tenantSlug: null,
-    userId: 'user_cwy_teacher',
-    name: 'Meera Iyer',
-    email: 'meera@cwy.education',
-    platformRole: 'USER',
-    membership: {
-      id: 'mem_cwy_teacher',
-      role: 'TEACHER',
-      status: 'ACTIVE',
-      board: 'CBSE',
-      grade: 'TEN',
-      subjects: ['Mathematics', 'Science'],
-    },
-  }),
-  persona({
-    id: 'platform-student',
-    label: 'CWY student',
-    blurb: 'The B2C student app — garden, practice, tests',
-    tenantSlug: null,
-    userId: 'user_cwy_student',
-    name: 'Aarav Sharma',
-    email: 'aarav@example.com',
-    platformRole: 'USER',
-    membership: {
-      id: 'mem_cwy_student',
-      role: 'STUDENT',
-      status: 'ACTIVE',
-      board: 'CBSE',
-      grade: 'TEN',
-      subjects: [],
-    },
-  }),
-  persona({
     id: 'school-admin',
     label: 'School admin',
     blurb: 'Curriculum, staff, classrooms, roster, audit',
@@ -190,8 +156,8 @@ export const PERSONAS: Persona[] = [
   }),
   persona({
     id: 'school-teacher',
-    label: 'School teacher',
-    blurb: 'Class papers, results, PTM reports',
+    label: 'Class teacher · 10-A',
+    blurb: 'Teaches Mathematics — but reads every subject in her own class',
     tenantSlug: SCHOOL_SLUG,
     userId: 'user_school_teacher',
     name: 'Priya Nair',
@@ -206,6 +172,26 @@ export const PERSONAS: Persona[] = [
       subjects: ['Mathematics'],
     },
   }),
+  // The other half of the scoping rule. Same role, same console, one subject:
+  // what a teacher may read comes from the classroom, not from the role.
+  persona({
+    id: 'school-subject-teacher',
+    label: 'Subject teacher · Science',
+    blurb: 'Reads Science and nothing else — not the class teacher anywhere here',
+    tenantSlug: SCHOOL_SLUG,
+    userId: 'user_teacher_2',
+    name: 'Sunil Kulkarni',
+    email: 'sunil.k@dpsrkp.edu.in',
+    platformRole: 'USER',
+    membership: {
+      id: 'mem_teacher_2',
+      role: 'TEACHER',
+      status: 'ACTIVE',
+      board: 'CBSE',
+      grade: 'TEN',
+      subjects: ['Science'],
+    },
+  }),
   persona({
     id: 'school-student',
     label: 'School student',
@@ -214,7 +200,9 @@ export const PERSONAS: Persona[] = [
     userId: 'user_school_student',
     // A school-managed student has no reachable address; the product models that
     // as a null email, and several screens branch on it.
-    name: 'Ishaan Verma',
+    // The roster is the authority on a rostered student's name — two tests
+    // assert `Ishaan Nair` off it, and his own report header reads it.
+    name: 'Ishaan Nair',
     email: null,
     platformRole: 'USER',
     membership: {
@@ -228,12 +216,32 @@ export const PERSONAS: Persona[] = [
   }),
 ];
 
+/** Off the menu; see the header comment. */
+export const B2C_STUDENT: Persona = persona({
+  id: 'platform-student',
+  label: 'CWY student',
+  blurb: 'The B2C student app — garden, practice, tests',
+  tenantSlug: null,
+  userId: 'user_cwy_student',
+  name: 'Aarav Sharma',
+  email: 'aarav@example.com',
+  platformRole: 'USER',
+  membership: {
+    id: 'mem_cwy_student',
+    role: 'STUDENT',
+    status: 'ACTIVE',
+    board: 'CBSE',
+    grade: 'TEN',
+    subjects: [],
+  },
+});
+
 const STORAGE_KEY = 'cwy_prototype_persona';
 
 export function currentPersona(): Persona | null {
   try {
     const id = localStorage.getItem(STORAGE_KEY);
-    return PERSONAS.find((p) => p.id === id) ?? null;
+    return [...PERSONAS, B2C_STUDENT].find((p) => p.id === id) ?? null;
   } catch {
     return null;
   }

@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import type { ConceptOption, CustomPaperItem } from '@cwy/config/contracts';
+import {
+  applyTeamDraft,
+  bankQuestionFrom,
+  commonErrorsToMistakes,
+  explanationToSupport,
+  fitScheme,
+  partsToDraft,
+  questionFieldsFromItem,
+  supportToExplanation,
+  tagConcept,
+  type BankRow,
+} from './paperAuthoring';
+import { schemeTotal } from '@cwy/config/contracts';
+
+const CONCEPTS: ConceptOption[] = [
+  {
+    subtopicId: 'st1',
+    name: 'Euclid’s division lemma',
+    chapterId: 'c1',
+    chapterName: 'Real numbers',
+  },
+  { subtopicId: 'st2', name: 'HCF and LCM', chapterId: 'c1', chapterName: 'Real numbers' },
+  { subtopicId: 'st3', name: 'Irrational numbers', chapterId: 'c1', chapterName: 'Real numbers' },
+  {
+    subtopicId: 'st4',
+    name: 'Zeroes of a polynomial',
+    chapterId: 'c2',
+    chapterName: 'Polynomials',
+  },
+  {
+    subtopicId: 'st5',
+    name: 'Nature of roots',
+    chapterId: 'c3',
+    chapterName: 'Quadratic equations',
+  },
+];
+
+const item = (over: Partial<CustomPaperItem> = {}): CustomPaperItem => ({
+  index: 1,
+  type: 'SHORT_DESC',
+  question: 'Find the HCF of 12 and 18.',
+  answer: '',
+  marks: 2,
+  lightHint: '',
+  strongHint: '',
+  concept: '',
+  options: null,
+  correctOptionIdx: null,
+  explanation: '',
+  markingScheme: [],
+  mistakes: [],
+  ...over,
+});
+
+describe('concept tagging', () => {
+  it('tags the sub-topic the question names, and says it is sure', () => {
+    const tag = tagConcept(
+      'Find the HCF and LCM of 12 and 18 using prime factorisation.',
+      CONCEPTS,
+    );
+    expect(tag?.subtopicId).toBe('st2');
+  });
+
+  it('matches part of a word — "rational" finds Irrational numbers', () => {
+    expect(tagConcept('Prove that root 2 is not a rational number.', CONCEPTS)?.subtopicId).toBe(
+      'st3',
+    );
+  });
+
+  it('is not fooled by little words — "of" is not a topic', () => {
+    const tag = tagConcept('What is the value of the discriminant of the roots?', CONCEPTS);
+    expect(tag?.subtopicId).toBe('st5');
+  });
+
+  it('owns up when nothing in the question names a sub-topic, instead of guessing', () => {
+    expect(tagConcept('Describe the water cycle.', CONCEPTS)).toBeNull();
+  });
+
+  it('stays inside the topic the teacher named', () => {
+    const tag = tagConcept('Find the zeroes and the HCF.', CONCEPTS, 'c2');
+    expect(tag?.subtopicId).toBe('st4');
+  });
+});
+
+describe('the marking scheme', () => {
+  it('fits a drafted scheme to the question, half marks included', () => {
+    for (const marks of [1, 2, 2.5, 3, 5]) {
+      const fitted = fitScheme(
+        [
+          { step: 'method', marks: 1 },
+          { step: 'substitution', marks: 2 },
+          { step: 'answer', marks: 1 },
+        ],
+        marks,
+      );
+      expect(schemeTotal(fitted)).toBe(marks);
+      expect(fitted.every((s) => s.marks > 0 && (s.marks * 2) % 1 === 0)).toBe(true);
+    }
+  });
+
+  it('leaves a scheme that already adds up alone', () => {
+    const steps = [
+      { step: 'a', marks: 1 },
+      { step: 'b', marks: 1 },
+    ];
+    expect(fitScheme(steps, 2)).toEqual(steps);
+  });
+});
+
+describe('drafting TEAM', () => {
+  const draft = {
+    lightHint: 'Think about common factors.',
+    strongHint: 'List the prime factors of both numbers.',
+    explanation: 'HCF\n1. Factorise — 12 = 2²·3',
+    answer: '6',
+    markingScheme: [{ step: 'prime factors', marks: 3 }],
+    mistakes: ['Gives the LCM instead'],
+  };
+
+  it('fills only what is blank, and leaves what the teacher wrote', () => {
+    const mine = item({ lightHint: 'My hint', answer: 'Six' });
+    const parts = partsToDraft(mine, ['T', 'E', 'A', 'M'], 'fill');
+    const out = applyTeamDraft(mine, draft, parts, 'fill');
+    expect(out.lightHint).toBe('My hint');
+    expect(out.strongHint).toBe(draft.strongHint);
+    expect(out.answer).toBe('Six');
+    // Scheme was blank, so it is written — and fitted to the question's 2 marks.
+    expect(schemeTotal(out.markingScheme)).toBe(2);
+    expect(out.aiDrafted).toEqual(['T', 'E', 'A', 'M']);
+  });
+
+  it('asks for nothing when there is nothing blank to fill', () => {
+    const full = applyTeamDraft(item(), draft, ['T', 'E', 'A', 'M'], 'fill');
+    expect(partsToDraft(full, ['T', 'E', 'A', 'M'], 'fill')).toEqual([]);
+  });
+
+  it('rewrites a part when asked to, and marks it a draft', () => {
+    const mine = item({ lightHint: 'Mine', strongHint: 'Mine too' });
+    const out = applyTeamDraft(mine, draft, partsToDraft(mine, ['T'], 'rewrite'), 'rewrite');
+    expect(out.lightHint).toBe(draft.lightHint);
+    expect(out.aiDrafted).toEqual(['T']);
+  });
+
+  it('never guesses an MCQ key — the answer is the option the teacher marked', () => {
+    const mcq = item({ type: 'MCQ', options: ['4', '6', '36'], correctOptionIdx: 1 });
+    expect(applyTeamDraft(mcq, draft, ['A'], 'fill').answer).toBe('6');
+    const unmarked = item({ type: 'MCQ', options: ['4', '6'], correctOptionIdx: null });
+    expect(applyTeamDraft(unmarked, draft, ['A'], 'fill').answer).toBe('');
+  });
+});
+
+describe('explanation and mistakes, round trip', () => {
+  it('stores the first line as theory and each further line as a worked step', () => {
+    const support = explanationToSupport(
+      'Euclid’s division lemma\n1. Divide — 18 = 12 × 1 + 6\n2. Repeat until the remainder is 0',
+      'fallback',
+    );
+    expect(support.theoryRef).toBe('Euclid’s division lemma');
+    expect(support.workedExamples).toEqual([
+      { step: 'Divide', explanation: '18 = 12 × 1 + 6' },
+      { step: 'Step 2', explanation: 'Repeat until the remainder is 0' },
+    ]);
+    expect(supportToExplanation(support.theoryRef, support.workedExamples)).toBe(
+      'Euclid’s division lemma\n1. Divide — 18 = 12 × 1 + 6\n2. Repeat until the remainder is 0',
+    );
+  });
+
+  it('falls back to the sub-topic for the theory when the teacher wrote none', () => {
+    expect(explanationToSupport('', 'HCF and LCM').theoryRef).toBe('HCF and LCM');
+  });
+
+  it('reads the seed’s bare-string common errors and the object form alike', () => {
+    expect(commonErrorsToMistakes(['a', { description: 'b', weight: 1 }, 7])).toEqual(['a', 'b']);
+  });
+});
+
+describe('an editor row as a Question', () => {
+  const place = {
+    boardLabel: 'CBSE',
+    gradeLabel: '10',
+    subjectName: 'Mathematics',
+    chapterName: 'Real numbers',
+    subtopicName: 'HCF and LCM',
+  };
+
+  it('carries every TEAM part and the teacher’s settings', () => {
+    const fields = questionFieldsFromItem(
+      item({
+        answer: 'HCF = 6',
+        lightHint: 'L',
+        strongHint: 'S',
+        explanation: 'Prime factorisation\n1. Factorise — both numbers',
+        markingScheme: [
+          { step: 'prime factors of both', marks: 1 },
+          { step: 'HCF = 6', marks: 1 },
+        ],
+        mistakes: ['Gives the LCM'],
+        allocatedSeconds: 150,
+        answerUnlockSeconds: 20,
+        videoRef: 'https://youtu.be/dQw4w9WgXcQ',
+      }),
+      'SHORT_DESC',
+      place,
+    );
+    expect(fields).toMatchObject({
+      allocatedSeconds: 150,
+      wordLimit: 40,
+      answerUnlockSeconds: 20,
+      tipsText: 'L',
+      strongHintText: 'S',
+      theoryRef: 'Prime factorisation',
+      markingScheme: 'A1: prime factors of both. A1: HCF = 6.',
+      commonErrors: [{ description: 'Gives the LCM', weight: 1 }],
+      videoRef: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+  });
+
+  it('falls back to the model answer for the scheme, and a sub-topic search for the video', () => {
+    const fields = questionFieldsFromItem(item({ answer: 'HCF = 6' }), 'SHORT_DESC', place);
+    expect(fields.markingScheme).toBe('HCF = 6');
+    expect(fields.videoRef).toContain('search_query=CBSE');
+    expect(fields.answerUnlockSeconds).toBeNull();
+    expect(fields.allocatedSeconds).toBe(180);
+  });
+});
+
+describe('a bank question back in the editor', () => {
+  const row: BankRow = {
+    id: 'q1',
+    type: 'SHORT_DESC',
+    prompt: 'Find the HCF of 12 and 18.',
+    maxMarks: 2,
+    allocatedSeconds: 180,
+    options: null,
+    correctOptionIdx: null,
+    correctAnswer: '6',
+    tipsText: 'L',
+    strongHintText: null,
+    theoryRef: 'HCF',
+    workedExamples: [{ step: 'Solution', explanation: '12 = 2²·3\n18 = 2·3²' }],
+    markingScheme: 'M1: prime factors. A1: HCF = 6.',
+    commonErrors: ['gives the LCM'],
+    videoRef: 'https://www.youtube.com/results?search_query=hcf',
+    wordLimit: null,
+    answerUnlockSeconds: null,
+    ownerTenantId: null,
+    subtopic: { id: 'st2', name: 'HCF and LCM', topic: { id: 'c1', name: 'Real numbers' } },
+  };
+
+  it('arrives with every TEAM part written, and no generated video', () => {
+    const b = bankQuestionFrom(row);
+    expect(b.markingScheme).toEqual([
+      { step: 'prime factors', marks: 1 },
+      { step: 'HCF = 6', marks: 1 },
+    ]);
+    expect(b.explanation).toBe('HCF\n1. Solution — 12 = 2²·3 18 = 2·3²');
+    expect(b.mistakes).toEqual(['gives the LCM']);
+    expect(b.videoRef).toBeNull();
+    expect(b.authored).toBe(false);
+  });
+});

@@ -1,11 +1,36 @@
 // Shared paper editor used by the My papers page and the legacy dashboard link.
-// Both manual drafts and PDF extraction land in this same editor so a teacher
-// only has one place to review, add, fix, enrich and publish a paper.
-import { useEffect, useState, type ReactNode } from 'react';
+// Manual drafts, PDF extraction and "From your content" all land in this same
+// editor, so a teacher has one place to review, add, fix, enrich and publish a
+// paper. Each question is edited by `PaperItemEditor` — TEAM, time, reading
+// window, word limit, maths preview, video and a concept tag — shared with the
+// Author page; questions can be pulled from the bank; and the paper prints as a
+// question paper or an OMR sheet.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { TEAM_PART_LABEL, paperCodeFor, paperSeconds, schemeTotal } from '@cwy/config/contracts';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
-import type { CustomPaperDetail, CustomPaperItem, CustomPaperListItem } from '@/types';
+import { useAccount } from '@/hooks/useSession';
+import type {
+  ConceptOption,
+  ConceptTagResult,
+  CustomPaperDetail,
+  CustomPaperItem,
+  CustomPaperListItem,
+  TeamPart,
+} from '@/types';
+import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { QuestionBankPicker } from '@/components/teacher/paper/QuestionBankPicker';
+import { OmrSheet, PrintablePaper, type PrintHeader } from '@/components/teacher/paper/PrintSheets';
+import {
+  bankToItem,
+  defaultItem,
+  fromServer,
+  messageFor,
+  serializeItems,
+  type PaperQuestionType,
+} from '@/components/teacher/paper/editorItems';
 
 interface Props {
   selectedId: string | null;
@@ -14,15 +39,6 @@ interface Props {
   standalone?: boolean;
   onBack?: () => void;
 }
-
-type PaperQuestionType = NonNullable<CustomPaperItem['type']>;
-
-const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = [
-  { value: 'MCQ', label: 'Multiple choice' },
-  { value: 'SHORT_DESC', label: 'Short answer' },
-  { value: 'MEDIUM_DESC', label: 'Medium answer' },
-  { value: 'LONG_DESC', label: 'Long answer' },
-];
 
 const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
   draft: { text: 'Draft', cls: 'bg-slate-100 text-slate-700' },
@@ -36,86 +52,6 @@ const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
 
 const isReviewable = (status: string) =>
   status === 'draft' || status === 'review' || status === 'done';
-
-function defaultItem(index: number): CustomPaperItem {
-  return {
-    index,
-    type: 'SHORT_DESC',
-    question: '',
-    answer: '',
-    marks: 1,
-    lightHint: '',
-    strongHint: '',
-    concept: '',
-    options: null,
-    correctOptionIdx: null,
-  };
-}
-
-function inferredType(item: CustomPaperItem): PaperQuestionType {
-  if (item.type) return item.type;
-  const options = Array.isArray(item.options)
-    ? item.options.filter((option) => option.trim().length > 0)
-    : [];
-  if (
-    options.length >= 2 &&
-    item.correctOptionIdx !== null &&
-    item.correctOptionIdx !== undefined &&
-    item.correctOptionIdx >= 0 &&
-    item.correctOptionIdx < options.length
-  ) {
-    return 'MCQ';
-  }
-  const marks = item.marks ?? 1;
-  if (marks <= 2) return 'SHORT_DESC';
-  if (marks <= 4) return 'MEDIUM_DESC';
-  return 'LONG_DESC';
-}
-
-function normalizeItem(item: CustomPaperItem, index: number): CustomPaperItem {
-  return {
-    ...item,
-    index,
-    type: inferredType(item),
-    question: item.question ?? '',
-    answer: item.answer ?? '',
-    marks: item.marks ?? 1,
-    lightHint: item.lightHint ?? '',
-    strongHint: item.strongHint ?? '',
-    concept: item.concept ?? '',
-    options: item.options ?? null,
-    correctOptionIdx: item.correctOptionIdx ?? null,
-  };
-}
-
-/** Trim and re-index before a draft crosses the API boundary. */
-function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
-  return items.map((item, position) => {
-    const type = item.type ?? 'SHORT_DESC';
-    const originalOptions = Array.isArray(item.options) ? item.options : [];
-    const selectedOption =
-      type === 'MCQ' && item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
-        ? originalOptions[item.correctOptionIdx]?.trim()
-        : undefined;
-    const options =
-      type === 'MCQ' ? originalOptions.map((option) => option.trim()).filter(Boolean) : [];
-    const correctOptionIdx = selectedOption ? options.indexOf(selectedOption) : null;
-
-    return {
-      ...item,
-      index: position + 1,
-      type,
-      question: item.question.trim(),
-      answer: item.answer.trim(),
-      marks: item.marks ?? null,
-      lightHint: item.lightHint?.trim() ?? '',
-      strongHint: item.strongHint?.trim() ?? '',
-      concept: item.concept?.trim() ?? '',
-      options: type === 'MCQ' && options.length > 0 ? options : null,
-      correctOptionIdx: correctOptionIdx === -1 ? null : correctOptionIdx,
-    };
-  });
-}
 
 function detailState(
   detail: CustomPaperDetail | undefined,
@@ -233,14 +169,23 @@ function CustomPaperReview({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [items, setItems] = useState<CustomPaperItem[]>(() => detail.items.map(normalizeItem));
+  const [items, setItems] = useState<CustomPaperItem[]>(() => fromServer(detail.items));
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [bankOpen, setBankOpen] = useState(false);
 
+  // Local state only — re-seeding the editor from a refetch, never a write.
   useEffect(() => {
-    if (!dirty) setItems(detail.items.map(normalizeItem));
+    if (!dirty) setItems(fromServer(detail.items));
   }, [detail.items, dirty]);
+
+  const conceptsQuery = useQuery({
+    queryKey: ['concepts', detail.subjectId],
+    enabled: Boolean(detail.subjectId),
+    queryFn: () => apiGet<ConceptOption[]>(`/teacher/concepts?subjectId=${detail.subjectId}`),
+  });
+  const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
   const editable = isReviewable(detail.status);
 
@@ -250,13 +195,20 @@ function CustomPaperReview({
     void queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
   };
 
+  /** Anything unsaved goes up first, so the server reads what is on the screen. */
+  const flush = async () => {
+    if (!dirty) return;
+    await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
+    setDirty(false);
+  };
+
   const save = useMutation({
     mutationFn: () =>
       apiPatch<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}`, {
         items: serializeItems(items),
       }),
     onSuccess: (saved) => {
-      setItems(saved.items.map(normalizeItem));
+      setItems(fromServer(saved.items));
       setDirty(false);
       setMessage('Draft saved.');
       setError('');
@@ -267,13 +219,10 @@ function CustomPaperReview({
 
   const publish = useMutation({
     mutationFn: async () => {
-      if (dirty) {
-        await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
-      }
+      await flush();
       return apiPost<{ paperId: string }>(`/teacher/custom-papers/${detail.id}/publish`, {});
     },
     onSuccess: () => {
-      setDirty(false);
       setMessage('Published. Students in this class can now attempt the paper.');
       setError('');
       invalidate();
@@ -282,27 +231,61 @@ function CustomPaperReview({
   });
 
   const generate = useMutation({
-    mutationFn: async (index: number) => {
-      if (dirty) {
-        await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
-        setDirty(false);
-      }
-      return apiPost<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}/generate-content`, {
-        index,
-      });
+    mutationFn: async (vars: { index: number; parts: TeamPart[]; mode: 'fill' | 'rewrite' }) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(
+        `/teacher/custom-papers/${detail.id}/generate-content`,
+        vars,
+      );
     },
-    onSuccess: (generated) => {
-      setItems(generated.items.map(normalizeItem));
-      setMessage('AI content generated for the selected question. Review it before publishing.');
+    onSuccess: (generated, vars) => {
+      setItems(fromServer(generated.items));
+      setMessage(
+        `Q${vars.index}: AI ${vars.mode === 'rewrite' ? 'rewrote' : 'wrote'} ${vars.parts
+          .map((p) => TEAM_PART_LABEL[p])
+          .join(', ')}. It is marked as a draft until you edit it — read it before publishing.`,
+      );
       setError('');
       invalidate();
     },
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  const patchItem = (index: number, patch: Partial<CustomPaperItem>) => {
+  const tag = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail & { tag: ConceptTagResult }>(
+        `/teacher/custom-papers/${detail.id}/tag`,
+        { index },
+      );
+    },
+    onSuccess: (tagged, index) => {
+      setItems(fromServer(tagged.items));
+      setMessage(
+        !tagged.tag
+          ? `Q${index}: nothing in the question names a sub-topic in this subject — pick one with ✎ Change.`
+          : tagged.tag.sure
+            ? `Q${index} re-read and tagged ${tagged.tag.name} · ${tagged.tag.chapterName}.`
+            : `Q${index}: tagged ${tagged.tag.name} · ${tagged.tag.chapterName} on one shared word — a best guess, check it.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  /** Editing a part the AI wrote makes it the teacher's — the draft flag comes off. */
+  const patchItem = (index: number, patch: Partial<CustomPaperItem>, part?: TeamPart) => {
     setItems((current) =>
-      current.map((item) => (item.index === index ? { ...item, ...patch } : item)),
+      current.map((item) =>
+        item.index === index
+          ? {
+              ...item,
+              ...patch,
+              aiDrafted: part ? (item.aiDrafted ?? []).filter((p) => p !== part) : item.aiDrafted,
+            }
+          : item,
+      ),
     );
     setDirty(true);
     setMessage('');
@@ -313,6 +296,8 @@ function CustomPaperReview({
       type,
       options: type === 'MCQ' ? ['', '', '', ''] : null,
       correctOptionIdx: null,
+      // The reading window is a subjective question's; an MCQ never carries one.
+      ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
     });
   };
 
@@ -330,7 +315,62 @@ function CustomPaperReview({
     setMessage('');
   };
 
-  const busy = save.isPending || publish.isPending || generate.isPending;
+  // What a Print shows. Rendered only for the print, synchronously, so there is
+  // no effect and no stale sheet left in the DOM for the next one.
+  const [printing, setPrinting] = useState<'paper' | 'omr' | null>(null);
+  const account = useAccount(true);
+  const printHeader: PrintHeader = {
+    schoolName: account.data?.tenant?.name ?? 'CWY',
+    title: detail.title,
+    classroomName: detail.classroomName ?? '',
+    subjectName: detail.subjectName ?? '',
+    // The published paper's code once there is one — the code the class report
+    // carries — so a scanned sheet and its report agree.
+    paperCode: paperCodeFor(detail.publishedPaperId ?? detail.id),
+  };
+  const print = (kind: 'paper' | 'omr') => {
+    flushSync(() => setPrinting(kind));
+    window.print();
+    setPrinting(null);
+  };
+
+  const inPaper = useMemo(
+    () => new Set(items.map((i) => i.bankId).filter((id): id is string => Boolean(id))),
+    [items],
+  );
+
+  const busy = save.isPending || publish.isPending || generate.isPending || tag.isPending;
+  const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
+  const totalMinutes = Math.round(paperSeconds(items) / 60);
+
+  const confirmPublish = () => {
+    // A scheme that does not total its question is the first thing a teacher
+    // checks on a marked script — say so before students sit it, not after.
+    const off = items.filter(
+      (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
+    );
+    // The hints are the first two lifelines; without them a student gets a
+    // stock line on attempts 2 and 3 instead of help.
+    const hintless = items.filter((i) => !i.lightHint?.trim() && !i.strongHint?.trim());
+    const warning = [
+      off.length
+        ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
+        : '',
+      hintless.length
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hints — “Generate TEAM with AI” can write them.`
+        : '',
+    ]
+      .filter(Boolean)
+      .map((line) => `\n\n${line}`)
+      .join('');
+    if (
+      window.confirm(
+        `Publish this paper? Students in the selected class will be able to attempt it.${warning}`,
+      )
+    ) {
+      publish.mutate();
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -351,11 +391,24 @@ function CustomPaperReview({
             {detail.grade === 'TEN' ? '10' : '12'}
           </p>
         </div>
-        <span
-          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).cls}`}
-        >
-          {(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).text}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {(['paper', 'omr'] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={items.length === 0}
+              onClick={() => print(kind)}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            >
+              {kind === 'paper' ? 'Print paper' : 'Print OMR sheet'}
+            </button>
+          ))}
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).cls}`}
+          >
+            {(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).text}
+          </span>
+        </div>
       </div>
 
       {message && (
@@ -370,8 +423,8 @@ function CustomPaperReview({
       {editable && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
           <p className="mr-auto text-xs text-slate-500">
-            {items.length} question{items.length === 1 ? '' : 's'} · Save keeps this paper as a
-            draft.
+            {items.length} question{items.length === 1 ? '' : 's'} · {totalMarks} marks · about{' '}
+            {totalMinutes} min · Save keeps this paper as a draft.
           </p>
           <button
             onClick={addQuestion}
@@ -381,6 +434,13 @@ function CustomPaperReview({
             + Add question
           </button>
           <button
+            onClick={() => setBankOpen(true)}
+            disabled={busy || !detail.subjectId}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+          >
+            + Add from bank
+          </button>
+          <button
             onClick={() => save.mutate()}
             disabled={!dirty || busy}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -388,15 +448,7 @@ function CustomPaperReview({
             {save.isPending ? 'Saving…' : 'Save draft'}
           </button>
           <button
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Publish this paper? Students in the selected class will be able to attempt it.',
-                )
-              ) {
-                publish.mutate();
-              }
-            }}
+            onClick={confirmPublish}
             disabled={busy || items.length === 0}
             className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
           >
@@ -425,233 +477,60 @@ function CustomPaperReview({
 
       {editable && (
         <p className="text-xs text-slate-500">
-          Add or edit questions below. Use “Generate AI content” to fill only missing answers, light
-          hints, strong hints and concepts; review those suggestions before publishing.
+          Each question carries its TEAM — Tips, the Explanation, the Answer with its marking
+          scheme, and common Mistakes. “Generate TEAM with AI” fills what is blank and leaves what
+          you wrote alone; ↻ on a part rewrites just that part. Everything it writes stays editable,
+          and is marked as a draft until you touch it.
         </p>
       )}
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-card py-12 text-center">
           <p className="text-sm font-semibold text-ink">This draft is empty.</p>
-          <p className="mt-1 text-xs text-slate-500">Add a question to start building the paper.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add a question to start building the paper, or pull some from the bank.
+          </p>
         </div>
       ) : (
         items.map((item) => (
           <PaperItemEditor
             key={item.index}
-            detailId={detail.id}
+            idPrefix={detail.id}
             item={item}
+            concepts={concepts}
             editable={editable}
             busy={busy}
-            generating={generate.isPending && generate.variables === item.index}
+            generating={generate.isPending && generate.variables?.index === item.index}
+            tagging={tag.isPending && tag.variables === item.index}
             onPatch={patchItem}
             onTypeChange={changeType}
-            onGenerate={() => generate.mutate(item.index)}
+            onGenerate={(parts, mode) => generate.mutate({ index: item.index, parts, mode })}
+            onTag={() => tag.mutate(item.index)}
             onRemove={() => removeQuestion(item.index)}
           />
         ))
       )}
-    </div>
-  );
-}
 
-function PaperItemEditor({
-  detailId,
-  item,
-  editable,
-  busy,
-  generating,
-  onPatch,
-  onTypeChange,
-  onGenerate,
-  onRemove,
-}: {
-  detailId: string;
-  item: CustomPaperItem;
-  editable: boolean;
-  busy: boolean;
-  generating: boolean;
-  onPatch: (index: number, patch: Partial<CustomPaperItem>) => void;
-  onTypeChange: (index: number, type: PaperQuestionType) => void;
-  onGenerate: () => void;
-  onRemove: () => void;
-}) {
-  const type = item.type ?? 'SHORT_DESC';
-  const options = item.options?.length ? item.options : type === 'MCQ' ? ['', '', '', ''] : [];
-  const hasMissingAiContent =
-    !item.answer.trim() ||
-    !item.lightHint?.trim() ||
-    !item.strongHint?.trim() ||
-    !item.concept?.trim();
+      {/* Outside #root, so the print rules can drop the whole app from the
+          page flow — see the @media print block in globals.css. */}
+      {printing === 'paper' &&
+        createPortal(<PrintablePaper header={printHeader} items={items} />, document.body)}
+      {printing === 'omr' &&
+        createPortal(<OmrSheet header={printHeader} items={items} />, document.body)}
 
-  return (
-    <div className="rounded-2xl border border-line bg-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-bold text-ink">Q{item.index}</span>
-        <select
-          value={type}
-          disabled={!editable || busy}
-          onChange={(event) => onTypeChange(item.index, event.target.value as PaperQuestionType)}
-          className="rounded-lg border border-line bg-card px-2 py-1.5 text-xs text-slate-700 outline-none focus:border-forest disabled:bg-paper-sunk"
-        >
-          {QUESTION_TYPES.map((questionType) => (
-            <option key={questionType.value} value={questionType.value}>
-              {questionType.label}
-            </option>
-          ))}
-        </select>
-        <label className="flex items-center gap-1 text-xs text-slate-500">
-          Marks
-          <input
-            type="number"
-            min={0.5}
-            step={0.5}
-            value={item.marks ?? ''}
-            disabled={!editable || busy}
-            onChange={(event) =>
-              onPatch(item.index, {
-                marks: event.target.value === '' ? null : Number(event.target.value),
-              })
-            }
-            className="w-14 rounded-lg border border-line px-2 py-1.5 text-center text-xs outline-none focus:border-forest disabled:bg-paper-sunk"
-          />
-        </label>
-        {editable && (
-          <button
-            onClick={onRemove}
-            disabled={busy}
-            className="ml-auto text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
-          >
-            Remove
-          </button>
-        )}
-      </div>
-
-      <textarea
-        value={item.question}
-        disabled={!editable || busy}
-        onChange={(event) => onPatch(item.index, { question: event.target.value })}
-        rows={3}
-        placeholder="Question text"
-        className="mt-3 w-full resize-y rounded-xl border border-line px-3 py-2 text-sm text-ink outline-none focus:border-forest disabled:bg-paper-sunk"
-      />
-
-      {type === 'MCQ' && (
-        <div className="mt-3 rounded-xl bg-paper-sunk p-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Options · select the correct choice
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {options.map((option, optionIndex) => (
-              <div
-                key={`${detailId}-${item.index}-${optionIndex}`}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="radio"
-                  name={`correct-${detailId}-${item.index}`}
-                  checked={item.correctOptionIdx === optionIndex}
-                  disabled={!editable || busy || !option.trim()}
-                  onChange={() => onPatch(item.index, { correctOptionIdx: optionIndex })}
-                />
-                <input
-                  value={option}
-                  disabled={!editable || busy}
-                  placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
-                  onChange={(event) => {
-                    const next = [...options];
-                    next[optionIndex] = event.target.value;
-                    onPatch(item.index, { options: next });
-                  }}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
-                />
-              </div>
-            ))}
-          </div>
-          {editable && options.length < 6 && (
-            <button
-              onClick={() => onPatch(item.index, { options: [...options, ''] })}
-              disabled={busy}
-              className="mt-2 text-xs font-semibold text-forest hover:underline disabled:opacity-50"
-            >
-              + Add option
-            </button>
-          )}
-        </div>
-      )}
-
-      <label className="mt-3 block">
-        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-forest">
-          Model answer / marking guidance
-        </span>
-        <textarea
-          value={item.answer}
-          disabled={!editable || busy}
-          onChange={(event) => onPatch(item.index, { answer: event.target.value })}
-          rows={3}
-          placeholder="Answer or marking guidance"
-          className="w-full resize-y rounded-xl border border-line bg-card px-3 py-2 text-sm text-slate-700 outline-none focus:border-forest disabled:bg-paper-sunk"
+      {bankOpen && detail.subjectId && (
+        <QuestionBankPicker
+          subjectId={detail.subjectId}
+          subjectName={detail.subjectName ?? 'This subject'}
+          inPaper={inPaper}
+          onClose={() => setBankOpen(false)}
+          onAdd={(b) => {
+            setItems((current) => [...current, bankToItem(b, current.length + 1)]);
+            setDirty(true);
+            setMessage(`Added from the bank: ${b.subtopicName}. Save to keep it.`);
+          }}
         />
-      </label>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-amber-600">
-            Light hint
-          </span>
-          <input
-            value={item.lightHint ?? ''}
-            disabled={!editable || busy}
-            placeholder="Point to the method"
-            onChange={(event) => onPatch(item.index, { lightHint: event.target.value })}
-            className="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-orange-700">
-            Strong hint
-          </span>
-          <input
-            value={item.strongHint ?? ''}
-            disabled={!editable || busy}
-            placeholder="Name the exact next method"
-            onChange={(event) => onPatch(item.index, { strongHint: event.target.value })}
-            className="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
-          />
-        </label>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="block min-w-[220px] flex-1">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Concept
-          </span>
-          <input
-            value={item.concept ?? ''}
-            disabled={!editable || busy}
-            placeholder="e.g. Quadratic formula"
-            onChange={(event) => onPatch(item.index, { concept: event.target.value })}
-            className="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
-          />
-        </label>
-        {editable && (
-          <button
-            onClick={onGenerate}
-            disabled={busy || !item.question.trim() || !hasMissingAiContent}
-            className="rounded-xl border border-forest px-3 py-2 text-xs font-semibold text-forest hover:bg-forest/5 disabled:opacity-50"
-          >
-            {generating ? 'Generating…' : hasMissingAiContent ? 'Generate AI content' : 'AI content complete'}
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
-}
-
-function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const message = (err as { message?: string }).message;
-    if (message) return message;
-  }
-  return 'Something went wrong. Please try again.';
 }

@@ -7,7 +7,12 @@
  * be dead code no one could see in a demo.
  */
 import type { ApiEnvelope } from '@cwy/config/contracts';
-import { resolve } from '~/mock/handlers';
+import { isFirstParty, tenant } from '@/lib/tenant';
+import { resolve, setUrlWorkspace } from '~/mock/handlers';
+
+// The product sends the workspace as a header on every request; the mock's
+// equivalent is telling the route table once, since a tab never changes it.
+setUrlWorkspace(isFirstParty ? null : tenant.slug);
 
 /** Enough to see a spinner, not enough to feel slow. */
 const LATENCY_MS = 140;

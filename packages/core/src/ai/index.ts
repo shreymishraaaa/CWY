@@ -20,5 +20,5 @@ export * from './media';
 export * from './doubt';
 export * from './tutor';
 export * from './paper';
-export * from './mcqHints';
-export * from './paperItem';
+export * from './team';
+export * from './contentIngest';

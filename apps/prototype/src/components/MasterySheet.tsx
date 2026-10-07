@@ -19,6 +19,7 @@
  * and below 640px it becomes one card per question under the same five bands.
  */
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import { BinGlyph, BinPill } from '@/components/ds';
@@ -33,6 +34,8 @@ import {
 } from '~/components/ActionPlanKit';
 import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
+import { AITutorPanel } from '@/components/exam/AITutorPanel';
+import { AITutorTopicPanel } from '@/components/home/AITutorTopicPanel';
 import type { MasterySheetReport, MasterySheetRow } from '~/mock/masterySheet';
 
 function fmt(seconds: number): string {
@@ -55,7 +58,6 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
   { key: 'hints', label: 'Hints', width: 60, align: 'center' },
   { key: 'theory', label: 'Theory', width: 66, align: 'center' },
   { key: 'cards', label: 'Task cards', width: 82, align: 'center' },
-  { key: 'bucket', label: 'Bucket', width: 104 },
   { key: 'error', label: 'Common error analysis', width: 230 },
   { key: 'ai', label: 'AI tutor', width: 110, align: 'center' },
 ];
@@ -97,7 +99,13 @@ export function MasterySheet({ spId }: { spId: string }) {
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
   });
 
-  /** Rows regrouped into the five bands, empty bands included — the rail is fixed. */
+  /**
+   * Rows regrouped into the five bands, empty bands included — the rail is fixed.
+   *
+   * Always Green to Pink. The teacher's copy used to flip this to lead with the
+   * weakest band, which meant the sheet a teacher discussed at a PTM was not the
+   * sheet the child was holding. One report, one reading order.
+   */
   const bands = useMemo(
     () =>
       BIN_ORDER.map((bin) => ({
@@ -312,7 +320,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                                 data-numeric=""
                                 className="font-semibold"
                                 style={{
-                                  color: row.overTime ? 'var(--orange-text)' : 'var(--text-body)',
+                                  color: row.overTime ? 'var(--danger)' : 'var(--text-body)',
                                 }}
                               >
                                 {fmt(row.secondsTaken)}
@@ -360,24 +368,12 @@ export function MasterySheet({ spId }: { spId: string }) {
                               <Tally value={row.taskCards} tone={ramp.border} />
                             </td>
 
-                            <td className="px-2 py-2" style={cell}>
-                              <BinPill bin={DS_BIN[bin]}>{BIN_LABEL[bin]}</BinPill>
-                            </td>
-
                             <td
                               className="px-2 py-2 text-[11.5px]"
                               style={{ ...cell, color: 'var(--ink-2)' }}
                             >
                               {row.commonError ? (
-                                <>
-                                  {row.commonError}
-                                  <span
-                                    className="block text-[10px]"
-                                    style={{ color: 'var(--ink-3)' }}
-                                  >
-                                    {row.commonErrorFrequency} students slip here
-                                  </span>
-                                </>
+                                row.commonError
                               ) : (
                                 <span style={{ color: 'var(--ink-3)' }}>
                                   Clean — nothing to fix
@@ -389,14 +385,23 @@ export function MasterySheet({ spId }: { spId: string }) {
                               className="px-2 py-2 text-center"
                               style={{ ...cell, borderRight: undefined }}
                             >
-                              <button
-                                type="button"
-                                onClick={() => setOpenRow(row)}
-                                className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
-                                style={{ background: ramp.border, color: 'var(--text-on-forest)' }}
-                              >
-                                Ask tutor
-                              </button>
+                              {bin === 'GREEN' || bin === 'PURPLE' ? (
+                                <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
+                                  Mastered
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenRow(row)}
+                                  className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
+                                  style={{
+                                    background: ramp.border,
+                                    color: 'var(--text-on-forest)',
+                                  }}
+                                >
+                                  Ask tutor
+                                </button>
+                              )}
                             </td>
                           </>
                         )}
@@ -483,7 +488,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                     >
                       <span
                         data-numeric=""
-                        style={{ color: row.overTime ? 'var(--orange-text)' : 'var(--ink-3)' }}
+                        style={{ color: row.overTime ? 'var(--danger)' : 'var(--ink-3)' }}
                       >
                         {fmt(row.secondsTaken)} / {fmt(row.allocatedSeconds)}
                       </span>
@@ -506,7 +511,7 @@ export function MasterySheet({ spId }: { spId: string }) {
 
                     {row.commonError && (
                       <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
-                        {row.commonError} · {row.commonErrorFrequency} students slip here
+                        {row.commonError}
                       </p>
                     )}
                   </button>
@@ -521,7 +526,7 @@ export function MasterySheet({ spId }: { spId: string }) {
           className="grid grid-cols-3 sm:grid-cols-6"
           style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
         >
-          <FooterStat label="Average" value={`${footer.average}%`} />
+          <FooterStat label="Total marks" value={`${header.totalEarned}/${header.totalPossible}`} />
           <FooterStat
             label="Speed up"
             value={String(footer.speedUp)}
@@ -561,6 +566,16 @@ export function MasterySheet({ spId }: { spId: string }) {
             {footer.marksWaitingNote}
           </span>
         </div>
+        {/* The band says HOW a mark was earned, not only whether — which is the
+            whole reason the sheet is sorted by band. Said once, in the child's
+            words, with the client's name for it. */}
+        <p
+          className="px-4 py-2 text-[11px]"
+          style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--ink-3)' }}
+        >
+          Look at how you got each mark — first try, after a hint, or not yet. Noticing that about
+          yourself is metacognition, and it tells you what to practise next.
+        </p>
       </section>
 
       <HelplineDrawer
@@ -590,28 +605,43 @@ export function MasterySheet({ spId }: { spId: string }) {
                 value={`${openRow.hints} hint${openRow.hints === 1 ? '' : 's'} · ${openRow.theory} theory · ${openRow.videos} video${openRow.videos === 1 ? '' : 's'}`}
               />
               <Detail label="Practice available" value={`${openRow.practisePapers} past papers`} />
-              {openRow.commonError && (
-                <Detail
-                  label="Common error"
-                  value={`${openRow.commonError} — ${openRow.commonErrorFrequency} students slip here`}
-                />
-              )}
+              {openRow.commonError && <Detail label="Common error" value={openRow.commonError} />}
             </dl>
 
-            <div
-              className="rounded-xl p-3"
-              style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
-            >
-              <p
-                className="text-xs font-bold uppercase tracking-wide"
-                style={{ color: 'var(--ink-3)' }}
+            {openRow.bin === 'GREEN' || openRow.bin === 'PURPLE' ? (
+              <div
+                className="rounded-xl p-3"
+                style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
               >
-                Ask the AI tutor
-              </p>
-              <p className="mt-1 text-sm" style={{ color: 'var(--text-body)' }}>
-                “{openRow.aiTutorPrompt}”
-              </p>
-            </div>
+                <p className="text-sm" style={{ color: 'var(--text-body)' }}>
+                  Mastered — no tutor prompt needed here.
+                </p>
+              </div>
+            ) : openRow.bin === 'PINK' ? (
+              // Pink is the only bin `POST /tutor/session` accepts — routes/tutor.ts
+              // re-reads the task card every turn and 403s anything else, so a Blue
+              // row offered this panel would work here and fail in the product.
+              <AITutorPanel
+                questionId={openRow.questionId}
+                questionText={openRow.questionText}
+                subtopicId={openRow.subtopicId}
+              />
+            ) : (
+              <AITutorTopicPanel
+                subtopicId={openRow.subtopicId}
+                topicLabel={openRow.subtopicName}
+              />
+            )}
+
+            {(openRow.bin === 'ORANGE' || openRow.bin === 'PINK') && (
+              <Link
+                to={`/learn/basics/${openRow.subtopicId}`}
+                className="block rounded-xl px-3 py-2.5 text-sm font-bold transition"
+                style={{ background: 'var(--brand-lime-soft)', color: 'var(--brand-ink)' }}
+              >
+                Rebuild {openRow.subtopicName.toLowerCase()} from the basics →
+              </Link>
+            )}
           </div>
         )}
       </HelplineDrawer>

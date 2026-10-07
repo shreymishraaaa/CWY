@@ -68,8 +68,41 @@ export default defineConfig({
         find: /^@\/pages\/TeacherAnalyticsPage$/,
         replacement: path.join(here, 'pages/TeacherActionPlansPage.tsx'),
       },
+      // The parents' evening report, read from the child's own papers — with
+      // pressure points and the overall band analysis, and a Print in place of
+      // a PDF from an endpoint that no longer exists.
+      {
+        find: /^@\/pages\/PTMReportPage$/,
+        replacement: path.join(here, 'pages/PTMReportPage.tsx'),
+      },
+      // Authoring for every teacher, into their own workspace's bank — the
+      // product offers it in CWY's workspace only.
+      {
+        find: /^@\/pages\/AuthorQuestionPage$/,
+        replacement: path.join(here, 'pages/AuthorQuestionPage.tsx'),
+      },
+      { find: /^@\/components\/AppShell$/, replacement: path.join(here, 'components/AppShell.tsx') },
+      // My papers, wrapped: the new-paper form gains "From your content".
+      {
+        find: /^@\/pages\/TeacherPapersPage$/,
+        replacement: path.join(here, 'pages/TeacherPapersPage.tsx'),
+      },
+      // The paper editor the client asked for: TEAM per question, a time and a
+      // word limit the teacher sets, a maths preview, a concept tag that can be
+      // re-read, and questions pulled from the bank. Same props, same flow.
+      {
+        find: /^@\/components\/teacher\/CustomPaperPanel$/,
+        replacement: path.join(here, 'components/paper/PaperEditor.tsx'),
+      },
       // No SSE server to connect to; exam progress is simulated locally.
       { find: /^@\/hooks\/useExamEvents$/, replacement: path.join(here, 'mock/useExamEvents.ts') },
+      // The product's redaction list, so the mock strips exactly what the API
+      // strips. Only this one file: `@cwy/core`'s entry imports Prisma, which
+      // a browser bundle cannot load, and `redaction.ts` imports nothing.
+      {
+        find: /^@cwy\/core\/redaction$/,
+        replacement: path.resolve(import.meta.dirname, '../../packages/core/src/redaction.ts'),
+      },
       { find: /^~\//, replacement: `${here}/` },
       { find: /^@\//, replacement: `${web}/` },
     ],

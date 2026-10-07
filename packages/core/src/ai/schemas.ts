@@ -52,42 +52,103 @@ export const gradingResponseJsonSchema = {
   required: ['isCorrect', 'partialMarks', 'confidence', 'hint'],
 } as const;
 
-// ───────────────────────────── MCQ hint authoring ─────────────────────────────
+// ─────────────────────────── Teacher TEAM drafting ───────────────────────────
+//
+// Every key is always present (empty when that part was not asked for), so the
+// model has one shape to fill and the route one shape to merge. The caps match
+// the editor's own field limits in `teacherPaperItemBody`, so a draft always
+// saves.
 
-export const mcqHintsSchema = z.object({
-  lightHint: z.string().min(1).max(500),
-  strongHint: z.string().min(1).max(800),
+export const teamDraftSchema = z.object({
+  lightHint: z.string().max(500).default(''),
+  strongHint: z.string().max(800).default(''),
+  theory: z.string().max(400).default(''),
+  workedSteps: z
+    .array(z.object({ step: z.string().max(80), explanation: z.string().max(400) }))
+    .max(10)
+    .default([]),
+  answer: z.string().max(8_000).default(''),
+  markingScheme: z
+    .array(z.object({ step: z.string().max(300), marks: z.number().min(0).max(100) }))
+    .max(20)
+    .default([]),
+  mistakes: z.array(z.string().max(300)).max(5).default([]),
 });
-export type McqHints = z.infer<typeof mcqHintsSchema>;
+export type TeamDraftResponse = z.infer<typeof teamDraftSchema>;
 
-export const mcqHintsJsonSchema = {
+export const teamDraftJsonSchema = {
   type: 'object',
   properties: {
     lightHint: { type: 'string' },
     strongHint: { type: 'string' },
+    theory: { type: 'string' },
+    workedSteps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { step: { type: 'string' }, explanation: { type: 'string' } },
+        required: ['step', 'explanation'],
+      },
+    },
+    answer: { type: 'string' },
+    markingScheme: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { step: { type: 'string' }, marks: { type: 'number' } },
+        required: ['step', 'marks'],
+      },
+    },
+    mistakes: { type: 'array', items: { type: 'string' } },
   },
-  required: ['lightHint', 'strongHint'],
+  required: [
+    'lightHint',
+    'strongHint',
+    'theory',
+    'workedSteps',
+    'answer',
+    'markingScheme',
+    'mistakes',
+  ],
 } as const;
 
-// ─────────────────────── Teacher paper item completion ─────────────────────
+// ─────────────────────── Teacher content → questions ───────────────────────
 
-export const paperItemContentSchema = z.object({
-  answer: z.string().min(1).max(8_000),
-  lightHint: z.string().min(1).max(500),
-  strongHint: z.string().min(1).max(800),
-  concept: z.string().min(1).max(80),
+export const contentIngestResponseSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        question: z.string().min(1).max(4_000),
+        answer: z.string().max(8_000).default(''),
+        source: z.string().max(400).default(''),
+        marks: z.number().min(0.5).max(20).nullish(),
+        type: z.enum(['SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).catch('SHORT_DESC'),
+      }),
+    )
+    .max(24)
+    .default([]),
 });
-export type PaperItemContent = z.infer<typeof paperItemContentSchema>;
+export type ContentIngestResponse = z.infer<typeof contentIngestResponseSchema>;
 
-export const paperItemContentJsonSchema = {
+export const contentIngestJsonSchema = {
   type: 'object',
   properties: {
-    answer: { type: 'string' },
-    lightHint: { type: 'string' },
-    strongHint: { type: 'string' },
-    concept: { type: 'string' },
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          answer: { type: 'string' },
+          source: { type: 'string' },
+          marks: { type: 'number' },
+          type: { type: 'string', enum: ['SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC'] },
+        },
+        required: ['question', 'answer', 'source', 'marks', 'type'],
+      },
+    },
   },
-  required: ['answer', 'lightHint', 'strongHint', 'concept'],
+  required: ['questions'],
 } as const;
 
 // ──────────────────────────────── Doubt ────────────────────────────────

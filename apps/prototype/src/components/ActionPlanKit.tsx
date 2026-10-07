@@ -278,13 +278,21 @@ export function StartHere({
  * five. Every one of them is an instruction, not a definition — a teacher
  * reading the foot of the sheet should be able to plan Monday from it.
  */
-export function BandLegend({ actions }: { actions: Record<BinColor, string> }) {
+export function BandLegend({
+  actions,
+  order = BIN_ORDER,
+}: {
+  actions: Record<BinColor, string>;
+  /** Reading order, top to bottom. Defaults to Green→Pink; a teacher surface
+   *  that leads with the weakest band passes it reversed. */
+  order?: BinColor[];
+}) {
   return (
     <div
       className="flex flex-wrap gap-x-5 gap-y-1.5 px-4 py-3"
       style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
     >
-      {BIN_ORDER.map((bin) => (
+      {order.map((bin) => (
         <span key={bin} className="flex items-baseline gap-1.5 text-[11px]">
           <BandTag bin={bin} size={11} />
           <span style={{ color: 'var(--ink-2)' }}>{actions[bin]}</span>

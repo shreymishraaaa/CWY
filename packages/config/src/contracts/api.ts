@@ -68,6 +68,14 @@ export const teacherPaperUploadBody = teacherPaperDraftBody.extend({
   fileName: z.string().trim().min(1).max(255),
 });
 
+export const zTeamPart = z.enum(['T', 'E', 'A', 'M']);
+
+/** One step of a marking scheme — what earns the mark, and how many it carries. */
+export const markingStepBody = z.object({
+  step: z.string().trim().max(300),
+  marks: z.number().min(0).max(100),
+});
+
 /** One editable question row in a manual or extracted paper draft. */
 export const teacherPaperItemBody = z
   .object({
@@ -81,6 +89,18 @@ export const teacherPaperItemBody = z
     concept: z.string().max(80).optional().default(''),
     options: z.array(z.string().trim().max(500)).max(6).nullish(),
     correctOptionIdx: z.number().int().min(0).nullish(),
+    // TEAM and the teacher's settings. All optional, so a draft saved before
+    // they existed still validates.
+    explanation: z.string().max(4_000).optional().default(''),
+    markingScheme: z.array(markingStepBody).max(20).optional().default([]),
+    mistakes: z.array(z.string().max(300)).max(10).optional().default([]),
+    allocatedSeconds: z.number().int().min(15).max(3_600).nullish(),
+    wordLimit: z.number().int().min(5).max(1_000).nullish(),
+    answerUnlockSeconds: z.number().int().min(0).max(600).nullish(),
+    videoRef: z.string().trim().max(500).nullish(),
+    subtopicId: z.string().max(64).nullish(),
+    bankId: z.string().max(64).nullish(),
+    aiDrafted: z.array(zTeamPart).max(4).optional().default([]),
   })
   .superRefine((item, ctx) => {
     const hasIdx = item.correctOptionIdx !== null && item.correctOptionIdx !== undefined;
@@ -97,9 +117,91 @@ export const teacherPaperEditBody = z.object({
   items: z.array(teacherPaperItemBody).max(60).optional(),
 });
 
+/**
+ * Draft TEAM for one row. `fill` writes only the asked parts that are blank and
+ * leaves what the teacher wrote; `rewrite` replaces the asked parts.
+ */
 export const teacherPaperGenerateBody = z.object({
   index: z.number().int().min(1).max(60),
+  parts: z.array(zTeamPart).min(1).max(4).default(['T', 'E', 'A', 'M']),
+  mode: z.enum(['fill', 'rewrite']).default('fill'),
 });
+
+/** Re-tag one row of a draft against the subject's real sub-topics. */
+export const teacherPaperTagBody = z.object({
+  index: z.number().int().min(1).max(60),
+});
+
+/** Start a paper that already has rows — the ticked questions from "From your content". */
+export const teacherPaperCreateBody = teacherPaperDraftBody.extend({
+  items: z.array(teacherPaperItemBody).max(60).optional(),
+});
+
+/** Tag a question that is not on a paper yet — the Author page. */
+export const conceptTagBody = z.object({
+  text: z.string().trim().min(1).max(4_000),
+  subjectId: z.string().min(1),
+  chapterId: z.string().min(1).optional(),
+});
+
+/** Draft TEAM for a question that is not on a paper yet — the Author page. */
+export const teamDraftBody = z.object({
+  item: teacherPaperItemBody,
+  subjectId: z.string().min(1),
+  parts: z.array(zTeamPart).min(1).max(4).default(['T', 'E', 'A', 'M']),
+  mode: z.enum(['fill', 'rewrite']).default('fill'),
+});
+
+/** `GET /teacher/question-bank` — one subject at a time. */
+export const questionBankQuery = z.object({
+  subjectId: z.string().min(1),
+  q: z.string().trim().max(200).optional(),
+  chapterId: z.string().max(64).optional(),
+  type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).optional(),
+});
+
+/** "From your content": pasted teaching material in, candidate questions out. */
+export const contentIngestBody = z.object({
+  text: z.string().trim().min(20).max(30_000),
+  subjectId: z.string().min(1),
+  chapterId: z.string().min(1).optional(),
+  mode: z.enum(['FROM_CONTENT', 'SAME', 'SIMILAR']).default('FROM_CONTENT'),
+  count: z.number().int().min(1).max(12).default(5),
+});
+
+/**
+ * Author one question into the bank. The same row the paper editor edits, plus
+ * where it lives. A school teacher's question goes into their own school's
+ * bank; only CWY's workspace writes the shared one — the server decides which,
+ * never the body.
+ */
+export const authorQuestionBody = z
+  .object({
+    item: teacherPaperItemBody,
+    subtopicId: z.string().min(1),
+    board: zBoard,
+    grade: zGrade,
+    difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional(),
+    /** Other sub-topics it also tests — tags, not a second home. */
+    tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  })
+  .superRefine(({ item }, ctx) => {
+    if (item.question.trim().length < 3) {
+      ctx.addIssue({ code: 'custom', message: 'Write the question first.' });
+    }
+    if (item.type === 'MCQ') {
+      const options = (item.options ?? []).filter((o) => o.trim());
+      if (
+        options.length < 2 ||
+        item.correctOptionIdx === null ||
+        item.correctOptionIdx === undefined
+      ) {
+        ctx.addIssue({ code: 'custom', message: 'An MCQ needs two options and a correct choice.' });
+      }
+    } else if (!item.answer.trim()) {
+      ctx.addIssue({ code: 'custom', message: 'A written question needs a model answer.' });
+    }
+  });
 
 // ── Profile ─────────────────────────────────────────────────────────────────
 
@@ -207,6 +309,13 @@ export type TeacherPaperUploadBody = z.infer<typeof teacherPaperUploadBody>;
 export type TeacherPaperItemBody = z.infer<typeof teacherPaperItemBody>;
 export type TeacherPaperEditBody = z.infer<typeof teacherPaperEditBody>;
 export type TeacherPaperGenerateBody = z.infer<typeof teacherPaperGenerateBody>;
+export type TeacherPaperTagBody = z.infer<typeof teacherPaperTagBody>;
+export type TeacherPaperCreateBody = z.infer<typeof teacherPaperCreateBody>;
+export type ConceptTagBody = z.infer<typeof conceptTagBody>;
+export type TeamDraftBody = z.infer<typeof teamDraftBody>;
+export type QuestionBankQuery = z.infer<typeof questionBankQuery>;
+export type ContentIngestBody = z.infer<typeof contentIngestBody>;
+export type AuthorQuestionBody = z.infer<typeof authorQuestionBody>;
 export type ProfileBody = z.infer<typeof profileBody>;
 export type AttemptBody = z.infer<typeof attemptBody>;
 export type DoubtBody = z.infer<typeof doubtBody>;

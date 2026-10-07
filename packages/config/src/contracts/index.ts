@@ -2,6 +2,8 @@ export * from './domain';
 export * from './jobs';
 export * from './api';
 export * from './tenancy';
+export * from './reports';
+export * from './authoring';
 
 /**
  * Browser-safe constants, re-exported for `@cwy/config/contracts`.

@@ -1,176 +1,350 @@
-// (11) PTM report view (teacher-only). Print-optimised, growth-focused.
-// Generate for a term → render sections → Download PDF (S3 pre-signed URL).
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+/**
+ * The parents' evening report — one child, the whole term.
+ *
+ * Read, not generated: every figure comes from the child's own sittings
+ * (`GET /teacher/students/:id/term-report`), through the same tally as the
+ * class console's "Students needing most attention", so the parent is told
+ * what the teacher's shortlist says. It carries the two things the client
+ * asked for — **pressure points** and an **overall band analysis** — and it
+ * prints, because the copy that goes home is paper. (The page it replaced
+ * offered a PDF from an endpoint retired with Puppeteer.)
+ *
+ * Scoped like every other teacher read, on the child's own class: a subject
+ * teacher's copy says which subjects it covers, so a parent is never handed a
+ * Science report believing it is the whole child.
+ */
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { apiGet } from '@/lib/api';
+import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
+import { BinGlyph } from '@/components/ds';
+import { largestRemainder, type BinColor, type TermReport } from '@cwy/config/contracts';
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { apiPost } from '@/lib/api';
-import type { Band, PTMReportDTO } from '@/types';
+  BandRamp,
+  DS_BIN,
+  HeaderField,
+  SheetFrame,
+  fmtDate,
+} from '@/components/reports/ActionPlanKit';
 
-const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
-const BAND_LEVEL: Record<Band, number> = { ORANGE_PINK: 1, BLUE: 2, GREEN: 3 };
-const BAND_LABEL: Record<Band, string> = { ORANGE_PINK: 'Orange-Pink', BLUE: 'Blue', GREEN: 'Green' };
-
-// Default to the current term window.
-function defaultTerm() {
-  const end = new Date();
-  const start = new Date();
-  start.setMonth(start.getMonth() - 3);
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+function Heading({ children, note }: { children: React.ReactNode; note?: string }) {
+  return (
+    <div className="mb-2">
+      <h2 className="text-sm font-bold" style={{ color: 'var(--text-strong)' }}>
+        {children}
+      </h2>
+      {note && (
+        <p className="text-xs" style={{ color: 'var(--ink-3)' }}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
 }
+
+function Band({ bin }: { bin: BinColor }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 text-[12px] font-bold"
+      style={{ color: binRamp(bin).text }}
+    >
+      <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
+      {BIN_LABEL[bin]}
+    </span>
+  );
+}
+
+/** Up, held or down — read along the ramp, Pink to Green. */
+function movement(start: BinColor, end: BinColor): { word: string; tone: string } {
+  const delta = BIN_ORDER.indexOf(start) - BIN_ORDER.indexOf(end);
+  if (delta > 0) return { word: 'up', tone: 'var(--green-text)' };
+  if (delta < 0) return { word: 'down', tone: 'var(--orange-text)' };
+  return { word: 'held', tone: 'var(--ink-3)' };
+}
+
+const section = 'border-t px-5 py-4';
 
 export function PTMReportPage() {
   const { studentId = '' } = useParams();
-  const [term] = useState(defaultTerm);
-  const [report, setReport] = useState<PTMReportDTO | null>(null);
-  const [pdfStatus, setPdfStatus] = useState<string>('');
-
-  const generate = useMutation({
-    mutationFn: () =>
-      apiPost<PTMReportDTO>('/teacher/ptm-reports', {
-        studentId,
-        termStart: new Date(term.start).toISOString(),
-        termEnd: new Date(term.end).toISOString(),
-      }),
-    onSuccess: (dto) => setReport(dto),
+  const {
+    data: r,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['term-report', studentId],
+    enabled: Boolean(studentId),
+    queryFn: () => apiGet<TermReport>(`/teacher/students/${studentId}/term-report`),
+    retry: false,
   });
 
-  const downloadPdf = useMutation({
-    mutationFn: async () => {
-      if (!report?.id) throw new Error('No report');
-      setPdfStatus('Rendering PDF…');
-      const res = await apiPost<{ url: string; filename: string }>(`/teacher/ptm-reports/${report.id}/pdf`);
-      setPdfStatus('Opening…');
-      window.open(res.url, '_blank', 'noopener');
-      setPdfStatus('');
-      return res;
-    },
-    onError: () => setPdfStatus('PDF failed — please retry.'),
-  });
+  if (isLoading) {
+    return (
+      <div
+        className="h-64 animate-pulse rounded-2xl"
+        style={{ background: 'var(--surface-sunk)' }}
+      />
+    );
+  }
+  if (isError || !r) {
+    return (
+      <p className="p-6 text-center text-sm" style={{ color: 'var(--ink-3)' }}>
+        {(error as Error | null)?.message ?? 'No report for this student.'}
+      </p>
+    );
+  }
+
+  const total = BIN_ORDER.reduce((s, b) => s + r.binCounts[b], 0);
+  const shares = largestRemainder(
+    BIN_ORDER.map((b) => r.binCounts[b]),
+    100,
+  );
+  const first = r.studentName.split(' ')[0];
 
   return (
-    <div className="min-h-full bg-slate-50 print:bg-white">
-      <div className="mx-auto max-w-3xl px-4 py-6 print:max-w-none print:px-0">
-        {!report ? (
-          <div className="rounded-2xl border border-slate-200 bg-card p-6 text-center">
-            <h1 className="text-lg font-bold text-ink">PTM Report</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Generate a growth-focused report for term {term.start} → {term.end}.
-            </p>
-            <button
-              onClick={() => generate.mutate()}
-              disabled={generate.isPending}
-              className="mt-4 rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
-            >
-              {generate.isPending ? 'Generating…' : 'Generate report'}
-            </button>
-            {generate.isError && <p className="mt-2 text-sm text-red-600">Couldn't generate this report.</p>}
-          </div>
-        ) : (
-          <article className="space-y-6 rounded-2xl bg-card p-6 shadow-sm print:shadow-none">
-            {/* Header */}
-            <header className="flex items-baseline justify-between border-b-2 border-forest pb-2">
-              <div>
-                <h1 className="text-xl font-bold text-ink">{report.studentName} — Progress Report</h1>
-                <p className="text-xs text-slate-500">
-                  Term {report.termStart.slice(0, 10)} → {report.termEnd.slice(0, 10)}
-                </p>
-              </div>
-              <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-                Grade {GRADE_LABEL[report.grade]} · {report.board}
-              </span>
-            </header>
-
-            {/* Effort */}
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-slate-700">Effort this term</h2>
-              <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-                Studied <strong>{report.effortData.totalHours} hours</strong> · avg{' '}
-                <strong>{report.effortData.avgSessionMin} min/session</strong> ·{' '}
-                <strong>{report.effortData.daysPerWeek} days/week</strong>
-              </div>
-            </section>
-
-            {/* Progress timeline (band per topic, start vs end) */}
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-slate-700">Progress</h2>
-              <div className="space-y-3">
-                {report.progressData.map((p) => (
-                  <div key={p.topicId} className="rounded-xl border border-slate-200 p-2">
-                    <p className="px-1 text-sm font-medium text-ink">{p.topicName}</p>
-                    <div className="h-24">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart
-                          data={[
-                            { name: 'Start', level: BAND_LEVEL[p.startBand] },
-                            { name: 'Now', level: BAND_LEVEL[p.endBand] },
-                          ]}
-                          margin={{ top: 6, right: 12, left: -24, bottom: 0 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                          <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                          <YAxis domain={[1, 3]} ticks={[1, 2, 3]} tickFormatter={(v: number) => BAND_LABEL[(['ORANGE_PINK', 'BLUE', 'GREEN'] as Band[])[v - 1]]} width={80} tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                          <Area type="monotone" dataKey="level" stroke="var(--bin-green)" fill="var(--bin-green)" fillOpacity={0.15} strokeWidth={2} isAnimationActive={false} />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Strengths */}
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-green-700">Strengths 💪</h2>
-              <ul className="list-inside list-disc text-sm text-slate-700">
-                {report.strengthTopics.length ? report.strengthTopics.map((s) => <li key={s.topicId}>{s.name}</li>) : <li>Building steadily</li>}
-              </ul>
-            </section>
-
-            {/* Growth */}
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-green-700">Growth areas 🌱</h2>
-              <ul className="list-inside list-disc text-sm text-slate-700">
-                {report.growthTopics.length ? report.growthTopics.map((g) => <li key={g.topicId}>{g.name}</li>) : <li>New topics underway</li>}
-              </ul>
-            </section>
-
-            {/* Next steps */}
-            <section>
-              <h2 className="mb-1 text-sm font-semibold text-slate-700">Next steps</h2>
-              <ul className="list-inside list-disc text-sm text-slate-700">
-                {report.nextSteps.map((s, i) => (
-                  <li key={i} className="text-green-800">
-                    {s}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {/* Actions (hidden on print) */}
-            <div className="flex items-center gap-3 print:hidden">
-              <button
-                onClick={() => downloadPdf.mutate()}
-                disabled={downloadPdf.isPending}
-                className="rounded-xl bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
-              >
-                {downloadPdf.isPending ? 'Generating PDF…' : 'Download PDF'}
-              </button>
-              {pdfStatus && <span className="text-sm text-slate-500">{pdfStatus}</span>}
-              <button onClick={() => window.print()} className="text-sm font-medium text-slate-500 hover:text-ink">
-                Print
-              </button>
-            </div>
-          </article>
-        )}
+    <div className="mx-auto flex max-w-4xl flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <Link
+          to="/teacher/analytics"
+          className="mr-auto text-xs font-semibold"
+          style={{ color: 'var(--ink-3)' }}
+        >
+          ← Analytics
+        </Link>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="rounded-full px-4 py-2 text-xs font-bold"
+          style={{ background: 'var(--brand-forest)', color: 'var(--text-on-forest)' }}
+        >
+          Print for the parents
+        </button>
       </div>
+
+      <SheetFrame id="cwy-ptm-report">
+        <header className="px-5 py-4" style={{ background: 'var(--paper-sunk)' }}>
+          <p
+            className="text-[10px] font-bold uppercase tracking-[0.08em]"
+            style={{ color: 'var(--ink-3)' }}
+          >
+            Parents’ evening · progress this term
+          </p>
+          <h1 className="text-xl font-bold" style={{ color: 'var(--text-strong)' }}>
+            {r.studentName}
+          </h1>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <HeaderField label="Class" value={`${r.board} ${r.gradeSection}`} />
+            <HeaderField label="Roll" value={r.rollNumber} />
+            <HeaderField
+              label="Term"
+              value={
+                r.termStart && r.termEnd ? `${fmtDate(r.termStart)} – ${fmtDate(r.termEnd)}` : '—'
+              }
+            />
+            <HeaderField label="Papers sat" value={String(r.papersSat)} />
+            <HeaderField label="Average" value={`${r.averagePercent}%`} />
+          </div>
+          {r.scopedTo && (
+            <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--orange-text)' }}>
+              This copy covers {r.scopedTo.join(', ') || 'no subject'} only — the subjects you teach{' '}
+              {first}. The school admin’s copy covers every subject.
+            </p>
+          )}
+        </header>
+
+        <div className={section} style={{ borderColor: 'var(--border-subtle)' }}>
+          <Heading
+            note={`Every question ${first} reached, across all ${r.papersSat} papers — how each mark was earned, not only whether.`}
+          >
+            Overall band analysis
+          </Heading>
+          <BandRamp counts={r.binCounts} height={12} />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {BIN_ORDER.map((bin, i) => (
+              <span
+                key={bin}
+                className="inline-flex items-center gap-1 text-xs font-bold"
+                style={{ color: binRamp(bin).text }}
+                title={`${r.binCounts[bin]} of ${total} questions`}
+              >
+                <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
+                {BIN_LABEL[bin]} {shares[i]}%
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className={section} style={{ borderColor: 'var(--border-subtle)' }}>
+          <Heading note="First paper to latest, one subject at a time — a Maths score and an English score are not one trend.">
+            Subject by subject
+          </Heading>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr
+                className="text-[10px] uppercase tracking-[0.08em]"
+                style={{ color: 'var(--ink-3)' }}
+              >
+                <th className="pb-1 font-bold">Subject</th>
+                <th className="pb-1 font-bold">Papers</th>
+                <th className="pb-1 font-bold">Average</th>
+                <th className="pb-1 font-bold">First → latest</th>
+                <th className="w-2/5 pb-1 font-bold">Bands</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.bySubject.map((s) => (
+                <tr key={s.subject} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                  <td className="py-2 font-bold" style={{ color: 'var(--text-body)' }}>
+                    {s.subject}
+                  </td>
+                  <td className="py-2" data-numeric="">
+                    {s.papers}
+                  </td>
+                  <td className="py-2 font-bold" data-numeric="">
+                    {s.averagePercent}%
+                  </td>
+                  <td className="py-2" data-numeric="">
+                    {s.firstPercent}% → {s.lastPercent}%
+                  </td>
+                  <td className="py-2">
+                    <BandRamp counts={s.binCounts} height={8} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className={section} style={{ borderColor: 'var(--border-subtle)' }}>
+          <Heading note="What keeps coming back, and where the clock runs out. A pattern, not one bad morning.">
+            Pressure points
+          </Heading>
+          {r.pressurePoints.length === 0 ? (
+            <p className="text-sm" style={{ color: 'var(--ink-3)' }}>
+              Nothing recurring. No topic has gone wrong in most of the papers that asked it, and
+              none has run out of time more often than not.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {r.pressurePoints.map((p) => (
+                <li key={`${p.kind}-${p.topicName}`} className="flex items-baseline gap-2 text-sm">
+                  {/* Recurring is the re-teach band; running out of time is the
+                      slow one — the glyph says which kind before the words do. */}
+                  <span
+                    className="flex-none"
+                    style={{ color: binRamp(p.kind === 'time' ? 'PURPLE' : 'ORANGE').text }}
+                  >
+                    <BinGlyph
+                      bin={DS_BIN[p.kind === 'time' ? 'PURPLE' : 'ORANGE']}
+                      size={9}
+                      color="currentColor"
+                      title={p.kind === 'time' ? 'Time pressure' : 'Keeps coming back'}
+                    />
+                  </span>
+                  <span>
+                    <strong style={{ color: 'var(--text-strong)' }}>{p.topicName}</strong>{' '}
+                    <span style={{ color: 'var(--ink-3)' }}>· {p.subject} ·</span>{' '}
+                    <span style={{ color: 'var(--ink-2)' }}>{p.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className={section} style={{ borderColor: 'var(--border-subtle)' }}>
+          <Heading note="Each topic on the first paper that asked it, and on the latest. Topics met only once are left out — one paper is a reading, not a movement.">
+            How each topic moved
+          </Heading>
+          <table className="w-full text-left text-sm">
+            <tbody>
+              {r.progress.map((t) => {
+                const move = movement(t.start, t.end);
+                return (
+                  <tr key={t.topicId} style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                    <td className="py-1.5 font-semibold" style={{ color: 'var(--text-body)' }}>
+                      {t.topicName}
+                    </td>
+                    <td className="py-1.5 text-xs" style={{ color: 'var(--ink-3)' }}>
+                      {t.subject}
+                    </td>
+                    <td className="py-1.5">
+                      <Band bin={t.start} /> <span style={{ color: 'var(--ink-3)' }}>→</span>{' '}
+                      <Band bin={t.end} />
+                    </td>
+                    <td className="py-1.5 text-xs font-bold" style={{ color: move.tone }}>
+                      {move.word}
+                    </td>
+                    <td
+                      className="py-1.5 text-xs"
+                      data-numeric=""
+                      style={{ color: 'var(--ink-3)' }}
+                    >
+                      {t.papers} papers
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div
+          className={`${section} grid gap-4 sm:grid-cols-2`}
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div>
+            <Heading>Strengths</Heading>
+            <ul className="list-inside list-disc text-sm" style={{ color: 'var(--ink-2)' }}>
+              {r.strengths.length ? (
+                r.strengths.map((s) => (
+                  <li key={s.topicId}>
+                    {s.topicName} <span style={{ color: 'var(--ink-3)' }}>· {s.subject}</span>
+                  </li>
+                ))
+              ) : (
+                <li>Building steadily — no topic has settled in Green yet.</li>
+              )}
+            </ul>
+          </div>
+          <div>
+            <Heading>Growth areas</Heading>
+            <ul className="list-inside list-disc text-sm" style={{ color: 'var(--ink-2)' }}>
+              {r.growth.length ? (
+                r.growth.map((g) => (
+                  <li key={g.topicId}>
+                    {g.topicName}{' '}
+                    <span style={{ color: 'var(--ink-3)' }}>
+                      · {g.subject} · {g.questions} to rebuild
+                    </span>
+                  </li>
+                ))
+              ) : (
+                <li>Nothing waiting on the teacher this term.</li>
+              )}
+            </ul>
+          </div>
+        </div>
+
+        <div className={section} style={{ borderColor: 'var(--border-subtle)' }}>
+          <Heading>Next steps</Heading>
+          <ol className="list-inside list-decimal text-sm" style={{ color: 'var(--ink-2)' }}>
+            {r.nextSteps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </div>
+
+        <div
+          className={section}
+          style={{ borderColor: 'var(--border-subtle)', background: 'var(--paper-sunk)' }}
+        >
+          <p className="text-xs" style={{ color: 'var(--ink-2)' }}>
+            <strong>Effort log</strong> · {r.effort.totalHours} hours on task this term ·{' '}
+            {r.effort.avgSessionMin} minutes a sitting · {r.effort.daysPerWeek} days a week
+          </p>
+        </div>
+      </SheetFrame>
     </div>
   );
 }

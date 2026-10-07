@@ -1,10 +1,8 @@
 import { Router } from 'express';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
-import { generateMcqHints } from '@cwy/core/ai';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
@@ -87,112 +85,12 @@ contentRouter.patch(
 );
 
 // ─────────────────────────────── Authoring ───────────────────────────────
-
-const ASSIGN_SECONDS_DEFAULT = {
-  MCQ: 60,
-  SHORT_DESC: 120,
-  MEDIUM_DESC: 240,
-  LONG_DESC: 480,
-  AUDIO: 120,
-};
-
-const createBody = z
-  .object({
-    subtopicId: z.string().min(1),
-    board: zBoard,
-    grade: zGrade,
-    type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC', 'AUDIO']),
-    prompt: z.string().min(3).max(4000),
-    maxMarks: z.number().min(0.5).max(20),
-    allocatedSeconds: z.number().int().min(15).max(1200).optional(),
-    difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']).optional(),
-    tags: z.array(z.string().min(1).max(60)).max(20).optional(),
-    // CONTRACT: options is a plain string[] — an answer key is `correctOptionIdx`
-    // ONLY; never embed correctness metadata inside an option (objects rejected).
-    options: z.array(z.string().min(1).max(500)).min(2).max(6).optional(),
-    correctOptionIdx: z.number().int().min(0).max(5).optional(),
-    correctAnswer: z.string().max(8000).optional(),
-    tipsText: z.string().max(2000).optional(),
-    strongHintText: z.string().max(2000).optional(),
-    markingScheme: z.string().max(4000).optional(),
-  })
-  .superRefine((d, ctx) => {
-    if (d.type === 'MCQ') {
-      if (!d.options || d.options.length < 2) {
-        ctx.addIssue({ code: 'custom', message: 'An MCQ needs at least 2 options.' });
-      }
-      if (d.correctOptionIdx === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'An MCQ needs correctOptionIdx.' });
-      } else if (d.options && d.correctOptionIdx >= d.options.length) {
-        ctx.addIssue({ code: 'custom', message: 'correctOptionIdx is out of range.' });
-      }
-    } else if (!d.correctAnswer || d.correctAnswer.trim().length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'A descriptive question needs a model answer (correctAnswer).',
-      });
-    }
-  });
-
-// POST /api/v1/admin/questions — author a new question (contract-enforced).
-contentRouter.post(
-  '/questions',
-  requireCapability('author:content'),
-  asyncHandler(async (req, res) => {
-    const parsed = createBody.safeParse(req.body);
-    if (!parsed.success)
-      return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
-    const d = parsed.data;
-
-    const sub = await prisma.subTopic.findFirst({
-      where: { id: d.subtopicId, topic: { subject: { board: d.board, grade: d.grade } } },
-      select: { id: true, name: true, conceptKey: true },
-    });
-    if (!sub) return fail(res, 400, 'Sub-topic not found for that board/grade.');
-
-    const isMcq = d.type === 'MCQ';
-    const generatedHints = isMcq
-      ? await generateMcqHints({
-          prompt: d.prompt,
-          options: d.options!,
-          correctOptionIdx: d.correctOptionIdx!,
-          board: d.board,
-          grade: d.grade,
-        })
-      : null;
-    const id = `qa_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
-    const created = await prisma.question.create({
-      data: {
-        id,
-        subtopicId: d.subtopicId,
-        // Read from the subtopic rather than rebuilt from the request: the two
-        // must describe the same node, and only one of them can be authoritative.
-        conceptKey: sub.conceptKey,
-        board: d.board,
-        grade: d.grade,
-        type: d.type,
-        prompt: d.prompt,
-        allocatedSeconds: d.allocatedSeconds ?? ASSIGN_SECONDS_DEFAULT[d.type],
-        maxMarks: d.maxMarks,
-        difficulty: d.difficulty ?? null,
-        tags: [...(d.tags ?? []), 'authored'],
-        options: isMcq ? d.options : undefined,
-        correctOptionIdx: isMcq ? d.correctOptionIdx : undefined,
-        correctAnswer: d.correctAnswer ?? '',
-        tipsText: generatedHints?.lightHint ?? d.tipsText ?? null,
-        strongHintText: generatedHints?.strongHint ?? d.strongHintText ?? null,
-        markingScheme: d.markingScheme ?? null,
-        theoryRef: sub.name,
-        workedExamples: [],
-        commonErrors: [],
-        boardYears: [],
-        frequencyCount: 1,
-      },
-    });
-    logger.info('Question authored', { id: created.id, by: req.user!.id, type: d.type });
-    return ok(res, { id: created.id }, 201);
-  }),
-);
+//
+// Creating a question moved to `POST /teacher/questions` (routes/teacherAuthoring.ts),
+// which takes the paper editor's whole row — TEAM, time, word limit, reading
+// window — and decides from the caller's capability whether it lands in CWY's
+// shared bank or the caller's own school's. Editing a key stays here, for the
+// review queue.
 
 const editBody = z
   .object({

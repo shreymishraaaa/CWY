@@ -29,7 +29,7 @@ Reserved local ports: web `3000`, API `4000`. The worker listens on nothing.
 
 | Path          | Role                                                                                                                                                      |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`    | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 22 routers, 134 endpoints. |
+| `apps/api`    | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 24 routers, 150 endpoints. |
 | `apps/worker` | BullMQ consumers: grading, report generation, paper extraction, notifications, study plans. No port, no product traffic.                                  |
 | `apps/web`    | React 19 / Vite 8 / Tailwind 4 browser client. A future mobile client consumes the same contracts.                                                        |
 

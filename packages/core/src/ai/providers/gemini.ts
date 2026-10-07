@@ -123,6 +123,10 @@ export function isTransient(error: unknown): boolean {
 }
 
 function isRetryable(error: unknown): boolean {
+  // No key is not congestion. Without this a missing key carries no status,
+  // reads as transient, and every call waited out the full backoff ladder
+  // before failing with the error it had on the first attempt.
+  if (error instanceof GeminiNotConfigured) return false;
   if (isQuotaExhausted(error)) return false;
   return isTransient(error);
 }

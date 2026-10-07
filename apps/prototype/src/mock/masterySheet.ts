@@ -46,6 +46,8 @@ export interface MasterySheetRow {
   overTime: boolean;
   /** A CHAPTER. The UI says Topic; the schema says chapter. See AGENTS.md. */
   topicName: string;
+  /** What the tutor and scaffold links are scoped to — both take a sub-topic. */
+  subtopicId: string;
   subtopicName: string;
   /** What the question asked the student to DO, not what it was about. */
   descriptor: string;
@@ -55,10 +57,16 @@ export interface MasterySheetRow {
   theory: number;
   taskCards: number;
   bin: BinColor;
+  /**
+   * What went wrong, for this child, on this question.
+   *
+   * Deliberately NOT how many others got it wrong. The sheet is the one
+   * document a student and a teacher read together, so a cohort count here is
+   * a class comparison on a student's own report — the one thing the client
+   * ruled out. The teacher still gets the frequency where it belongs: the
+   * class report's per-question band split and its re-teach names.
+   */
   commonError: string | null;
-  commonErrorFrequency: number;
-  /** The one thing worth asking the tutor about this question. */
-  aiTutorPrompt: string;
 }
 
 export interface MasterySheetFooter {
@@ -72,7 +80,7 @@ export interface MasterySheetFooter {
   theory: number;
   /** Questions that fell through to the scaffold path. */
   scaffold: number;
-  /** Questions worth taking to the tutor. */
+  /** Questions worth taking to the tutor — Blue, Orange and Pink only. */
   ai: number;
   /** Marks still recoverable by clearing these questions on attempt one. */
   marksWaiting: number;
@@ -236,6 +244,7 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       allocatedSeconds: question.allocatedSeconds,
       overTime: result.overTime,
       topicName: chapter.name,
+      subtopicId: subtopic.id,
       subtopicName: subtopic.name,
       descriptor: DESCRIPTOR[question.type],
       // How often this sub-topic has come up in the board papers on file — the
@@ -247,9 +256,9 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       taskCards: REVIEW_CARDS[bin],
       bin,
       // A question that scored full marks has no error left to analyse.
-      commonError: missedMarks > 0 ? question.commonErrors[0].description : null,
-      commonErrorFrequency: question.commonErrors[0].frequency,
-      aiTutorPrompt: `Walk me through ${subtopic.name.toLowerCase()} from the start`,
+      // A teacher's own question may carry no mistakes yet — an uploaded paper
+      // arrives without them — and the sheet must not fall over on it.
+      commonError: missedMarks > 0 ? (question.commonErrors[0]?.description ?? null) : null,
     };
   });
 
@@ -258,7 +267,13 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
 
   const totalEarned = rows.reduce((s, r) => s + r.marksObtained, 0);
   const totalPossible = rows.reduce((s, r) => s + r.maxMarks, 0);
-  const marksWaiting = totalPossible - totalEarned;
+  // Green and Purple are already fully mastered — what's still recoverable is
+  // only ever sitting in Blue, Orange or Pink, so this sums those three bands
+  // directly rather than subtracting totals, which would say the same thing but
+  // not show its own working.
+  const marksWaiting = rows
+    .filter((r) => r.bin === 'BLUE' || r.bin === 'ORANGE' || r.bin === 'PINK')
+    .reduce((s, r) => s + (r.maxMarks - r.marksObtained), 0);
 
   return {
     header: {
@@ -286,7 +301,9 @@ export function buildMasterySheet(spId: string): MasterySheetReport | null {
       tips: rows.reduce((s, r) => s + r.hints, 0),
       theory: rows.reduce((s, r) => s + r.theory, 0),
       scaffold: binCounts.PINK,
-      ai: rows.filter((r) => r.bin !== 'GREEN').length,
+      // Green and Purple are already mastered, so there is nothing left for the
+      // tutor to walk through — see MasterySheet's per-row "Ask tutor" cell.
+      ai: rows.filter((r) => r.bin !== 'GREEN' && r.bin !== 'PURPLE').length,
       marksWaiting,
       marksWaitingNote: marksWaiting
         ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back to you.`

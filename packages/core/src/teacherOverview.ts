@@ -2,10 +2,11 @@
  * Teacher class overview for one paper: class averages, per-question bin
  * distributions, and the recommended next actions.
  *
- * Extracted from the old `src/routes/teacher.ts`. Also carries the two small
- * publish-time helpers (`questionTypeFor`, `allocatedSecondsFor`) that decide how
- * an AI-solved paper item becomes a real Question, since they are domain rules
- * rather than routing concerns.
+ * Extracted from the old `src/routes/teacher.ts`. Also carries the publish-time
+ * helper `questionTypeFor` that decides how an AI-solved paper item becomes a
+ * real Question, since it is a domain rule rather than a routing concern. A
+ * question's default time is `defaultAllocatedSeconds` in `@cwy/config`, which
+ * the editor reads too.
  */
 
 import type { QuestionType } from '@cwy/db';
@@ -210,10 +211,4 @@ export function questionTypeFor(item: {
   if (marks <= 2) return 'SHORT_DESC';
   if (marks <= 4) return 'MEDIUM_DESC';
   return 'LONG_DESC';
-}
-
-/** Allotted seconds: MCQs get a minute; descriptive scales with marks. */
-export function allocatedSecondsFor(type: QuestionType, marks: number): number {
-  if (type === 'MCQ') return 60;
-  return Math.min(600, Math.max(60, Math.round(90 * marks)));
 }

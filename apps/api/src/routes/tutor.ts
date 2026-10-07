@@ -3,8 +3,14 @@ import { prisma } from '@cwy/db';
 import { env, istDayKey, logger } from '@cwy/config';
 import { tutorSessionBody, tutorTopicBody } from '@cwy/config/contracts';
 import { GeminiNotConfigured, GeminiQuotaExhausted, tutorReply } from '@cwy/core/ai';
+import { can } from '@cwy/core';
 import { consumeDailyQuota } from '@cwy/utilities';
-import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
+import {
+  capabilityContext,
+  requireAuth,
+  requireVerified,
+  requireTenantContext,
+} from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
@@ -18,7 +24,9 @@ import { fail, ok } from '../lib/envelope';
  *     is what stops this from being a free-form chatbot on arbitrary content.
  *   - POST /tutor/topic — topic-level, for a student browsing rather than stuck.
  *     There is no bucket to gate on, so the guardrail is scope: the subtopic must
- *     belong to the caller's own board and grade.
+ *     belong to the caller's own board and grade. Staff who read a class's work
+ *     reach it too, from the class report's helplines — for them the scope is
+ *     the sub-topic's own cohort, and it must be one this workspace can see.
  *
  * Stateless: no chat history is persisted. The client resends a short, capped
  * history each turn.
@@ -111,11 +119,11 @@ tutorRouter.post(
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 10, label: 'tutor-topic', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
-    if (req.membership!.role !== 'STUDENT') {
-      return fail(res, 403, 'The AI Tutor is only available to students.');
+    const isStudent = req.membership!.role === 'STUDENT';
+    if (!isStudent && !can(capabilityContext(req), 'read:assigned-students')) {
+      return fail(res, 403, 'The AI Tutor is only available to students and their teachers.');
     }
-    const { board, grade } = req.membership!;
-    if (!board || !grade) {
+    if (isStudent && (!req.membership!.board || !req.membership!.grade)) {
       return fail(res, 400, 'Finish onboarding to set your board and grade first.');
     }
 
@@ -125,12 +133,27 @@ tutorRouter.post(
     }
     const { subtopicId, studentHistory } = parsed.data;
 
-    // Scope guard: the subtopic must belong to the caller's own board and grade.
+    // Scope guard. A student: the subtopic must be in their own board and
+    // grade. Staff hold no cohort of their own, so the subtopic's cohort is the
+    // scope — and it must be content this workspace can see at all.
     const subtopic = await prisma.subTopic.findFirst({
-      where: { id: subtopicId, topic: { subject: { board, grade } } },
-      select: { name: true, topic: { select: { name: true } } },
+      where: {
+        id: subtopicId,
+        ...(isStudent
+          ? {
+              topic: {
+                subject: { board: req.membership!.board!, grade: req.membership!.grade! },
+              },
+            }
+          : { OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: req.tenant!.id }] }),
+      },
+      select: {
+        name: true,
+        topic: { select: { name: true, subject: { select: { board: true, grade: true } } } },
+      },
     });
     if (!subtopic) return fail(res, 404, 'Sub-topic not found for your board/grade.');
+    const { board, grade } = subtopic.topic.subject;
 
     const withinQuota = await consumeDailyQuota({
       scope: 'tutor-topic',
