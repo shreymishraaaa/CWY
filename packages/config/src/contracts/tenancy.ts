@@ -13,9 +13,9 @@
  */
 
 import { z } from 'zod';
+import { zBoard, zGrade } from './api';
 import {
-  BOARDS,
-  GRADES,
+  LEVEL_CODE_RE,
   MEMBERSHIP_ROLES,
   PASSWORD_MIN_LENGTH,
   SIGNUP_POLICIES,
@@ -23,9 +23,6 @@ import {
   isWellFormedTenantSlug,
   normalizeLoginIdentifier,
 } from '../constants';
-
-const zBoard = z.enum(BOARDS);
-const zGrade = z.enum(GRADES);
 
 /**
  * A tenant slug, validated with the same predicate the resolver uses.
@@ -84,10 +81,25 @@ export const tenantResolveQuery = z.object({
 
 // ── Platform: tenant management ─────────────────────────────────────────────
 
+/**
+ * The boards a school teaches — at creation, and when CWY edits them later. One
+ * definition, so the create form and the edit panel refuse the same lists.
+ */
+const zSchoolBoards = z
+  .array(zBoard, { error: 'Choose at least one board.' })
+  .min(1, 'Choose at least one board.')
+  .max(20)
+  .transform((boards) => [...new Set(boards)]);
+
 export const createTenantBody = z.object({
   name: z.string().trim().min(2).max(120),
   slug: zNewTenantSlug,
   signupPolicy: z.enum(SIGNUP_POLICIES).default('CLOSED'),
+
+  // The boards this school teaches. It is given each board's whole Grade 10
+  // and Grade 12 curriculum at once, and follows it: topics CWY adds later
+  // arrive on their own. The school admin can still untick what they skip.
+  boards: zSchoolBoards,
 
   // The first school admin, created in the same transaction as the tenant. A
   // school with no admin is a tenant nobody can administer without a platform
@@ -113,6 +125,19 @@ export const updateTenantBody = z.object({
     .optional(),
 });
 export type UpdateTenantBody = z.infer<typeof updateTenantBody>;
+
+/**
+ * `PATCH /platform/tenants/:id` — the school's settings, plus its boards.
+ *
+ * A separate schema rather than `boards` on `updateTenantBody`, because the
+ * school's own settings route parses that one: boards are CWY's to set
+ * (`setTenantBoards`), and a principal's settings form must not be able to
+ * name one even by accident.
+ */
+export const platformUpdateTenantBody = updateTenantBody.extend({
+  boards: zSchoolBoards.optional(),
+});
+export type PlatformUpdateTenantBody = z.infer<typeof platformUpdateTenantBody>;
 
 export const tenantStatusBody = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED', 'ARCHIVED']),
@@ -391,7 +416,12 @@ export const curriculumTreeQuery = z.object({
 export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
 
 export const createAcademicYearBody = z.object({
-  label: z.string().trim().min(4).max(20),
+  // "2027-28": years are ordered by this text (a school may only start a LATER
+  // one), so it has to be a shape that sorts the way the calendar does.
+  label: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}$/, { error: 'Write the year as 2027-28.' }),
   /** Copy an existing year's whole tree into the new one. */
   cloneFromYearId: z.string().min(1).optional(),
 });
@@ -403,7 +433,7 @@ export type CreateAcademicYearBody = z.infer<typeof createAcademicYearBody>;
  * the level it claims and 404s otherwise.
  *
  * A subject's parent is the academic year, and it additionally needs a board
- * and grade; the enums are the MVP scope boundary and are not negotiable here.
+ * and grade — codes that must already exist as rows (`/curriculum/levels`).
  */
 export const CURRICULUM_LEVELS = ['SUBJECT', 'UNIT', 'CHAPTER', 'SUBTOPIC'] as const;
 export type CurriculumLevel = (typeof CURRICULUM_LEVELS)[number];
@@ -427,6 +457,43 @@ export const renameCurriculumNodeBody = z.object({
   name: z.string().trim().min(1).max(160),
 });
 export type RenameCurriculumNodeBody = z.infer<typeof renameCurriculumNodeBody>;
+
+/**
+ * A board or a grade — the two levels above the year-versioned tree, and the
+ * only ones that are not versioned by year: CBSE is CBSE in every year.
+ *
+ * The code is upper-cased here, so "cbse" and "CBSE" cannot become two boards,
+ * and it is permanent: every curriculum key is built from it. A numbered grade
+ * should be `G<n>` ("G9"), which keys and headings read as "9".
+ */
+export const CURRICULUM_LEVEL_KINDS = ['BOARD', 'GRADE'] as const;
+export type CurriculumLevelKind = (typeof CURRICULUM_LEVEL_KINDS)[number];
+
+export const createCurriculumLevelBody = z.object({
+  kind: z.enum(CURRICULUM_LEVEL_KINDS),
+  code: z
+    .string()
+    .trim()
+    .transform((code) => code.toUpperCase())
+    .pipe(
+      z
+        .string()
+        .regex(LEVEL_CODE_RE, {
+          error: 'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
+        }),
+    ),
+  label: z.string().trim().min(1).max(60),
+});
+export type CreateCurriculumLevelBody = z.infer<typeof createCurriculumLevelBody>;
+
+export const renameCurriculumLevelBody = z.object({
+  label: z.string().trim().min(1).max(60),
+});
+
+/** `DELETE /curriculum/nodes/:id?level=` — the level the id is claimed to be at. */
+export const curriculumNodeLevelQuery = z.object({
+  level: z.enum(CURRICULUM_LEVELS),
+});
 
 /**
  * What a school runs. Sent as the COMPLETE intended selection rather than a

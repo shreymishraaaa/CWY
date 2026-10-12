@@ -25,10 +25,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Board, Difficulty, Grade, PaperMode, QuestionType, TimerMode, prisma } from '../src/index';
+import { Difficulty, PaperMode, QuestionType, TimerMode, prisma } from '../src/index';
 import { ACADEMIC_YEARS, CURRICULUM, type SeedCurriculum } from './curriculum';
 import { ensureAcademicYear, syncCurriculum } from '../src/curriculum';
-import { FIRST_PARTY_TENANT_SLUG, classroomCode, classroomName, curriculumSlug } from '@cwy/config';
+import { offerFullCurriculum } from '../src/offerings';
+import {
+  FIRST_PARTY_TENANT_SLUG,
+  classroomCode,
+  classroomName,
+  curriculumSlug,
+  type Board,
+  type Grade,
+} from '@cwy/config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -195,10 +203,10 @@ const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
     // CWY's own B2C workspace runs every supported cohort and streams nobody.
     slug: FIRST_PARTY_TENANT_SLUG,
     cohorts: [
-      { board: Board.CBSE, grade: Grade.TEN, sections: [null] },
-      { board: Board.CBSE, grade: Grade.TWELVE, sections: [null] },
-      { board: Board.ICSE, grade: Grade.TEN, sections: [null] },
-      { board: Board.ICSE, grade: Grade.TWELVE, sections: [null] },
+      { board: 'CBSE', grade: 'TEN', sections: [null] },
+      { board: 'CBSE', grade: 'TWELVE', sections: [null] },
+      { board: 'ICSE', grade: 'TEN', sections: [null] },
+      { board: 'ICSE', grade: 'TWELVE', sections: [null] },
     ],
   },
 ];
@@ -216,38 +224,14 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
       continue;
     }
 
+    // The same rule a school gets at onboarding: every chapter of every board it
+    // runs. Defined once in `offerFullCurriculum`; a dev environment wants the
+    // whole bank reachable, and a school narrows it later.
+    await offerFullCurriculum(prisma, tenant.id, year.id, [
+      ...new Set(setup.cohorts.map((cohort) => cohort.board)),
+    ]);
+
     for (const cohort of setup.cohorts) {
-      await prisma.tenantGradeOffering.upsert({
-        where: {
-          tenantId_academicYearId_board_grade: {
-            tenantId: tenant.id,
-            academicYearId: year.id,
-            board: cohort.board,
-            grade: cohort.grade,
-          },
-        },
-        create: {
-          tenantId: tenant.id,
-          academicYearId: year.id,
-          board: cohort.board,
-          grade: cohort.grade,
-        },
-        update: {},
-      });
-
-      // Every chapter of every offered cohort. A school narrows this later; a
-      // dev environment wants the whole bank reachable.
-      const chapters = await prisma.topic.findMany({
-        where: {
-          subject: { academicYearId: year.id, board: cohort.board, grade: cohort.grade },
-        },
-        select: { id: true },
-      });
-      await prisma.tenantChapterOffering.createMany({
-        data: chapters.map((chapter) => ({ tenantId: tenant.id, topicId: chapter.id })),
-        skipDuplicates: true,
-      });
-
       for (const section of cohort.sections) {
         const code = classroomCode(cohort.board, cohort.grade, section);
         const classroom = await prisma.classroom.upsert({
@@ -331,9 +315,9 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
     // Idempotency: drop prior PYQ questions for this board·grade before re-inserting.
     await prisma.question.deleteMany({ where: { id: { startsWith: `qy_${key}_` } } });
 
-    const gradeLabel = c.grade === Grade.TEN ? '10' : '12';
+    const gradeLabel = c.grade === 'TEN' ? '10' : '12';
     const boardLabel =
-      c.board === Board.ICSE && c.grade === Grade.TWELVE ? 'ISC' : (c.board as string);
+      c.board === 'ICSE' && c.grade === 'TWELVE' ? 'ISC' : (c.board as string);
 
     for (const f of files) {
       const bank = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as PyqBank;
@@ -624,7 +608,7 @@ const FLAGSHIP_PAPER = {
 };
 
 async function seedFlagship(createdBy: string): Promise<void> {
-  const cbse10Math = await findSubject(Board.CBSE, Grade.TEN, 'Mathematics');
+  const cbse10Math = await findSubject('CBSE', 'TEN', 'Mathematics');
   const cbse10MathId = cbse10Math.id;
   const lookup = await loadAnchors(cbse10MathId);
 
@@ -634,8 +618,8 @@ async function seedFlagship(createdBy: string): Promise<void> {
     const data = {
       subtopicId: anchor.id,
       conceptKey: anchor.conceptKey,
-      board: Board.CBSE,
-      grade: Grade.TEN,
+      board: 'CBSE',
+      grade: 'TEN',
       type: QuestionType.MCQ,
       prompt: q.prompt,
       allocatedSeconds: q.allocatedSeconds,
@@ -682,8 +666,8 @@ async function seedFlagship(createdBy: string): Promise<void> {
       id: FLAGSHIP_PAPER.id,
       title: FLAGSHIP_PAPER.title,
       subjectId: cbse10MathId,
-      board: Board.CBSE,
-      grade: Grade.TEN,
+      board: 'CBSE',
+      grade: 'TEN',
       questionIds: FLAGSHIP_PAPER.questionIds,
       totalMarks,
       totalSeconds,
@@ -723,15 +707,15 @@ async function seedFlagship(createdBy: string): Promise<void> {
         subtopicId_level_board_grade: {
           subtopicId: scaffoldSubId,
           level: l.level,
-          board: Board.CBSE,
-          grade: Grade.TEN,
+          board: 'CBSE',
+          grade: 'TEN',
         },
       },
       update: { theoryNote: l.theoryNote },
       create: {
         subtopicId: scaffoldSubId,
-        board: Board.CBSE,
-        grade: Grade.TEN,
+        board: 'CBSE',
+        grade: 'TEN',
         level: l.level,
         theoryNote: l.theoryNote,
         workedExamples: [
@@ -878,7 +862,7 @@ async function main(): Promise<void> {
     const pickedRows = rows.filter((r) => picked.includes(r.id));
     const totalMarks = pickedRows.reduce((a, r) => a + (r.data.maxMarks as number), 0);
     const totalSeconds = pickedRows.reduce((a, r) => a + (r.data.allocatedSeconds as number), 0);
-    const title = `Class ${c.grade === Grade.TEN ? '10' : '12'} ${c.board} Mathematics — Full Paper`;
+    const title = `Class ${c.grade === 'TEN' ? '10' : '12'} ${c.board} Mathematics — Full Paper`;
     await prisma.paper.upsert({
       where: { id: `paper_${key}` },
       update: { title, questionIds: picked, totalMarks, totalSeconds },

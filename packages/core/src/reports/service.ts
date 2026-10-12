@@ -19,8 +19,9 @@ import type {
   HomeworkItem,
   PaperMode,
   StudentHomework,
+  Grade,
 } from '@cwy/config/contracts';
-import { GRADE_LABEL, HOMEWORK_CAP_SECONDS, paperCodeFor } from '@cwy/config/contracts';
+import { gradeLabel, HOMEWORK_CAP_SECONDS, paperCodeFor } from '@cwy/config/contracts';
 import { resolveStudentNames } from '../students';
 import type {
   PaperSitting,
@@ -49,8 +50,8 @@ export interface SittingTarget {
 
 const targetKey = (t: SittingTarget) => `${t.paperId}:${t.classroomId ?? ''}`;
 
-const gradeSection = (grade: 'TEN' | 'TWELVE', section: string | null | undefined): string =>
-  `Grade ${GRADE_LABEL[grade]}${section ? ` · ${section}` : ''}`;
+const gradeSection = (grade: Grade, section: string | null | undefined): string =>
+  `Grade ${gradeLabel(grade)}${section ? ` · ${section}` : ''}`;
 
 function asCommonErrors(value: unknown[]): { description: string; weight: number }[] {
   return value

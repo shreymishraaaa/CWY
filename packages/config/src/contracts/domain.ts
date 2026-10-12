@@ -867,7 +867,15 @@ export interface AcademicYearDTO {
   id: string;
   label: string;
   slug: string;
+  /**
+   * The year NEW schools start on, and the one CWY's own workspace runs. It
+   * does not move an existing school: each school starts a later year itself.
+   */
   isActive: boolean;
+  /** Subjects in this year's syllabus — a year with none is not yet startable. */
+  subjectCount?: number;
+  /** Schools currently running this year. */
+  schoolCount?: number;
 }
 
 /** The dotted keys every curriculum node carries. See `curriculumKey()`. */
@@ -897,6 +905,27 @@ export interface CurriculumTreeDTO {
   boards: readonly Board[];
   grades: readonly Grade[];
   subjects: CurriculumSubjectDTO[];
+}
+
+/** A board or a grade, as `GET /curriculum/levels` lists it. */
+export interface CurriculumLevelDTO {
+  code: string;
+  /** For people: "Grade 9", "Maharashtra State Board". Keys never read it. */
+  label: string;
+  sortOrder: number;
+  /** Something is filed under it — so it cannot be removed. */
+  inUse: boolean;
+}
+
+export interface CurriculumLevelsDTO {
+  boards: CurriculumLevelDTO[];
+  grades: CurriculumLevelDTO[];
+  /**
+   * The board · grade pairs CWY has a syllabus for in the active year — what a
+   * student may choose. A board or grade that exists but has nothing under it
+   * yet is listed above and absent here.
+   */
+  cohorts: { board: Board; grade: Grade }[];
 }
 
 /** `GET /tenant-admin/curriculum` — what one school runs. */

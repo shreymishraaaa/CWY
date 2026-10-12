@@ -31,7 +31,7 @@ import {
   capabilityContext,
   requireAuth,
   requireCapability,
-  requireTenantContext,
+  requireTenantContextOrSupport,
 } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -56,14 +56,31 @@ import {
  */
 export const tenantAdminRouter: Router = Router();
 
-tenantAdminRouter.use(requireAuth, requireTenantContext);
+// The one router that admits platform support: a super admin managing a school
+// from the platform console reaches these handlers with no membership, audited.
+// See requireTenantContextOrSupport for why nothing else mounts it.
+tenantAdminRouter.use(requireAuth, requireTenantContextOrSupport);
 
 function actorOf(req: Parameters<typeof requireAuth>[0]): ActorContext {
   return {
     userId: req.user!.id,
-    membershipId: req.membership!.id,
+    // Absent under platform support, which acts with no membership of its own.
+    membershipId: req.membership?.id ?? null,
     requestId: (req.headers['x-request-id'] as string | undefined) ?? null,
   };
+}
+
+type Req = Parameters<typeof requireAuth>[0];
+
+/**
+ * Does the caller act across the whole school — every class, every student?
+ *
+ * A capability, not a role name (AGENTS.md rule 2): a school admin holds
+ * `manage:classrooms` directly and CWY support through the audited support
+ * flow. Everyone else is narrowed to their own classes by a relationship check.
+ */
+function actsSchoolWide(req: Req): boolean {
+  return can(capabilityContext(req), 'manage:classrooms');
 }
 
 // ── Settings ────────────────────────────────────────────────────────────────
@@ -115,7 +132,7 @@ tenantAdminRouter.patch(
       action: 'TENANT_UPDATED',
       tenantId: req.tenant!.id,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       metadata: { fields: Object.keys(parsed.data) },
     });
 
@@ -246,7 +263,7 @@ tenantAdminRouter.patch(
       action: parsed.data.role ? 'MEMBERSHIP_ROLE_CHANGED' : 'MEMBERSHIP_STATUS_CHANGED',
       tenantId: req.tenant!.id,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       targetUserId: target.userId,
       targetMembershipId: membershipId,
       metadata: { from: target.role, ...parsed.data },
@@ -499,7 +516,7 @@ tenantAdminRouter.post(
       action: 'STUDENT_BULK_IMPORTED',
       tenantId,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       metadata: {
         attempted: parsed.data.students.length,
         created: created.length,
@@ -535,7 +552,7 @@ tenantAdminRouter.patch(
     if (!target) return fail(res, 404, 'Not found');
 
     if (
-      req.membership!.role === 'TEACHER' &&
+      !actsSchoolWide(req) &&
       !(await staffTeachesStudent(req.tenant!.id, req.membership!.id, target.userId))
     ) {
       return fail(res, 403, 'You can only edit students in your own classes.');
@@ -583,7 +600,7 @@ tenantAdminRouter.patch(
       action: 'MEMBERSHIP_ROLE_CHANGED',
       tenantId: req.tenant!.id,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       targetUserId: target.userId,
       targetMembershipId: membershipId,
       metadata: { fields: Object.keys(parsed.data) },
@@ -615,8 +632,10 @@ tenantAdminRouter.patch(
  *      school is never found at all;
  *   4. every reset writes an audit event naming actor and target.
  *
- * A locked-out school admin is NOT resolvable here by design. That is the one case
- * a school cannot fix for itself, and it goes to the platform support path.
+ * A locked-out school admin is NOT resolvable here by the school, by design.
+ * That is the one case a school cannot fix for itself, and it goes to the
+ * platform support path — which is this same route under `req.supportAccess`,
+ * where a SCHOOL_ADMIN target is admitted.
  */
 tenantAdminRouter.post(
   '/staff/:membershipId/reset-password',
@@ -630,9 +649,18 @@ tenantAdminRouter.post(
       where: {
         id: param(req, 'membershipId'),
         tenantId: req.tenant!.id,
-        role: { in: ['TEACHER', 'COUNSELLOR'] },
+        role: {
+          in: req.supportAccess
+            ? ['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR']
+            : ['TEACHER', 'COUNSELLOR'],
+        },
       },
-      select: { id: true, userId: true, role: true, user: { select: { platformRole: true } } },
+      select: {
+        id: true,
+        userId: true,
+        role: true,
+        user: { select: { platformRole: true } },
+      },
     });
     if (!membership) return fail(res, 404, 'Not found');
 
@@ -815,7 +843,7 @@ tenantAdminRouter.put(
       action: 'TENANT_UPDATED',
       tenantId,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       metadata: {
         academicYear: year.label,
         gradeCount: parsed.data.grades.length,
@@ -867,7 +895,7 @@ tenantAdminRouter.post(
         action: 'CLASSROOM_CREATED',
         tenantId: req.tenant!.id,
         actorUserId: req.user!.id,
-        actorMembershipId: req.membership!.id,
+        actorMembershipId: req.membership?.id ?? null,
         targetResourceId: classroom.id,
         metadata: { code: classroom.code, board: classroom.board, grade: classroom.grade },
       });
@@ -909,7 +937,7 @@ tenantAdminRouter.put(
         action: 'CLASSROOM_ASSIGNED',
         tenantId,
         actorUserId: req.user!.id,
-        actorMembershipId: req.membership!.id,
+        actorMembershipId: req.membership?.id ?? null,
         targetResourceId: classroomId,
         metadata: result,
       });
@@ -961,7 +989,7 @@ tenantAdminRouter.post(
       action: 'CLASSROOM_ENROLLED',
       tenantId: req.tenant!.id,
       actorUserId: req.user!.id,
-      actorMembershipId: req.membership!.id,
+      actorMembershipId: req.membership?.id ?? null,
       targetResourceId: classroomId,
       metadata: { studentCount: students.length },
     });

@@ -39,6 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   SESSIONS_REVOKED: 'signed someone out everywhere',
   CREDENTIAL_MODE_CONVERTED: 'moved to a self-managed account',
   DEVELOPMENT_BYPASS_LOGIN: 'signed in using the development bypass',
+  SUPPORT_ACCESS: 'opened this school’s console as CWY support',
 };
 
 function describe(entry: AuditEntry): string {
@@ -73,7 +74,8 @@ export function SchoolAuditPage() {
           // Credential and bypass events are the ones a school should notice.
           const notable =
             entry.action === 'PASSWORD_RESET_ISSUED' ||
-            entry.action === 'DEVELOPMENT_BYPASS_LOGIN';
+            entry.action === 'DEVELOPMENT_BYPASS_LOGIN' ||
+            entry.action === 'SUPPORT_ACCESS';
           return (
             <Card key={entry.id} padding="10px 14px">
               <div className="flex flex-wrap items-baseline justify-between gap-2">

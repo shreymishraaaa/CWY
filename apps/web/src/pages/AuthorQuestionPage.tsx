@@ -14,7 +14,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { GRADE_LABEL } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAccount } from '@/hooks/useSession';
 import { isFirstParty } from '@/lib/tenant';
@@ -237,7 +237,7 @@ export function AuthorQuestionPage() {
         >
           {subjects.map((s) => (
             <option key={s.id} value={s.id}>
-              {isFirstParty ? s.name : `${s.name} · ${s.board} ${GRADE_LABEL[s.grade]}`}
+              {isFirstParty ? s.name : `${s.name} · ${s.board} ${gradeLabel(s.grade)}`}
             </option>
           ))}
         </select>

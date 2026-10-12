@@ -12,7 +12,15 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { doubtKey, isKeyOwnedBy, paperKey, presignPut, S3_ENV, scanKey } from './index';
+import {
+  doubtKey,
+  isKeyOwnedBy,
+  paperKey,
+  pastPaperKey,
+  presignPut,
+  S3_ENV,
+  scanKey,
+} from './index';
 
 const TENANT = 'tnt_school1';
 const OTHER_TENANT = 'tnt_school2';
@@ -99,6 +107,20 @@ describe('key construction', () => {
 
     const paper = paperKey({ tenantId: TENANT, teacherId: USER });
     expect(isKeyOwnedBy(paper, TENANT, USER, 'papers')).toBe(true);
+
+    const pastPaper = pastPaperKey({ tenantId: TENANT, operatorId: USER });
+    expect(isKeyOwnedBy(pastPaper, TENANT, USER, 'past-papers')).toBe(true);
+  });
+
+  it('keeps a platform past paper and a teacher paper apart', () => {
+    // A teacher's upload must never be registered as a paper for every school.
+    const teacher = paperKey({ tenantId: TENANT, teacherId: USER });
+    const platform = pastPaperKey({ tenantId: TENANT, operatorId: USER });
+    expect(platform).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/past-papers/${USER}/[0-9a-f-]{36}\\.pdf$`),
+    );
+    expect(isKeyOwnedBy(teacher, TENANT, USER, 'past-papers')).toBe(false);
+    expect(isKeyOwnedBy(platform, TENANT, USER, 'papers')).toBe(false);
   });
 });
 

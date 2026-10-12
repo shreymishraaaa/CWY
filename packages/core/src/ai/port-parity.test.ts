@@ -17,6 +17,7 @@ import {
   gradingHumanPrompt,
   gradingSystemPrompt,
   contentIngestSystemPrompt,
+  conceptTagSystemPrompt,
   teamDraftSystemPrompt,
   paperSystemPrompt,
   tutorSystemPrompt,
@@ -105,6 +106,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
     ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
     ['content ingest', contentIngestSystemPrompt('CBSE', 'TEN')],
+    ['concept tag', conceptTagSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
   });
@@ -125,6 +127,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
     ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
     ['content ingest', contentIngestSystemPrompt('ICSE', 'TWELVE')],
+    ['concept tag', conceptTagSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });

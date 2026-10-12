@@ -27,7 +27,7 @@ import {
   isKeyOwnedBy,
   recordJobQueued,
 } from '@cwy/utilities';
-import type { BinColor } from '@cwy/config';
+import type { BinColor, Board, Grade } from '@cwy/config';
 import {
   requireAuth,
   requireTenantContext,
@@ -128,8 +128,8 @@ type PaperAudience =
       classroom: {
         id: string;
         name: string;
-        board: 'CBSE' | 'ICSE';
-        grade: 'TEN' | 'TWELVE';
+        board: Board;
+        grade: Grade;
       };
       subject: { id: string; name: string };
     };

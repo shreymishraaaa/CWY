@@ -4,10 +4,16 @@
  */
 
 import { z } from 'zod';
-import { BOARDS, GRADES } from '../constants';
+import { LEVEL_CODE_RE } from '../constants';
 
-export const zBoard = z.enum(BOARDS);
-export const zGrade = z.enum(GRADES);
+/**
+ * A board or grade code, by shape. Whether it EXISTS is the database's answer —
+ * every board/grade column has a foreign key to its table — so a request naming
+ * a board nobody created is refused where it is written, not guessed at here.
+ * The one definition: `tenancy.ts` and `@cwy/core/ai` import these.
+ */
+export const zBoard = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown board.' });
+export const zGrade = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown grade.' });
 
 /** Required board+grade filter. Every content query is scoped by board. */
 export const boardGradeQuery = z.object({

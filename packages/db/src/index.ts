@@ -28,5 +28,8 @@ if (!isProduction) globalForPrisma.cwyPrisma = prisma;
 
 export type { PrismaClient };
 export * from '@prisma/client';
+// Boards and grades are codes, not Prisma enums — the tables hold the live list.
+export type { Board, Grade } from '@cwy/config';
 
 export * from './curriculum';
+export * from './offerings';

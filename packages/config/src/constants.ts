@@ -1,16 +1,33 @@
 /**
- * MVP scope constants and label dictionaries.
+ * Scope constants and label dictionaries.
  *
  * These deliberately avoid importing `@prisma/client` so that `@cwy/config`
  * stays at the very bottom of the dependency graph and can be consumed by the
  * browser bundle through the `./contracts` entry point.
  */
 
-export const BOARDS = ['ICSE', 'CBSE'] as const;
-export const GRADES = ['TEN', 'TWELVE'] as const;
+/**
+ * Boards and grades are DATA — rows in `CurriculumBoard` / `CurriculumGrade`,
+ * added by a platform operator — not a list fixed in code. A board or grade is
+ * therefore just its code here, and the live list comes from the API
+ * (`GET /curriculum/levels`), never from a constant.
+ *
+ * What stays fixed is the FORMAT of a code, and that a code never changes once
+ * used: every curriculum key, and all content tagged with one, is built from it.
+ */
+export type Board = string;
+export type Grade = string;
 
-export type Board = (typeof BOARDS)[number];
-export type Grade = (typeof GRADES)[number];
+/** A board or grade code: upper-case, then letters, digits or underscores. */
+export const LEVEL_CODE_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
+
+/**
+ * The boards and grades CWY launched with — the seed's starting set, and the
+ * codes the first migration filled the tables with. Read by the seed and tests
+ * only; anything shown to a person reads the tables.
+ */
+export const SEED_BOARDS = ['ICSE', 'CBSE'] as const;
+export const SEED_GRADES = ['TEN', 'TWELVE'] as const;
 
 export const BIN_COLORS = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'] as const;
 export type BinColor = (typeof BIN_COLORS)[number];
@@ -146,11 +163,24 @@ export function isInternalEmail(email: string | null | undefined): boolean {
   return !!email && email.toLowerCase().endsWith(`@${INTERNAL_EMAIL_DOMAIN}`);
 }
 
-/** Human-readable grade label, used in prompts and report headings. */
-export const GRADE_LABEL: Record<Grade, string> = {
-  TEN: '10',
-  TWELVE: '12',
-};
+/** The two grades that predate grade codes of the `G<n>` form. */
+const LEGACY_GRADE_NUMBER: Readonly<Record<string, string>> = { TEN: '10', TWELVE: '12' };
+
+/**
+ * A grade as keys, prompts and headings write it: "10" for TEN, "9" for G9,
+ * and the lower-cased code for a grade with no number ("kg").
+ *
+ * Load-bearing for `curriculumKey()`: every existing key was built with "10" and
+ * "12", so this must keep returning exactly that for TEN and TWELVE. Creating a
+ * grade is refused when its `gradeLabel` matches an existing grade's (G10 next
+ * to TEN), or two grades would build the same keys.
+ */
+export function gradeLabel(grade: Grade): string {
+  const legacy = LEGACY_GRADE_NUMBER[grade];
+  if (legacy) return legacy;
+  const numbered = /^G(\d{1,2})$/.exec(grade);
+  return numbered ? String(Number(numbered[1])) : grade.toLowerCase();
+}
 
 /**
  * Normalize a school name into a candidate URL slug.

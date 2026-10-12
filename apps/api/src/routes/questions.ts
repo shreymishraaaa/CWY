@@ -393,6 +393,7 @@ questionsRouter.get(
           board,
           grade,
           source: 'TEACHER_UPLOAD',
+          withdrawnAt: null,
           visibility: 'TENANT',
           ownerTenantId: req.tenant!.id,
           ...audienceOf(req.membership!.id),
@@ -445,6 +446,8 @@ questionsRouter.get(
       where: {
         board,
         grade,
+        // Withdrawn papers leave every list; sittings and reports keep working.
+        withdrawnAt: null,
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'

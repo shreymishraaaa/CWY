@@ -8,6 +8,7 @@ import {
   recomputeConfidenceBands,
   revealSupportContent,
   supportAfterWrongAttempt,
+  theoryForSubtopic,
 } from '@cwy/core';
 import {
   enqueueAiGrade,
@@ -152,6 +153,12 @@ examRouter.post(
       return ok(res, existing, 200);
     }
 
+    // A withdrawn paper cannot be started. Checked after the resume above, so
+    // a student mid-paper when it was withdrawn can still finish and submit.
+    if (paper.withdrawnAt) {
+      return fail(res, 410, 'This paper has been withdrawn and can no longer be started.');
+    }
+
     const session = await prisma.studentPaper.create({
       data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
     });
@@ -226,6 +233,48 @@ examRouter.get(
         content,
       },
     });
+  }),
+);
+
+/**
+ * GET /api/v1/student-papers/:spId/theory/:questionId — the "Read Theory" note.
+ *
+ * Theory is re-teach content, so it opens on the same rung as the rest of it:
+ * once a wrong attempt has unlocked the CONTENT tier for THIS question in THIS
+ * sitting. Decided from server-side attempt rows, never from the client. Once
+ * unlocked it stays readable for the rest of the sitting, including after the
+ * question closes — a student who was told to read it should be able to finish.
+ */
+examRouter.get(
+  '/student-papers/:spId/theory/:questionId',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    const wrong = await prisma.attempt.findMany({
+      where: { studentPaperId: session.id, questionId, isCorrect: false },
+      select: { attemptIndex: true },
+    });
+    const unlocked = wrong.some(
+      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
+    );
+    if (!unlocked) return fail(res, 403, 'Theory opens after your second try.');
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: { subtopicId: true },
+    });
+    if (!question) return fail(res, 404, 'Question not found.');
+
+    ok(res, { theory: await theoryForSubtopic(question.subtopicId) });
   }),
 );
 

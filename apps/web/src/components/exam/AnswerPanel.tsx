@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { readingSeconds, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
+import type { ExamTheoryDTO } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Attempt, BinColor, Question, SupportPayload } from '@/types';
 import { nextAttemptIndex, useExamStore } from '@/store/examStore';
@@ -16,6 +17,7 @@ import { GradingSpinner } from '@/components/exam/GradingSpinner';
 import { BinReveal } from '@/components/exam/BinReveal';
 import { ScaffoldReveal } from '@/components/exam/ScaffoldReveal';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
+import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 import { MotivationBanner } from '@/components/MotivationBanner';
 
 type AttemptResponse =
@@ -558,11 +560,65 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Theory note drawer (unlocked content during attempt 3). */}
-      <HelplineDrawer open={theoryOpen} onClose={() => setTheoryOpen(false)} title="Theory note" locked={false}>
-        <p className="text-sm leading-relaxed text-slate-700">
-          {activeSupport?.content.theoryRef ?? 'Theory note coming soon for this sub-topic.'}
-        </p>
+      <HelplineDrawer
+        open={theoryOpen}
+        onClose={() => setTheoryOpen(false)}
+        title="Theory note"
+        locked={false}
+      >
+        <TheoryDrawerBody
+          spId={spId}
+          questionId={activeId}
+          open={theoryOpen}
+          fallback={activeSupport?.content.theoryRef ?? null}
+        />
       </HelplineDrawer>
+    </div>
+  );
+}
+
+/**
+ * The theory drawer: the uploaded note for the question's sub-topic (or its
+ * topic), or the one-line reference when CWY has not written one yet.
+ *
+ * Fetched when the drawer opens rather than with the question: the server
+ * releases it only once the ladder has unlocked the theory rung, so asking
+ * earlier would only be refused.
+ */
+function TheoryDrawerBody({
+  spId,
+  questionId,
+  open,
+  fallback,
+}: {
+  spId: string | null;
+  questionId: string | null;
+  open: boolean;
+  fallback: string | null;
+}) {
+  const theory = useQuery({
+    queryKey: ['exam-theory', spId, questionId],
+    enabled: open && Boolean(spId && questionId),
+    staleTime: Infinity,
+    queryFn: () =>
+      apiGet<{ theory: ExamTheoryDTO | null }>(`/student-papers/${spId}/theory/${questionId}`),
+  });
+
+  const note = theory.data?.theory;
+  return (
+    <div className="flex flex-col gap-4">
+      {theory.isLoading ? (
+        <div className="h-32 animate-pulse rounded-xl bg-slate-100" />
+      ) : note ? (
+        <TheoryNoteView
+          note={note.content}
+          scopeNote={note.scope === 'CHAPTER' ? `From the topic ${note.nodeName}.` : undefined}
+        />
+      ) : (
+        <p className="text-sm leading-relaxed text-slate-700">
+          {fallback ?? 'Theory note coming soon for this sub-topic.'}
+        </p>
+      )}
     </div>
   );
 }

@@ -49,6 +49,11 @@ export const apiPut = <T>(url: string, body?: unknown): Promise<T> => call<T>('P
 export const apiPatch = <T>(url: string, body?: unknown): Promise<T> => call<T>('PATCH', url, body);
 export const apiDelete = <T>(url: string): Promise<T> => call<T>('DELETE', url);
 
+/** The product's error-to-sentence helper. The mock throws plain Errors, so it is the message. */
+export function apiErrorMessage(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.';
+}
+
 /**
  * The axios instance, reduced to the two things anything still uses directly:
  * `api.post` in ScanUpload (which reads the raw envelope) and the verbs above.

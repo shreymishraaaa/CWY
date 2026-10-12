@@ -13,7 +13,7 @@
  * console.
  */
 
-import { prisma } from '@cwy/db';
+import { getActiveAcademicYear, prisma, setTenantBoards, TenantBoardError } from '@cwy/db';
 import {
   classifyLoginIdentifier,
   logger,
@@ -427,6 +427,7 @@ export async function createTenantWithAdmin({
   name,
   slug,
   signupPolicy,
+  boards,
   adminEmail,
   adminName,
 }: {
@@ -434,6 +435,7 @@ export async function createTenantWithAdmin({
   name: string;
   slug: string;
   signupPolicy: SignupPolicy;
+  boards: Board[];
   adminEmail: string;
   adminName: string;
 }): Promise<{
@@ -445,17 +447,45 @@ export async function createTenantWithAdmin({
   const taken = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
   if (taken) throw new ProvisioningError('That URL is already taken.', 409);
 
-  const tenant = await prisma.tenant.create({
-    data: { name, slug, type: 'SCHOOL', status: 'ACTIVE', signupPolicy },
-    select: { id: true, slug: true },
-  });
+  // The school and its curriculum together: a school that exists with nothing
+  // offered cannot be given a classroom, so its admin's first screen would be
+  // a dead end until someone ticked a whole syllabus by hand.
+  //
+  // The boards are written as TenantBoard rows by the one function that owns
+  // them — they are what the school may teach, and the school cannot change
+  // them — and that function offers each new board's curriculum as it goes.
+  //
+  // A new school starts on the platform's active year — what activating a
+  // year means — and from then on moves only when its principal starts the
+  // next one. Its curriculum (via `setTenantBoards`) follows that column.
+  const year = await getActiveAcademicYear(prisma);
+  const tenant = await prisma
+    .$transaction(async (tx) => {
+      const row = await tx.tenant.create({
+        data: {
+          name,
+          slug,
+          type: 'SCHOOL',
+          status: 'ACTIVE',
+          signupPolicy,
+          currentAcademicYearId: year.id,
+        },
+        select: { id: true, slug: true },
+      });
+      await setTenantBoards(tx, row.id, boards);
+      return row;
+    })
+    .catch((err: unknown) => {
+      if (err instanceof TenantBoardError) throw new ProvisioningError(err.message, err.status);
+      throw err;
+    });
 
   await writeAudit({
     action: 'TENANT_CREATED',
     tenantId: tenant.id,
     actorUserId: actor.userId,
     targetResourceId: tenant.id,
-    metadata: { name, slug, signupPolicy },
+    metadata: { name, slug, signupPolicy, boards, academicYear: year.label },
     requestId: actor.requestId ?? null,
   });
 

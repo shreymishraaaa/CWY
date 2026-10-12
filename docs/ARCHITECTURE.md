@@ -127,6 +127,14 @@ under the explicit `S3_ENV` (`local`, `development`, `test`, `staging` or
 development prefixes should have a 7–14 day lifecycle policy. There is no local
 S3 emulator and no `S3_ENDPOINT`.
 
+A platform operator's past-paper PDF goes under its own category,
+`{S3_ENV}/tenants/{firstPartyTenantId}/past-papers/{operatorId}/…`, so a teacher's
+`papers/` upload can never be registered as a paper for every school. The same
+extraction job reads both, then files each question under a real sub-topic of
+the subject in one bounded model call (`core/ai/conceptTag.ts`). How past papers
+are staged, published, withdrawn and given help content — including the
+`cwy.paperhelp/1` file — is in `PAPER_HELP.md`.
+
 ## Live progress
 
 1. The API records a pending attempt and enqueues a grading job.

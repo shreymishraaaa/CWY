@@ -15,15 +15,21 @@
  *    every workspace, so rewriting the address would rename an identity that may
  *    also teach at another school. Changing the admin points the school at a
  *    different one instead — see the block at the bottom.
+ *
+ * Boards ARE editable here, by a super admin only: what a school may teach is
+ * CWY's to set (the school cannot), and the server refuses to drop a board the
+ * school still runs live classes under, with a sentence this panel shows.
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { SIGNUP_POLICIES, type SignupPolicy } from '@cwy/config/contracts';
-import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { SIGNUP_POLICIES, type Board, type SignupPolicy } from '@cwy/config/contracts';
+import { useClaims } from '@/hooks/useSession';
+import { apiErrorMessage, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { Button, Card, Field, Input, Select } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
+import { BoardPicker } from '@/components/admin/BoardPicker';
 
 const POLICY_LABEL: Record<SignupPolicy, string> = {
   CLOSED: 'Sign-in only — staff create every account',
@@ -48,6 +54,8 @@ interface TenantDetail {
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
   studentsMayEditOwnName: boolean;
+  /** The boards CWY set it up to teach. */
+  boards: Board[];
   staff: StaffMember[];
 }
 
@@ -58,6 +66,11 @@ interface Draft {
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
   studentsMayEditOwnName: boolean;
+  boards: Set<Board>;
+}
+
+function sameBoards(a: ReadonlySet<Board>, b: readonly Board[]): boolean {
+  return a.size === b.length && b.every((board) => a.has(board));
 }
 
 const TOGGLES: { key: keyof Draft & `${string}May${string}`; label: string; hint: string }[] = [
@@ -79,6 +92,7 @@ const TOGGLES: { key: keyof Draft & `${string}May${string}`; label: string; hint
 ];
 
 export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone: () => void }) {
+  const superAdmin = useClaims()?.platformRole === 'PLATFORM_SUPER_ADMIN';
   const detail = useQuery({
     queryKey: ['platform', 'tenants', tenantId],
     queryFn: () => apiGet<TenantDetail>(`/platform/tenants/${tenantId}`),
@@ -103,6 +117,7 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
         teachersMayCreateStudents: detail.data.teachersMayCreateStudents,
         teachersMayResetStudents: detail.data.teachersMayResetStudents,
         studentsMayEditOwnName: detail.data.studentsMayEditOwnName,
+        boards: new Set(detail.data.boards),
       });
     }
   }, [detail.data, draft]);
@@ -111,13 +126,28 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
     void queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'] });
   };
 
+  // Boards are sent only when a super admin changed them: an untouched list is
+  // not a board change, and the server refuses one from anyone else.
+  const boardsChanged = Boolean(
+    superAdmin && draft && detail.data && !sameBoards(draft.boards, detail.data.boards),
+  );
+  const removedBoards =
+    draft && detail.data ? detail.data.boards.filter((board) => !draft.boards.has(board)) : [];
+
   const save = useMutation({
-    mutationFn: () => apiPatch(`/platform/tenants/${tenantId}`, draft),
+    mutationFn: () => {
+      const { boards, ...settings } = draft!;
+      return apiPatch(
+        `/platform/tenants/${tenantId}`,
+        boardsChanged ? { ...settings, boards: [...boards] } : settings,
+      );
+    },
     onSuccess: () => {
       invalidate();
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'tenants', tenantId] });
       onDone();
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err) => setError(apiErrorMessage(err)),
   });
 
   const changeAdmin = useMutation({
@@ -216,6 +246,23 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
               )}
             </Field>
 
+            <Field
+              label="Boards"
+              hint={
+                superAdmin
+                  ? 'A board you add brings its whole curriculum for this academic year. A board can be removed only once the school has no classes under it.'
+                  : 'Set by a CWY super admin.'
+              }
+            >
+              {() => (
+                <BoardPicker
+                  value={draft.boards}
+                  disabled={!superAdmin}
+                  onChange={(boards) => setDraft({ ...draft, boards })}
+                />
+              )}
+            </Field>
+
             <div className="flex flex-col gap-2.5">
               {TOGGLES.map((toggle) => (
                 <label key={toggle.key} className="flex items-start gap-2.5 text-sm">
@@ -234,7 +281,24 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
             </div>
 
             <div className="flex gap-2">
-              <Button onClick={() => save.mutate()} disabled={save.isPending || !draft.name.trim()}>
+              <Button
+                onClick={() => {
+                  setError('');
+                  // Dropping a board takes this year's selection under it with
+                  // it — worth a second look before it goes.
+                  if (
+                    boardsChanged &&
+                    removedBoards.length > 0 &&
+                    !window.confirm(
+                      `Remove ${removedBoards.join(' and ')} from ${draft.name}? The school stops seeing that curriculum, and its topic selection under it for this year is cleared.`,
+                    )
+                  ) {
+                    return;
+                  }
+                  save.mutate();
+                }}
+                disabled={save.isPending || !draft.name.trim() || draft.boards.size === 0}
+              >
                 {save.isPending ? 'Saving…' : 'Save changes'}
               </Button>
               <Button variant="secondary" onClick={onDone}>

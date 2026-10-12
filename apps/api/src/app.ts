@@ -9,6 +9,7 @@ import { rateLimit } from './middleware/rateLimit';
 import { resolveTenant } from './middleware/tenant';
 import { tenantAuthRouter } from './routes/tenantAuth';
 import { platformRouter } from './routes/platform';
+import { platformPapersRouter } from './routes/platformPapers';
 import { tenantAdminRouter } from './routes/tenantAdmin';
 import { curriculumRouter } from './routes/curriculum';
 import { eventsRouter } from './routes/events';
@@ -103,6 +104,9 @@ export function createApp(): Express {
 
   // Platform administration. Deliberately NOT tenant-scoped: managing tenants
   // is not an action inside one.
+  // Past papers for every school. Ahead of the platform router so its own
+  // guard (`manage:curriculum`) is the one that answers for this prefix.
+  app.use('/api/v1/platform/papers', platformPapersRouter);
   app.use('/api/v1/platform', platformRouter);
   // School administration, inside the resolved tenant.
   app.use('/api/v1/tenant-admin', tenantAdminRouter);

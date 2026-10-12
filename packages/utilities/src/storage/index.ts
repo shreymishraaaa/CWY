@@ -31,7 +31,16 @@ let client: S3Client | null = null;
 /** Lazy: constructing a client at import time would break the no-side-effects rule. */
 export function s3(): S3Client {
   if (!client) {
-    const config: S3ClientConfig = { region: env.AWS_REGION };
+    const config: S3ClientConfig = {
+      region: env.AWS_REGION,
+      // Since SDK 3.729 every request gets a CRC32 checksum by default — and a
+      // presigned PUT is signed BEFORE the browser has the bytes, so it carried
+      // the checksum of an empty body (`x-amz-checksum-crc32=AAAAAA==`) and S3
+      // would reject the real upload. Checksums only where an operation demands
+      // one; every transfer here is a presigned URL.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    };
     // Explicit credentials only when provided. Left unset, the SDK resolves an
     // instance/task role, which is what production uses.
     if (env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY) {
@@ -114,7 +123,13 @@ function extensionFor(contentType: string): string {
   return ext;
 }
 
-export type ObjectCategory = 'scans' | 'doubts' | 'papers';
+/**
+ * `past-papers` is CWY's own: a platform operator's board-paper PDF, held in the
+ * first-party workspace like everything CWY itself owns. A separate category
+ * rather than `papers`, so a key a teacher uploaded can never be registered as
+ * a paper for every school, and the other way round.
+ */
+export type ObjectCategory = 'scans' | 'doubts' | 'papers' | 'past-papers';
 
 /**
  * The one place a key prefix is constructed.
@@ -168,6 +183,17 @@ export function paperKey({
   teacherId: string;
 }): string {
   return `${ownerPrefix(tenantId, 'papers', teacherId)}${randomUUID()}.pdf`;
+}
+
+/** `{env}/tenants/{firstPartyTenantId}/past-papers/{operatorId}/{uuid}.pdf` — platform past papers. */
+export function pastPaperKey({
+  tenantId,
+  operatorId,
+}: {
+  tenantId: string;
+  operatorId: string;
+}): string {
+  return `${ownerPrefix(tenantId, 'past-papers', operatorId)}${randomUUID()}.pdf`;
 }
 
 /**

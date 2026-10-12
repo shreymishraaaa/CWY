@@ -1,9 +1,14 @@
 # CWY — project instructions
 
 Compete With Yourself: an adaptive assessment and mastery platform for Indian
-school students. **MVP scope is hard: Grades 10 and 12 only, boards ICSE and CBSE
-only.** The `Grade` and `Board` Prisma enums enforce that at the database level,
-backed by redundant named CHECK constraints.
+school students. **Boards and grades are data, not enums.** They live in the
+`CurriculumBoard` / `CurriculumGrade` tables, added by a platform operator in the
+curriculum console (`/curriculum/levels`); every board/grade column is a plain
+code with a foreign key to its row, and `Board` / `Grade` are `string`. CBSE and
+ICSE, Grades 10 and 12, are what the seed starts with — not a limit. Never write
+a board or grade list in code: read the tables. A code is permanent once used,
+because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
+`10` and `G9` into `9`, and must keep doing exactly that for existing codes).
 
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
@@ -106,7 +111,11 @@ Violating any of these has broken something real.
    as an all-data bypass, and `teacherTeachesStudent()`, which inferred a roster
    from paper history. A platform super admin is **not** an implicit admin of
    every school — tenant data requires an explicit audited support action.
-   Five teacher endpoints once shipped without an ownership check — assume a new
+   That action is `requireTenantContextOrSupport`, mounted on the
+   `/tenant-admin` router and nowhere else: a super admin sending a SCHOOL's
+   slug there acts with no membership (`req.supportAccess`), and the school's
+   activity log gets a `SUPPORT_ACCESS` row per operator per half hour. Never
+   mount it on a router that reads papers, attempts or reports. Five teacher endpoints once shipped without an ownership check — assume a new
    one is missing it until you have looked.
 
 3. **Assessment writes are idempotent.** Each has a natural unique key and upserts
@@ -284,6 +293,11 @@ the people) → **Classrooms** (board · grade · section, and which subjects ea
 teacher takes here) → **Students** (import `name, class code, roll number,
 password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
 carries the board because a workspace can run two.
+
+The super admin reaches the same four screens for any active school from the
+platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes
+render the school console's own pages; the API client attaches the school's slug
+to `/tenant-admin` calls made from under that path, and only those.
 
 A URL never carries a role, and neither does a form: `/staff` asks for an email and
 nothing else. A person holds exactly one role per workspace, `GET /me` reports it,

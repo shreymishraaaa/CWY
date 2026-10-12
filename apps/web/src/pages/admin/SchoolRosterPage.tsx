@@ -16,7 +16,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { GRADE_LABEL, PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
+import { gradeLabel, PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
 import type { Board, ClassroomDTO, Grade } from '@cwy/config/contracts';
 import {
   Button,
@@ -463,7 +463,7 @@ export function SchoolRosterPage() {
                     )}
                   </div>
                   <p className="mt-0.5 truncate text-xs text-ink-soft">
-                    {student.board} · Grade {student.grade ? GRADE_LABEL[student.grade] : '—'}
+                    {student.board} · Grade {student.grade ? gradeLabel(student.grade) : '—'}
                     {student.section && ` · Section ${student.section}`}
                     {student.classrooms.length > 0 &&
                       ` · ${student.classrooms.map((c) => c.name).join(', ')}`}

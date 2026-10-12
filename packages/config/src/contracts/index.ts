@@ -3,7 +3,9 @@ export * from './jobs';
 export * from './api';
 export * from './tenancy';
 export * from './reports';
+export * from './theory';
 export * from './authoring';
+export * from './platformPapers';
 
 /**
  * Browser-safe constants, re-exported for `@cwy/config/contracts`.
@@ -24,8 +26,10 @@ export * from './authoring';
 export * from '../curriculum';
 
 export {
-  BOARDS,
-  GRADES,
+  LEVEL_CODE_RE,
+  SEED_BOARDS,
+  SEED_GRADES,
+  gradeLabel,
   SIGNUP_POLICIES,
   PASSWORD_MIN_LENGTH,
   MEMBERSHIP_ROLES,
@@ -33,7 +37,6 @@ export {
   PLATFORM_ROLE_LABEL,
   FIRST_PARTY_TENANT_SLUG,
   TENANT_HINT_HEADER,
-  GRADE_LABEL,
   isValidTenantSlug,
   isWellFormedTenantSlug,
   tenantSlugFromHostname,

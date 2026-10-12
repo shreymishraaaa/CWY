@@ -12,6 +12,8 @@ import { decodeClaims, roleLabel } from '@/lib/auth';
 import { apiGet, apiPatch, apiPut } from '@/lib/api';
 import { requestPasswordReset, signOut } from '@/lib/session';
 import { useSession } from '@/hooks/useSession';
+import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
+import { gradeLabel } from '@cwy/config/contracts';
 import type { Board, Grade, UserProfileDTO } from '@/types';
 import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
 
@@ -24,7 +26,7 @@ import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } fr
  */
 type Account = UserProfileDTO;
 
-const GRADE_LABEL: Record<Grade, string> = { TEN: 'Grade 10', TWELVE: 'Grade 12' };
+const gradeName = (grade: Grade): string => `Grade ${gradeLabel(grade)}`;
 
 /** Human-friendly message from an API error. */
 function messageFor(err: unknown, fallback: string): string {
@@ -125,7 +127,7 @@ function ProfileCard({
   const [err, setErr] = useState('');
 
   const curriculum =
-    user.board && user.grade ? `${GRADE_LABEL[user.grade]} · ${user.board}` : 'Not set';
+    user.board && user.grade ? `${gradeName(user.grade)} · ${user.board}` : 'Not set';
   const dirty =
     firstName.trim() !== (user.firstName ?? '') || lastName.trim() !== (user.lastName ?? '');
 
@@ -266,11 +268,8 @@ interface ScopeInfo {
   current: { submittedPapers: number; practiceAnswers: number };
 }
 
-const BOARDS: Board[] = ['CBSE', 'ICSE'];
-const GRADES: Grade[] = ['TEN', 'TWELVE'];
-
 function scopeLabel(board: Board, grade: Grade): string {
-  return `${GRADE_LABEL[grade]} · ${board}`;
+  return `${gradeName(grade)} · ${board}`;
 }
 
 function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Partial<Account>) => void }) {
@@ -282,6 +281,12 @@ function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Parti
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  // Only a board and grade CWY has a syllabus for — never one that exists with
+  // nothing under it yet.
+  const levels = useCurriculumLevels(expanded);
+  const cohorts = levels.data?.cohorts ?? [{ board: user.board!, grade: user.grade! }];
+  const boardChoices = [...new Set(cohorts.map((c) => c.board))];
+  const gradeChoices = cohorts.filter((c) => c.board === board).map((c) => c.grade);
 
   // Loaded on expand rather than on mount: most visits to this page never open
   // the section, and the counts are only needed to word the dialog.
@@ -368,8 +373,18 @@ function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Parti
           <div className="mt-4 flex flex-wrap items-end gap-2">
             <Field label="Board" className="min-w-[150px] flex-1">
               {({ id }) => (
-                <Select id={id} value={board} onChange={(e) => setBoard(e.target.value as Board)}>
-                  {BOARDS.map((b) => (
+                <Select
+                  id={id}
+                  value={board}
+                  onChange={(e) => {
+                    const next = e.target.value as Board;
+                    setBoard(next);
+                    // Keep the grade if the new board teaches it; else its first.
+                    const grades = cohorts.filter((c) => c.board === next).map((c) => c.grade);
+                    if (!grades.includes(grade) && grades[0]) setGrade(grades[0]);
+                  }}
+                >
+                  {boardChoices.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>
@@ -380,9 +395,9 @@ function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Parti
             <Field label="Grade" className="min-w-[150px] flex-1">
               {({ id }) => (
                 <Select id={id} value={grade} onChange={(e) => setGrade(e.target.value as Grade)}>
-                  {GRADES.map((g) => (
+                  {gradeChoices.map((g) => (
                     <option key={g} value={g}>
-                      {GRADE_LABEL[g]}
+                      {gradeName(g)}
                     </option>
                   ))}
                 </Select>

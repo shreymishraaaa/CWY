@@ -28,6 +28,9 @@ import {
   PRIMARY_HOST,
   tenantSlugFromHostname,
   TENANT_HINT_HEADER,
+  LEVEL_CODE_RE,
+  type Board,
+  type Grade,
   type PlatformRole,
 } from '@cwy/config';
 import { prisma } from '@cwy/db';
@@ -42,6 +45,7 @@ import {
   type CapabilityContext,
   type ResolvedMembership,
   type ResolvedTenant,
+  writeAudit,
 } from '@cwy/core';
 import { auth } from '../auth';
 import { fail } from '../lib/envelope';
@@ -269,6 +273,11 @@ async function ensureFirstPartyMembership(
 ): Promise<boolean> {
   if (tenant.type !== 'FIRST_PARTY') return false;
   if (user.credentialMode !== 'SELF_MANAGED') return false;
+  // A platform operator is not a learner. The bootstrap super admin has no
+  // membership anywhere by design, so without this the first root-domain call
+  // they made enrolled them as a B2C student — counted in CWY's roster, and
+  // reported as a STUDENT by `/me`.
+  if (user.platformRole !== 'USER') return false;
 
   const existing = await prisma.tenantMembership.count({ where: { userId: user.id } });
   if (existing > 0) return false;
@@ -348,6 +357,73 @@ export async function requireTenantContext(
   }
 
   req.membership = membership;
+  next();
+}
+
+/** One support session per operator per school per window, as far as the audit log is concerned. */
+const SUPPORT_SESSION_MS = 30 * 60_000;
+
+/**
+ * `requireTenantContext`, or an explicit audited support action by the platform
+ * super admin — for the school console router ONLY.
+ *
+ * This is the support flow the capability table's `supportOnly` grants were
+ * written for. Being a super admin still opens nothing by itself: the caller
+ * has to send a SCHOOL's slug to a router that mounts this guard, and nothing
+ * but `/tenant-admin` does. Every other tenant-scoped route — papers, reports,
+ * a student's attempts — keeps `requireTenantContext` and keeps answering 403.
+ *
+ * What it grants is the school console a SCHOOL_ADMIN has, through the same
+ * handlers, so a rule the school is held to is a rule support is held to.
+ * `req.membership` stays absent, which is the honest state: the operator is not
+ * a member, and every handler that writes an audit row records the operator's
+ * user id with no membership.
+ *
+ * The school sees it. One SUPPORT_ACCESS row is written per operator per school
+ * per half hour, in the school's own activity log, and each change made inside
+ * that window is audited by the handler that made it.
+ */
+export async function requireTenantContextOrSupport(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const user = req.user;
+  const tenant = req.tenant;
+  const supportable = user?.platformRole === 'PLATFORM_SUPER_ADMIN' && tenant?.type === 'SCHOOL';
+  if (!supportable) return requireTenantContext(req, res, next);
+
+  // An operator who really is a member here (a person who also works at the
+  // school) acts as that member, not as support.
+  const membership = await findMembership(tenant.id, user.id);
+  if (membership?.status === 'ACTIVE') return requireTenantContext(req, res, next);
+  if (user.mustChangePassword) {
+    fail(res, 403, 'Please choose a new password to continue.');
+    return;
+  }
+
+  req.supportAccess = true;
+
+  const since = new Date(Date.now() - SUPPORT_SESSION_MS);
+  const open = await prisma.tenantAuditLog.findFirst({
+    where: {
+      tenantId: tenant.id,
+      actorUserId: user.id,
+      action: 'SUPPORT_ACCESS',
+      createdAt: { gte: since },
+    },
+    select: { id: true },
+  });
+  if (!open) {
+    await writeAudit({
+      action: 'SUPPORT_ACCESS',
+      tenantId: tenant.id,
+      actorUserId: user.id,
+      metadata: { method: req.method, path: req.path },
+      requestId: (req.headers['x-request-id'] as string | undefined) ?? null,
+    });
+    logger.warn('Platform support access opened', { tenantId: tenant.id, userId: user.id });
+  }
   next();
 }
 
@@ -472,7 +548,7 @@ export function requireVerified(req: Request, res: Response, next: NextFunction)
 export function scopeFor(
   req: Request,
   query: { board?: unknown; grade?: unknown } = {},
-): { board: 'ICSE' | 'CBSE'; grade: 'TEN' | 'TWELVE' } | null {
+): { board: Board; grade: Grade } | null {
   const membership = req.membership;
   if (!membership) return null;
 
@@ -481,8 +557,10 @@ export function scopeFor(
     return { board: membership.board, grade: membership.grade };
   }
 
-  const board = String(query.board ?? '') as 'ICSE' | 'CBSE';
-  const grade = String(query.grade ?? '') as 'TEN' | 'TWELVE';
-  if (!['ICSE', 'CBSE'].includes(board) || !['TEN', 'TWELVE'].includes(grade)) return null;
+  // Shape only: boards and grades are rows now, and a code nobody created
+  // simply matches nothing in the queries this scope feeds.
+  const board = String(query.board ?? '');
+  const grade = String(query.grade ?? '');
+  if (!LEVEL_CODE_RE.test(board) || !LEVEL_CODE_RE.test(grade)) return null;
   return { board, grade };
 }

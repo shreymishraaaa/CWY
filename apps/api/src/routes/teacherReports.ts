@@ -8,7 +8,7 @@ import type {
   ReadingScope,
   ResourcePicks,
 } from '@cwy/config/contracts';
-import { GRADE_LABEL } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import {
   buildClassActionPlan,
   buildPeerPairing,
@@ -232,7 +232,7 @@ teacherReportsRouter.get(
     const subject = st.topic.subject.name;
     const search = (extra: string) =>
       `https://www.youtube.com/results?search_query=${encodeURIComponent(
-        `${st.name} ${st.topic.name} ${subject} class ${GRADE_LABEL[question.grade]} ${question.board} ${extra}`.trim(),
+        `${st.name} ${st.topic.name} ${subject} class ${gradeLabel(question.grade)} ${question.board} ${extra}`.trim(),
       )}`;
     // The question's own video and the school's picks first — those are vetted.
     // The three searches after them are searches, and the panel says so.
@@ -495,7 +495,7 @@ teacherReportsRouter.get(
           id: studentId,
           name: names.get(studentId) ?? 'Student',
           rollNumber: profile?.studentProfile?.rollNumber ?? '—',
-          gradeSection: `Grade ${GRADE_LABEL[scope.grade]}${section ? ` · ${section}` : ''}`,
+          gradeSection: `Grade ${gradeLabel(scope.grade)}${section ? ` · ${section}` : ''}`,
           board: scope.board,
           grade: scope.grade,
         },

@@ -15,7 +15,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { GRADE_LABEL, classroomCode, classroomName } from '@cwy/config/contracts';
+import { gradeLabel, classroomCode, classroomName } from '@cwy/config/contracts';
 import type { Board, ClassroomDTO, CurriculumTreeDTO, Grade } from '@cwy/config/contracts';
 import {
   Button,
@@ -136,7 +136,7 @@ export function ClassroomsManager({
                   >
                     {cohorts.map((row) => (
                       <option key={`${row.board}:${row.grade}`} value={`${row.board}:${row.grade}`}>
-                        {row.board} · Grade {GRADE_LABEL[row.grade]}
+                        {row.board} · Grade {gradeLabel(row.grade)}
                       </option>
                     ))}
                   </Select>

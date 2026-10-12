@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { prisma } from '@cwy/db';
+import { prisma, setTenantBoards, TenantBoardError } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   classroomTeacherScopeBody,
@@ -8,8 +8,8 @@ import {
   createPlatformStaffBody,
   createTenantBody,
   platformStaffStatusBody,
+  platformUpdateTenantBody,
   tenantStatusBody,
-  updateTenantBody,
 } from '@cwy/config/contracts';
 import {
   ClassroomError,
@@ -65,6 +65,9 @@ platformRouter.get(
         status: true,
         signupPolicy: true,
         createdAt: true,
+        // The year the school is running — each school starts the next one
+        // itself, so the schools list is where CWY sees who has.
+        currentAcademicYear: { select: { id: true, label: true } },
         // Aggregate counts only. A platform operator may know a school has 400
         // students; they may not know who those students are.
         _count: { select: { memberships: true, classrooms: true } },
@@ -78,6 +81,18 @@ platformRouter.get(
       where: { status: 'ACTIVE' },
       _count: { _all: true },
     });
+    // The boards each school teaches — curriculum, not student data. Read from
+    // `TenantBoard`, the record CWY sets, not inferred from this year's
+    // offerings: a board with nothing ticked yet is still the school's board.
+    const tenantBoards = await prisma.tenantBoard.findMany({
+      select: { tenantId: true, board: true },
+      orderBy: { board: 'asc' },
+    });
+    const boardsOf = new Map<string, string[]>();
+    for (const row of tenantBoards) {
+      boardsOf.set(row.tenantId, [...(boardsOf.get(row.tenantId) ?? []), row.board]);
+    }
+
     const byTenant = new Map<string, Record<string, number>>();
     for (const row of roleCounts) {
       const entry = byTenant.get(row.tenantId) ?? {};
@@ -94,6 +109,8 @@ platformRouter.get(
         type: tenant.type,
         status: tenant.status,
         signupPolicy: tenant.signupPolicy,
+        boards: boardsOf.get(tenant.id) ?? [],
+        academicYear: tenant.currentAcademicYear,
         createdAt: tenant.createdAt,
         classroomCount: tenant._count.classrooms,
         memberCount: tenant._count.memberships,
@@ -122,6 +139,8 @@ platformRouter.get(
         logoUrl: true,
         themeColor: true,
         createdAt: true,
+        // What CWY set it up to teach — the edit panel's board ticks.
+        boards: { select: { board: true }, orderBy: { board: 'asc' } },
       },
     });
     if (!tenant) return fail(res, 404, 'Not found');
@@ -140,7 +159,7 @@ platformRouter.get(
       },
     });
 
-    ok(res, { ...tenant, staff });
+    ok(res, { ...tenant, boards: tenant.boards.map((row) => row.board), staff });
   }),
 );
 
@@ -175,35 +194,82 @@ platformRouter.post(
   }),
 );
 
-/** PATCH /api/v1/platform/tenants/:tenantId */
+/**
+ * PATCH /api/v1/platform/tenants/:tenantId
+ *
+ * A school's settings, and — super admin only — its boards. Boards go through
+ * `setTenantBoards`, the one writer of `TenantBoard`: an added board brings its
+ * whole curriculum for the active year, and a board still running live classes
+ * is refused with a sentence rather than orphaning them. Settings and boards
+ * are written in one transaction, so a refused board change saves nothing.
+ */
 platformRouter.patch(
   '/tenants/:tenantId',
   asyncHandler(async (req, res) => {
-    const parsed = updateTenantBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Invalid settings.');
+    const parsed = platformUpdateTenantBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid settings.');
+    }
+    const { boards, ...settings } = parsed.data;
+
+    // What a school may teach is a contract decision, not an operations one.
+    if (boards && req.user!.platformRole !== 'PLATFORM_SUPER_ADMIN') {
+      return fail(res, 403, 'Only a CWY super admin can change the boards a school teaches.');
+    }
 
     const tenantId = param(req, 'tenantId');
     const existing = await prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!existing) return fail(res, 404, 'Not found');
+    if (boards && existing.type !== 'SCHOOL') {
+      return fail(res, 400, 'CWY’s own workspace teaches every board; only a school has boards.');
+    }
 
-    const tenant = await prisma.tenant.update({
-      where: { id: tenantId },
-      data: parsed.data,
-      select: { id: true, name: true, slug: true, signupPolicy: true },
-    });
+    let tenant: { id: string; name: string; slug: string; signupPolicy: string };
+    let change: { added: string[]; removed: string[] } | null;
+    try {
+      ({ tenant, change } = await prisma.$transaction(
+        async (tx) => {
+          const row = await tx.tenant.update({
+            where: { id: tenantId },
+            data: settings,
+            select: { id: true, name: true, slug: true, signupPolicy: true },
+          });
+          const boardChange = boards ? await setTenantBoards(tx, tenantId, boards) : null;
+          return { tenant: row, change: boardChange };
+        },
+        // A new board offers its whole active-year curriculum in the same
+        // transaction — more than the 5s default on a large tree.
+        { timeout: 30_000 },
+      ));
+    } catch (err) {
+      if (err instanceof TenantBoardError) return fail(res, err.status, err.message);
+      throw err;
+    }
 
     await writeAudit({
       action: 'TENANT_UPDATED',
       tenantId,
       actorUserId: req.user!.id,
       targetResourceId: tenantId,
-      metadata: { fields: Object.keys(parsed.data) },
+      metadata: {
+        fields: Object.keys(parsed.data),
+        ...(change ? { boardsAdded: change.added, boardsRemoved: change.removed } : {}),
+      },
     });
 
-    ok(res, tenant);
+    ok(res, {
+      ...tenant,
+      boards: (
+        await prisma.tenantBoard.findMany({
+          where: { tenantId },
+          select: { board: true },
+          orderBy: { board: 'asc' },
+        })
+      ).map((row) => row.board),
+    });
   }),
 );
 

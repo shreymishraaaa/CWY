@@ -27,6 +27,8 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { apiPut } from '@/lib/api';
 import { invalidateAccount, invalidateProfile, useMyProfile } from '@/hooks/useSession';
+import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
+import { gradeLabel } from '@cwy/config/contracts';
 import type { Board, Grade } from '@/types';
 import { Button } from '@/components/ds';
 import {
@@ -36,17 +38,16 @@ import {
   TextField,
 } from '@/components/auth/AuthLayout';
 
-const BOARDS: { value: Board; label: string; note: string }[] = [
-  { value: 'CBSE', label: 'CBSE', note: 'Central board' },
-  { value: 'ICSE', label: 'ICSE', note: 'Council board' },
-];
-const GRADES: { value: Grade; label: string; note: string }[] = [
-  { value: 'TEN', label: 'Grade 10', note: 'Class X boards' },
-  { value: 'TWELVE', label: 'Grade 12', note: 'Class XII boards' },
-];
+// Only the board · grade pairs CWY has a syllabus for, from the API — a board a
+// platform operator just created, with nothing under it yet, is not offered.
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const levels = useCurriculumLevels();
+  const cohorts = levels.data?.cohorts ?? [];
+  const boardChoices = (levels.data?.boards ?? []).filter((b) =>
+    cohorts.some((c) => c.board === b.code),
+  );
   const profile = useMyProfile(true);
 
   const [step, setStep] = useState<1 | 2>(1);
@@ -168,13 +169,19 @@ export function OnboardingPage() {
           <div>
             <p className="mb-2 text-sm font-semibold text-ink">Your board</p>
             <div className="grid grid-cols-2 gap-3">
-              {BOARDS.map((b) => (
+              {boardChoices.map((b) => (
                 <ChoiceCard
-                  key={b.value}
-                  active={board === b.value}
-                  label={b.label}
-                  note={b.note}
-                  onClick={() => setBoard(b.value)}
+                  key={b.code}
+                  active={board === b.code}
+                  label={b.code}
+                  note={b.label === b.code ? 'Board' : b.label}
+                  onClick={() => {
+                    setBoard(b.code);
+                    // A grade this board does not teach cannot stay chosen.
+                    if (grade && !cohorts.some((c) => c.board === b.code && c.grade === grade)) {
+                      setGrade(null);
+                    }
+                  }}
                 />
               ))}
             </div>
@@ -183,15 +190,17 @@ export function OnboardingPage() {
           <div>
             <p className="mb-2 text-sm font-semibold text-ink">Your grade</p>
             <div className="grid grid-cols-2 gap-3">
-              {GRADES.map((g) => (
-                <ChoiceCard
-                  key={g.value}
-                  active={grade === g.value}
-                  label={g.label}
-                  note={g.note}
-                  onClick={() => setGrade(g.value)}
-                />
-              ))}
+              {(levels.data?.grades ?? [])
+                .filter((g) => cohorts.some((c) => c.board === board && c.grade === g.code))
+                .map((g) => (
+                  <ChoiceCard
+                    key={g.code}
+                    active={grade === g.code}
+                    label={g.label}
+                    note={`Class ${gradeLabel(g.code)} boards`}
+                    onClick={() => setGrade(g.code)}
+                  />
+                ))}
             </div>
           </div>
 

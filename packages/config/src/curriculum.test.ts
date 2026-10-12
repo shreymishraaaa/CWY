@@ -13,6 +13,7 @@ import {
   curriculumSlug,
   isValidCurriculumSlug,
 } from './curriculum';
+import { gradeLabel } from './constants';
 
 const path = {
   board: 'CBSE',
@@ -98,5 +99,20 @@ describe('classroom code', () => {
 
   it('normalizes a section the way an admin would type it', () => {
     expect(classroomCode('CBSE', 'TEN', ' b ')).toBe('cbse-grade-10_b');
+  });
+});
+
+describe('grades as data', () => {
+  it('keeps every existing key: TEN and TWELVE still read as 10 and 12', () => {
+    expect(gradeLabel('TEN')).toBe('10');
+    expect(gradeLabel('TWELVE')).toBe('12');
+    expect(conceptKey({ board: 'ICSE', grade: 'TWELVE', subject: 'physics' })).toBe('icse.12.physics');
+  });
+
+  it('reads a numbered grade by its number, and anything else by its code', () => {
+    expect(gradeLabel('G9')).toBe('9');
+    expect(gradeLabel('G09')).toBe('9');
+    expect(gradeLabel('KG')).toBe('kg');
+    expect(conceptKey({ board: 'IB', grade: 'G9', subject: 'mathematics' })).toBe('ib.9.mathematics');
   });
 });

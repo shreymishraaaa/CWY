@@ -145,17 +145,5 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
   );
 }
 
-/**
- * What to tell the teacher. A non-2xx answer reaches here as an axios error
- * whose own message is "Request failed with status code 503"; the sentence
- * written for her is in the envelope, so that is read first.
- */
-export function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const envelope = (err as { response?: { data?: { error?: unknown } } }).response?.data;
-    if (typeof envelope?.error === 'string' && envelope.error) return envelope.error;
-    const message = (err as { message?: string }).message;
-    if (message) return message;
-  }
-  return 'Something went wrong. Please try again.';
-}
+/** What to tell the teacher — the server's own sentence, read off the envelope. */
+export { apiErrorMessage as messageFor } from '@/lib/api';

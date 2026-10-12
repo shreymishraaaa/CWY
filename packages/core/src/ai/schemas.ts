@@ -9,10 +9,8 @@
  */
 
 import { z } from 'zod';
-import { BOARDS, GRADES } from '@cwy/config';
-
-export const zBoard = z.enum(BOARDS);
-export const zGrade = z.enum(GRADES);
+// One definition of a board or grade code, shared with every request contract.
+export { zBoard, zGrade } from '@cwy/config/contracts';
 export const zBin = z.enum(['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK']);
 
 /** Common errors carry arbitrary extra keys from the question bank. */
