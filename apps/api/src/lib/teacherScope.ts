@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { prisma } from '@cwy/db';
-import { can, type SittingTarget } from '@cwy/core';
+import { can, isClassTeacherOfStudent, type SittingTarget } from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
 
@@ -20,6 +20,11 @@ import { capabilityContext } from '../middleware/tenant';
  * "Reads everything" is a capability, not a role name: whoever holds
  * `read:tenant-students` here (a school admin, or a platform operator inside an
  * audited support action) reads every class in THIS workspace and no other.
+ *
+ * The class teacher is the one widening, and it is a relationship to a ROOM,
+ * not a role: the class teacher of 10-A reads every subject's work in 10-A —
+ * at a parents' evening they answer for all of it — and in 10-B, where they may
+ * take Mathematics only, they read Mathematics only.
  */
 
 export function readsWholeTenant(req: Request): boolean {
@@ -31,7 +36,7 @@ export interface HeldClassroom {
   name: string;
   board: Board;
   grade: Grade;
-  /** Null for a whole-tenant reader: every subject. */
+  /** Null for a whole-tenant reader or this room's class teacher: every subject. */
   subjectIds: Set<string> | null;
   subjectNames: Set<string> | null;
   studentIds: string[];
@@ -50,7 +55,14 @@ export async function heldClassrooms(
       archivedAt: null,
       ...(filter.board ? { board: filter.board } : {}),
       ...(filter.grade ? { grade: filter.grade } : {}),
-      ...(whole ? {} : { teacherScope: { some: { tenantId, membershipId: req.membership!.id } } }),
+      ...(whole
+        ? {}
+        : {
+            OR: [
+              { teacherScope: { some: { tenantId, membershipId: req.membership!.id } } },
+              { classTeacherMembershipId: req.membership!.id },
+            ],
+          }),
     },
     orderBy: [{ grade: 'asc' }, { code: 'asc' }],
     select: {
@@ -58,6 +70,7 @@ export async function heldClassrooms(
       name: true,
       board: true,
       grade: true,
+      classTeacherMembershipId: true,
       teacherScope: {
         where: { tenantId, membershipId: req.membership!.id },
         select: { subjectId: true, subject: { select: { name: true } } },
@@ -72,15 +85,18 @@ export async function heldClassrooms(
       },
     },
   });
-  return rooms.map((room) => ({
-    id: room.id,
-    name: room.name,
-    board: room.board,
-    grade: room.grade,
-    subjectIds: whole ? null : new Set(room.teacherScope.map((s) => s.subjectId)),
-    subjectNames: whole ? null : new Set(room.teacherScope.map((s) => s.subject.name)),
-    studentIds: room.enrollments.map((e) => e.membership.userId),
-  }));
+  return rooms.map((room) => {
+    const everySubject = whole || room.classTeacherMembershipId === req.membership!.id;
+    return {
+      id: room.id,
+      name: room.name,
+      board: room.board,
+      grade: room.grade,
+      subjectIds: everySubject ? null : new Set(room.teacherScope.map((s) => s.subjectId)),
+      subjectNames: everySubject ? null : new Set(room.teacherScope.map((s) => s.subject.name)),
+      studentIds: room.enrollments.map((e) => e.membership.userId),
+    };
+  });
 }
 
 const holds = (room: HeldClassroom, subject: { id: string; name: string }) =>
@@ -180,8 +196,8 @@ export async function readableTargets(
  *
  * The paper must be visible in this workspace, the classroom must be this
  * workspace's and of the paper's cohort, and a paper set for a class is read
- * only for that class. Then: a whole-tenant reader, the paper's author, or
- * someone holding its subject in the class.
+ * only for that class. Then: a whole-tenant reader, the class's class teacher,
+ * the paper's author, or someone holding its subject in the class.
  */
 export async function canReadPaperClass(
   req: Request,
@@ -206,6 +222,7 @@ export async function canReadPaperClass(
       select: {
         board: true,
         grade: true,
+        classTeacherMembershipId: true,
         teacherScope: {
           where: { tenantId, membershipId: req.membership!.id },
           select: { subjectId: true, subject: { select: { name: true } } },
@@ -217,6 +234,7 @@ export async function canReadPaperClass(
   if (paper.board !== room.board || paper.grade !== room.grade) return false;
   if (paper.classroomId && paper.classroomId !== classroomId) return false;
   if (readsWholeTenant(req)) return true;
+  if (room.classTeacherMembershipId === req.membership!.id) return true;
   if (paper.classroomId && paper.createdBy === req.user!.id) return true;
   return room.teacherScope.some(
     (s) => s.subjectId === paper.subjectId || s.subject.name === paper.subject.name,
@@ -226,9 +244,10 @@ export async function canReadPaperClass(
 /**
  * The subjects the caller may read for ONE student, or null for all of them.
  *
- * The student themselves and a whole-tenant reader see everything. A teacher
- * sees what they hold in the classes that child is enrolled in — so the child's
- * Mathematics teacher does not get their English marks.
+ * The student themselves, a whole-tenant reader and the child's class teacher
+ * see everything. A subject teacher sees what they hold in the classes that
+ * child is enrolled in — so the child's Mathematics teacher does not get their
+ * English marks.
  */
 export async function subjectsReadableForStudent(
   req: Request,
@@ -236,6 +255,7 @@ export async function subjectsReadableForStudent(
 ): Promise<Set<string> | null> {
   if (req.user!.id === studentId || readsWholeTenant(req)) return null;
   const tenantId = req.tenant!.id;
+  if (await isClassTeacherOfStudent(tenantId, req.membership!.id, studentId)) return null;
   const scope = await prisma.classroomTeacherScope.findMany({
     where: {
       tenantId,

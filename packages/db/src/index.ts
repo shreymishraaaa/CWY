@@ -33,3 +33,4 @@ export type { Board, Grade } from '@cwy/config';
 
 export * from './curriculum';
 export * from './offerings';
+export * from './content';

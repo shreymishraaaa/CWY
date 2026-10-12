@@ -912,6 +912,10 @@ function classroom(args: {
       unitId: t.unitId ?? null,
       unitName: t.unitId ? (ALL_UNITS.find((u) => u.id === t.unitId)?.name ?? null) : null,
     })),
+    // CLASS_TEACHER_OF (below) is the mock's one record of who looks after a
+    // room; the handlers fill this from it on every read, so a change made in
+    // the prototype shows everywhere at once.
+    classTeacher: null,
   };
 }
 

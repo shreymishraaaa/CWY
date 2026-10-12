@@ -2498,6 +2498,7 @@ function newClassroom(body: Record<string, unknown>): ClassroomDTO {
     studentCount: 0,
     teacherCount: 0,
     scope: [],
+    classTeacher: null,
   };
   CLASSROOMS.push(created);
   return created;
@@ -2580,6 +2581,8 @@ route('POST', /^\/tenant-admin\/staff\/([^/]+)\/reset-password$/, () => ({
 
 route('GET', /^\/tenant-admin\/curriculum$/, (): CurriculumSelectionDTO => ({
   academicYear: { id: ACADEMIC_YEAR.id, label: ACADEMIC_YEAR.label, slug: ACADEMIC_YEAR.slug },
+  boards: ['CBSE'],
+  excludedSubtopicIds: [],
   grades: [
     { board: 'CBSE', grade: 'TEN' },
     { board: 'CBSE', grade: 'TWELVE' },

@@ -148,12 +148,27 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
 
    The rule this replaced, `TeacherAssignment(membership, subject)`, could only
    say "Priya teaches Mathematics somewhere in this school", which does not
-   answer who may set a paper or read its results. Staff creation takes a name,
-   an address and a role — nothing about what they teach.
+   answer who may set a paper or read its results. Staff creation MAY say what a
+   teacher takes (classroom · subject · units) and which class they look after,
+   but it writes those into `ClassroomTeacherScope` and `Classroom.classTeacher`
+   through the same normalization the classroom editor uses
+   (`writeTeacherClasses` / `normalizeScopeRows` in `packages/core/src/tenancy`)
+   — there is still no school-wide record of what anyone teaches.
 
    A paper is set FOR a classroom, and read by its author, that classroom's
-   teachers of that subject, and the school admin. Students see it only if they
-   are enrolled in that class.
+   teachers of that subject, that classroom's **class teacher** (every subject —
+   a relationship to the room, not a role), and the school admin. Students see
+   it only if they are enrolled in that class. A class teacher also adds
+   students to, and resets passwords in, their own class whatever the school's
+   teacher toggles say (`manage:class-roster` + `isClassTeacherOf*`).
+
+   **Accounts CWY creates are CWY's.** A membership with
+   `provisionedByPlatform` (a school's first admin, anyone CWY adds through
+   support or the platform console) cannot be suspended, removed, re-roled or
+   reset from inside the school — only through `req.supportAccess` or the
+   platform routes. **Boards are CWY's too**: a school's `TenantBoard` rows are
+   written only by `setTenantBoards()`, and its curriculum selection and
+   classrooms are refused under any other board.
 
    **`COUNSELLOR` is not creatable.** It is absent from `PLATFORM_STAFF_ROLES`
    and from `createStaffBody`, so neither console can make one: the role has no
@@ -178,7 +193,9 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    presigned URLs directly between client and S3. The API validates ownership,
    content type and size, then **chooses** the key — it never accepts one from the
    client. Keys are student-scoped (`scans/{userId}/…`) and the prefix check
-   **is** the ownership check.
+   **is** the ownership check. Class books are the one category owned by a
+   classroom rather than a person (`books/{classroomId}/…`, `bookKey()`), and
+   registering one checks the key against the classroom in the path.
 
 8. **AI calls are bounded.** Input clamped before the prompt is built, output
    tokens capped, retries finite, quota errors never retried. Guardrails run on
@@ -287,17 +304,50 @@ than redirecting. The mapping from role to console lives in `surfaceForRole()`,
 and the mapping from console to entrance in `LOGIN_PATH` — both in `apps/web`,
 each defined once.
 
+A school is created with its **boards** (`TenantBoard`, set by CWY only — a
+school cannot choose or change one), and gets every grade CWY teaches under each
+board at once. It then _follows_ CWY's tree: a topic the
+platform adds later reaches every school on that board, and when the school
+starts a new academic year its selection carries across by `conceptKey`. All
+three moments live in `packages/db/src/offerings.ts` and nowhere else.
+
+**A school rolls over to CWY's year; CWY does not roll schools.** The platform
+opens a year by cloning the tree (Curriculum → Open next year); that moves
+nobody, and "making a year current" only changes the year NEW schools start on.
+A school's year is `Tenant.currentAcademicYearId`, read through
+`academicYearOfTenant()` in `@cwy/db` — never `getActiveAcademicYear()` in a
+tenant-scoped read. Its admin starts the next year from **Academic year** in
+the school console (`startAcademicYear()` in `packages/core/src/tenancy/rollover.ts`):
+curriculum selection, classes (same codes), class teachers and teacher scopes
+copy forward by conceptKey; old enrolments end and old classes are archived;
+students keep their accounts and are imported again per grade. Idempotent.
+A previous year is read-only — every write against an archived classroom
+answers 409 — and teachers read it with the console's year switcher (`?year=`).
+
 The school console is ordered the way a school is actually set up, because each
-step reads the one above it: **Curriculum** (tick what you run) → **Staff** (add
+step reads the one above it: **Curriculum** (untick what you skip) → **Staff** (add
 the people) → **Classrooms** (board · grade · section, and which subjects each
 teacher takes here) → **Students** (import `name, class code, roll number,
 password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
-carries the board because a workspace can run two.
+carries the board because a workspace can run two. Nobody types a student's
+sign-in ID: it is generated as `<first>.<last>@<slug>_<roll>`
+(`aarav.sharma@dps-rkp_01`), falling back to `…_<grade><section><roll>` and then
+`-2`, `-3` on a clash, by `pickStudentLoginId()` in
+`packages/config/src/studentLoginId.ts` and nowhere else. Roll numbers are
+unique per class, not per school.
 
 The super admin reaches the same four screens for any active school from the
 platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes
 render the school console's own pages; the API client attaches the school's slug
 to `/tenant-admin` calls made from under that path, and only those.
+
+A school's curriculum selection is **enforced**, not advisory: the student
+pickers (`/subjects`, `/topics`, `/subtopics`, practice, scaffold) read through
+`offered*Where()` in `packages/db/src/offerings.ts`. Sub-topics are selected by
+_exclusion_ (`TenantSubTopicExclusion`), so a sub-topic CWY adds later still
+reaches every school offering its topic. The first-party workspace sees the
+whole tree. Both see ONE year — the workspace's own — or a school with
+offerings in two years lists every topic twice.
 
 A URL never carries a role, and neither does a form: `/staff` asks for an email and
 nothing else. A person holds exactly one role per workspace, `GET /me` reports it,

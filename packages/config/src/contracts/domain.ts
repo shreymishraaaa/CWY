@@ -931,8 +931,16 @@ export interface CurriculumLevelsDTO {
 /** `GET /tenant-admin/curriculum` — what one school runs. */
 export interface CurriculumSelectionDTO {
   academicYear: { id: string; label: string; slug: string };
+  /**
+   * The boards this school teaches (`TenantBoard`) — set by CWY, never by the
+   * school. The selection below may tick grades and topics under these and no
+   * other, so the screen offers only these.
+   */
+  boards: Board[];
   grades: { board: Board; grade: Grade }[];
   chapterIds: string[];
+  /** Sub-topics skipped inside offered chapters. Every other sub-topic follows its chapter. */
+  excludedSubtopicIds: string[];
 }
 
 // ─────────────────────────── Classrooms ───────────────────────────
@@ -961,6 +969,134 @@ export interface ClassroomDTO {
   studentCount: number;
   teacherCount: number;
   scope: ClassroomScopeDTO[];
+  /**
+   * Who looks after this class, if anyone. A relationship to this room, not a
+   * role: they read every subject's work here and manage its roster.
+   */
+  classTeacher: { membershipId: string; name: string } | null;
+}
+
+// ─────────────────────────── School staff and roster ───────────────────────────
+
+/** One classroom · subject · unit a teacher holds, read from the teacher's side. */
+export interface StaffAssignmentDTO {
+  classroomId: string;
+  classroomName: string;
+  subjectId: string;
+  subjectName: string;
+  /** Null is the whole subject. */
+  unitId: string | null;
+  unitName: string | null;
+}
+
+/** `GET /tenant-admin/staff` — one row. */
+export interface TenantStaffMemberDTO {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+  joinedAt: string;
+  pendingPasswordChange: boolean;
+  /** Distinct subject names across their classroom scope. */
+  subjects: string[];
+  /** Distinct classes, not scope rows. */
+  classroomCount: number;
+  /**
+   * Added by CWY — a school's first admin, or one CWY put in. Nobody inside the
+   * school can suspend, re-role or reset this account; only CWY can.
+   */
+  provisionedByPlatform: boolean;
+  /**
+   * May THIS caller suspend, re-role or reset this member? Decided by the server
+   * — false for a CWY-added account unless the caller is CWY support, and false
+   * for the caller's own row — so the console hides what the API would refuse.
+   */
+  manageable: boolean;
+  /** The classes this member is class teacher of. */
+  classTeacherOf: { id: string; name: string }[];
+  /** Every scope row they hold, for the per-teacher editor. */
+  assignments: StaffAssignmentDTO[];
+}
+
+/** `POST /tenant-admin/students` — the student just created. */
+export interface CreatedStudentDTO {
+  userId: string;
+  /** The generated sign-in ID — what goes on the slip. */
+  loginId: string;
+  /** The school's own password, echoed once so the slip can be printed. */
+  temporaryPassword: string;
+}
+
+/** `POST /tenant-admin/students/import` — per-row outcome. */
+export interface RosterImportResultDTO {
+  created: {
+    row: number;
+    name: string;
+    rollNumber: string;
+    /** Generated. Printed on the slip, and what the student types. */
+    loginId: string;
+    classroomCode: string;
+  }[];
+  failed: { row: number; name: string; rollNumber: string; error: string }[];
+}
+
+/** `GET /tenant-admin/students` — one row of the school roster. */
+export interface TenantStudentDTO {
+  membershipId: string;
+  userId: string;
+  name: string;
+  status: MembershipStatus;
+  joinedAt: string;
+  /** The active sign-in ID, if one has been issued. */
+  loginId: string | null;
+  credentialMode: 'SELF_MANAGED' | 'TENANT_MANAGED';
+  pendingPasswordChange: boolean;
+  board: Board | null;
+  grade: Grade | null;
+  section: string | null;
+  admissionNumber: string | null;
+  rollNumber: string | null;
+  activatedAt: string | null;
+  classrooms: { id: string; name: string }[];
+}
+
+/** `GET /tenant-admin/students` — one page, newest first. */
+export interface TenantStudentPageDTO {
+  students: TenantStudentDTO[];
+  /** Pass back as `cursor` for the next page; null on the last one. */
+  nextCursor: string | null;
+}
+
+/** `GET /tenant-admin/classrooms/:id/students` — who is enrolled in one class now. */
+export interface ClassroomStudentDTO {
+  membershipId: string;
+  name: string;
+  rollNumber: string | null;
+  loginId: string | null;
+  status: MembershipStatus;
+}
+
+/** `GET /tenant-admin/classrooms/:id/books` — one PDF book a school gave a class. */
+export interface ClassBookDTO {
+  id: string;
+  classroomId: string;
+  title: string;
+  fileName: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+/** `GET /me/books` — a book from one of the caller's own classes. */
+export interface StudentBookDTO {
+  id: string;
+  title: string;
+  fileName: string;
+  sizeBytes: number;
+  classroom: { id: string; name: string };
+  createdAt: string;
 }
 
 /**
@@ -976,4 +1112,54 @@ export interface TeacherClassroomDTO {
   grade: Grade;
   studentCount: number;
   subjects: { id: string; name: string; units: (string | null)[] | null }[];
+  /**
+   * The caller is this class's class teacher. They read every subject here,
+   * but `subjects` stays what they HOLD, so a class teacher of 10-A who takes
+   * no subject in it sees the room with nothing to set a paper in.
+   */
+  isClassTeacher?: boolean;
+}
+
+// ─────────────────────────── Academic year rollover ───────────────────────────
+
+/** A teacher assignment that could not be carried into the new year, and why. */
+export interface DroppedAssignmentDTO {
+  classroomName: string;
+  teacherName: string;
+  subjectName: string;
+  /** Null for a whole-subject assignment. */
+  unitName: string | null;
+  reason: 'subject' | 'unit' | 'staff';
+}
+
+/** What starting a year will do (`preview`) or did (the POST's answer). */
+export interface AcademicYearRolloverCountsDTO {
+  /** Classes copied forward (same code, name, board, grade, section). */
+  classes: number;
+  /** Of those, how many keep their class teacher. */
+  classTeachers: number;
+  /** Teacher assignments copied, matched by concept into the new syllabus. */
+  teacherAssignments: number;
+  droppedAssignments: DroppedAssignmentDTO[];
+  /** Students enrolled this year — they have no class next year until imported again. */
+  studentsToReimport: number;
+}
+
+/** `GET /tenant-admin/academic-year`. */
+export interface AcademicYearStatusDTO {
+  current: { id: string; label: string };
+  /** Later years CWY has published; `ready` once each of the school's boards has a syllabus in it. */
+  available: { id: string; label: string; ready: boolean; missingBoards: Board[] }[];
+  /** The year "Start" would open — the earliest ready one — or null. */
+  next: { id: string; label: string } | null;
+  /** A dry run against `next`. Null when there is nothing to start. */
+  preview: (AcademicYearRolloverCountsDTO & { missingCohorts: string[] }) | null;
+}
+
+/** `POST /tenant-admin/academic-year/start`. */
+export interface StartAcademicYearResultDTO extends AcademicYearRolloverCountsDTO {
+  academicYear: { id: string; label: string };
+  previousYear: { id: string; label: string };
+  /** The school was already on this year: nothing was written. */
+  alreadyStarted: boolean;
 }

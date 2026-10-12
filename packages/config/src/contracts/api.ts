@@ -38,6 +38,33 @@ export const PDF_CONTENT_TYPE = 'application/pdf' as const;
 /** 10 MB, matching the old multer limit on teacher paper uploads. */
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
+/**
+ * 100 MB, for a class book. A separate limit rather than a raised
+ * `MAX_PDF_BYTES`: a whole textbook is ten times a question paper, and a paper
+ * is read by a paid AI call that should never be handed one.
+ */
+export const MAX_BOOK_BYTES = 100 * 1024 * 1024;
+
+/**
+ * A PDF book for one classroom — `POST /tenant-admin/classrooms/:id/books/presign`.
+ * The classroom comes from the path and is re-loaded with the tenant; the key
+ * comes back from the server.
+ */
+export const classBookPresignBody = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.literal(PDF_CONTENT_TYPE, { error: 'Books are PDF files.' }),
+  sizeBytes: z.number().int().positive().max(MAX_BOOK_BYTES),
+});
+
+/** Registers a book after the browser has uploaded it directly to S3. */
+export const classBookRegisterBody = z.object({
+  title: z.string().trim().min(1, 'Give the book a title.').max(200),
+  s3Key: z.string().min(1).max(400),
+  fileName: z.string().trim().min(1).max(255),
+  sizeBytes: z.number().int().positive().max(MAX_BOOK_BYTES),
+});
+export type ClassBookRegisterBody = z.infer<typeof classBookRegisterBody>;
+
 export const scanPresignBody = z.object({
   studentPaperId: z.string().min(1),
   questionId: z.string().min(1),

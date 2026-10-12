@@ -450,6 +450,15 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
                 </option>
               ))}
             </select>
+            {/* A class teacher's own room, with no subject of theirs in it:
+                they read its work, but its subject teachers set its papers. */}
+            {classroom && classroom.subjects.length === 0 && (
+              <span className="mt-1.5 block text-xs text-amber-700">
+                {classroom.isClassTeacher
+                  ? 'You look after this class but take no subject in it, so its subject teachers set its papers.'
+                  : 'You take no subject in this class.'}
+              </span>
+            )}
           </label>
         </div>
 
@@ -640,6 +649,7 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
             disabled={
               create.isPending ||
               classrooms.length === 0 ||
+              !subjectId ||
               (mode === 'CONTENT' && (!result || ticked.size === 0))
             }
             className="rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"

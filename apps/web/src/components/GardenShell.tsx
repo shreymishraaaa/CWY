@@ -13,6 +13,7 @@ import { Icon } from '@/components/garden';
 import { NotificationBadge } from '@/components/dashboard/NotificationBadge';
 import { SidebarShell, type ShellNavItem, type ShellTab } from '@/components/SidebarShell';
 import { useGarden } from '@/hooks/useGarden';
+import { isFirstParty } from '@/lib/tenant';
 
 const NAV: ShellNavItem[] = [
   { to: '/today', label: 'Today', icon: 'home' },
@@ -27,6 +28,9 @@ const SECTION_TABS: Record<string, ShellTab[]> = {
     { to: '/learn', label: 'Subjects' },
     { to: '/learn/basics', label: 'Learn from the basics' },
     { to: '/learn/doubt', label: 'Ask a doubt' },
+    // The PDFs a school gives a class. A school workspace only — CWY's own has
+    // no principal stocking a shelf, so the tab would only ever be empty there.
+    ...(isFirstParty ? [] : [{ to: '/learn/books', label: 'Class books' }]),
   ],
   practice: [
     { to: '/practice', label: 'Practice by topic' },

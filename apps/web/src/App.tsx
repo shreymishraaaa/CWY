@@ -35,6 +35,7 @@ import { ChallengePage } from '@/pages/ChallengePage';
 import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
 import { DoubtPage } from '@/pages/DoubtPage';
+import { BooksPage } from '@/pages/BooksPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -50,6 +51,7 @@ import { PlatformPapersPage } from '@/pages/admin/PlatformPapersPage';
 import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
+import { SchoolAcademicYearPage } from '@/pages/admin/SchoolAcademicYearPage';
 import { SupportSchoolLayout } from '@/components/admin/SupportSchool';
 
 function LegacyRedirect({ to }: { to: string }) {
@@ -187,6 +189,7 @@ export default function App() {
               <Route path="/learn/basics" element={<ScaffoldModePage />} />
               <Route path="/learn/basics/:subtopicId" element={<ScaffoldPage />} />
               <Route path="/learn/doubt" element={<DoubtPage />} />
+              <Route path="/learn/books" element={<BooksPage />} />
               <Route path="/progress" element={<ProgressDashboardPage />} />
               <Route path="/practice" element={<PracticeModePage />} />
               <Route path="/practice/weak-areas" element={<DrillsPage />} />
@@ -253,6 +256,7 @@ export default function App() {
                 <Route path="staff" element={<SchoolStaffPage />} />
                 <Route path="classrooms" element={<SchoolClassroomsPage />} />
                 <Route path="students" element={<SchoolRosterPage />} />
+                <Route path="academic-year" element={<SchoolAcademicYearPage />} />
                 <Route path="audit" element={<SchoolAuditPage />} />
               </Route>
               <Route
@@ -296,6 +300,12 @@ export default function App() {
               <Route
                 path="/admin/audit"
                 element={tenant.slug ? <SchoolAuditPage /> : <NotFoundPage />}
+              />
+              {/* School-only too: the platform opens years under Curriculum;
+                  a school starts one here, when it is ready. */}
+              <Route
+                path="/admin/academic-year"
+                element={tenant.slug ? <SchoolAcademicYearPage /> : <NotFoundPage />}
               />
             </Route>
           </Route>

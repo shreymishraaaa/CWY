@@ -1,12 +1,25 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import {
+  frequencyByConcept,
+  offeredSubTopicWhere,
+  offeredTopicWhere,
+  prisma,
+  questionsUnderWhere,
+  subtopicConcepts,
+} from '@cwy/db';
 import { logger, type BinColor } from '@cwy/config';
-import { assignBin, revealSupportContent, stripQuestionForExam } from '@cwy/core';
+import {
+  assignBin,
+  confidenceBandsFor,
+  revealSupportContent,
+  stripQuestionForExam,
+} from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { studentScope } from '../lib/access';
+import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -30,21 +43,31 @@ practiceRouter.get(
     if (!s) return fail(res, 400, 'Finish onboarding to set your board and grade first.');
 
     const topics = await prisma.topic.findMany({
-      where: { subject: { board: s.board, grade: s.grade } },
+      where: { subject: { board: s.board, grade: s.grade }, ...offeredTopicWhere(req.tenant!) },
       select: {
         id: true,
         name: true,
         subjectId: true,
-        subtopics: { select: { questions: { select: { frequencyCount: true } } } },
+        conceptKey: true,
+        subtopics: { where: offeredSubTopicWhere(req.tenant!), select: { conceptKey: true } },
       },
       orderBy: { order: 'asc' },
     });
 
-    const bands = await prisma.confidenceBand.findMany({
-      where: { studentId: req.user!.id, board: s.board, grade: s.grade },
-      select: { topicId: true, band: true },
-    });
-    const bandByTopic = new Map(bands.map((b) => [b.topicId, b.band]));
+    // By concept, not by row: the bank is filed under whichever year's
+    // sub-topic it was written against, and a band under whichever year's
+    // topic it was computed for (see @cwy/db content.ts).
+    const [frequency, bands] = await Promise.all([
+      frequencyByConcept(
+        prisma,
+        topics.flatMap((t) => t.subtopics),
+        { board: s.board, grade: s.grade },
+      ),
+      confidenceBandsFor(
+        { tenantId: req.tenant!.id, studentId: req.user!.id, board: s.board, grade: s.grade },
+        topics,
+      ),
+    ]);
 
     ok(
       res,
@@ -53,10 +76,10 @@ practiceRouter.get(
         name: topic.name,
         subjectId: topic.subjectId,
         frequencyCount: topic.subtopics.reduce(
-          (acc, st) => acc + st.questions.reduce((a, q) => a + q.frequencyCount, 0),
+          (acc, st) => acc + (frequency.get(st.conceptKey) ?? 0),
           0,
         ),
-        confidenceBand: bandByTopic.get(topic.id) ?? null,
+        confidenceBand: bands.get(topic.id)?.band ?? null,
       })),
     );
   }),
@@ -74,23 +97,40 @@ practiceRouter.post(
     const parsed = sessionBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'topicId is required.');
 
+    // A topic the school does not run is not found, the same as one from
+    // another board — the picker never offered it.
     const topic = await prisma.topic.findFirst({
-      where: { id: parsed.data.topicId, subject: { board: s.board, grade: s.grade } },
+      where: {
+        id: parsed.data.topicId,
+        subject: { board: s.board, grade: s.grade },
+        ...offeredTopicWhere(req.tenant!),
+      },
       select: { id: true, name: true, subjectId: true },
     });
     if (!topic) return fail(res, 404, 'Topic not found for your board/grade.');
 
-    const questions = await prisma.question.findMany({
+    // The topic's offered sub-topics in the reader's year; the questions are
+    // whatever any year filed under the same concepts.
+    const subtopics = await prisma.subTopic.findMany({
       where: {
-        board: s.board,
-        grade: s.grade,
-        subtopic: {
-          topicId: topic.id,
-          ...(parsed.data.subtopicId ? { id: parsed.data.subtopicId } : {}),
-        },
+        topicId: topic.id,
+        ...(parsed.data.subtopicId ? { id: parsed.data.subtopicId } : {}),
+        ...offeredSubTopicWhere(req.tenant!),
       },
-      orderBy: { frequencyCount: 'desc' },
+      select: { conceptKey: true },
     });
+    const questions = subtopics.length
+      ? await prisma.question.findMany({
+          where: {
+            board: s.board,
+            grade: s.grade,
+            // CWY's shared bank or this school's own — never another school's.
+            ...visibleTo(req.tenant!.id),
+            ...questionsUnderWhere(subtopics),
+          },
+          orderBy: { frequencyCount: 'desc' },
+        })
+      : [];
     if (questions.length === 0) return fail(res, 400, 'No questions available for this topic.');
 
     // A practice session is a REUSABLE Paper (deterministic id, upserted) plus a
@@ -311,10 +351,14 @@ practiceRouter.get(
     const s = studentScope(req);
     if (!s) return fail(res, 400, 'Finish onboarding to set your board and grade first.');
 
-    const questions = await prisma.question.findMany({
-      where: { subtopicId: param(req, 'id'), board: s.board, grade: s.grade },
-      select: { theoryRef: true, videoRef: true },
-    });
+    // The id may be any year's sub-topic; its material is the concept's.
+    const subtopics = await subtopicConcepts(prisma, [param(req, 'id')]);
+    const questions = subtopics.length
+      ? await prisma.question.findMany({
+          where: { ...questionsUnderWhere(subtopics), board: s.board, grade: s.grade },
+          select: { theoryRef: true, videoRef: true },
+        })
+      : [];
 
     ok(res, {
       theoryRefs: [

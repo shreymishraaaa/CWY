@@ -2,24 +2,36 @@
  * What a school runs — written here, and only here.
  *
  * A school FOLLOWS CWY's curriculum for the boards it was set up with. That
- * rule has two moments, and each is one function below, so it cannot be
- * stated two slightly different ways:
+ * rule has three moments, and each is one function below, so it cannot be
+ * stated three slightly different ways:
  *
  *   1. at onboarding, a school gets its boards' whole Grade 10 and Grade 12
  *      curriculum (`offerFullCurriculum`);
  *   2. when CWY adds a topic later, every school that runs that board·grade
- *      gets it too (`offerChapterToFollowers`).
+ *      gets it too (`offerChapterToFollowers`);
+ *   3. when a school starts a new academic year — its own decision, made
+ *      when it is ready, not when CWY publishes the syllabus — its selection
+ *      carries across (`carryOfferingsForward`, called per school by
+ *      `startAcademicYear` in `@cwy/core`).
  *
  * A school admin can still untick a topic they do not teach. Following means
  * new syllabus arrives on its own; it does not mean a choice the school made is
- * overwritten.
+ * overwritten. That is why (3) maps the old year's ticks across by
+ * `conceptKey` rather than re-offering everything.
  *
  * Offerings are per (tenant, academic year). Subjects and units are derived
- * from the chapters beneath them.
+ * from the chapters beneath them. Sub-topics follow their chapter, minus the
+ * ones a school has explicitly skipped (`TenantSubTopicExclusion`) — an
+ * exclusion, so a sub-topic CWY adds later reaches every school with no fourth
+ * moment here.
+ *
+ * What a school's students and teachers may SEE is the `offered*Where` family
+ * at the bottom of this file. Every read that lists curriculum to a school user
+ * goes through them, so "offered" has one definition.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient, TenantType } from '@prisma/client';
 import type { Board, Grade } from '@cwy/config';
-import { academicYearOfTenant } from './curriculum';
+import { academicYearOfTenant, ownYearIdOf } from './curriculum';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -143,6 +155,12 @@ export async function setTenantBoards(
     await db.tenantChapterOffering.deleteMany({
       where: { tenantId, topic: { subject: { academicYearId: year.id, board: { in: removed } } } },
     });
+    await db.tenantSubTopicExclusion.deleteMany({
+      where: {
+        tenantId,
+        subtopic: { topic: { subject: { academicYearId: year.id, board: { in: removed } } } },
+      },
+    });
   }
 
   if (added.length > 0) {
@@ -179,4 +197,173 @@ export async function offerChapterToFollowers(db: Db, topicId: string): Promise<
     skipDuplicates: true,
   });
   return created.count;
+}
+
+/**
+ * Carry schools' selections from one academic year to the next — every
+ * school's, or only `tenantIds`' (a school starting its new year passes its
+ * own id; nothing else calls this any more).
+ *
+ * A chapter is offered in the new year when the school offered the chapter with
+ * the same `conceptKey` last year, OR when that `conceptKey` did not exist last
+ * year at all — a genuinely new topic, which a following school receives. A
+ * topic the school had unticked stays unticked.
+ *
+ * Only for schools with nothing in the new year yet: a school whose admin has
+ * already chosen for the new year has said what it runs, and that stands.
+ */
+export async function carryOfferingsForward(
+  db: Db,
+  fromYearId: string,
+  toYearId: string,
+  options: { tenantIds?: string[] } = {},
+): Promise<{ schools: number }> {
+  if (fromYearId === toYearId) return { schools: 0 };
+  const only = options.tenantIds ? { tenantId: { in: options.tenantIds } } : {};
+
+  const [oldGrades, alreadyChosen, oldChapters, newChapters, oldOffered] = await Promise.all([
+    db.tenantGradeOffering.findMany({
+      where: { academicYearId: fromYearId, ...only },
+      select: { tenantId: true, board: true, grade: true },
+    }),
+    db.tenantGradeOffering.findMany({
+      where: { academicYearId: toYearId, ...only },
+      select: { tenantId: true },
+      distinct: ['tenantId'],
+    }),
+    db.topic.findMany({
+      where: { subject: { academicYearId: fromYearId } },
+      select: { conceptKey: true },
+    }),
+    db.topic.findMany({
+      where: { subject: { academicYearId: toYearId } },
+      select: { id: true, conceptKey: true, subject: { select: { board: true, grade: true } } },
+    }),
+    db.tenantChapterOffering.findMany({
+      where: { ...only, topic: { subject: { academicYearId: fromYearId } } },
+      select: { tenantId: true, topic: { select: { conceptKey: true } } },
+    }),
+  ]);
+
+  const skip = new Set(alreadyChosen.map((row) => row.tenantId));
+  const existedLastYear = new Set(oldChapters.map((c) => c.conceptKey));
+  const offeredBy = new Map<string, Set<string>>();
+  for (const row of oldOffered) {
+    const set = offeredBy.get(row.tenantId) ?? new Set<string>();
+    set.add(row.topic.conceptKey);
+    offeredBy.set(row.tenantId, set);
+  }
+
+  const cohortsBy = new Map<string, Set<string>>();
+  for (const row of oldGrades) {
+    if (skip.has(row.tenantId)) continue;
+    const set = cohortsBy.get(row.tenantId) ?? new Set<string>();
+    set.add(`${row.board}:${row.grade}`);
+    cohortsBy.set(row.tenantId, set);
+  }
+
+  // A sub-topic a school skipped last year stays skipped, matched by concept.
+  const [oldExcluded, newSubtopics] = await Promise.all([
+    db.tenantSubTopicExclusion.findMany({
+      where: {
+        tenantId: { in: [...cohortsBy.keys()] },
+        subtopic: { topic: { subject: { academicYearId: fromYearId } } },
+      },
+      select: { tenantId: true, subtopic: { select: { conceptKey: true } } },
+    }),
+    db.subTopic.findMany({
+      where: { topic: { subject: { academicYearId: toYearId } } },
+      select: { id: true, conceptKey: true },
+    }),
+  ]);
+  const subtopicByConcept = new Map(newSubtopics.map((row) => [row.conceptKey, row.id]));
+  const excludedNow = oldExcluded.flatMap((row) => {
+    const subtopicId = subtopicByConcept.get(row.subtopic.conceptKey);
+    return subtopicId ? [{ tenantId: row.tenantId, subtopicId }] : [];
+  });
+  if (excludedNow.length > 0) {
+    await db.tenantSubTopicExclusion.createMany({ data: excludedNow, skipDuplicates: true });
+  }
+
+  for (const [tenantId, cohorts] of cohortsBy) {
+    await db.tenantGradeOffering.createMany({
+      data: [...cohorts].map((key) => {
+        const [board, grade] = key.split(':') as [Board, Grade];
+        return { tenantId, academicYearId: toYearId, board, grade };
+      }),
+      skipDuplicates: true,
+    });
+    const offered = offeredBy.get(tenantId) ?? new Set<string>();
+    const chapters = newChapters.filter(
+      (c) =>
+        cohorts.has(`${c.subject.board}:${c.subject.grade}`) &&
+        (offered.has(c.conceptKey) || !existedLastYear.has(c.conceptKey)),
+    );
+    await db.tenantChapterOffering.createMany({
+      data: chapters.map((c) => ({ tenantId, topicId: c.id })),
+      skipDuplicates: true,
+    });
+  }
+  return { schools: cohortsBy.size };
+}
+
+/**
+ * Which curriculum a workspace's people see.
+ *
+ * A SCHOOL sees what it selected: the chapters it offers and, of those
+ * chapters' sub-topics, every one it has not skipped. The FIRST-PARTY workspace sees the whole
+ * tree — it is CWY's own product, it has no selection screen, and the platform
+ * console that would be one is where the tree is authored.
+ *
+ * Both see ONE academic year: the workspace's own (`ownYearIdOf`), or the
+ * global active year. Without that a school that has rolled over — offerings
+ * in two years — and CWY's own workspace the moment a second year is opened
+ * would list every subject and topic twice. The year is read off the resolved
+ * tenant rather than fetched, so these stay plain `where` fragments; a null
+ * year id is expressed as a relation filter on the active flag, which is the
+ * same fallback `academicYearOfTenant` takes.
+ *
+ * Returned as Prisma `where` fragments, to be AND-ed into a read that already
+ * scopes by board and grade. Never a reason to drop that scope. The topic and
+ * subject fragments wrap their conditions in `AND`, because callers SPREAD
+ * them next to their own `subject: { board, grade }` — a bare `subject` key
+ * here would silently replace the caller's cohort filter.
+ */
+export interface OfferingScope {
+  id: string;
+  type: TenantType;
+  /** `Tenant.currentAcademicYearId`; absent or null means the global active year. */
+  currentAcademicYearId?: string | null;
+}
+
+const followsWholeTree = (tenant: OfferingScope) => tenant.type !== 'SCHOOL';
+
+/**
+ * The workspace's year, as a condition on a Subject. Exported for the few reads
+ * that want the year WITHOUT the school's selection — a paper shared across
+ * workspaces (the diagnostic), or a student's record (analytics, bands).
+ */
+export function subjectInYear(tenant: OfferingScope): Prisma.SubjectWhereInput {
+  const yearId = ownYearIdOf(tenant);
+  return yearId ? { academicYearId: yearId } : { academicYear: { isActive: true } };
+}
+
+export function offeredTopicWhere(tenant: OfferingScope): Prisma.TopicWhereInput {
+  const inYear: Prisma.TopicWhereInput = { subject: subjectInYear(tenant) };
+  if (followsWholeTree(tenant)) return { AND: [inYear] };
+  return { AND: [inYear, { offerings: { some: { tenantId: tenant.id } } }] };
+}
+
+export function offeredSubTopicWhere(tenant: OfferingScope): Prisma.SubTopicWhereInput {
+  if (followsWholeTree(tenant)) return { topic: offeredTopicWhere(tenant) };
+  return {
+    topic: offeredTopicWhere(tenant),
+    exclusions: { none: { tenantId: tenant.id } },
+  };
+}
+
+export function offeredSubjectWhere(tenant: OfferingScope): Prisma.SubjectWhereInput {
+  const inYear = subjectInYear(tenant);
+  if (followsWholeTree(tenant)) return { AND: [inYear] };
+  return { AND: [inYear, { topics: { some: offeredTopicWhere(tenant) } }] };
 }

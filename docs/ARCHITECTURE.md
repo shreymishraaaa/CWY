@@ -104,6 +104,44 @@ Better Auth on every API startup.
 Browser sessions use secure HTTP-only cookies. The bearer plugin is enabled for a
 future native client.
 
+## Academic years
+
+`AcademicYear` is one platform-wide table; exactly one row is **active**, and
+that only means "the year new schools start on, and the one CWY's own workspace
+runs". Each school has its own year, `Tenant.currentAcademicYearId`, and every
+tenant-scoped "this year" read asks `academicYearOfTenant()` in `@cwy/db` — the
+curriculum selection, classroom creation, roster import, the student pickers
+(`offered*Where()` scope to the tenant's year without a query) and the teacher
+console.
+
+The platform opens a year by cloning the tree (`POST /curriculum/years`, new
+`key`s, same `conceptKey`s). That moves no school. A school's admin starts it
+from **Academic year** in the school console (`POST
+/tenant-admin/academic-year/start` → `startAcademicYear()` in
+`packages/core/src/tenancy/rollover.ts`): one transaction that carries its
+offerings forward (`carryOfferingsForward`, for that tenant only), copies every
+live classroom with its class teacher, re-points each teacher scope at the new
+year's subject/unit by conceptKey (a unit the new syllabus dropped is reported,
+never widened to the whole subject), ends every old enrolment, archives the old
+classrooms and moves the school's year. Students keep their accounts and history
+and are imported again per grade. Re-running it is a no-op.
+
+A previous year is read-only, enforced by the server: every paper write against
+an archived classroom answers 409. Teachers read it through `?year=` on the
+teacher lists (`teacherYear()` in `apps/api/src/lib/teacherScope.ts`).
+
+Content is not cloned with the tree: a question stays filed under the sub-topic
+row it was written against (`Question.subtopicId`), and so do scaffold levels
+and a school's resource picks. Every read that connects content to the tree
+therefore resolves by **conceptKey** to the reader's year, through the helpers
+in `packages/db/src/content.ts` (`questionsUnderWhere`, `frequencyByConcept`,
+`scaffoldLevelsOf`, `resourcePicksOf`, `topicsOfYearByConcept`) — never by
+joining on a row id. A route addressed by a sub-topic id accepts any year's
+(a report or task card hands out the question's own). Confidence bands are
+written under the workspace's year's topic and read by concept
+(`confidenceBandsFor` in `@cwy/core`), so a band computed before a rollover
+still answers after it.
+
 ## Storage
 
 The API validates ownership, content type and size, then **chooses** the object
@@ -134,6 +172,16 @@ extraction job reads both, then files each question under a real sub-topic of
 the subject in one bounded model call (`core/ai/conceptTag.ts`). How past papers
 are staged, published, withdrawn and given help content — including the
 `cwy.paperhelp/1` file — is in `PAPER_HELP.md`.
+
+Class books — PDFs a principal gives one classroom (`ClassBook`, up to
+`MAX_BOOK_BYTES`) — are the one category owned by a classroom rather than a
+person: `{S3_ENV}/tenants/{tenantId}/books/{classroomId}/{uuid}.pdf`, built by
+`bookKey()`. The school console (`routes/books.ts`, `manage:classrooms`: the
+school admin and CWY support) presigns, registers, lists and removes; register
+re-checks the key against the classroom in the path. A student lists the books
+of the classes they are enrolled in now (`GET /me/books`) and gets a five-minute
+presigned `GET` per book after the enrolment is re-read with the tenant. Removal
+sets `removedAt` and deletes the object best-effort.
 
 ## Live progress
 

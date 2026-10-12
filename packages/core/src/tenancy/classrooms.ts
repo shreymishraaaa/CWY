@@ -13,9 +13,28 @@
  * because that is the part both callers must agree on exactly.
  */
 
-import { getActiveAcademicYear, prisma } from '@cwy/db';
-import { classroomCode, classroomName, type Board, type Grade } from '@cwy/config';
+import { academicYearOfTenant, prisma, type Prisma } from '@cwy/db';
+import {
+  classroomCode,
+  classroomName,
+  expandAssignments,
+  mergeTeacherScope,
+  normalizeScopeRows,
+  type AssignmentInput,
+  type Board,
+  type Grade,
+  type ScopeRow,
+} from '@cwy/config';
 import type { ClassroomDTO } from '@cwy/config/contracts';
+
+type Db = typeof prisma | Prisma.TransactionClient;
+
+/**
+ * An archived class is a previous year's: the record of who taught it and who
+ * sat in it. Its assignments are history, so nothing rewrites them.
+ */
+export const ARCHIVED_CLASS =
+  'That class is from a previous academic year, so it is read-only.';
 
 /** A refusal a caller can render. Mirrors `ProvisioningError` in apps/api. */
 export class ClassroomError extends Error {
@@ -31,8 +50,9 @@ export class ClassroomError extends Error {
 /**
  * The classrooms of one workspace.
  *
- * `membershipId` narrows to the classes that membership actually teaches, which
- * is what a teacher sees. An admin passes nothing and sees all of them.
+ * `membershipId` narrows to the classes that membership actually teaches — a
+ * subject held in it, or being its class teacher — which is what a teacher
+ * sees. An admin passes nothing and sees all of them.
  */
 export async function listClassrooms({
   tenantId,
@@ -45,7 +65,14 @@ export async function listClassrooms({
     where: {
       tenantId,
       archivedAt: null,
-      ...(membershipId ? { teacherScope: { some: { membershipId } } } : {}),
+      ...(membershipId
+        ? {
+            OR: [
+              { teacherScope: { some: { membershipId } } },
+              { classTeacherMembershipId: membershipId },
+            ],
+          }
+        : {}),
     },
     orderBy: [{ grade: 'asc' }, { name: 'asc' }],
     select: {
@@ -57,6 +84,7 @@ export async function listClassrooms({
       section: true,
       academicYear: { select: { id: true, label: true } },
       _count: { select: { enrollments: true } },
+      classTeacher: { select: { id: true, user: { select: { name: true } } } },
       // The scope rows ARE the teacher list: a teacher is on this class because
       // they hold a subject in it, not as a separate fact.
       teacherScope: {
@@ -92,11 +120,31 @@ export async function listClassrooms({
       // blank cell.
       unitName: s.unit?.name ?? null,
     })),
+    classTeacher: classroom.classTeacher
+      ? { membershipId: classroom.classTeacher.id, name: classroom.classTeacher.user.name }
+      : null,
   }));
 }
 
 /**
- * Create one classroom in the active academic year.
+ * The boards a SCHOOL may run, or null for a workspace that follows the whole
+ * tree (the first-party one — see `followsWholeTree` in @cwy/db's offerings).
+ *
+ * `TenantBoard` is set by CWY when the school is created and changed only by a
+ * platform operator, so this is the answer to "may this school have a CBSE
+ * class at all" — asked before "does it run CBSE Grade 10 this year".
+ */
+export async function boardsOfSchool(db: Db, tenantId: string): Promise<Set<Board> | null> {
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { type: true, boards: { select: { board: true } } },
+  });
+  if (!tenant || tenant.type !== 'SCHOOL') return null;
+  return new Set(tenant.boards.map((row) => row.board));
+}
+
+/**
+ * Create one classroom in the workspace's own academic year.
  *
  * The board·grade must be one the workspace has SELECTED. That check is why a
  * platform operator cannot invent a Class 12 class in a workspace that does not
@@ -117,7 +165,20 @@ export async function createClassroom({
   grade: Grade;
   section?: string | null;
 }) {
-  const year = await getActiveAcademicYear(prisma);
+  // The board first, and separately: a school runs only the boards CWY set it
+  // up with. The grade-offering check below would usually catch this too, but
+  // only because the curriculum route refuses foreign boards — this states the
+  // rule where a classroom is made rather than relying on that.
+  const schoolBoards = await boardsOfSchool(prisma, tenantId);
+  if (schoolBoards && !schoolBoards.has(board)) {
+    throw new ClassroomError(
+      `Your school does not teach ${board}. Boards are set by CWY — contact CWY support to add one.`,
+    );
+  }
+
+  // The school's own year: one still running last year makes last year's
+  // classes until its principal starts the new one.
+  const year = await academicYearOfTenant(prisma, tenantId);
 
   const offered = await prisma.tenantGradeOffering.findUnique({
     where: {
@@ -185,9 +246,10 @@ export async function replaceClassroomTeacherScope({
   // another workspace is never found at all.
   const classroom = await prisma.classroom.findFirst({
     where: { id: classroomId, tenantId },
-    select: { id: true, board: true, grade: true, academicYearId: true },
+    select: { id: true, board: true, grade: true, academicYearId: true, archivedAt: true },
   });
   if (!classroom) throw new ClassroomError('Not found', 404);
+  if (classroom.archivedAt) throw new ClassroomError(ARCHIVED_CLASS, 409);
 
   // Every membership must be staff IN THIS TENANT. Filtering rather than
   // trusting the ids is what stops a crafted request assigning a teacher from
@@ -235,33 +297,10 @@ export async function replaceClassroomTeacherScope({
       (scope.unitId === null || unitSubject.get(scope.unitId) === scope.subjectId),
   );
 
-  // "All of Mathematics" absorbs "Algebra". Holding both says nothing the first
-  // does not, and the pair reads as a narrower scope than it is — the unit rows
-  // look like the answer to "which parts", when the null row has already
-  // answered "all of them". Normalized here rather than in the form, because the
-  // API is what the next client will call too.
-  const wholeSubject = new Set(
-    valid
-      .filter((scope) => scope.unitId === null)
-      .map((scope) => `${scope.membershipId}:${scope.subjectId}`),
-  );
-  // Deduplicated here as well, and not by `skipDuplicates`: the unique index
-  // does not constrain the whole-subject rows at all, because Postgres treats
-  // their NULL unit as distinct from every other NULL. Two identical "all of
-  // Mathematics" rows would both insert and both render.
-  const rows = [
-    ...new Map(
-      valid
-        .filter(
-          (scope) =>
-            scope.unitId === null || !wholeSubject.has(`${scope.membershipId}:${scope.subjectId}`),
-        )
-        .map((scope) => [
-          `${scope.membershipId}:${scope.subjectId}:${scope.unitId ?? 'ALL'}`,
-          scope,
-        ]),
-    ).values(),
-  ];
+  // "All of Mathematics" absorbs "Algebra", and duplicates go — by the one rule
+  // the per-teacher editor below uses too (scopeRows.ts). Normalized here rather
+  // than in the form, because the API is what the next client will call too.
+  const rows = normalizeScopeRows(valid.map((scope) => ({ ...scope, classroomId })));
 
   await prisma.$transaction(async (tx) => {
     await tx.classroomTeacherScope.deleteMany({ where: { classroomId } });
@@ -286,6 +325,229 @@ export async function replaceClassroomTeacherScope({
   };
 }
 
+// ── One teacher's classes ───────────────────────────────────────────────────
+//
+// The same table as above, edited from the other side: "what does Priya teach,
+// and which class does she look after". It lets the person adding a teacher say
+// it in the same breath, and lets the staff page correct it later. Scope still
+// lives ONLY in ClassroomTeacherScope (and the class teacher only on
+// Classroom) — this writes there, through the same normalization.
+//
+// Strict where the classroom editor is lenient. That one drops a row it cannot
+// honour and reports a count, because its form lists rows the server sent it.
+// This one is typed by a person adding a colleague, and silently dropping half
+// of what they typed would leave a teacher who cannot see their class and
+// nobody who knows why — so any invalid row refuses the whole request.
+
+export interface TeacherClassesInput {
+  assignments: readonly AssignmentInput[];
+  /** Undefined leaves the class teacher alone; null clears it; an id sets it. */
+  classTeacherOf?: string | null;
+}
+
+/** What `resolveTeacherClasses` proved legal, ready to write. */
+export interface ResolvedTeacherClasses {
+  assignments: AssignmentInput[];
+  classTeacherOf: string | null | undefined;
+}
+
+/**
+ * Check a teacher's classes against THIS tenant before anything is written.
+ *
+ * Separate from the write so a caller creating the teacher can validate first
+ * and create second — a typo in a unit must not leave behind a teacher with no
+ * classes and a temporary password already shown.
+ */
+export async function resolveTeacherClasses(
+  db: Db,
+  tenantId: string,
+  input: TeacherClassesInput,
+): Promise<ResolvedTeacherClasses> {
+  const classroomIds = [
+    ...new Set([
+      ...input.assignments.map((a) => a.classroomId),
+      ...(input.classTeacherOf ? [input.classTeacherOf] : []),
+    ]),
+  ];
+  // Tenant and year are part of the lookup: a classroom id from another school,
+  // or an archived class, is not found at all.
+  const rooms = await db.classroom.findMany({
+    where: { id: { in: classroomIds }, tenantId, archivedAt: null },
+    select: { id: true, name: true, board: true, grade: true, academicYearId: true },
+  });
+  const roomById = new Map(rooms.map((room) => [room.id, room]));
+  if (rooms.length !== classroomIds.length) {
+    throw new ClassroomError('One of those classes does not exist in your school.', 404);
+  }
+
+  const subjectIds = [...new Set(input.assignments.map((a) => a.subjectId))];
+  const subjects = await db.subject.findMany({
+    where: { id: { in: subjectIds } },
+    select: {
+      id: true,
+      name: true,
+      board: true,
+      grade: true,
+      academicYearId: true,
+      units: { select: { id: true } },
+    },
+  });
+  const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
+
+  for (const assignment of input.assignments) {
+    const room = roomById.get(assignment.classroomId)!;
+    const subject = subjectById.get(assignment.subjectId);
+    // The subject must be this classroom's own cohort and year — Class 12
+    // Mathematics inside a Class 10 room would be agreed with by every
+    // downstream "may they read this paper" check.
+    if (
+      !subject ||
+      subject.board !== room.board ||
+      subject.grade !== room.grade ||
+      subject.academicYearId !== room.academicYearId
+    ) {
+      throw new ClassroomError(`That subject is not taught in ${room.name}.`);
+    }
+    if (assignment.unitIds) {
+      const units = new Set(subject.units.map((unit) => unit.id));
+      if (!assignment.unitIds.every((unitId) => units.has(unitId))) {
+        throw new ClassroomError(`One of those units is not part of ${subject.name}.`);
+      }
+    }
+  }
+
+  return { assignments: [...input.assignments], classTeacherOf: input.classTeacherOf };
+}
+
+/**
+ * Write one teacher's classes, inside the caller's transaction.
+ *
+ * `merge` adds to what they already hold (a teacher just created — or attached
+ * from another school — keeps anything they had here). `replace` makes the
+ * submitted set the whole answer, which is what the staff page's editor sends.
+ *
+ * Class teacher: in `replace`, the teacher is class teacher of exactly the room
+ * named (or none); in `merge`, that room is added and others are left alone. A
+ * room has one class teacher, so naming one here takes it from whoever had it.
+ */
+export async function writeTeacherClasses(
+  db: Db,
+  {
+    tenantId,
+    membershipId,
+    resolved,
+    mode,
+  }: {
+    tenantId: string;
+    membershipId: string;
+    resolved: ResolvedTeacherClasses;
+    mode: 'merge' | 'replace';
+  },
+): Promise<{ scopeCount: number; classTeacherOf: string | null | undefined }> {
+  // Live classes only. An archived class's rows are history — the record of who
+  // taught it — and no form shows them, so no form's "complete set" can mean
+  // to delete them.
+  const live = { tenantId, membershipId, classroom: { archivedAt: null } };
+  const existing: ScopeRow[] = await db.classroomTeacherScope.findMany({
+    where: live,
+    select: { classroomId: true, membershipId: true, subjectId: true, unitId: true },
+  });
+  const rows = mergeTeacherScope(
+    existing,
+    expandAssignments(membershipId, resolved.assignments),
+    mode,
+  );
+
+  await db.classroomTeacherScope.deleteMany({ where: live });
+  if (rows.length > 0) {
+    await db.classroomTeacherScope.createMany({
+      data: rows.map((row) => ({ tenantId, ...row })),
+      skipDuplicates: true,
+    });
+  }
+
+  const { classTeacherOf } = resolved;
+  if (mode === 'replace' && classTeacherOf !== undefined) {
+    await db.classroom.updateMany({
+      where: {
+        tenantId,
+        // Live classes only, like the scope rows above: last year's class
+        // teacher stays on last year's (archived) class.
+        archivedAt: null,
+        classTeacherMembershipId: membershipId,
+        ...(classTeacherOf ? { id: { not: classTeacherOf } } : {}),
+      },
+      data: { classTeacherMembershipId: null },
+    });
+  }
+  if (classTeacherOf) {
+    await db.classroom.updateMany({
+      where: { id: classTeacherOf, tenantId },
+      data: { classTeacherMembershipId: membershipId },
+    });
+  }
+
+  return { scopeCount: rows.length, classTeacherOf };
+}
+
+/**
+ * Must this membership be someone a class can be given to?
+ *
+ * Staff IN THIS TENANT and active — the check that stops a crafted id handing a
+ * teacher from another school this school's roster. A class teacher must be a
+ * TEACHER: the role manages a roster and resets passwords, which a counsellor
+ * deliberately does not.
+ */
+export async function assertTeachable(
+  db: Db,
+  tenantId: string,
+  membershipId: string,
+  { asClassTeacher }: { asClassTeacher: boolean },
+): Promise<void> {
+  const member = await db.tenantMembership.findFirst({
+    where: {
+      id: membershipId,
+      tenantId,
+      status: 'ACTIVE',
+      role: { in: asClassTeacher ? ['TEACHER'] : ['TEACHER', 'COUNSELLOR'] },
+    },
+    select: { id: true },
+  });
+  if (!member) {
+    throw new ClassroomError(
+      asClassTeacher
+        ? 'Only an active teacher at your school can be a class teacher.'
+        : 'Only an active teacher at your school can be given classes.',
+    );
+  }
+}
+
+/**
+ * Set or clear one classroom's class teacher — the classroom card's control.
+ */
+export async function setClassTeacher({
+  tenantId,
+  classroomId,
+  membershipId,
+}: {
+  tenantId: string;
+  classroomId: string;
+  membershipId: string | null;
+}): Promise<{ classroomId: string; membershipId: string | null }> {
+  const room = await prisma.classroom.findFirst({
+    where: { id: classroomId, tenantId, archivedAt: null },
+    select: { id: true },
+  });
+  if (!room) throw new ClassroomError('Not found', 404);
+  if (membershipId) await assertTeachable(prisma, tenantId, membershipId, { asClassTeacher: true });
+
+  await prisma.classroom.update({
+    where: { id: classroomId },
+    data: { classTeacherMembershipId: membershipId },
+  });
+  return { classroomId, membershipId };
+}
+
 /**
  * The board·grade pairs a workspace runs this year.
  *
@@ -293,7 +555,7 @@ export async function replaceClassroomTeacherScope({
  * the workspace has not selected cannot be given a class.
  */
 export async function listOfferedCohorts(tenantId: string) {
-  const year = await getActiveAcademicYear(prisma);
+  const year = await academicYearOfTenant(prisma, tenantId);
   const grades = await prisma.tenantGradeOffering.findMany({
     where: { tenantId, academicYearId: year.id },
     select: { board: true, grade: true },

@@ -14,6 +14,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -72,12 +73,39 @@ export async function presignPut(
   );
 }
 
-/** Presigned GET URL for a direct browser download. */
+/**
+ * Presigned GET URL for a direct browser download.
+ *
+ * `downloadName` makes S3 answer with `Content-Disposition: attachment`, so the
+ * browser saves the file under the name it was uploaded with instead of the
+ * object key's uuid. Signed into the URL, so a client cannot change it.
+ */
 export async function presignGet(
   key: string,
   expiresIn: number = env.S3_PRESIGN_TTL_SECONDS,
+  options: { downloadName?: string } = {},
 ): Promise<string> {
-  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }), { expiresIn });
+  const disposition = options.downloadName
+    ? attachmentDisposition(options.downloadName)
+    : undefined;
+  return getSignedUrl(
+    s3(),
+    new GetObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: key,
+      ...(disposition ? { ResponseContentDisposition: disposition } : {}),
+    }),
+    { expiresIn },
+  );
+}
+
+/** `attachment; filename="…"; filename*=UTF-8''…` — an ASCII fallback plus the real name. */
+function attachmentDisposition(name: string): string {
+  const ascii = name
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\]/g, '_')
+    .slice(0, 150);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name.slice(0, 150))}`;
 }
 
 /** Fetch an object's bytes server-side. Used by the worker for scans and PDFs. */
@@ -85,6 +113,14 @@ export async function getObjectBytes(key: string): Promise<Buffer> {
   const response = await s3().send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }));
   if (!response.Body) throw new Error(`S3 object has no body: ${key}`);
   return Buffer.from(await response.Body.transformToByteArray());
+}
+
+/**
+ * Delete one object. The caller has already established the key is theirs to
+ * delete — it re-loaded the row holding it with the tenant in the query.
+ */
+export async function deleteObject(key: string): Promise<void> {
+  await s3().send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
 }
 
 /** Upload bytes server-side. */
@@ -128,8 +164,13 @@ function extensionFor(contentType: string): string {
  * first-party workspace like everything CWY itself owns. A separate category
  * rather than `papers`, so a key a teacher uploaded can never be registered as
  * a paper for every school, and the other way round.
+ *
+ * `books` is the one category owned by a CLASSROOM rather than a person: a book
+ * belongs to the class it was given to, not to whichever admin uploaded it, so
+ * the owner segment is the classroom id and the prefix check answers "this
+ * tenant, this class".
  */
-export type ObjectCategory = 'scans' | 'doubts' | 'papers' | 'past-papers';
+export type ObjectCategory = 'scans' | 'doubts' | 'papers' | 'past-papers' | 'books';
 
 /**
  * The one place a key prefix is constructed.
@@ -196,8 +237,20 @@ export function pastPaperKey({
   return `${ownerPrefix(tenantId, 'past-papers', operatorId)}${randomUUID()}.pdf`;
 }
 
+/** `{env}/tenants/{tenantId}/books/{classroomId}/{uuid}.pdf` — a PDF book for one class. */
+export function bookKey({
+  tenantId,
+  classroomId,
+}: {
+  tenantId: string;
+  classroomId: string;
+}): string {
+  return `${ownerPrefix(tenantId, 'books', classroomId)}${randomUUID()}.pdf`;
+}
+
 /**
- * True when `key` sits under a prefix owned by this tenant AND this user.
+ * True when `key` sits under a prefix owned by this tenant AND this user — or,
+ * for `books`, this classroom (the owner segment is the class's id).
  *
  * Both halves matter. Tenant alone would let one student read a classmate's
  * scan; user alone would let a student who moved schools present an old key and

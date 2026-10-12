@@ -37,6 +37,8 @@ const SCHOOL_NAV: ShellNavItem[] = [
   { to: '/admin/staff', label: 'Staff', icon: 'user' },
   { to: '/admin/classrooms', label: 'Classrooms', icon: 'layers' },
   { to: '/admin/students', label: 'Students', icon: 'users' },
+  // After the four set-up steps, because starting a year copies them.
+  { to: '/admin/academic-year', label: 'Academic year', icon: 'arrow-up' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
   { to: '/admin/audit', label: 'Activity', icon: 'file-text' },
 ];

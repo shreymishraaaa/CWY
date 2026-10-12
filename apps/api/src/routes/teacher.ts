@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
+import {
+  ensureUploadChapter,
+  type Prisma,
+  prisma,
+  questionsUnderWhere,
+  subtopicConcepts,
+} from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   paperSeconds,
@@ -38,7 +44,13 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { aiFailure, conceptsForSubject, draftRowTeam, placeOf } from '../lib/paperAuthoring';
+import {
+  aiFailure,
+  conceptsForSubject,
+  draftRowTeam,
+  placeOf,
+  visibleTo,
+} from '../lib/paperAuthoring';
 import { teacherReportsRouter } from './teacherReports';
 import { teacherAuthoringRouter } from './teacherAuthoring';
 
@@ -186,7 +198,8 @@ function isReviewable(status: string): boolean {
  * Conditions, all required:
  *   1. the paper belongs to this tenant (or is GLOBAL seeded content);
  *   2. the caller is a school admin, OR created it, OR holds the paper's
- *      subject in the classroom it was set for.
+ *      subject in the classroom it was set for, OR is that classroom's class
+ *      teacher.
  *
  * (2)'s third branch is what makes a co-teacher work: a section split between
  * two Mathematics teachers, or a colleague covering while one is on leave, both
@@ -233,6 +246,17 @@ async function loadTeacherPaper(
     return paper;
   }
 
+  // The class teacher reads every subject's work in their own room — a
+  // relationship to the room, as in teacherScope's read rules. Reading only:
+  // setting a paper still needs the subject (`loadPaperAudience`).
+  if (paper.classroomId) {
+    const theirRoom = await prisma.classroom.findFirst({
+      where: { id: paper.classroomId, tenantId, classTeacherMembershipId: req.membership!.id },
+      select: { id: true },
+    });
+    if (theirRoom) return paper;
+  }
+
   // Seeded GLOBAL content has no classroom to hold a subject in, so it falls
   // back to the subject scope the caller holds anywhere in this school.
   const subjects = assignedSubjects(req);
@@ -257,13 +281,21 @@ teacherRouter.get(
   '/classrooms',
   asyncHandler(async (req, res) => {
     const tenantId = req.tenant!.id;
+    const membershipId = req.membership!.id;
     const isAdmin = req.membership!.role === 'SCHOOL_ADMIN';
 
     const classrooms = await prisma.classroom.findMany({
       where: {
         tenantId,
         archivedAt: null,
-        ...(isAdmin ? {} : { teacherScope: { some: { membershipId: req.membership!.id } } }),
+        ...(isAdmin
+          ? {}
+          : {
+              OR: [
+                { teacherScope: { some: { tenantId, membershipId } } },
+                { classTeacherMembershipId: membershipId },
+              ],
+            }),
       },
       orderBy: [{ grade: 'asc' }, { code: 'asc' }],
       select: {
@@ -273,9 +305,10 @@ teacherRouter.get(
         board: true,
         grade: true,
         academicYearId: true,
+        classTeacherMembershipId: true,
         _count: { select: { enrollments: true } },
         teacherScope: {
-          where: isAdmin ? {} : { membershipId: req.membership!.id },
+          where: isAdmin ? {} : { membershipId },
           select: {
             subjectId: true,
             unitId: true,
@@ -310,6 +343,7 @@ teacherRouter.get(
         board: classroom.board,
         grade: classroom.grade,
         studentCount: classroom._count.enrollments,
+        isClassTeacher: classroom.classTeacherMembershipId === membershipId,
         subjects: isAdmin
           ? adminSubjects
               .filter(
@@ -1404,9 +1438,14 @@ teacherRouter.post(
     const source = await prisma.paper.findUnique({ where: { id: parsed.data.paperId } });
     if (!source) return fail(res, 404, 'Source paper not found.');
 
+    // The ids come off a report (each question's own, possibly last year's,
+    // sub-topic) or a picker (this year's): either way the questions are the
+    // concepts', and only ones this workspace may see.
+    const subtopics = await subtopicConcepts(prisma, parsed.data.subtopicIds);
     const questions = await prisma.question.findMany({
       where: {
-        subtopicId: { in: parsed.data.subtopicIds },
+        ...questionsUnderWhere(subtopics),
+        ...visibleTo(req.tenant!.id),
         board: source.board,
         grade: source.grade,
       },

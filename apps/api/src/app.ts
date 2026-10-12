@@ -11,6 +11,7 @@ import { tenantAuthRouter } from './routes/tenantAuth';
 import { platformRouter } from './routes/platform';
 import { platformPapersRouter } from './routes/platformPapers';
 import { tenantAdminRouter } from './routes/tenantAdmin';
+import { classBooksRouter, studentBooksRouter } from './routes/books';
 import { curriculumRouter } from './routes/curriculum';
 import { eventsRouter } from './routes/events';
 import { profileRouter } from './routes/profile';
@@ -108,11 +109,16 @@ export function createApp(): Express {
   // guard (`manage:curriculum`) is the one that answers for this prefix.
   app.use('/api/v1/platform/papers', platformPapersRouter);
   app.use('/api/v1/platform', platformRouter);
-  // School administration, inside the resolved tenant.
+  // School administration, inside the resolved tenant. Class books first: their
+  // guards are per route, so every other path falls straight through to the
+  // school console router (whose `router.use` guard would otherwise run twice).
+  app.use('/api/v1/tenant-admin', classBooksRouter);
   app.use('/api/v1/tenant-admin', tenantAdminRouter);
   app.use('/api/v1/curriculum', curriculumRouter);
 
   app.use('/api/v1/events', eventsRouter);
+  // A student's class books — ahead of the profile router, which owns `/me`.
+  app.use('/api/v1/me/books', studentBooksRouter);
   app.use('/api/v1/me', profileRouter);
   app.use('/api/v1/garden', gardenRouter);
   app.use('/api/v1/uploads', uploadsRouter);

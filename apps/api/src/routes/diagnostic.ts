@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '@cwy/db';
+import { prisma, questionsUnderWhere, subjectInYear } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -19,31 +19,51 @@ diagnosticRouter.post(
     const s = studentScope(req);
     if (!s) return fail(res, 400, 'Student board/grade missing from token.');
 
+    // The reader's own year: with a second year cloned, an unscoped findFirst
+    // picked either year's Mathematics at random.
     const subject = await prisma.subject.findFirst({
-      where: { name: 'Mathematics', board: s.board, grade: s.grade },
+      where: { name: 'Mathematics', board: s.board, grade: s.grade, ...subjectInYear(req.tenant!) },
       select: { id: true },
     });
     if (!subject) return fail(res, 404, 'No subject configured for your board/grade.');
 
-    const topics = await prisma.topic.findMany({ where: { subjectId: subject.id }, select: { id: true } });
+    const topics = await prisma.topic.findMany({
+      where: { subjectId: subject.id },
+      orderBy: { order: 'asc' },
+      select: { id: true, subtopics: { select: { conceptKey: true } } },
+    });
 
     // One auto-gradable MCQ per topic, easiest-first, spanning the syllabus.
-    const picks: { id: string; maxMarks: number; allocatedSeconds: number }[] = [];
-    for (const t of topics) {
-      if (picks.length >= MAX_QUESTIONS) break;
-      const q = await prisma.question.findFirst({
-        where: {
-          board: s.board,
-          grade: s.grade,
-          type: 'MCQ',
-          correctOptionIdx: { not: null },
-          subtopic: { topicId: t.id },
-        },
-        orderBy: [{ difficulty: 'asc' }, { frequencyCount: 'desc' }],
-        select: { id: true, maxMarks: true, allocatedSeconds: true },
-      });
-      if (q) picks.push(q);
+    // Questions by concept (the bank is filed under the year it was written
+    // in), in ONE query for the whole subject rather than one per topic. GLOBAL
+    // only: this paper id is per board·grade and shared by every workspace, so
+    // a school's own question must never land in it.
+    const candidates = await prisma.question.findMany({
+      where: {
+        board: s.board,
+        grade: s.grade,
+        type: 'MCQ',
+        correctOptionIdx: { not: null },
+        visibility: 'GLOBAL',
+        ...questionsUnderWhere(topics.flatMap((t) => t.subtopics)),
+      },
+      orderBy: [{ difficulty: 'asc' }, { frequencyCount: 'desc' }, { id: 'asc' }],
+      select: { id: true, maxMarks: true, allocatedSeconds: true, conceptKey: true },
+    });
+    // Candidates are already in pick order, so the first one met per topic is
+    // that topic's easiest — the same choice the old per-topic query made.
+    const topicOf = new Map(
+      topics.flatMap((t) => t.subtopics.map((st) => [st.conceptKey, t.id] as const)),
+    );
+    const firstByTopic = new Map<string, (typeof candidates)[number]>();
+    for (const q of candidates) {
+      const topicId = topicOf.get(q.conceptKey);
+      if (topicId && !firstByTopic.has(topicId)) firstByTopic.set(topicId, q);
     }
+    const picks = topics
+      .flatMap((t) => firstByTopic.get(t.id) ?? [])
+      .slice(0, MAX_QUESTIONS)
+      .map(({ id, maxMarks, allocatedSeconds }) => ({ id, maxMarks, allocatedSeconds }));
     if (picks.length < 3) return fail(res, 400, 'Not enough questions to build a diagnostic.');
 
     const id = paperIdFor(s.board, s.grade);

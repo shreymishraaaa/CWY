@@ -75,10 +75,24 @@ export function CurriculumPage() {
     queryFn: () => apiGet<AcademicYearDTO[]>('/curriculum/years'),
   });
 
-  const activeYearId = yearId ?? years.data?.find((year) => year.isActive)?.id ?? null;
+  const selection = useQuery({
+    queryKey: ['tenant-admin', 'curriculum'],
+    queryFn: () => apiGet<CurriculumSelectionDTO>('/tenant-admin/curriculum'),
+    enabled: !authoring,
+  });
+
+  // Which year's tree is on screen. Authoring: whichever the operator picks,
+  // the active one first. Selecting: the SCHOOL's own year, and only that —
+  // a school still on last year (or already on next) ticks chapters of its
+  // own year, and showing it another year's tree would make Save send ids the
+  // server then drops, emptying the school's selection.
+  const activeYearId = authoring
+    ? (yearId ?? years.data?.find((year) => year.isActive)?.id ?? null)
+    : (selection.data?.academicYear.id ?? null);
 
   const tree = useQuery({
     queryKey: ['curriculum', 'tree', board, grade, activeYearId],
+    enabled: authoring || Boolean(activeYearId),
     queryFn: () =>
       apiGet<CurriculumTreeDTO>(
         `/curriculum/tree?board=${board}&grade=${grade}` +
@@ -92,24 +106,31 @@ export function CurriculumPage() {
     enabled: Boolean(chapterId),
   });
 
-  const selection = useQuery({
-    queryKey: ['tenant-admin', 'curriculum'],
-    queryFn: () => apiGet<CurriculumSelectionDTO>('/tenant-admin/curriculum'),
-    enabled: !authoring,
-  });
-
   // The school's selection, held locally while it is edited and sent as a whole.
   // Seeded from the server the first time it arrives — adjusting state during
   // render rather than from an effect, because an effect that writes would fire
   // twice under StrictMode and is banned here for exactly that reason.
-  const [draft, setDraft] = useState<{ cohorts: Set<string>; chapters: Set<string> } | null>(null);
+  //
+  // Sub-topics are held as SKIPS, the way the server stores them: a ticked topic
+  // brings every sub-topic under it except the ones unticked here, including
+  // any CWY adds later.
+  const [draft, setDraft] = useState<{
+    cohorts: Set<string>;
+    chapters: Set<string>;
+    skipped: Set<string>;
+  } | null>(null);
   const [seededFrom, setSeededFrom] = useState<CurriculumSelectionDTO | null>(null);
   if (selection.data && selection.data !== seededFrom) {
     setSeededFrom(selection.data);
     setDraft({
       cohorts: new Set(selection.data.grades.map((row) => cohortKey(row.board, row.grade))),
       chapters: new Set(selection.data.chapterIds),
+      skipped: new Set(selection.data.excludedSubtopicIds),
     });
+    // Open on a board this school runs. The column lists only those, and an
+    // ICSE-only school must not land on CBSE's subjects.
+    const runs = selection.data.grades.map((row) => row.board);
+    if (runs.length > 0 && !runs.includes(board)) setBoard(runs[0]!);
   }
 
   const subjects = tree.data?.subjects ?? [];
@@ -130,6 +151,7 @@ export function CurriculumPage() {
           return { board: b as Board, grade: g as Grade };
         }),
         chapterIds: [...(draft?.chapters ?? [])],
+        excludedSubtopicIds: [...(draft?.skipped ?? [])],
       }),
     onSuccess: () => {
       setSeededFrom(null);
@@ -239,7 +261,7 @@ export function CurriculumPage() {
       } else {
         cohorts.add(key);
       }
-      return { cohorts, chapters };
+      return { ...current, cohorts, chapters };
     });
 
   const toggleChapters = (ids: string[]) =>
@@ -255,7 +277,47 @@ export function CurriculumPage() {
       // drops it on save and the screen appears to forget what was ticked.
       const cohorts = new Set(current.cohorts);
       if (!allOn) cohorts.add(cohortKey(board, grade));
-      return { cohorts, chapters };
+      // Re-ticking the open topic brings all of it back, rather than whatever
+      // was skipped before it was unticked.
+      const skipped = new Set(current.skipped);
+      if (!allOn && chapterId && ids.includes(chapterId)) {
+        for (const row of subtopics.data ?? []) skipped.delete(row.id);
+      }
+      return { cohorts, chapters, skipped };
+    });
+
+  /**
+   * Tick or untick one sub-topic of the open topic.
+   *
+   * Ticking one under an unticked topic offers the topic with just that
+   * sub-topic; unticking the last one unticks the topic, since a topic offered
+   * with nothing in it is not something a student can be shown.
+   */
+  const toggleSubtopic = (id: string) =>
+    setDraft((current) => {
+      if (!current || !chapterId) return current;
+      const siblings = (subtopics.data ?? []).map((row) => row.id);
+      const chapters = new Set(current.chapters);
+      const skipped = new Set(current.skipped);
+      const cohorts = new Set(current.cohorts);
+
+      if (!chapters.has(chapterId)) {
+        chapters.add(chapterId);
+        cohorts.add(cohortKey(board, grade));
+        for (const sibling of siblings) {
+          if (sibling === id) skipped.delete(sibling);
+          else skipped.add(sibling);
+        }
+      } else if (skipped.has(id)) {
+        skipped.delete(id);
+      } else {
+        skipped.add(id);
+        if (siblings.every((sibling) => skipped.has(sibling))) {
+          chapters.delete(chapterId);
+          for (const sibling of siblings) skipped.delete(sibling);
+        }
+      }
+      return { cohorts, chapters, skipped };
     });
 
   /**
@@ -342,29 +404,42 @@ export function CurriculumPage() {
     seededFrom !== null &&
     (draft.chapters.size !== seededFrom.chapterIds.length ||
       draft.cohorts.size !== seededFrom.grades.length ||
-      seededFrom.chapterIds.some((id) => !draft.chapters.has(id)));
+      seededFrom.chapterIds.some((id) => !draft.chapters.has(id)) ||
+      draft.skipped.size !== seededFrom.excludedSubtopicIds.length ||
+      seededFrom.excludedSubtopicIds.some((id) => !draft.skipped.has(id)));
 
-  const boardItems: FinderItem[] = (tree.data?.boards ?? []).map((value) => {
-    const label = levelLabel(levels.data, 'boards', value);
-    return { id: value, label: value, meta: label !== value ? label : undefined };
-  });
+  // A school chooses topics, never boards: those are set by CWY (TenantBoard).
+  // So outside authoring the Board column lists only the school's own boards —
+  // read from that list, not inferred from what is ticked, so a board whose
+  // grades were all unticked can still be ticked again, and the server refuses
+  // any other.
+  const schoolBoards = new Set(seededFrom?.boards ?? []);
+  const boardItems: FinderItem[] = (tree.data?.boards ?? [])
+    .filter((value) => authoring || seededFrom === null || schoolBoards.has(value))
+    .map((value) => {
+      const label = levelLabel(levels.data, 'boards', value);
+      return { id: value, label: value, meta: label !== value ? label : undefined };
+    });
 
-  // Authoring sees every year, with what it holds and who runs it.
-  const yearItems: FinderItem[] = (years.data ?? []).map((year) => ({
-    id: year.id,
-    label: year.label,
-    meta: authoring
-      ? [
-          year.isActive ? 'Current' : null,
-          year.subjectCount === 0 ? 'empty' : null,
-          year.schoolCount ? `${year.schoolCount} school${year.schoolCount === 1 ? '' : 's'}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || undefined
-      : year.isActive
-        ? 'Current'
-        : undefined,
-  }));
+  // Authoring sees every year, with what it holds and who runs it; a school
+  // sees its own year only — the one its selection is for.
+  const yearItems: FinderItem[] = (years.data ?? [])
+    .filter((year) => authoring || year.id === activeYearId)
+    .map((year) => ({
+      id: year.id,
+      label: year.label,
+      meta: authoring
+        ? [
+            year.isActive ? 'Current' : null,
+            year.subjectCount === 0 ? 'empty' : null,
+            year.schoolCount ? `${year.schoolCount} school${year.schoolCount === 1 ? '' : 's'}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        : year.isActive
+          ? 'Current'
+          : undefined,
+    }));
   const shownYear = (years.data ?? []).find((year) => year.id === activeYearId) ?? null;
   const latestYear = (years.data ?? [])[0];
 
@@ -403,12 +478,20 @@ export function CurriculumPage() {
     label: row.name,
     meta: `${row.subtopicCount}`,
     checked: selectable ? draft.chapters.has(row.id) : undefined,
+    // Only the open topic's sub-topics are loaded, so only it can show that
+    // some of them are skipped.
+    partial:
+      selectable && row.id === chapterId
+        ? (subtopics.data ?? []).some((sub) => draft.skipped.has(sub.id))
+        : undefined,
   }));
 
+  const chapterOffered = Boolean(chapterId && draft?.chapters.has(chapterId));
   const subtopicItems: FinderItem[] = (subtopics.data ?? []).map((row) => ({
     id: row.id,
     label: row.name,
     leaf: true,
+    checked: selectable ? chapterOffered && !draft.skipped.has(row.id) : undefined,
   }));
 
   return (
@@ -418,7 +501,7 @@ export function CurriculumPage() {
         subtitle={
           authoring
             ? 'The syllabus every workspace teaches from. Schools choose which parts of it they run.'
-            : 'Tick what this school runs. Classes, teacher subjects and the roster all read this.'
+            : 'Tick what this school runs, down to the sub-topic. Students only see what is ticked, and classes and teacher subjects read it too.'
         }
         action={
           selectable ? (
@@ -639,6 +722,7 @@ export function CurriculumPage() {
               items={subtopicItems}
               selectedId={subtopicId}
               onSelect={setSubtopicId}
+              onToggle={selectable ? toggleSubtopic : undefined}
               onRename={renameIn('SUBTOPIC', subtopicItems)}
               onRemove={removeIn('SUBTOPIC', subtopicItems)}
               footer={addFooter('SUBTOPIC', chapterId, 'a sub-topic')}

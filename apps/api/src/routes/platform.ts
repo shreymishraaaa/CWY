@@ -322,6 +322,8 @@ platformRouter.post(
         email,
         name: parsed.data.name,
         role: 'SCHOOL_ADMIN',
+        // CWY put this admin in, so nobody inside the school can remove them.
+        provisionedByPlatform: true,
       });
 
       // Suspended only AFTER the replacement exists, so the school is never left

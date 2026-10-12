@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import { prisma, questionsUnderWhere, subtopicConcepts } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
@@ -161,11 +161,16 @@ contentRouter.get(
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
     const { board, grade, subtopicId, authoredOnly } = parsed.data;
 
+    // A sub-topic's questions are its concept's, whichever year each was
+    // written against.
+    const under = subtopicId
+      ? questionsUnderWhere(await subtopicConcepts(prisma, [subtopicId]))
+      : {};
     const questions = await prisma.question.findMany({
       where: {
         board,
         grade,
-        ...(subtopicId ? { subtopicId } : {}),
+        ...under,
         ...(authoredOnly === 'true' ? { id: { startsWith: 'qa_' } } : {}),
       },
       select: {

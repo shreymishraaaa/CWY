@@ -566,6 +566,7 @@ model Tenant {
   boards             TenantBoard[]
   gradeOfferings     TenantGradeOffering[]
   chapterOfferings   TenantChapterOffering[]
+  subTopicExclusions TenantSubTopicExclusion[]
 
   // Always empty today — the curriculum is CWY-maintained and a school selects
   // from it. Present so school-authored curriculum is a policy change later.
@@ -873,6 +874,32 @@ model TenantChapterOffering {
   @@index([topicId])
 }
 
+// A sub-topic a school SKIPS inside a topic it offers.
+//
+// An exclusion rather than a second offering list, because sub-topics follow
+// their topic: a school that offers "Quadratic Equations" gets every sub-topic
+// CWY adds to it later without anyone ticking it, and only what it has
+// deliberately unticked stays out. An offering list would need a fourth
+// "follow" moment in offerings.ts and would silently withhold every new
+// sub-topic from every school until it got one.
+//
+// Meaningless without the topic's own offering, and read only together with it
+// — see `offeredSubTopicWhere` in packages/db/src/offerings.ts.
+model TenantSubTopicExclusion {
+  id         String @id @default(cuid())
+  tenantId   String
+  subtopicId String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, subtopicId])
+  @@index([tenantId])
+  @@index([subtopicId])
+}
+
 // How a school-local login ID resolves to a person.
 //
 // The whole point of this table is that `identifierNormalized` is unique per
@@ -1115,11 +1142,12 @@ model SubTopic {
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
-  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  ownerTenant    Tenant?         @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  topic          Topic                     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  ownerTenant    Tenant?                   @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   questions      Question[]
   scaffoldLevels ScaffoldLevel[]
   resourcePicks  TeacherResourcePick[]
+  exclusions     TenantSubTopicExclusion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
