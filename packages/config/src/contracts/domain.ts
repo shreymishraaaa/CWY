@@ -437,6 +437,14 @@ export interface TeacherPaperListItem {
   totalMarks: number;
   createdAt: string;
   updatedAt: string;
+  /** The PDF's own name, for an UPLOAD row; null for a paper typed or built here. */
+  fileName: string | null;
+  /** When the PDF was uploaded (the draft's creation), for an UPLOAD row. */
+  uploadedAt: string | null;
+  /** The original PDF is still held, so `GET /teacher/custom-papers/:id/original` can serve it. */
+  hasOriginal: boolean;
+  /** Set for a previous academic year's class: open and print it, change nothing. */
+  readOnly?: boolean;
 }
 
 /**
@@ -502,6 +510,10 @@ export interface CustomPaperListItem {
   totalMarks: number;
   createdAt: string;
   updatedAt: string;
+  /** The original PDF is still held — see `GET /teacher/custom-papers/:id/original`. */
+  hasOriginal?: boolean;
+  /** Its class is a previous academic year's: viewable and printable, never editable. */
+  readOnly?: boolean;
 }
 
 export interface CustomPaperDetail extends CustomPaperListItem {
@@ -1118,6 +1130,18 @@ export interface TeacherClassroomDTO {
    * no subject in it sees the room with nothing to set a paper in.
    */
   isClassTeacher?: boolean;
+  /** A previous academic year's class: listed to read, never to set a paper for. */
+  readOnly?: boolean;
+}
+
+/** `GET /teacher/years` — the teacher console's year switcher. */
+export interface TeacherYearsDTO {
+  /** The school's current year — the default, and the only writable one. */
+  current: { id: string; label: string };
+  /** Newest first: the current year, then every earlier year the caller had a class in. */
+  years: { id: string; label: string; current: boolean }[];
+  /** "Class teacher · 10-A" — the rooms the caller looks after this year. */
+  classTeacherOf: { id: string; name: string }[];
 }
 
 // ─────────────────────────── Academic year rollover ───────────────────────────

@@ -37,6 +37,7 @@ import {
   readableTargets,
   readsWholeTenant,
   subjectsReadableForStudent,
+  teacherYear,
 } from '../lib/teacherScope';
 
 /**
@@ -62,6 +63,8 @@ const cohortQuery = z.object({
   board: zBoard.optional(),
   grade: zGrade.optional(),
   classroomId: z.string().min(1).optional(),
+  /** An academic year id; absent is the school's current year (see `teacherYear`). */
+  year: z.string().min(1).max(64).optional(),
 });
 const classQuery = z.object({ classroomId: z.string().min(1) });
 
@@ -73,7 +76,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const rooms = await heldClassrooms(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const rooms = await heldClassrooms(req, { ...parsed.data, year });
     ok(res, {
       readsEverySubject: readsWholeTenant(req),
       classrooms: rooms.map((room) => ({
@@ -91,7 +96,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const targets = await readableTargets(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const targets = await readableTargets(req, { ...parsed.data, year });
     const sittings = await loadPaperSittings(req.tenant!.id, targets);
     const options: ClassPlanOption[] = [...sittings.values()]
       .map(classPlanOption)
@@ -161,7 +168,9 @@ teacherReportsRouter.get(
   asyncHandler(async (req, res) => {
     const parsed = cohortQuery.safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade.');
-    const targets = await readableTargets(req, parsed.data);
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+    const targets = await readableTargets(req, { ...parsed.data, year });
     const sittings = await loadPaperSittings(req.tenant!.id, targets);
     ok(res, listRepeatStrugglers([...sittings.values()]));
   }),

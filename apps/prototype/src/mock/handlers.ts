@@ -1362,6 +1362,9 @@ function teacherPapers(): TeacherPaperListItem[] {
             totalMarks: p.totalMarks,
             createdAt: ago(20 - ci * 3 - i),
             updatedAt: ago(3 + i),
+            fileName: i === 0 ? `${p.title}.pdf` : null,
+            uploadedAt: i === 0 ? ago(20 - ci * 3 - i) : null,
+            hasOriginal: i === 0,
           };
         });
     }),
@@ -2051,6 +2054,9 @@ function createPaper(
     totalMarks: 0,
     createdAt: now,
     updatedAt: now,
+    fileName: source === 'UPLOAD' ? String(body.fileName ?? `${body.title ?? 'paper'}.pdf`) : null,
+    uploadedAt: source === 'UPLOAD' ? now : null,
+    hasOriginal: source === 'UPLOAD',
   };
   CREATED_PAPERS.unshift(row);
   return row;

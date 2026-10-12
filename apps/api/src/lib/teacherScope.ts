@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma } from '@cwy/db';
 import { can, isClassTeacherOfStudent, type SittingTarget } from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
@@ -31,6 +31,57 @@ export function readsWholeTenant(req: Request): boolean {
   return can(capabilityContext(req), 'read:tenant-students');
 }
 
+/**
+ * The academic year a teacher-console read is about.
+ *
+ * The school's current year unless the caller asked for another (`?year=`) —
+ * or named a classroom, which carries its own year, so a link into last
+ * year's class report keeps working without the client also passing the year.
+ * Null for a year that does not exist.
+ *
+ * Only the current year is writable. A previous year's classes are archived
+ * and their enrolments ended when the school started the next one; reading
+ * them is how a teacher goes back for last year's papers.
+ */
+export interface TeacherYear {
+  id: string;
+  label: string;
+  current: boolean;
+}
+
+export async function teacherYear(
+  req: Request,
+  query: { year?: string; classroomId?: string } = {},
+): Promise<TeacherYear | null> {
+  const tenantId = req.tenant!.id;
+  const current = await academicYearOfTenant(prisma, tenantId);
+  let yearId = query.year;
+  if (!yearId && query.classroomId) {
+    const room = await prisma.classroom.findFirst({
+      where: { id: query.classroomId, tenantId },
+      select: { academicYearId: true },
+    });
+    yearId = room?.academicYearId;
+  }
+  if (!yearId || yearId === current.id) {
+    return { id: current.id, label: current.label, current: true };
+  }
+  const year = await prisma.academicYear.findUnique({
+    where: { id: yearId },
+    select: { id: true, label: true },
+  });
+  return year ? { ...year, current: false } : null;
+}
+
+/**
+ * The classroom filter for one year: the year's rooms, and — in the current
+ * year only — just the live ones. Last year's are all archived by then, and
+ * reading them is the point.
+ */
+export function classroomsOfYear(year: TeacherYear) {
+  return { academicYearId: year.id, ...(year.current ? { archivedAt: null } : {}) };
+}
+
 export interface HeldClassroom {
   id: string;
   name: string;
@@ -42,17 +93,25 @@ export interface HeldClassroom {
   studentIds: string[];
 }
 
-/** The classrooms this caller may read in a cohort, with what they hold in each. */
+/**
+ * The classrooms this caller may read in a cohort, with what they hold in each.
+ *
+ * One academic year at a time — the school's current one unless `year` says
+ * otherwise. In a previous year the enrolments have all ended (`leftAt`), so
+ * "who was in the class" reads every enrolment rather than the open ones.
+ */
 export async function heldClassrooms(
   req: Request,
-  filter: { board?: Board; grade?: Grade } = {},
+  filter: { board?: Board; grade?: Grade; year?: TeacherYear } = {},
 ): Promise<HeldClassroom[]> {
   const tenantId = req.tenant!.id;
   const whole = readsWholeTenant(req);
+  const year = filter.year ?? (await teacherYear(req));
+  if (!year) return [];
   const rooms = await prisma.classroom.findMany({
     where: {
       tenantId,
-      archivedAt: null,
+      ...classroomsOfYear(year),
       ...(filter.board ? { board: filter.board } : {}),
       ...(filter.grade ? { grade: filter.grade } : {}),
       ...(whole
@@ -78,7 +137,7 @@ export async function heldClassrooms(
       enrollments: {
         where: {
           tenantId,
-          leftAt: null,
+          ...(year.current ? { leftAt: null } : {}),
           membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
         },
         select: { membership: { select: { userId: true } } },
@@ -114,11 +173,11 @@ const holds = (room: HeldClassroom, subject: { id: string; name: string }) =>
  */
 export async function readableTargets(
   req: Request,
-  filter: { board?: Board; grade?: Grade; classroomId?: string },
+  filter: { board?: Board; grade?: Grade; classroomId?: string; year?: TeacherYear },
 ): Promise<(SittingTarget & { classroomId: string })[]> {
   const tenantId = req.tenant!.id;
-  const { classroomId, ...cohort } = filter;
-  const rooms = (await heldClassrooms(req, cohort)).filter(
+  const { classroomId, year, ...cohort } = filter;
+  const rooms = (await heldClassrooms(req, { ...cohort, year })).filter(
     (room) => !classroomId || room.id === classroomId,
   );
   if (rooms.length === 0) return [];
@@ -198,6 +257,10 @@ export async function readableTargets(
  * workspace's and of the paper's cohort, and a paper set for a class is read
  * only for that class. Then: a whole-tenant reader, the class's class teacher,
  * the paper's author, or someone holding its subject in the class.
+ *
+ * An archived classroom still answers: it is last year's, and its reports are
+ * exactly what a teacher goes back to a previous year to read. Nothing here
+ * writes, so read-only needs no further check.
  */
 export async function canReadPaperClass(
   req: Request,
@@ -218,7 +281,7 @@ export async function canReadPaperClass(
       },
     }),
     prisma.classroom.findFirst({
-      where: { id: classroomId, tenantId, archivedAt: null },
+      where: { id: classroomId, tenantId },
       select: {
         board: true,
         grade: true,

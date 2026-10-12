@@ -628,3 +628,11 @@ export const startAcademicYearBody = z.object({
   academicYearId: z.string().min(1).max(64),
 });
 export type StartAcademicYearBody = z.infer<typeof startAcademicYearBody>;
+
+/**
+ * `?year=` on the teacher console's lists. Absent means the school's current
+ * year; a previous year is read-only, which the server enforces, not the form.
+ */
+export const teacherYearQuery = z.object({
+  year: z.string().min(1).max(64).optional(),
+});

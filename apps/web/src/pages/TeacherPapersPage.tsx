@@ -1,6 +1,10 @@
 // Teacher paper workspace: one list for every draft and published paper, with
 // one creation flow for manual entry, PDF extraction, or the teacher's own
 // material ("From your content").
+//
+// The list is one academic year's — the header's switcher picks which. A
+// previous year is read-only: its papers open, print and download, and the
+// page offers nothing that would write (the server refuses it anyway).
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,8 +19,15 @@ import type {
   TeacherPaperListItem,
 } from '@/types';
 import { CustomPaperPanel } from '@/components/teacher/CustomPaperPanel';
+import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { PreviousYearNotice } from '@/components/teacher/TeacherYearSwitcher';
 import { MathText } from '@/components/exam/MathText';
 import { messageFor } from '@/components/teacher/paper/editorItems';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
+
+/** "10 Aug 2026" — the date a teacher would write on the paper. */
+const uploadDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const STATUS_LABEL: Record<CustomPaperStatus, string> = {
   draft: 'Draft',
@@ -62,17 +73,18 @@ export function TeacherPapersPage() {
 
 function PaperList() {
   const navigate = useNavigate();
+  const { yearParam, readOnly, year } = useTeacherYear();
   const [status, setStatus] = useState<'ALL' | CustomPaperStatus>('ALL');
   const [classroomId, setClassroomId] = useState('ALL');
   const papersQuery = useQuery({
-    queryKey: ['teacher-papers'],
-    queryFn: () => apiGet<TeacherPaperListItem[]>('/teacher/papers'),
+    queryKey: ['teacher-papers', yearParam],
+    queryFn: () => apiGet<TeacherPaperListItem[]>(withYear('/teacher/papers', yearParam)),
     refetchInterval: (query) =>
       (query.state.data ?? []).some((paper) => paper.status === 'processing') ? 5_000 : false,
   });
   const classroomsQuery = useQuery({
-    queryKey: ['teacher-classrooms'],
-    queryFn: () => apiGet<TeacherClassroomDTO[]>('/teacher/classrooms'),
+    queryKey: ['teacher-classrooms', yearParam],
+    queryFn: () => apiGet<TeacherClassroomDTO[]>(withYear('/teacher/classrooms', yearParam)),
   });
 
   const papers = (papersQuery.data ?? []).filter(
@@ -85,18 +97,26 @@ function PaperList() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-2xl font-bold text-forest">My papers</h1>
+          <h1 className="text-2xl font-bold text-forest">
+            My papers{year ? <span className="text-ink-soft"> · {year.label}</span> : null}
+          </h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Create, review, publish and revisit every paper from one place.
+            {readOnly
+              ? 'Last year’s papers, as they were set. Open one to print it, or download the PDF it was uploaded as.'
+              : 'Create, review, publish and revisit every paper from one place.'}
           </p>
         </div>
-        <button
-          onClick={() => navigate('/teacher/papers/new')}
-          className="rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-        >
-          + New paper
-        </button>
+        {!readOnly && (
+          <button
+            onClick={() => navigate('/teacher/papers/new')}
+            className="rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            + New paper
+          </button>
+        )}
       </div>
+
+      <PreviousYearNotice />
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-3">
         <span className="mr-1 text-xs font-semibold text-slate-500">Filter</span>
@@ -135,7 +155,9 @@ function PaperList() {
         <div className="rounded-2xl border border-dashed border-line bg-card py-16 text-center">
           <p className="text-sm font-semibold text-ink">No papers match these filters.</p>
           <p className="mt-1 text-xs text-slate-500">
-            Start with a blank manual paper or upload a PDF.
+            {readOnly
+              ? 'You set no papers for these classes that year.'
+              : 'Start with a blank manual paper or upload a PDF.'}
           </p>
         </div>
       ) : (
@@ -162,6 +184,17 @@ function PaperList() {
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {paper.board} · Grade {paper.grade === 'TEN' ? '10' : '12'}
                       </p>
+                      {/* Which file this was — the question "which paper did I
+                          upload?" has no other answer on this screen. */}
+                      {paper.source === 'UPLOAD' && paper.fileName && (
+                        <p
+                          className="mt-0.5 max-w-[280px] truncate text-[11px] text-slate-500"
+                          title={paper.fileName}
+                        >
+                          {paper.fileName}
+                          {paper.uploadedAt && ` · uploaded ${uploadDate(paper.uploadedAt)}`}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{paper.classroomName ?? '—'}</td>
                     <td className="px-4 py-3 text-slate-600">{paper.subjectName ?? '—'}</td>
@@ -183,8 +216,11 @@ function PaperList() {
                             onClick={() => navigate(`/teacher/papers/${paper.id}/edit`)}
                             className="text-forest hover:underline"
                           >
-                            {paper.status === 'published' ? 'View paper' : 'Edit'}
+                            {paper.status === 'published' || paper.readOnly ? 'View paper' : 'Edit'}
                           </button>
+                        )}
+                        {paper.hasOriginal && (
+                          <OriginalPdfButton customPaperId={paper.id} label="Original PDF" />
                         )}
                         {paper.paperId && (
                           <button
@@ -277,8 +313,10 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
   const [result, setResult] = useState<ContentIngestResult | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
 
+  // Always the current year: a paper is never set for last year's class,
+  // whatever year the list behind this form was showing.
   const classroomsQuery = useQuery({
-    queryKey: ['teacher-classrooms'],
+    queryKey: ['teacher-classrooms', ''],
     queryFn: () => apiGet<TeacherClassroomDTO[]>('/teacher/classrooms'),
   });
   const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);

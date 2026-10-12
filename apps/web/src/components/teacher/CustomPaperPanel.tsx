@@ -21,6 +21,8 @@ import type {
   TeamPart,
 } from '@/types';
 import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 import { QuestionBankPicker } from '@/components/teacher/paper/QuestionBankPicker';
 import { OmrSheet, PrintablePaper, type PrintHeader } from '@/components/teacher/paper/PrintSheets';
 import {
@@ -80,9 +82,10 @@ function detailState(
 }
 
 export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onBack }: Props) {
+  const { yearParam } = useTeacherYear();
   const listQuery = useQuery({
-    queryKey: ['custom-papers'],
-    queryFn: () => apiGet<CustomPaperListItem[]>('/teacher/custom-papers'),
+    queryKey: ['custom-papers', yearParam],
+    queryFn: () => apiGet<CustomPaperListItem[]>(withYear('/teacher/custom-papers', yearParam)),
     refetchInterval: (query) =>
       (query.state.data ?? []).some((paper) => paper.status === 'processing') ? 5_000 : false,
   });
@@ -187,7 +190,10 @@ function CustomPaperReview({
   });
   const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
-  const editable = isReviewable(detail.status);
+  // A previous year's paper is history: it opens and prints, and nothing on
+  // it changes. The server refuses the writes too (409); this only stops the
+  // editor offering them.
+  const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['custom-papers'] });
@@ -392,6 +398,12 @@ function CustomPaperReview({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {detail.hasOriginal && (
+            <OriginalPdfButton
+              customPaperId={detail.id}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
           {(['paper', 'omr'] as const).map((kind) => (
             <button
               key={kind}
@@ -418,6 +430,13 @@ function CustomPaperReview({
       )}
       {error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+      )}
+
+      {detail.readOnly && (
+        <p className="rounded-xl border border-line bg-paper-sunk px-3 py-2 text-xs text-slate-600">
+          This paper belongs to a previous academic year, so it is read-only. Print it, or download
+          the PDF it was uploaded as.
+        </p>
       )}
 
       {editable && (
