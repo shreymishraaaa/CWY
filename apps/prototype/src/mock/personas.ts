@@ -192,6 +192,26 @@ export const PERSONAS: Persona[] = [
       subjects: ['Science'],
     },
   }),
+  // The stage demo's teacher: uploads the History paper (`mock/demoPaper.ts`)
+  // for 10-A, which the school student then sits.
+  persona({
+    id: 'school-sst-teacher',
+    label: 'Subject teacher · Social Science',
+    blurb: 'Sets Social Science papers for 10-A and 10-B',
+    tenantSlug: SCHOOL_SLUG,
+    userId: 'user_teacher_4',
+    name: 'Harpreet Singh',
+    email: 'harpreet.s@dpsrkp.edu.in',
+    platformRole: 'USER',
+    membership: {
+      id: 'mem_teacher_4',
+      role: 'TEACHER',
+      status: 'ACTIVE',
+      board: 'CBSE',
+      grade: 'TEN',
+      subjects: ['Social Science'],
+    },
+  }),
   persona({
     id: 'school-student',
     label: 'School student',

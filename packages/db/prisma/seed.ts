@@ -37,6 +37,7 @@ import {
   type Board,
   type Grade,
 } from '@cwy/config';
+import { isEnabledQuestionType } from '@cwy/config/contracts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -365,10 +366,18 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
         );
         nQ += rows.length;
 
-        const qids = rows.map((r) => r.id);
+        // Every question goes into the bank; the PAPER carries only what papers
+        // may (MCQ, for now). A re-seed converges an existing paper onto that
+        // list, so this is also how a live database drops its written questions.
+        const deliverable = rows.filter((r) => isEnabledQuestionType(r.data.type));
+        if (deliverable.length === 0) continue;
+        const qids = deliverable.map((r) => r.id);
         const title = `${boardLabel} Class ${gradeLabel} Mathematics — ${year}`;
-        const totalMarks = rows.reduce((a, r) => a + (r.data.maxMarks as number), 0);
-        const totalSeconds = rows.reduce((a, r) => a + (r.data.allocatedSeconds as number), 0);
+        const totalMarks = deliverable.reduce((a, r) => a + (r.data.maxMarks as number), 0);
+        const totalSeconds = deliverable.reduce(
+          (a, r) => a + (r.data.allocatedSeconds as number),
+          0,
+        );
         await prisma.paper.upsert({
           where: { id: `pyq_${key}_${year}` },
           update: { title, questionIds: qids, totalMarks, totalSeconds, examYear: year },
@@ -858,8 +867,13 @@ async function main(): Promise<void> {
     }
 
     // One EXAM paper per subject (one question per chapter).
-    const picked = paperIds.length ? paperIds : rows.slice(0, 10).map((r) => r.id);
-    const pickedRows = rows.filter((r) => picked.includes(r.id));
+    // Only what a paper may carry (MCQ, for now) — see seedPyq.
+    const enabled = rows.filter((r) => isEnabledQuestionType(r.data.type));
+    const picked = (paperIds.length ? paperIds : enabled.slice(0, 10).map((r) => r.id)).filter(
+      (id) => enabled.some((r) => r.id === id),
+    );
+    const pickedRows = enabled.filter((r) => picked.includes(r.id));
+    if (pickedRows.length === 0) continue;
     const totalMarks = pickedRows.reduce((a, r) => a + (r.data.maxMarks as number), 0);
     const totalSeconds = pickedRows.reduce((a, r) => a + (r.data.allocatedSeconds as number), 0);
     const title = `Class ${c.grade === 'TEN' ? '10' : '12'} ${c.board} Mathematics — Full Paper`;

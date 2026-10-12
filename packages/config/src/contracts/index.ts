@@ -5,6 +5,7 @@ export * from './tenancy';
 export * from './reports';
 export * from './theory';
 export * from './authoring';
+export * from './commonErrors';
 export * from './platformPapers';
 
 /**

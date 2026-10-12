@@ -5,7 +5,7 @@ import type { Board, BinColor, Grade } from '@cwy/config';
 import { stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
-import { studentScope } from '../lib/access';
+import { DRILL_PAPER_PREFIX, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 export const drillsRouter: Router = Router();
@@ -100,7 +100,7 @@ drillsRouter.post(
     if (!subject) return fail(res, 404, 'No subject configured for your board/grade.');
 
     // Reusable PRACTICE paper per (board, grade) — deterministic id avoids row growth.
-    const id = `drill_${s.board}_${s.grade}`.toLowerCase();
+    const id = `${DRILL_PAPER_PREFIX}${s.board}_${s.grade}`.toLowerCase();
     const data = {
       title: 'Drill · weak concepts',
       subjectId: subject.id,

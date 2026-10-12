@@ -400,18 +400,17 @@ export function SidebarShell({
               appearing instantly. `mode="wait"` would blank the column for the
               exit duration on every click, which reads as slower than no
               animation at all — so the incoming screen simply replaces the old
-              one. Distance is small on purpose; the point is continuity, not
+              one. No AnimatePresence: an exiting copy would render <Outlet /> for the
+              new route too, duplicating the page. Distance is small on purpose; the point is continuity, not
               travel. */}
-          <AnimatePresence initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={location.pathname}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>

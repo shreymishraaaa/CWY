@@ -9,7 +9,7 @@ import {
   prisma,
 } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { boardGradeQuery, zBoard, zGrade } from '@cwy/config/contracts';
+import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
 import { stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -355,7 +355,7 @@ questionsRouter.post(
     // Every referenced question must exist and share the paper's board+grade.
     const questions = await prisma.question.findMany({
       where: { id: { in: body.questionIds } },
-      select: { id: true, board: true, grade: true },
+      select: { id: true, board: true, grade: true, type: true },
     });
     if (questions.length !== body.questionIds.length) {
       return fail(res, 400, 'One or more questionIds do not exist.');
@@ -363,6 +363,10 @@ questionsRouter.post(
     const mismatch = questions.find((q) => q.board !== body.board || q.grade !== body.grade);
     if (mismatch) {
       return fail(res, 400, `Question ${mismatch.id} board/grade does not match the paper.`);
+    }
+    const notOffered = questions.find((q) => !isEnabledQuestionType(q.type));
+    if (notOffered) {
+      return fail(res, 400, `Question ${notOffered.id} is not multiple choice; papers are MCQ only.`);
     }
 
     const paper = await prisma.paper.create({
@@ -468,6 +472,10 @@ questionsRouter.get(
         grade,
         // Withdrawn papers leave every list; sittings and reports keep working.
         withdrawnAt: null,
+        // CWY's shared papers, or this school's own — and of those, only one set
+        // for the caller's class. Without both, another school's papers (and
+        // another class's) were listed here by title.
+        AND: [visibleToTenant(req.tenant!.id), audienceOf(req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'

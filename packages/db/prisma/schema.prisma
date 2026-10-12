@@ -592,6 +592,7 @@ model Tenant {
   customPapers      CustomPaper[]
   questionReports   QuestionReport[]
   resourcePicks     TeacherResourcePick[]
+  topicCommonErrors TopicCommonErrors[]
   classBooks        ClassBook[]
 
   createdAt DateTime @default(now())
@@ -1177,11 +1178,13 @@ model Question {
   allocatedSeconds Int
   maxMarks         Float
 
-  // Set by the teacher, and display-only — they say HOW to answer, not what,
-  // so both ship with the question before submission. Null means none.
-  // `answerUnlockSeconds` is a subjective question's reading window: its answer
-  // box opens, and the Green/Purple clock starts, only once it has run.
+  // Set by the teacher, and display-only — it says HOW to answer, not what, so
+  // it ships with the question before submission. Null means none.
   wordLimit           Int?
+  // RETIRED — the written-answer reading window, removed with its countdown.
+  // Nothing reads or writes it; it stays only so a rolling deploy's old
+  // instances keep working (expand/contract, rule 10). Drop it in the next
+  // contract migration. Do not wire it back up.
   answerUnlockSeconds Int?
 
   // Classification metadata (safe to expose to clients — never answer-key data).
@@ -1941,6 +1944,51 @@ model TheoryNote {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// "Common errors" for one Practice topic at one school: an AI summary of the
+// wrong options that school's students chose in Practice → Practice by topic,
+// rebuilt at most once a day by the `common-errors` cron in apps/worker.
+//
+// Keyed by the TOPIC's `conceptKey`, not its row id — the same reasoning as
+// TheoryNote and Question. Opening next academic year mints new Topic rows with
+// the same concept keys, and the questions the errors were seen on travel with
+// them, so a school's error profile for "quadratic equations" stays on screen
+// across the roll-over instead of vanishing until a fresh cohort has practised.
+// The aggregation reads every year's rows under that concept, bounded by its
+// own look-back window, so last year's attempts age out on their own.
+//
+// Pooled per TENANT, never across schools: what one school's students get
+// wrong is that school's data. The tenant is in the unique key (rule 6).
+//
+// `checkedAt` is when the job last LOOKED; `refreshedAt` is when the model last
+// WROTE `errors`. They differ when a look finds too little data to summarise
+// (the old summary is kept) — and the split is what lets the nightly sweep
+// skip a topic with nothing new since its last look, and a re-delivered job
+// skip one it already looked at today.
+model TopicCommonErrors {
+  id         String @id @default(cuid())
+  tenantId   String
+  conceptKey String
+
+  // `topicCommonErrorsSchema` in @cwy/config/contracts. [] until a summary
+  // has been written. Never holds an answer key — see core/commonErrors.ts.
+  errors       Json      @default("[]")
+  // Wrong attempts and distinct students the CURRENT `errors` were built from.
+  sampleSize   Int       @default(0)
+  studentCount Int       @default(0)
+  // The model that wrote `errors`; null until one has.
+  model        String?
+  refreshedAt  DateTime?
+  checkedAt    DateTime
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Leads with the tenant, so it also serves every per-tenant read.
+  @@unique([tenantId, conceptKey])
 }
 
 /// A book a class reads, as a PDF — uploaded by the school, shown on the

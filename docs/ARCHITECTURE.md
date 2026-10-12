@@ -29,7 +29,7 @@ Reserved local ports: web `3000`, API `4000`. The worker listens on nothing.
 
 | Path          | Role                                                                                                                                                      |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`    | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 24 routers, 150 endpoints. |
+| `apps/api`    | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI (doubt, tutor), BullMQ producers, SSE endpoints. 24 routers, 154 endpoints. |
 | `apps/worker` | BullMQ consumers: grading, report generation, paper extraction, notifications, study plans. No port, no product traffic.                                  |
 | `apps/web`    | React 19 / Vite 8 / Tailwind 4 browser client. A future mobile client consumes the same contracts.                                                        |
 
@@ -195,6 +195,37 @@ Step 3 is the part that was broken before. Socket.IO ran without a Redis adapter
 so an event emitted from the worker process never reached a client connected to an
 API process — grading progress only ever arrived because the client was also
 polling.
+
+## Scheduled jobs
+
+Registered by `scheduleRepeatableJobs()` in `packages/utilities/src/queue`, run by
+`apps/worker`, all in `Asia/Kolkata`. Each schedule is overridable from env.
+
+| Job | Queue | Default (IST) | Env |
+| --- | --- | --- | --- |
+| Practice-topic common errors | `common-errors` | 01:30 daily | `COMMON_ERRORS_CRON` |
+| Daily study plans | `study-plan` | 03:00 daily | `STUDY_PLAN_CRON` |
+| Weekly revision sheet | `notifications` | 06:00 Monday | `WEEKLY_SHEET_CRON` |
+| Due task cards | `notifications` | 18:00 daily | `NOTIF_CRON` |
+| Parent digest | `notifications` | 18:00 Sunday | `PARENT_DIGEST_CRON` |
+| Formula brush-up | `notifications` | every 90 days | — |
+
+**Common errors** is the briefing a student reads before Practice → Practice by
+topic: what students _at their school_ most often get wrong in that topic. It is
+pooled per tenant and never across schools, and built only from that tenant's
+practice-by-topic attempts (`Attempt` rows on `practice_…` PRACTICE papers, grouped
+by the question's topic) over the last 90 days. The nightly sweep finds every
+(tenant, topic) with a wrong attempt newer than its last look and fans out one
+refresh job per pair; a topic with nothing new costs nothing. A refresh below 10
+wrong attempts or 3 students calls no model and keeps whatever summary exists.
+Above it, the most-missed questions (capped and clamped) go to Gemini with their
+per-option wrong-choice counts, and the result is stored in `TopicCommonErrors`,
+keyed on `(tenantId, conceptKey)` so it survives an academic-year clone. The
+counts a student sees are computed from the data, never taken from the model, and
+an error that names an option is dropped — the briefing is read before practising
+the very questions it came from. `GET /practice/topics/:topicId/common-errors`
+reads it; the route never calls the model. Logic in
+`packages/core/src/commonErrors.ts`, the prompt in `ai/prompts.ts`.
 
 ## Local development
 

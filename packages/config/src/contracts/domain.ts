@@ -57,12 +57,10 @@ export interface Question {
   topicName?: string;
   subtopicName?: string;
   /**
-   * Display fields the teacher set, safe before submission (they say how to
-   * answer, not what): "answer in ≤ N words", and the reading window in seconds
-   * before a subjective question's answer box opens. Null means none.
+   * A display field the teacher set, safe before submission (it says how to
+   * answer, not what): "answer in ≤ N words". Null means none.
    */
   wordLimit?: number | null;
-  answerUnlockSeconds?: number | null;
 }
 
 export interface Attempt {
@@ -481,8 +479,6 @@ export interface CustomPaperItem {
   allocatedSeconds?: number | null;
   /** Null means `WORD_LIMIT` for the type. */
   wordLimit?: number | null;
-  /** The reading window before a subjective answer box opens. See `readingSeconds`. */
-  answerUnlockSeconds?: number | null;
   /** The third-attempt video. Blank means a search for the sub-topic. */
   videoRef?: string | null;
   /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
@@ -649,12 +645,6 @@ export interface FormulaItem {
   subtopicName: string;
   theoryRef: string | null;
   lastFailedAt: string;
-}
-
-export interface CommonErrorGroup {
-  subtopicId: string;
-  subtopicName: string;
-  errors: { description: string; frequency: number }[];
 }
 
 export interface PracticeSessionResponse {

@@ -79,16 +79,11 @@ describe('stripQuestionForExam', () => {
     expect(safe.maxMarks).toBe(1);
   });
 
-  // How to answer, not what: the word limit and the reading window are what the
-  // exam card and the reading gate render, so they must survive the strip.
-  it('keeps the teacher’s display settings — word limit and reading window', () => {
-    const safe = stripQuestionForExam({
-      ...question,
-      wordLimit: 40,
-      answerUnlockSeconds: 20,
-    }) as Record<string, unknown>;
+  // How to answer, not what: the word limit is what the exam card renders, so
+  // it must survive the strip.
+  it('keeps the teacher’s display setting — the word limit', () => {
+    const safe = stripQuestionForExam({ ...question, wordLimit: 40 }) as Record<string, unknown>;
     expect(safe.wordLimit).toBe(40);
-    expect(safe.answerUnlockSeconds).toBe(20);
   });
 
   it('covers all assist fields', () => {

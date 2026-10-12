@@ -12,6 +12,7 @@
  */
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { useClaims } from '@/hooks/useSession';
+import { TeacherYearSwitcher } from '@/components/teacher/TeacherYearSwitcher';
 
 const TEACHER_NAV: ShellNavItem[] = [
   { to: '/teacher/papers', label: 'My papers', icon: 'file-text' },
@@ -26,5 +27,12 @@ export function AppShell() {
     claims?.role === 'TEACHER'
       ? TEACHER_NAV
       : [{ to: '/teacher/analytics', label: 'Analytics', icon: 'bar-chart' as const }];
-  return <SidebarShell nav={nav} homeTo="/teacher" collapseKey="cwy-staff-sidebar-collapsed" />;
+  return (
+    <SidebarShell
+      nav={nav}
+      homeTo="/teacher"
+      collapseKey="cwy-staff-sidebar-collapsed"
+      headerExtras={<TeacherYearSwitcher />}
+    />
+  );
 }

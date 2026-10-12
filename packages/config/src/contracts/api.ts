@@ -129,7 +129,6 @@ export const teacherPaperItemBody = z
     mistakes: z.array(z.string().max(300)).max(10).optional().default([]),
     allocatedSeconds: z.number().int().min(15).max(3_600).nullish(),
     wordLimit: z.number().int().min(5).max(1_000).nullish(),
-    answerUnlockSeconds: z.number().int().min(0).max(600).nullish(),
     videoRef: z.string().trim().max(500).nullish(),
     subtopicId: z.string().max(64).nullish(),
     bankId: z.string().max(64).nullish(),
@@ -312,6 +311,11 @@ export const doubtBody = z
     message: 'Provide either a typed question or an uploaded photo.',
   });
 
+/**
+ * The tutor is stateless, so the client resends the conversation. A `tutor` turn
+ * here is therefore only a CLAIM about what the tutor said: the server screens
+ * every turn, whatever its role, before any of it reaches the model.
+ */
 export const tutorTurnSchema = z.object({
   role: z.enum(['student', 'tutor']),
   message: z.string().max(1_000),

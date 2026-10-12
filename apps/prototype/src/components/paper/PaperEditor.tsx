@@ -6,12 +6,10 @@
  * both pages that mount it behave as before. What it adds, per question:
  *
  *  - a **time** the teacher sets, defaulting to the product's publish rule;
- *  - on a subjective question, a **reading window** in seconds: the answer box
- *    stays shut that long, and the bucket timer starts when it opens;
  *  - a **word limit** for the written answer, defaulting by type;
  *  - a live **preview** of any `$…$` maths, which the product renders only once
  *    a student sees it — too late to find a typo;
- *  - a **TEAM** section in place of the two hint fields — Tips, Explanation, the
+ *  - a **TEAM** section in place of the two hint fields — a Hint, Explanation, the
  *    Answer with its marking scheme, common Mistakes — that AI can fill or
  *    rewrite, part by part, and that stays editable;
  *  - a **concept tag** that points at a sub-topic, with a pencil and a re-tag;
@@ -32,6 +30,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import type { CustomPaperDetail, CustomPaperListItem } from '@/types';
 import { MathText } from '@/components/exam/MathText';
+import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
+import { isEnabledQuestionType } from '@cwy/config/contracts';
 import {
   TEAM_PART_LABEL,
   WORD_LIMIT,
@@ -39,8 +40,8 @@ import {
   blankParts,
   defaultAllocatedSeconds,
   embeddableVideo,
+  PDF_READ_MS,
   paperSeconds,
-  readingSeconds,
   schemeTotal,
   wordCount,
   type ConceptOption,
@@ -49,6 +50,8 @@ import {
   type TeamPart,
 } from '~/mock/paperAuthoring';
 import { QuestionBankPicker } from '~/components/paper/QuestionBankPicker';
+// The product's own type list — `ENABLED_QUESTION_TYPES`, MCQ only for now.
+import { QUESTION_TYPE_LABEL, QUESTION_TYPES } from '@/components/teacher/paper/editorItems';
 
 type Detail = Omit<CustomPaperDetail, 'items'> & { items: TeamItem[] };
 type TagResult = (ConceptOption & { sure: boolean }) | null;
@@ -61,12 +64,6 @@ interface Props {
   onBack?: () => void;
 }
 
-const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = [
-  { value: 'MCQ', label: 'Multiple choice' },
-  { value: 'SHORT_DESC', label: 'Short answer' },
-  { value: 'MEDIUM_DESC', label: 'Medium answer' },
-  { value: 'LONG_DESC', label: 'Long answer' },
-];
 
 const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
   draft: { text: 'Draft', cls: 'bg-slate-100 text-slate-700' },
@@ -85,8 +82,20 @@ const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide';
 const INPUT =
   'w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk';
 
+/** A new row starts as the first type a teacher can set — multiple choice, for now. */
 function defaultItem(index: number): TeamItem {
-  return normalizeItem({ index, type: 'SHORT_DESC', question: '', answer: '', marks: 1 }, index);
+  const type = QUESTION_TYPES[0]!.value;
+  return normalizeItem(
+    {
+      index,
+      type,
+      question: '',
+      answer: '',
+      marks: 1,
+      options: type === 'MCQ' ? ['', '', '', ''] : null,
+    },
+    index,
+  );
 }
 
 function normalizeItem(item: TeamItem, index: number): TeamItem {
@@ -97,8 +106,10 @@ function normalizeItem(item: TeamItem, index: number): TeamItem {
     question: item.question ?? '',
     answer: item.answer ?? '',
     marks: item.marks ?? 1,
-    lightHint: item.lightHint ?? '',
-    strongHint: item.strongHint ?? '',
+    // One hint per question. A paper saved with two keeps its first, or its
+    // second when that is all it has.
+    lightHint: item.lightHint || item.strongHint || '',
+    strongHint: '',
     concept: item.concept ?? '',
     options: item.options ?? null,
     correctOptionIdx: item.correctOptionIdx ?? null,
@@ -107,7 +118,6 @@ function normalizeItem(item: TeamItem, index: number): TeamItem {
     mistakes: item.mistakes ?? [],
     allocatedSeconds: item.allocatedSeconds ?? null,
     wordLimit: item.wordLimit ?? null,
-    answerUnlockSeconds: item.answerUnlockSeconds ?? null,
     videoRef: item.videoRef ?? null,
     subtopicId: item.subtopicId ?? null,
     bankId: item.bankId ?? null,
@@ -148,7 +158,7 @@ export function serializeItems(items: TeamItem[]): TeamItem[] {
       answer: item.answer.trim(),
       marks: item.marks ?? null,
       lightHint: item.lightHint?.trim() ?? '',
-      strongHint: item.strongHint?.trim() ?? '',
+      strongHint: '',
       concept: item.concept?.trim() ?? '',
       options: type === 'MCQ' && options.length > 0 ? options : null,
       correctOptionIdx: correctOptionIdx === -1 ? null : correctOptionIdx,
@@ -162,6 +172,83 @@ export function serializeItems(items: TeamItem[]): TeamItem[] {
   });
 }
 
+/** What the reader is doing, by the share of the read that has passed. */
+const READ_STEPS: { at: number; label: string }[] = [
+  { at: 0, label: 'Uploading the PDF' },
+  { at: 0.1, label: 'Reading every page' },
+  { at: 0.3, label: 'Finding the questions and their options' },
+  { at: 0.5, label: 'Working out the answers' },
+  { at: 0.68, label: 'Writing a hint and the theory for each question' },
+  { at: 0.84, label: 'Choosing videos and tagging sub-topics' },
+];
+
+/**
+ * The upload's "Reading paper…" state, paced to the mock's read
+ * (`PDF_READ_MS`): a bar and the steps the reader works through. Timed from
+ * the upload, so a reload mid-read picks up where it was. The detail query's
+ * 3-second poll swaps this for the editor the moment the paper lands.
+ */
+function ReadingPaper({ title, since }: { title: string; since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const started = Date.parse(since);
+  const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
+  // Never 100% before the paper lands: the bar finishes when the editor opens.
+  const progress = Math.min(0.97, elapsed / PDF_READ_MS);
+  const current = READ_STEPS.findLastIndex((step) => progress >= step.at);
+  const secondsLeft = Math.max(1, Math.ceil((PDF_READ_MS - elapsed) / 1000));
+
+  return (
+    <div className="rounded-2xl border border-line bg-card px-6 py-10">
+      <div className="mx-auto flex max-w-md flex-col gap-5">
+        <div className="flex items-center gap-3">
+          <div className="h-7 w-7 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-forest" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-ink">AI is reading “{title}”</p>
+            <p className="text-xs text-slate-500">
+              {elapsed < PDF_READ_MS ? `About ${secondsLeft}s left` : 'Almost done…'}
+            </p>
+          </div>
+        </div>
+
+        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-forest transition-[width] duration-300 ease-linear"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </div>
+
+        <ol className="flex flex-col gap-2 text-sm">
+          {READ_STEPS.map((step, i) => {
+            const done = i < current;
+            const active = i === current;
+            return (
+              <li
+                key={step.label}
+                className={`flex items-center gap-2.5 ${done ? 'text-slate-600' : active ? 'font-semibold text-ink' : 'text-slate-400'}`}
+              >
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  {done ? (
+                    <span className="text-forest">✓</span>
+                  ) : active ? (
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-forest" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                  )}
+                </span>
+                {step.label}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 function detailState(
   detail: Detail | undefined,
   detailQuery: { isLoading: boolean },
@@ -171,12 +258,7 @@ function detailState(
   if (!detail)
     return <p className="py-10 text-center text-sm text-slate-500">Couldn’t load this paper.</p>;
   if (detail.status === 'processing') {
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-card py-14 text-sm text-slate-500">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-300 border-t-forest" />
-        AI is reading and solving “{detail.title}”…
-      </div>
-    );
+    return <ReadingPaper title={detail.title} since={detail.createdAt} />;
   }
   if (detail.status === 'failed') {
     return (
@@ -189,9 +271,10 @@ function detailState(
 }
 
 export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onBack }: Props) {
+  const { yearParam } = useTeacherYear();
   const listQuery = useQuery({
-    queryKey: ['custom-papers'],
-    queryFn: () => apiGet<CustomPaperListItem[]>('/teacher/custom-papers'),
+    queryKey: ['custom-papers', yearParam],
+    queryFn: () => apiGet<CustomPaperListItem[]>(withYear('/teacher/custom-papers', yearParam)),
     refetchInterval: (query) =>
       (query.state.data ?? []).some((paper) => paper.status === 'processing') ? 5_000 : false,
   });
@@ -292,7 +375,8 @@ function PaperReview({
     queryFn: () => apiGet<ConceptOption[]>(`/teacher/concepts?subjectId=${detail.subjectId}`),
   });
 
-  const editable = isReviewable(detail.status);
+  // A previous year's paper opens and prints; nothing on it changes.
+  const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['custom-papers'] });
@@ -395,8 +479,6 @@ function PaperReview({
       type,
       options: type === 'MCQ' ? ['', '', '', ''] : null,
       correctOptionIdx: null,
-      // The reading window is a subjective question's; an MCQ never carries one.
-      ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
     });
   };
 
@@ -449,15 +531,15 @@ function PaperReview({
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    // The hints are the first two lifelines; a question without them gives a
-    // student a stock line on attempts 2 and 3 instead of help.
-    const hintless = items.filter((i) => !i.lightHint?.trim() && !i.strongHint?.trim());
+    // The hint is the first lifeline; a question without one gives a student
+    // a stock line on attempts 2 and 3 instead of help.
+    const hintless = items.filter((i) => !i.lightHint?.trim());
     const warning = [
       off.length
         ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
         : '',
       hintless.length
-        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hints — “Generate TEAM with AI” can write them.`
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hint — “Generate TEAM with AI” can write one.`
         : '',
     ]
       .filter(Boolean)
@@ -492,6 +574,12 @@ function PaperReview({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {detail.hasOriginal && (
+            <OriginalPdfButton
+              customPaperId={detail.id}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
           {(['paper', 'omr'] as const).map((kind) => (
             <button
               key={kind}
@@ -577,7 +665,7 @@ function PaperReview({
 
       {editable && (
         <p className="text-xs text-slate-500">
-          Each question carries its TEAM — Tips, the Explanation, the Answer with its marking
+          Each question carries its TEAM — a Hint, the Explanation, the Answer with its marking
           scheme, and common Mistakes. “Generate TEAM with AI” fills what is blank and leaves what
           you wrote alone; ↻ on a part rewrites just that part. Everything it writes stays editable,
           and is marked as a draft until you touch it.
@@ -703,6 +791,13 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
+          {/* A row read out of a PDF can arrive as a written question. Show it
+              as what it is; it cannot be published until it is changed. */}
+          {!isEnabledQuestionType(type) && (
+            <option value={type} disabled>
+              {QUESTION_TYPE_LABEL[type]} — not offered
+            </option>
+          )}
         </select>
         <label className="flex items-center gap-1 text-xs text-slate-500">
           Marks
@@ -754,31 +849,6 @@ export function PaperItemEditor({
             <span className="ml-1 text-[11px] text-slate-400">default</span>
           )}
         </label>
-
-        {type !== 'MCQ' && (
-          <label
-            className="flex items-center gap-1 text-xs text-slate-500"
-            title="The student reads the question for this long before the answer box opens. The question timer — Green or Purple — starts when it does."
-          >
-            Reading time
-            <input
-              type="number"
-              min={0}
-              step={5}
-              value={readingSeconds(item) || ''}
-              placeholder="0"
-              disabled={locked}
-              onChange={(event) =>
-                onPatch(item.index, {
-                  answerUnlockSeconds:
-                    event.target.value === '' ? null : Math.max(0, Number(event.target.value)),
-                })
-              }
-              className="w-14 rounded-lg border border-line px-2 py-1.5 text-center text-xs outline-none focus:border-forest disabled:bg-paper-sunk"
-            />
-            s
-          </label>
-        )}
 
         {limit !== null && (
           <label className="flex items-center gap-1 text-xs text-slate-500">
@@ -981,32 +1051,19 @@ function TeamEditor({
       </div>
 
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block">
-            <span className={`${LABEL} text-amber-600`}>Light hint · after a wrong first try</span>
-            {/* Two lines, not one: a hint is a sentence, and a single-line
-                field hid the half of it that names the step. */}
-            <textarea
-              value={item.lightHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Point to the method"
-              onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-          <label className="block">
-            <span className={`${LABEL} text-orange-700`}>Strong hint · after a second</span>
-            <textarea
-              value={item.strongHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Name the exact next step"
-              onChange={(event) => onPatch(item.index, { strongHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-        </div>
+        <label className="block">
+          <span className={`${LABEL} text-amber-600`}>Hint · after a wrong first try</span>
+          {/* Two lines, not one: a hint is a sentence, and a single-line
+              field hid the half of it that names the step. */}
+          <textarea
+            value={item.lightHint ?? ''}
+            disabled={locked}
+            rows={2}
+            placeholder="Point to the method without giving the answer"
+            onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
+            className={`${INPUT} resize-y`}
+          />
+        </label>
       </TeamPartRow>
 
       <TeamPartRow part="E" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>

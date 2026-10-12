@@ -1,6 +1,6 @@
 import type { AnswerMethod, BinColor } from '@cwy/db';
 import { prisma } from '@cwy/db';
-import { assignBin, type BinDecision } from './binAssignment';
+import { MAX_ATTEMPTS, assignBin, type BinDecision } from './binAssignment';
 
 /**
  * Single source of truth for committing a graded attempt to the database.
@@ -169,4 +169,80 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
         }
       : null,
   };
+}
+
+/**
+ * Close every ladder a submitted sitting left open, as Pink.
+ *
+ * A question answered wrong with tries still left has attempts but no result,
+ * and without a result it never becomes a task card — so a question the
+ * student actually worked on and did not solve vanished from their review
+ * queue. Submitting is the student saying they are done; each open ladder is
+ * closed exactly as "Mark as unanswered" would close it, through the same
+ * `finalizeAttempt`, so the bin, the marks and the card follow the one rule.
+ *
+ * Only questions the student ATTEMPTED: one never opened is not "attempted",
+ * and stays off the card board. A pending attempt (a written answer still being
+ * graded) is left to its grader.
+ *
+ * Idempotent: a re-run finds a result for every question it closed and skips
+ * it, so a retried submit or a re-delivered job cannot touch a card twice.
+ */
+export async function closeOpenLadders(input: {
+  tenantId: string;
+  studentPaperId: string;
+  studentId: string;
+}): Promise<number> {
+  const [attempts, results] = await Promise.all([
+    prisma.attempt.findMany({
+      where: { studentPaperId: input.studentPaperId },
+      select: { questionId: true, attemptIndex: true, isCorrect: true },
+    }),
+    prisma.questionResult.findMany({
+      where: { studentPaperId: input.studentPaperId },
+      select: { questionId: true },
+    }),
+  ]);
+  const closed = new Set(results.map((r) => r.questionId));
+
+  const open = new Map<string, { last: number; pending: boolean }>();
+  for (const a of attempts) {
+    if (closed.has(a.questionId)) continue;
+    const seen = open.get(a.questionId) ?? { last: 0, pending: false };
+    open.set(a.questionId, {
+      last: Math.max(seen.last, a.attemptIndex),
+      pending: seen.pending || a.isCorrect === null,
+    });
+  }
+  const toClose = [...open].filter(([, q]) => !q.pending && q.last < MAX_ATTEMPTS);
+  if (toClose.length === 0) return 0;
+
+  const questions = await prisma.question.findMany({
+    where: { id: { in: toClose.map(([id]) => id) } },
+    select: { id: true, allocatedSeconds: true, maxMarks: true },
+  });
+  const byId = new Map(questions.map((q) => [q.id, q]));
+
+  let count = 0;
+  for (const [questionId, q] of toClose) {
+    const question = byId.get(questionId);
+    if (!question) continue;
+    const { result } = await finalizeAttempt({
+      tenantId: input.tenantId,
+      studentPaperId: input.studentPaperId,
+      studentId: input.studentId,
+      questionId,
+      attemptIndex: q.last + 1,
+      isCorrect: false,
+      secondsTaken: 0,
+      answerMethod: 'SKIPPED',
+      submittedAnswer: null,
+      gradedBy: 'auto',
+      allocatedSeconds: question.allocatedSeconds,
+      maxMarks: question.maxMarks,
+      skipped: true,
+    });
+    if (result) count += 1;
+  }
+  return count;
 }

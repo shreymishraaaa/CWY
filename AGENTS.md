@@ -10,6 +10,19 @@ a board or grade list in code: read the tables. A code is permanent once used,
 because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 `10` and `G9` into `9`, and must keep doing exactly that for existing codes).
 
+**Papers are multiple choice only, for now.** `ENABLED_QUESTION_TYPES` in
+`packages/config/src/contracts/authoring.ts` is the one switch. It is enforced
+where `Paper.questionIds` is WRITTEN — the seed, teacher publish, the admin paper
+route, practice, drills, the diagnostic, mini tests — and in the authoring
+forms and bank pickers, never per reader: a paper that only holds MCQs makes the
+exam, reports and cards correct without knowing the rule. Written questions stay
+in the bank, and written-answer grading stays in the code, unreachable from a
+paper; widening the list is the whole of turning it back on. An exam has exactly
+two clocks — the paper's, and each question's Green/Purple clock. The written
+reading window that once ran before the latter is retired; its column
+(`Question.answerUnlockSeconds`) awaits a contract migration and must not be
+read again.
+
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
 Every node carries two dotted keys, and which one you want is the whole design:
@@ -74,12 +87,12 @@ future mobile          ─┤
 
 | Path                 | Role                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 24 routers, 150 endpoints. |
+| `apps/api`           | HTTP API, Better Auth, authorization, synchronous domain work, interactive AI, BullMQ producers, SSE. Port `4000`. 24 routers, 154 endpoints. |
 | `apps/worker`        | BullMQ consumers: grading, reports, paper extraction, notifications, study plans. **No port, no product traffic.**                            |
 | `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
 | `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |
 | `packages/db`        | Prisma schema, migrations, shared client.                                                                                                     |
-| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini provider, prompts, guardrails, grading.                                         |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini and OpenAI (tutors only) providers, prompts, guardrails, grading.                |
 | `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                  |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
@@ -91,7 +104,7 @@ Violating any of these has broken something real.
 1. **Never send answer keys to the client pre-submission.** `Question.options` is
    display text and ships by design; `correctOptionIdx` and `correctAnswer` are
    the answer key and are stripped on the way out. Exam delivery additionally
-   strips all seven learning-support fields — hints and re-teach content appear
+   strips all eight learning-support fields (`ASSIST_FIELDS`) — hints and re-teach content appear
    only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
    `stripQuestionAnswerFields()` from `@cwy/core`.
 
@@ -402,11 +415,16 @@ the `whisper-grade` queue and audio stub, `prom-client` and `/metrics`, WhatsApp
 and FCM delivery, Puppeteer PDF rendering, `multer`, Terraform/ECS, and
 `INTERNAL_API_TOKEN`.
 
-**Gemini is the only AI provider.** OpenAI and Google Cloud Vision are gone.
+**Two AI providers, split by surface.** The two student tutors — the topic
+tutor (`POST /tutor/topic`) and the Pink-card tutor (`POST /tutor/session`) —
+run on OpenAI through `providers/openai.ts`. Everything else — grading, OCR,
+doubt solving, paper extraction, TEAM and content drafting, and any new AI
+surface unless decided otherwise — runs on Gemini. The old GPT-4o photo-doubt
+path and Google Cloud Vision stay gone.
 
 ## Working with the old repository
 
 `../CWY` is the pre-migration source. It is **read-only** — never modify it. It is
 useful for archaeology (why a rule exists, what a screen used to do), but it is not
 the current design: it predates Better Auth, SSE, presigned uploads and the
-Gemini-only AI surface.
+current AI surface.

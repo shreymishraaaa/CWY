@@ -31,15 +31,15 @@ export const isEnabledQuestionType = (type: QuestionType | null | undefined): bo
 // ─────────────────────────── TEAM ───────────────────────────
 
 /**
- * The four parts of a question's support, in the client's order: Tips (light
- * and strong hint), Explanation (a line of theory, then the worked steps), the
+ * The four parts of a question's support, in the client's order: a Hint (one
+ * per question), Explanation (a line of theory, then the worked steps), the
  * Answer with its marking scheme, and common Mistakes.
  */
 export const TEAM_PARTS = ['T', 'E', 'A', 'M'] as const;
 export type TeamPart = (typeof TEAM_PARTS)[number];
 
 export const TEAM_PART_LABEL: Record<TeamPart, string> = {
-  T: 'Tips',
+  T: 'Hint',
   E: 'Explanation',
   A: 'Answer',
   M: 'Common mistakes',
@@ -68,7 +68,8 @@ export function blankTeamParts(item: {
   return TEAM_PARTS.filter((part) => {
     switch (part) {
       case 'T':
-        return blank(item.lightHint) || blank(item.strongHint);
+        // One hint per question, kept in `lightHint`; `strongHint` is retired.
+        return blank(item.lightHint);
       case 'E':
         return blank(item.explanation);
       case 'A':
@@ -128,34 +129,22 @@ export function questionSeconds(item: {
 }
 
 /**
- * How long the answer box stays shut, in seconds — the reading window.
+ * A whole paper's time: the sum of its questions' own times. Read by the
+ * editor's "about N min", the printed paper's "time allowed" and publish's
+ * `Paper.totalSeconds`, so all three are the same figure.
  *
- * Subjective questions only: a student who starts typing at once is writing
- * before they have read. Zero means the box opens with the question. The
- * question timer that separates Green from Purple starts when the box opens.
- */
-export function readingSeconds(item: {
-  type?: QuestionType | null;
-  answerUnlockSeconds?: number | null;
-}): number {
-  if (item.type === 'MCQ') return 0;
-  return Math.max(0, Math.round(item.answerUnlockSeconds ?? 0));
-}
-
-/**
- * A whole paper's time: each question's own time plus its reading window. Read
- * by the editor's "about N min", the printed paper's "time allowed" and
- * publish's `Paper.totalSeconds`, so all three are the same figure.
+ * There are exactly two clocks in an exam — this one and each question's own —
+ * and nothing else. A separate reading window for written answers used to sit
+ * in front of the question clock; it was removed, not hidden.
  */
 export function paperSeconds(
   items: readonly {
     type?: QuestionType | null;
     marks?: number | null;
     allocatedSeconds?: number | null;
-    answerUnlockSeconds?: number | null;
   }[],
 ): number {
-  return items.reduce((sum, i) => sum + questionSeconds(i) + readingSeconds(i), 0);
+  return items.reduce((sum, i) => sum + questionSeconds(i), 0);
 }
 
 /**
@@ -250,7 +239,6 @@ export interface BankQuestionDTO {
   markingScheme: MarkingStepDTO[];
   mistakes: string[];
   wordLimit: number | null;
-  answerUnlockSeconds: number | null;
   /** Only a link someone chose; a generated search is not carried into a paper. */
   videoRef: string | null;
   /** Written in this workspace, as opposed to CWY's shared bank. */

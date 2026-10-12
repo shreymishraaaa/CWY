@@ -13,7 +13,8 @@ import { confidenceBandsFor, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { studentScope } from '../lib/access';
+import { questionInOpenSitting, studentScope } from '../lib/access';
+import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -159,6 +160,9 @@ scaffoldRouter.get(
         board: s.board,
         grade: s.grade,
         id: { notIn: sl.practiceQIds },
+        // CWY's shared bank or this school's own, and only what can be graded here.
+        ...visibleTo(req.tenant!.id),
+        type: 'MCQ',
       },
       orderBy: { frequencyCount: 'desc' },
       take: 5,
@@ -206,6 +210,11 @@ scaffoldRouter.post(
         })
       : null;
     if (!question) return fail(res, 404, 'Question not found.');
+    // The side-branch serves any question of the sub-topic, which can include
+    // one a paper the student has open is still asking.
+    if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
 
     // MCQ grades immediately; typed answers would route to the AI service.
     let isCorrect: boolean;

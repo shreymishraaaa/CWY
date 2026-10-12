@@ -11,12 +11,16 @@
  * that looks designed.
  */
 import type {
+  Attempt,
+  ClassBookDTO,
+  StudentBookDTO,
+  TaskCardDTO,
   AnalyticsSummary,
   AttemptBody,
   Board,
   BinColor,
   ClassroomDTO,
-  CommonErrorGroup,
+  AcademicYearStatusDTO,
   CurriculumSelectionDTO,
   CurriculumTreeDTO,
   CustomPaperDetail,
@@ -44,12 +48,35 @@ import type {
   TeacherClassroomDTO,
   TeacherOverview,
   TeacherPaperListItem,
+  TeacherYearsDTO,
+  StartAcademicYearResultDTO,
   TeacherPaperSummaryDTO,
   TeacherRosterResponse,
   TenantPublicDTO,
   TimeAnalysisReport,
   TopicWiseReport,
+  TopicCommonErrorsDTO,
   WeeklySheetDTO,
+  PlatformPaperDraftDTO,
+  PlatformPaperRow,
+  PlatformTagResult,
+  PublishedPaperDTO,
+  PublishedPaperItem,
+  PaperHelpContent,
+} from '@cwy/config/contracts';
+import {
+  PAPER_HELP_FORMAT,
+  MAX_BOOK_BYTES,
+  PDF_CONTENT_TYPE,
+  pickStudentLoginId,
+  describeTheoryNoteErrors,
+  paperHelpSchema,
+  ROLL_NUMBER_MAX,
+  ROLL_NUMBER_RE,
+  expandAssignments,
+  isEnabledQuestionType,
+  mergeTeacherScope,
+  normalizeScopeRows,
 } from '@cwy/config/contracts';
 import { B2C_STUDENT, currentPersona, SCHOOL_NAME, SCHOOL_SLUG } from '~/mock/personas';
 import type { HelplineBundle } from '~/mock/helplines';
@@ -70,6 +97,7 @@ import {
   conceptsFor,
   draftTeam,
   itemFromQuestion,
+  PDF_READ_MS,
   publishedPaper,
   searchBank,
   tagConcept,
@@ -77,6 +105,8 @@ import {
 } from '~/mock/paperAuthoring';
 import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
 import { readPapers, writePapers } from '~/mock/paperStore';
+import { demoTheoryFor, demoUploadItems } from '~/mock/demoPaper';
+import { placeholderPdf, readBooks, writeBooks, type StoredBook } from '~/mock/bookStore';
 import {
   buildClassActionPlan,
   buildPeerPairing,
@@ -108,7 +138,10 @@ import {
   STUDENTS,
   STUDENT_PAPERS,
   getStudentPaper,
+  issueLoginId,
   answeredQuestion,
+  isLivePaper,
+  saveSittings,
   attemptsFor,
   binFor,
   chapterById,
@@ -138,6 +171,11 @@ import {
   todayKey,
   type MockPaper,
   type MockQuestion,
+  DPS_SCHOOL,
+  MOCK_SCHOOLS,
+  NPS_SCHOOL,
+  type MockSchool,
+  type MockStaff,
 } from '~/mock/data';
 
 // ─────────────────────────── plumbing ───────────────────────────
@@ -188,6 +226,48 @@ let urlWorkspace: string | null | undefined;
 
 export function setUrlWorkspace(slug: string | null): void {
   urlWorkspace = slug;
+}
+
+/**
+ * The school platform support is managing (Schools → Manage), or null.
+ *
+ * The product's API client sends that slug with `/tenant-admin` calls only, read
+ * by `supportSchoolSlug()` in `@/lib/tenant`. Handed in by `mock/api.ts` for the
+ * same reason as the URL workspace: this file cannot import a module that reads
+ * `window` at load.
+ */
+let supportSlug: () => string | null = () => null;
+
+export function setSupportSlugReader(read: () => string | null): void {
+  supportSlug = read;
+}
+
+/** Console data for a school the mock has no roster for: honestly empty. */
+const emptySchools = new Map<string, MockSchool>();
+
+/**
+ * Which school a `/tenant-admin` call is about — the product's resolution order:
+ * the school URL this tab is in, else the school support is managing, else the
+ * persona's own. Every school-console handler reads through this, so Manage on
+ * another school shows that school, not Delhi Public School under its name.
+ */
+function school(): MockSchool {
+  const slug = (urlWorkspace ?? null) || supportSlug() || me().tenantSlug || DPS_SCHOOL.slug;
+  const known = MOCK_SCHOOLS.find((s) => s.slug === slug);
+  if (known) return known;
+  let empty = emptySchools.get(slug);
+  if (!empty) {
+    empty = {
+      slug,
+      name: TENANTS.find((t) => t.slug === slug)?.name ?? slug,
+      classrooms: [],
+      students: [],
+      staff: [],
+      classTeacherOf: {},
+    };
+    emptySchools.set(slug, empty);
+  }
+  return empty;
 }
 
 /**
@@ -315,12 +395,50 @@ route('POST', /^\/curriculum\/years$/, ({ body }) => ({
   isActive: false,
 }));
 
+/**
+ * Boards and grades are rows in the product (`/curriculum/levels`). Here they
+ * are a list held for the tab: one added in the curriculum console shows in
+ * every picker until a reload, and only one with no mock content under it — not
+ * CBSE, ICSE, Grade 10 or 12 — can be removed.
+ */
+const LEVELS = {
+  boards: BOARDS_LIST.map((code, i) => ({ code, label: code, sortOrder: (i + 1) * 10 })),
+  grades: GRADES_LIST.map((code) => ({
+    code,
+    label: code === 'TEN' ? 'Grade 10' : 'Grade 12',
+    sortOrder: code === 'TEN' ? 10 : 12,
+  })),
+};
+const seeded = (kind: 'boards' | 'grades', code: string): boolean =>
+  (kind === 'boards' ? BOARDS_LIST : GRADES_LIST).includes(code);
+
+route('GET', /^\/curriculum\/levels$/, () => ({
+  boards: LEVELS.boards.map((b) => ({ ...b, inUse: seeded('boards', b.code) })),
+  grades: LEVELS.grades.map((g) => ({ ...g, inUse: seeded('grades', g.code) })),
+  cohorts: BOARDS_LIST.flatMap((board) => GRADES_LIST.map((grade) => ({ board, grade }))),
+}));
+route('POST', /^\/curriculum\/levels$/, ({ body }) => {
+  const kind = body.kind === 'GRADE' ? 'grades' : 'boards';
+  const code = String(body.code ?? '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{0,23}$/.test(code)) throw new Error('Use capital letters, digits and underscores.');
+  if (LEVELS[kind].some((l) => l.code === code)) throw new Error(`There is already ${code}.`);
+  const row = { code, label: String(body.label ?? code), sortOrder: 1000 + LEVELS[kind].length };
+  LEVELS[kind].push(row);
+  return { ...row, inUse: false };
+});
+route('DELETE', /^\/curriculum\/levels\/(BOARD|GRADE)\/([^/]+)$/, ({ params }) => {
+  const kind = params[0] === 'GRADE' ? 'grades' : 'boards';
+  if (seeded(kind, params[1])) throw new Error(`${params[1]} has subjects or students under it, so it stays.`);
+  LEVELS[kind] = LEVELS[kind].filter((l) => l.code !== params[1]);
+  return { removed: true };
+});
+
 route('GET', /^\/curriculum\/tree$/, ({ query }): CurriculumTreeDTO => {
   const { board, grade } = scopeFromQueryOrMe(query);
   return {
     academicYear: ACADEMIC_YEARS.find((y) => y.id === query.get('academicYearId')) ?? ACADEMIC_YEAR,
-    boards: BOARDS_LIST,
-    grades: GRADES_LIST,
+    boards: LEVELS.boards.map((b) => b.code),
+    grades: LEVELS.grades.map((g) => g.code),
     subjects: curriculumSubjects(board, grade),
   };
 });
@@ -328,6 +446,9 @@ route('GET', /^\/curriculum\/tree$/, ({ query }): CurriculumTreeDTO => {
 route('GET', /^\/curriculum\/chapters\/([^/]+)\/subtopics$/, ({ params }) =>
   subtopicDTOs(params[0]),
 );
+// Theory notes are CWY content the prototype has none of; the console shows
+// "no note yet" rather than an error.
+route('GET', /^\/curriculum\/theory$/, () => null);
 route('POST', /^\/curriculum\/nodes$/, ({ body }) => ({ id: `node_${Date.now()}`, ...body }));
 route('PATCH', /^\/curriculum\/nodes\/([^/]+)$/, ({ params, body }) => ({
   id: params[0],
@@ -344,6 +465,66 @@ const paperSummary = (p: MockPaper): PaperSummary => ({
   totalMarks: p.totalMarks,
   totalSeconds: p.totalSeconds,
   questionCount: p.questionIds.length,
+});
+
+// ─────────────────────────── student notifications ───────────────────────────
+//
+// The bell's "New" list: a paper a teacher has set for this child's class that
+// they have neither opened in the bell nor started. Opening the bell marks what
+// it showed as seen, so it clears; starting the paper retires it too. Seen ids
+// are kept per student, under the prototype's prefix, so "Reset demo data"
+// brings them back.
+
+const SEEN_NOTICES_KEY = 'cwy_prototype_seen_notices';
+
+function readSeenNotices(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(SEEN_NOTICES_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const SEEN_NOTICES = readSeenNotices();
+
+export interface StudentNotice {
+  id: string;
+  title: string;
+  body: string;
+  /** In-app path to open. */
+  link: string;
+  createdAt: string;
+}
+
+route('GET', /^\/me\/notifications$/, (): StudentNotice[] => {
+  const persona = me();
+  const rostered = studentById.get(persona.account.id);
+  if (!rostered) return [];
+  const seen = new Set(SEEN_NOTICES[persona.account.id] ?? []);
+  return PUBLISHED_PAPERS.filter((p) => p.classroomId === rostered.classroomId)
+    .filter((p) => !STUDENT_PAPERS.has(liveSessionId(persona.account.id, p.id)))
+    .map((p) => ({
+      id: `paper:${p.id}`,
+      title: `New paper: ${p.title}`,
+      body: `${p.subjectName} · ${p.questionIds.length} questions · from your teacher`,
+      link: '/tests/assigned',
+      createdAt: p.createdAt,
+    }))
+    .filter((n) => !seen.has(n.id))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+});
+
+route('POST', /^\/me\/notifications\/seen$/, ({ body }) => {
+  const studentId = me().account.id;
+  const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+  SEEN_NOTICES[studentId] = [...new Set([...(SEEN_NOTICES[studentId] ?? []), ...ids])];
+  try {
+    localStorage.setItem(SEEN_NOTICES_KEY, JSON.stringify(SEEN_NOTICES));
+  } catch {
+    // Storage blocked: seen for this page load.
+  }
+  return { ok: true };
 });
 
 route('GET', /^\/papers$/, ({ query }) => {
@@ -407,7 +588,10 @@ route('GET', /^\/papers$/, ({ query }) => {
       };
     })];
   }
-  return papersFor(board, grade, 'pyq').map(paperSummary);
+  // A withdrawn past paper leaves the list (`withdrawnAt` in the API).
+  return papersFor(board, grade, 'pyq')
+    .filter((p) => !isWithdrawn(p.id))
+    .map(paperSummary);
 });
 
 route('GET', /^\/papers\/([^/]+)$/, ({ params }) => {
@@ -424,8 +608,24 @@ route('GET', /^\/papers\/([^/]+)$/, ({ params }) => {
   return { paper: rest, questions: questionsOf(paper.id).map(stripQuestion) };
 });
 
+/**
+ * A paper a teacher set — published for a class, or a mini test. Sat once, as
+ * `teacherSetPaperWhere` in the API decides; Beat your best never offers one.
+ */
+const isTeacherSet = (p: { source: string; classroomId: string | null; mode: string }): boolean =>
+  p.source === 'teacher' || p.classroomId !== null || p.mode === 'MINI_TEST';
+
 route('POST', /^\/student-papers$/, ({ body }) => {
   const paperId = String(body.paperId ?? REFERENCE_PAPER.id);
+  const paper = paperById.get(paperId);
+  const sitting = STUDENT_PAPERS.get(liveSessionId(me().account.id, paperId));
+  if (paper && isTeacherSet(paper) && sitting?.status === 'submitted') {
+    throw new Error('You have already submitted this paper. Your report is ready to view.');
+  }
+  // Withdrawn: no new sitting, but one already open can still be finished.
+  if (isWithdrawn(paperId) && sitting?.status !== 'in_progress') {
+    throw new Error('This paper has been withdrawn and can no longer be started.');
+  }
   return { id: openSession(paperId, me().account.id).id };
 });
 
@@ -471,8 +671,7 @@ route('POST', /^\/student-papers\/([^/]+)\/attempts$/, ({ params, body }) => {
 
   const finalized = correct || skipped || attemptIndex >= 3;
   // Right first time splits on the bucket timer: inside the question's time
-  // is Green, past it is Purple. `secondsTaken` is counted from when the
-  // answer box opened, so a reading window never costs a student Green.
+  // is Green, past it is Purple.
   const overTime =
     attemptIndex === 1 && (attempt.secondsTaken ?? 0) > (question?.allocatedSeconds ?? Infinity);
   const bin: BinColor = !correct
@@ -570,12 +769,81 @@ route('GET', /^\/student-papers\/([^/]+)\/support\/([^/]+)$/, ({ params }) => {
   return { support: last ? supportFor(question, last.attemptIndex) : null };
 });
 
+// No theory notes in the mock world: the drawer falls back to the one-line
+// reference, as the product does for a sub-topic with no note.
+route('GET', /^\/student-papers\/([^/]+)\/theory\/([^/]+)$/, () => ({ theory: null }));
+
+/**
+ * The third-attempt video, searched for the mistake. The product asks a model
+ * which idea the second wrong option shows is missing; with no model here the
+ * search names the sub-topic, so a demo shows the same "videos on your
+ * mistake" link and its "watch for" line.
+ */
+route('GET', /^\/student-papers\/([^/]+)\/video-hint\/([^/]+)$/, ({ params }) => {
+  const question = questionById.get(params[1]);
+  const sp = getStudentPaper(params[0]);
+  const second = sp
+    ? attemptsFor(sp).find(
+        (a) => a.questionId === params[1] && a.attemptIndex === 2 && a.isCorrect === false,
+      )
+    : undefined;
+  if (!question || question.type !== 'MCQ' || !second) return { video: null };
+  // The stage demo's questions carry a video chosen for each; a search would
+  // stand in front of it, so the exam shows that one instead.
+  if (demoTheoryFor(question.text)) return { video: null };
+  const subtopic = question.subtopicName ?? '';
+  const query = `${question.board} Class ${question.grade === 'TEN' ? '10' : '12'} ${subtopic} common mistakes explained`;
+  return {
+    video: {
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
+      query,
+      focus: `How ${subtopic.toLowerCase() || 'this idea'} applies before any numbers go in — the step both answers skipped.`,
+    },
+  };
+});
+
+/**
+ * The theory note for this question. The product asks a model to teach the
+ * idea the question tests without solving it; with no model here the note is
+ * written from the question's sub-topic, so a demo's drawer shows the same
+ * "For this question" section above the sub-topic reference.
+ */
+route('GET', /^\/student-papers\/([^/]+)\/theory-hint\/([^/]+)$/, ({ params }) => {
+  const question = questionById.get(params[1]);
+  const sp = getStudentPaper(params[0]);
+  const second = sp
+    ? attemptsFor(sp).find(
+        (a) => a.questionId === params[1] && a.attemptIndex === 2 && a.isCorrect === false,
+      )
+    : undefined;
+  if (!question || !second) return { theory: null };
+  // The stage demo's questions carry a note written for each of them.
+  const written = demoTheoryFor(question.text);
+  if (written) return { theory: written };
+  const subtopic = question.subtopicName || question.topicName || 'this idea';
+  return {
+    theory: {
+      title: subtopic,
+      explanation:
+        `This question tests ${subtopic.toLowerCase()}${question.topicName ? `, from ${question.topicName}` : ''}. ` +
+        'Before working anything out, say which rule applies and what each quantity in the question stands for. ' +
+        'Then apply the rule one step at a time, checking each step against what the question gives you.',
+      keyPoints: [
+        `Name the ${subtopic.toLowerCase()} rule the question needs`,
+        'Write down what is given and what is asked',
+        'Check your result fits the question before choosing',
+      ],
+    },
+  };
+});
 route('POST', /^\/student-papers\/([^/]+)\/submit$/, ({ params }) => {
   const sp = getStudentPaper(params[0]);
   if (sp) {
     sp.status = 'submitted';
     sp.submittedAt = new Date().toISOString();
     STUDENT_PAPERS.set(sp.id, sp);
+    // Kept across the persona switch, so the teacher's analytics see it.
+    saveSittings();
   }
   return { ok: true };
 });
@@ -784,46 +1052,166 @@ route('GET', /^\/reports\/([^/]+)\/time-analysis$/, ({ params }): TimeAnalysisRe
 
 // ─────────────────────────── student dashboard ───────────────────────────
 
-route('GET', /^\/dashboard\/([^/]+)\/task-cards$/, ({ params, query }) => {
-  const sid = params[0];
+// ── Task cards ──
+//
+// Every question a student finishes becomes a card, as `finalizeAttempt` makes
+// one in the product. The mock used to answer with forty seeded questions and
+// nothing else, so a paper the student had just sat never reached Practice →
+// Cards. Their own questions now come first — the band they earned, the answer
+// they gave, the hint, theory and video — then the seeded deck.
+//
+// A card's moves are kept too. Every card action refetches the list, and the
+// list was rebuilt from scratch each time, so a card moved or reviewed snapped
+// straight back. What changed is stored per card under the prototype's prefix.
+
+type CardDTO = TaskCardDTO & Record<string, unknown>;
+
+interface CardChange {
+  currentBin?: BinColor;
+  dueDate?: string;
+  lastReviewedAt?: string;
+  reviewCount?: number;
+  movedToGreenByStudent?: boolean;
+  confirmedGreen?: boolean;
+}
+
+const CARDS_KEY = 'cwy_prototype_cards';
+
+function readCardChanges(): Record<string, CardChange> {
+  try {
+    const raw = localStorage.getItem(CARDS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, CardChange>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const CARD_CHANGES = readCardChanges();
+
+function saveCardChange(cardId: string, change: CardChange): void {
+  CARD_CHANGES[cardId] = { ...CARD_CHANGES[cardId], ...change };
+  try {
+    localStorage.setItem(CARDS_KEY, JSON.stringify(CARD_CHANGES));
+  } catch {
+    // Storage blocked: kept for this page load.
+  }
+}
+
+const cardId = (studentId: string, questionId: string) => `card_${studentId}_${questionId}`;
+
+function cardFor(
+  studentId: string,
+  q: MockQuestion,
+  fields: { bin: BinColor; due: string; reviewedAt: string; reviews: number; answer: string },
+): CardDTO {
+  const subtopic = subtopicById.get(q.subtopicId)!;
+  const chapter = chapterById.get(subtopic.chapterId)!;
+  return {
+    id: cardId(studentId, q.id),
+    questionId: q.id,
+    currentBin: fields.bin,
+    dueDate: fields.due,
+    lastReviewedAt: fields.reviewedAt,
+    easeFactor: 2.5,
+    reviewCount: fields.reviews,
+    movedToGreenByStudent: false,
+    confirmedGreen: fields.bin === 'GREEN',
+    subjectId: chapter.subjectId,
+    topicId: chapter.id,
+    topicName: chapter.name,
+    subtopicId: subtopic.id,
+    subtopicName: subtopic.name,
+    questionText: q.text,
+    questionType: q.type,
+    options: q.options ?? null,
+    correctAnswer: q.correctAnswer,
+    submittedAnswer: fields.answer,
+    earnedMarks: Math.round(q.maxMarks * BIN_MARK_FRACTION[fields.bin]),
+    maxMarks: q.maxMarks,
+    tipsText: q.tipsText,
+    videoRef: q.videoRef,
+    theoryRef: q.theoryRef,
+    scaffoldSetRef: `scaffold/${subtopic.id}`,
+  } as CardDTO;
+}
+
+/** What the student answered last on a question, as a card shows it. */
+function lastAnswerOn(q: MockQuestion, attempts: Attempt[]): string {
+  const last = attempts
+    .filter((a) => a.questionId === q.id)
+    .sort((a, b) => b.attemptIndex - a.attemptIndex)[0];
+  if (!last || last.answerMethod === 'SKIPPED' || last.submittedAnswer == null) return 'Left blank';
+  if (q.type === 'MCQ') return q.options?.[Number(last.submittedAnswer)] ?? 'Left blank';
+  return String(last.submittedAnswer);
+}
+
+/** Every card this student holds: the questions they finished here, then the seeded deck. */
+function cardsFor(studentId: string, board: string, grade: string): CardDTO[] {
+  const own: CardDTO[] = [];
+  const seen = new Set<string>();
+  const sittings = [...STUDENT_PAPERS.values()]
+    .filter((sp) => sp.studentId === studentId && sp.id.startsWith('sp_live_'))
+    .sort((a, b) => (b.submittedAt ?? b.startedAt).localeCompare(a.submittedAt ?? a.startedAt));
+  for (const sp of sittings) {
+    const attempts = attemptsFor(sp);
+    const closedAt = sp.submittedAt ?? new Date().toISOString();
+    for (const result of resultsFor(sp)) {
+      const q = questionById.get(result.questionId);
+      if (!q || seen.has(q.id) || !subtopicById.get(q.subtopicId)) continue;
+      seen.add(q.id);
+      own.push(
+        cardFor(studentId, q, {
+          bin: result.finalBin,
+          // Due now: a card is for reviewing what was just got wrong.
+          due: closedAt,
+          reviewedAt: closedAt,
+          reviews: 0,
+          answer: lastAnswerOn(q, attempts),
+        }),
+      );
+    }
+  }
+
+  const pool = ALL_QUESTIONS.filter(
+    (q) => q.board === board && q.grade === grade && !seen.has(q.id),
+  ).slice(0, 40);
+  const seeded = pool.map((q, i) => {
+    const bin = binFor(studentId, q.id);
+    const due = new Date();
+    due.setDate(due.getDate() + (i % 5) - 2);
+    return cardFor(studentId, q, {
+      bin,
+      due: due.toISOString(),
+      reviewedAt: ago(pick(`${q.id}rev`, 1, 20)),
+      reviews: pick(`${q.id}count`, 0, 6),
+      answer: bin === 'PINK' ? 'Left blank' : 'Student’s answer',
+    });
+  });
+
+  return [...own, ...seeded].map((card) => ({ ...card, ...CARD_CHANGES[card.id] }));
+}
+
+/** The caller's own card, or nothing — a card id names one student's card. */
+function myCard(id: string): CardDTO | null {
   const persona = me();
   const board = persona.account.membership?.board ?? 'CBSE';
   const grade = persona.account.membership?.grade ?? 'TEN';
-  const pool = ALL_QUESTIONS.filter((q) => q.board === board && q.grade === grade).slice(0, 40);
-  const cards = pool.map((q, i) => {
-    const subtopic = subtopicById.get(q.subtopicId)!;
-    const chapter = chapterById.get(subtopic.chapterId)!;
-    const bin = binFor(sid, q.id);
-    const due = new Date();
-    due.setDate(due.getDate() + (i % 5) - 2);
-    return {
-      id: `card_${sid}_${q.id}`,
-      questionId: q.id,
-      currentBin: bin,
-      dueDate: due.toISOString(),
-      lastReviewedAt: ago(pick(`${q.id}rev`, 1, 20)),
-      easeFactor: 2.5,
-      reviewCount: pick(`${q.id}count`, 0, 6),
-      movedToGreenByStudent: false,
-      confirmedGreen: bin === 'GREEN',
-      subjectId: chapter.subjectId,
-      topicId: chapter.id,
-      topicName: chapter.name,
-      subtopicId: subtopic.id,
-      subtopicName: subtopic.name,
-      questionText: q.text,
-      questionType: q.type,
-      options: q.options ?? null,
-      correctAnswer: q.correctAnswer,
-      submittedAnswer: bin === 'PINK' ? 'Left blank' : 'Student’s answer',
-      earnedMarks: Math.round(q.maxMarks * BIN_MARK_FRACTION[bin]),
-      maxMarks: q.maxMarks,
-      tipsText: q.tipsText,
-      videoRef: q.videoRef,
-      theoryRef: q.theoryRef,
-      scaffoldSetRef: `scaffold/${subtopic.id}`,
-    };
-  });
+  return cardsFor(persona.account.id, board, grade).find((c) => c.id === id) ?? null;
+}
+
+/** Apply a change to a card, keep it, and answer with the card as it now is. */
+function changeCard(id: string, change: CardChange): CardDTO {
+  const card = myCard(id);
+  if (!card) throw new Error('Card not found.');
+  saveCardChange(id, change);
+  return { ...card, ...change };
+}
+
+route('GET', /^\/dashboard\/([^/]+)\/task-cards$/, ({ params, query }) => {
+  const persona = me();
+  const board = persona.account.membership?.board ?? 'CBSE';
+  const grade = persona.account.membership?.grade ?? 'TEN';
+  const cards = cardsFor(params[0], board, grade);
 
   const subject = query.get('subject');
   const bin = query.get('bin');
@@ -837,48 +1225,43 @@ route('GET', /^\/dashboard\/([^/]+)\/task-cards$/, ({ params, query }) => {
   );
 });
 
-/** The card mutations all answer with the card in its new state. */
-function cardEcho(cardId: string, patch: Record<string, unknown>) {
-  const questionId = cardId.split('_').slice(2).join('_');
-  const q = questionById.get(questionId);
-  return {
-    id: cardId,
-    questionId,
-    currentBin: 'GREEN',
-    dueDate: new Date().toISOString(),
-    lastReviewedAt: new Date().toISOString(),
-    easeFactor: 2.6,
-    reviewCount: 1,
-    movedToGreenByStudent: true,
-    confirmedGreen: true,
-    subjectId: '',
-    topicId: '',
-    topicName: q?.topicName ?? '',
-    subtopicId: q?.subtopicId ?? '',
-    subtopicName: q?.subtopicName ?? '',
-    questionText: q?.text ?? '',
-    questionType: q?.type,
-    options: q?.options ?? null,
-    earnedMarks: q?.maxMarks ?? 1,
-    maxMarks: q?.maxMarks ?? 1,
-    ...patch,
-  };
-}
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 route('PATCH', /^\/dashboard\/task-cards\/([^/]+)\/move-to-green$/, ({ params }) =>
-  cardEcho(params[0], {}),
+  changeCard(params[0], { currentBin: 'GREEN', movedToGreenByStudent: true }),
 );
-route('PATCH', /^\/dashboard\/task-cards\/([^/]+)\/move$/, ({ params, body }) =>
-  cardEcho(params[0], { currentBin: body.targetBin ?? 'GREEN' }),
-);
-route('POST', /^\/dashboard\/task-cards\/([^/]+)\/review$/, ({ params, body }) =>
-  cardEcho(params[0], { currentBin: body.recalled ? 'GREEN' : 'BLUE', reviewCount: 2 }),
-);
+route('PATCH', /^\/dashboard\/task-cards\/([^/]+)\/move$/, ({ params, body }) => {
+  const target = (BIN_ORDER as readonly string[]).includes(String(body.targetBin))
+    ? (body.targetBin as BinColor)
+    : 'GREEN';
+  return changeCard(params[0], { currentBin: target, movedToGreenByStudent: target === 'GREEN' });
+});
+route('POST', /^\/dashboard\/task-cards\/([^/]+)\/review$/, ({ params, body }) => {
+  const card = myCard(params[0]);
+  const recalled = Boolean(body.recalled);
+  return changeCard(params[0], {
+    currentBin: recalled ? 'GREEN' : 'BLUE',
+    reviewCount: (card?.reviewCount ?? 0) + 1,
+    lastReviewedAt: new Date().toISOString(),
+    // Recalled pushes the next review out; forgotten brings it back tomorrow.
+    dueDate: inDays(recalled ? 3 : 1),
+  });
+});
 route('POST', /^\/dashboard\/task-cards\/([^/]+)\/reattempt$/, ({ params, body }) => {
-  const questionId = params[0].split('_').slice(2).join('_');
-  const q = questionById.get(questionId);
-  const isCorrect = q?.type === 'MCQ' ? Number(body.answer) === q.correctOptionIdx : true;
-  return { isCorrect, card: cardEcho(params[0], { currentBin: isCorrect ? 'GREEN' : 'BLUE' }) };
+  const card = myCard(params[0]);
+  const q = card ? questionById.get(card.questionId) : undefined;
+  // The client sends `selectedIdx`; this read `answer`, so every reattempt was wrong.
+  const chosen = Number(body.selectedIdx ?? body.answer);
+  const isCorrect = q?.type === 'MCQ' ? chosen === q.correctOptionIdx : true;
+  return {
+    isCorrect,
+    card: changeCard(params[0], {
+      currentBin: isCorrect ? 'GREEN' : 'BLUE',
+      confirmedGreen: isCorrect,
+      lastReviewedAt: new Date().toISOString(),
+      dueDate: inDays(isCorrect ? 3 : 1),
+    }),
+  };
 });
 
 route('GET', /^\/dashboard\/([^/]+)\/study-plan$/, ({ params }): DailyStudyPlanDTO => {
@@ -1045,22 +1428,108 @@ route('GET', /^\/practice\/topics$/, (): PracticeTopic[] => {
   );
 });
 
+// One row per sub-topic, as the API answers: every sub-topic holds two
+// questions, so the first eight questions listed four sub-topics twice — and
+// React keys the list by sub-topic.
 route('GET', /^\/practice\/formulas$/, (): FormulaItem[] =>
-  ALL_QUESTIONS.slice(0, 8).map((q, i) => ({
-    subtopicId: q.subtopicId,
-    subtopicName: q.subtopicName ?? '',
-    theoryRef: q.theoryRef ?? null,
-    lastFailedAt: ago(i + 1),
-  })),
+  [...new Map(ALL_QUESTIONS.map((q) => [q.subtopicId, q])).values()]
+    .slice(0, 8)
+    .map((q, i) => ({
+      subtopicId: q.subtopicId,
+      subtopicName: q.subtopicName ?? '',
+      theoryRef: q.theoryRef ?? null,
+      lastFailedAt: ago(i + 1),
+    })),
 );
 
-route('GET', /^\/practice\/common-errors$/, (): CommonErrorGroup[] =>
-  ALL_QUESTIONS.slice(0, 6).map((q) => ({
-    subtopicId: q.subtopicId,
-    subtopicName: q.subtopicName ?? '',
-    errors: q.commonErrors,
-  })),
-);
+/**
+ * Practice-topic common errors, as the nightly job would have written them for
+ * this school. Hand-written for a few topics so the briefing reads like the real
+ * thing; every other topic answers with the empty "not enough practice yet"
+ * state, which is the one most students will meet first.
+ */
+const COMMON_ERRORS_BY_TOPIC: Record<
+  string,
+  { title: string; misconception: string; howToAvoid: string; students: number }[]
+> = {
+  'Quadratic equations': [
+    {
+      title: 'Dropping the negative root',
+      misconception:
+        'Taking the square root of both sides gives only the positive value, so one root of the equation is lost.',
+      howToAvoid:
+        'Write ± the moment you take a square root, and check that you end with two roots (or one repeated root).',
+      students: 14,
+    },
+    {
+      title: 'Discriminant sign read the wrong way',
+      misconception:
+        'A negative discriminant is taken to mean two negative roots, rather than no real roots at all.',
+      howToAvoid:
+        'Remember the discriminant decides how many real roots exist, not their signs — check b² − 4ac first.',
+      students: 9,
+    },
+    {
+      title: 'Sum and product of roots swapped',
+      misconception: 'The sum of roots is written as c/a and the product as −b/a.',
+      howToAvoid: 'Recall sum = −b/a and product = c/a, and test them on a simple equation you can factorise.',
+      students: 6,
+    },
+  ],
+  'Pair of linear equations': [
+    {
+      title: 'Consistency conditions confused',
+      misconception:
+        'Equal ratios a₁/a₂ = b₁/b₂ are taken to mean a unique solution, when they mean parallel or coincident lines.',
+      howToAvoid:
+        'Compare all three ratios: unequal first two means one solution; all three equal means infinitely many.',
+      students: 11,
+    },
+    {
+      title: 'Sign lost while substituting',
+      misconception:
+        'When one variable is substituted into the other equation, the minus sign in front of the bracket is not distributed.',
+      howToAvoid: 'Put the substituted expression in brackets and expand it as a separate step.',
+      students: 7,
+    },
+  ],
+  'Real numbers': [
+    {
+      title: 'HCF and LCM relation misapplied',
+      misconception:
+        'HCF × LCM = product of the numbers is used for three numbers, where it only holds for two.',
+      howToAvoid: 'Use the product rule only for a pair; for three numbers, work from prime factorisation.',
+      students: 8,
+    },
+  ],
+};
+
+route('GET', /^\/practice\/topics\/([^/]+)\/common-errors$/, ({ params }): TopicCommonErrorsDTO => {
+  const chapter = chapterById.get(params[0]) ?? ALL_CHAPTERS[0];
+  const authored = COMMON_ERRORS_BY_TOPIC[chapter.name] ?? [];
+  const questionIds = ALL_QUESTIONS.filter((q) =>
+    chapter.subtopics.some((st) => st.id === q.subtopicId),
+  ).map((q) => q.id);
+
+  const errors = authored.map((e, i) => ({
+    title: e.title,
+    misconception: e.misconception,
+    howToAvoid: e.howToAvoid,
+    students: e.students,
+    attempts: e.students * 2 + (3 - i),
+    questionIds: questionIds.slice(i, i + 2 + (i % 2)),
+  }));
+  const hasSummary = errors.length > 0;
+  return {
+    topicId: chapter.id,
+    topicName: chapter.name,
+    errors,
+    sampleSize: errors.reduce((sum, e) => sum + e.attempts, 0) + (hasSummary ? 7 : 0),
+    studentCount: hasSummary ? Math.max(...errors.map((e) => e.students)) + 5 : 0,
+    // Tonight's 01:30 IST run, give or take.
+    refreshedAt: hasSummary ? new Date(Date.now() - 9 * 3_600_000).toISOString() : null,
+  };
+});
 
 route('GET', /^\/practice\/subtopics\/([^/]+)\/resources$/, ({ params }) => {
   const st = subtopicById.get(params[0]);
@@ -1201,7 +1670,13 @@ route('GET', /^\/challenge\/papers$/, () => {
   const persona = me();
   const board = persona.account.membership?.board ?? 'CBSE';
   const grade = persona.account.membership?.grade ?? 'TEN';
-  return papersFor(board, grade).map((p) => {
+  // Beat your best: CWY's own full papers only — never a teacher's, a mini
+  // test or the diagnostic (`beatYourBestPaperWhere` in the API).
+  const offered = papersFor(board, grade).filter(
+    (p) =>
+      p.mode === 'EXAM' && p.source !== 'diagnostic' && !isTeacherSet(p) && !isWithdrawn(p.id),
+  );
+  return offered.map((p) => {
     const attempts = pick(`${p.id}attempts`, 0, 4);
     return {
       paperId: p.id,
@@ -1233,12 +1708,66 @@ const TUTOR_LINES = [
   'Let us go back one level. Can you state the definition in your own words? Once that is sharp, the question becomes a single substitution.',
 ];
 
-route('POST', /^\/tutor\/(session|topic)$/, ({ body }) => {
+// The topic tutor stays scripted: only the Pink-card tutor is wired to a model.
+route('POST', /^\/tutor\/topic$/, ({ body }) => {
   const history = Array.isArray(body.studentHistory) ? body.studentHistory : [];
   return {
     tutorMessage: TUTOR_LINES[history.length % TUTOR_LINES.length],
     suggestScaffold: history.length >= 3,
   };
+});
+
+/**
+ * The Pink-card AI Tutor — a real model, through the dev server.
+ *
+ * The gate is the product route's (`routes/tutor.ts`): the question must be in
+ * the CALLER's Pink bucket, checked on every turn because cards move. Then only
+ * the question's display text — never its answer key — goes to
+ * `/__prototype-ai/tutor` (`vite.config.ts`), which runs the product's own
+ * `tutorReply()` on OpenAI with the key held server-side.
+ */
+route('POST', /^\/tutor\/session$/, async ({ body }) => {
+  const persona = me();
+  const board = persona.account.membership?.board ?? 'CBSE';
+  const grade = persona.account.membership?.grade ?? 'TEN';
+  const questionId = String(body.questionId ?? '');
+  const card = cardsFor(persona.account.id, board, grade).find((c) => c.questionId === questionId);
+  if (!card || card.currentBin !== 'PINK') {
+    throw new Error('The AI Tutor is only available for a question in your Pink bucket.');
+  }
+  const question = questionById.get(questionId);
+  if (!question) throw new Error('Question not found.');
+
+  let res: Response;
+  try {
+    res = await fetch('/__prototype-ai/tutor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        board,
+        grade,
+        history: Array.isArray(body.studentHistory) ? body.studentHistory : [],
+        question: {
+          prompt: question.text,
+          options: question.type === 'MCQ' ? (question.options ?? null) : null,
+          topicName: question.topicName ?? '',
+          subtopicName: question.subtopicName ?? '',
+        },
+      }),
+    });
+  } catch {
+    throw new Error('The AI Tutor needs the prototype’s dev server (pnpm --filter @cwy/prototype dev).');
+  }
+  const data = (await res.json().catch(() => null)) as
+    | { tutorMessage: string; suggestScaffold: boolean; error?: string }
+    | null;
+  if (!res.ok || !data) {
+    throw new Error(
+      data?.error ??
+        'The AI Tutor needs the prototype’s dev server (pnpm --filter @cwy/prototype dev).',
+    );
+  }
+  return { tutorMessage: data.tutorMessage, suggestScaffold: data.suggestScaffold };
 });
 
 route('POST', /^\/uploads\/(presign|doubt-presign|paper-presign)$/, ({ params, body }) => ({
@@ -1287,17 +1816,22 @@ function subjectsHeld(classroom: ClassroomDTO): ClassroomDTO['scope'] {
   return rows.filter((s, i) => rows.findIndex((r) => r.subjectId === s.subjectId) === i);
 }
 
-route('GET', /^\/teacher\/classrooms$/, (): TeacherClassroomDTO[] =>
-  myClassrooms().map((c) => ({
-    id: c.id,
+route('GET', /^\/teacher\/classrooms$/, ({ query }): TeacherClassroomDTO[] => {
+  // Last year's classes are listed read-only, to open last year's papers.
+  const past = isPastYear(query);
+  const membershipId = me().account.membership?.id;
+  return myClassrooms().map((c) => ({
+    id: past ? `${c.id}_prev` : c.id,
     code: c.code,
     name: c.name,
     board: c.board,
     grade: c.grade,
     studentCount: c.studentCount,
     subjects: subjectsHeld(c).map((s) => ({ id: s.subjectId, name: s.subjectName, units: null })),
-  })),
-);
+    isClassTeacher: Boolean(membershipId && CLASS_TEACHER_OF[c.id] === membershipId),
+    readOnly: past,
+  }));
+});
 
 /**
  * The mock paper each teacher paper was cut from.
@@ -1321,6 +1855,7 @@ const PUBLISHED = new Map(STORED.published);
 for (const { paper, questions } of PUBLISHED.values()) registerPaper(paper, questions);
 
 function teacherPapers(): TeacherPaperListItem[] {
+  settleReads();
   const membershipId = me().account.membership?.id;
   // A made paper is read by that classroom's teachers of THAT subject — the
   // Science teacher of 10-A does not get the Mathematics teacher's drafts.
@@ -1371,21 +1906,94 @@ function teacherPapers(): TeacherPaperListItem[] {
   ];
 }
 
-route('GET', /^\/teacher\/papers$/, () => teacherPapers());
+// ── Academic years, in memory ──
+//
+// A school runs its own year until its principal starts the next one (the
+// product's `startAcademicYear`). The mock keeps that per school slug; the
+// teacher console reads it to know which year is current and which are
+// read-only history.
+const SCHOOL_YEAR = new Map<string, string>();
+const yearOfSchool = () =>
+  ACADEMIC_YEARS.find((y) => y.id === SCHOOL_YEAR.get(school().slug)) ?? ACADEMIC_YEAR;
+const isPastYear = (query: URLSearchParams) => {
+  const year = query.get('year');
+  return Boolean(year && year !== yearOfSchool().id);
+};
+
+/**
+ * Last year's papers, as the teacher set them: the published ones, read-only,
+ * under last year's classes. Ids are prefixed so the editor opens them as
+ * their own rows rather than as this year's.
+ */
+function previousYearPapers(): TeacherPaperListItem[] {
+  return teacherPapers()
+    .filter((p) => p.status === 'published' && !p.id.startsWith('cp_new_'))
+    .map((p) => {
+      const id = `prev_${p.id}`;
+      const source = SOURCE_PAPER.get(p.id);
+      if (source) SOURCE_PAPER.set(id, source);
+      return {
+        ...p,
+        id,
+        classroomId: p.classroomId ? `${p.classroomId}_prev` : null,
+        createdAt: ago(380),
+        updatedAt: ago(370),
+        uploadedAt: p.uploadedAt ? ago(380) : null,
+        readOnly: true,
+      };
+    });
+}
+
+route('GET', /^\/teacher\/papers$/, ({ query }) =>
+  isPastYear(query) ? previousYearPapers() : teacherPapers(),
+);
+
+route('GET', /^\/teacher\/years$/, (): TeacherYearsDTO => {
+  const current = yearOfSchool();
+  const membershipId = me().account.membership?.id;
+  return {
+    current: { id: current.id, label: current.label },
+    years: ACADEMIC_YEARS.filter((y) => y.slug <= current.slug)
+      .sort((a, b) => b.slug.localeCompare(a.slug))
+      .map((y) => ({ id: y.id, label: y.label, current: y.id === current.id })),
+    classTeacherOf: myClassrooms()
+      .filter((c) => membershipId && CLASS_TEACHER_OF[c.id] === membershipId)
+      .map((c) => ({ id: c.id, name: c.name })),
+  };
+});
+
+route('GET', /^\/teacher\/custom-papers\/([^/]+)\/original$/, ({ params }) => {
+  const row = [...teacherPapers(), ...previousYearPapers()].find((p) => p.id === params[0]);
+  if (!row?.hasOriginal) throw new Error('This paper was not uploaded as a file.');
+  // No S3 here: the dev server's upload sink answers, so the click is harmless.
+  return {
+    url: `/__prototype-upload/${encodeURIComponent(row.fileName ?? 'paper.pdf')}`,
+    fileName: row.fileName,
+    expiresInSeconds: 300,
+  };
+});
 
 route('GET', /^\/teacher\/papers\/([^/]+)\/overview$/, ({ params }): TeacherOverview => {
   const paper = paperById.get(params[0]) ?? ALL_PAPERS[0];
   const roster = STUDENTS.slice(0, 20);
+  // A paper published here counts only what its students have actually done.
+  const live = isLivePaper(paper.id);
+  const reached = (student: (typeof roster)[number], qid: string, i: number) =>
+    !live || answeredQuestion(student, i, qid);
   const topBinCounts = emptyBins();
   let totalScore = 0;
   for (const student of roster) {
-    for (const qid of paper.questionIds) {
+    paper.questionIds.forEach((qid, i) => {
+      if (!reached(student, qid, i)) return;
       const bin = binFor(student.id, qid);
       topBinCounts[bin] += 1;
       totalScore += Math.round((questionById.get(qid)?.maxMarks ?? 1) * BIN_MARK_FRACTION[bin]);
-    }
+    });
   }
-  const avgScore = Math.round(totalScore / roster.length);
+  const sat = live
+    ? roster.filter((s) => paper.questionIds.some((qid, i) => reached(s, qid, i))).length
+    : roster.length;
+  const avgScore = sat ? Math.round(totalScore / sat) : 0;
   return {
     header: {
       paperId: paper.id,
@@ -1400,10 +2008,12 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/overview$/, ({ params }): TeacherOver
       avgPercentage: Math.round((avgScore / (paper.totalMarks || 1)) * 100),
       topBinCounts,
     },
-    questionStats: paper.questionIds.map((qid) => {
+    questionStats: paper.questionIds.map((qid, i) => {
       const q = questionById.get(qid)!;
       const counts = emptyBins();
-      for (const student of roster) counts[binFor(student.id, qid)] += 1;
+      for (const student of roster) {
+        if (reached(student, qid, i)) counts[binFor(student.id, qid)] += 1;
+      }
       return {
         questionId: qid,
         subtopicId: q.subtopicId,
@@ -1441,7 +2051,7 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/students$/, ({ params }): PaperStuden
     rows: STUDENTS.slice(0, 20).map((student) => {
       const marks = questions.map((q, i) => {
         // One student mid-paper, so the "in progress" state is visible.
-        if (!answeredQuestion(student, i)) return null;
+        if (!answeredQuestion(student, i, q.questionId)) return null;
         const bin = binFor(student.id, q.questionId);
         return {
           questionId: q.questionId,
@@ -1452,7 +2062,7 @@ route('GET', /^\/teacher\/papers\/([^/]+)\/students$/, ({ params }): PaperStuden
       return {
         studentId: student.id,
         studentName: student.name,
-        status: submittedPaper(student) ? ('submitted' as const) : ('in_progress' as const),
+        status: submittedPaper(student, paper.id) ? ('submitted' as const) : ('in_progress' as const),
         marks,
         total: marks.reduce((s, m) => s + (m?.earnedMarks ?? 0), 0),
         totalMax: questions.reduce((s, q) => s + q.maxMarks, 0),
@@ -1965,8 +2575,47 @@ function persistPapers(): void {
   });
 }
 
-function customPaperList(): CustomPaperListItem[] {
-  return teacherPapers().map((p) => {
+/**
+ * What the "reader" finds in an upload. A Social Science paper for CBSE 10 is
+ * the stage demo's (`mock/demoPaper.ts`); any other subject gets a board paper's
+ * MCQs from that subject. Either way every lifeline arrives filled — the hint,
+ * the theory, the video, the mistakes — so the paper can be published as it
+ * lands and sat on the real attempt ladder.
+ */
+function uploadedItems(row: TeacherPaperListItem): TeamItem[] {
+  const demo = demoUploadItems(row.subjectId ?? '');
+  if (demo) return demo;
+  const found = papersFor(row.board, row.grade).find((p) => p.subjectId === row.subjectId);
+  if (!found) return [];
+  return questionsOf(found.id)
+    .filter((q) => q.type === 'MCQ')
+    .map((q, i) => ({ ...itemFromQuestion(q, i + 1), videoRef: q.videoRef ?? null }));
+}
+
+/**
+ * Finish every read whose time is up. Called on each read of the teacher's
+ * papers rather than on a timer, so it survives a reload and a persona switch:
+ * whoever looks next sees it done.
+ */
+function settleReads(): void {
+  let changed = false;
+  for (const row of CREATED_PAPERS) {
+    if (row.status !== 'processing') continue;
+    const since = Date.parse(row.uploadedAt ?? row.createdAt);
+    if (Date.now() - since < PDF_READ_MS) continue;
+    const items = uploadedItems(row);
+    customPaperEdits.set(row.id, items);
+    row.status = items.length ? 'review' : 'failed';
+    row.questionCount = items.length;
+    row.totalMarks = items.reduce((sum, item) => sum + (item.marks ?? 1), 0);
+    row.updatedAt = new Date().toISOString();
+    changed = true;
+  }
+  if (changed) persistPapers();
+}
+
+function customPaperList(pastYear = false): CustomPaperListItem[] {
+  return (pastYear ? previousYearPapers() : teacherPapers()).map((p) => {
     // A paper the teacher has edited counts what is in it now, not what it
     // was cut from — a blank draft with three questions added says three.
     const edited = customPaperEdits.get(p.id);
@@ -1987,6 +2636,8 @@ function customPaperList(): CustomPaperListItem[] {
       totalMarks: edited ? edited.reduce((s, i) => s + (i.marks ?? 0), 0) : p.totalMarks,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
+      hasOriginal: p.hasOriginal,
+      readOnly: p.readOnly,
     };
   });
 }
@@ -2017,7 +2668,7 @@ function itemsAsFound(paperId: string, published: boolean): TeamItem[] {
 function customPaperDetail(id: string): Omit<CustomPaperDetail, 'items'> & { items: TeamItem[] } {
   // No fallback to the first paper: an unknown id answering with somebody
   // else's paper is the PTM report's "wrong child" bug in another place.
-  const row = customPaperList().find((p) => p.id === id);
+  const row = [...customPaperList(), ...customPaperList(true)].find((p) => p.id === id);
   if (!row) throw new Error('No paper by that id.');
   const source = SOURCE_PAPER.get(id);
   const items =
@@ -2062,7 +2713,7 @@ function createPaper(
   return row;
 }
 
-route('GET', /^\/teacher\/custom-papers$/, () => customPaperList());
+route('GET', /^\/teacher\/custom-papers$/, ({ query }) => customPaperList(isPastYear(query)));
 route('GET', /^\/teacher\/custom-papers\/([^/]+)$/, ({ params }) => customPaperDetail(params[0]));
 route('POST', /^\/teacher\/custom-papers$/, ({ body }) => {
   // With items, it is a paper built from the teacher's own material — only the
@@ -2219,7 +2870,7 @@ route('GET', /^\/teacher\/question-bank$/, ({ query }) => {
  *
  * It used to flip a status and nothing more, so no student ever saw a paper a
  * teacher made here. Now it builds the paper from exactly what the editor
- * saved — question, answer, marks, time, type, reading window — registers it
+ * saved — question, answer, marks, time, type — registers it
  * where the exam routes read, and keeps it across loads.
  *
  * Idempotent: a paper already live answers with its id and is not rebuilt, so
@@ -2228,7 +2879,16 @@ route('GET', /^\/teacher\/question-bank$/, ({ query }) => {
 route('POST', /^\/teacher\/custom-papers\/([^/]+)\/publish$/, ({ params }) => {
   const detail = customPaperDetail(params[0]);
   if (detail.publishedPaperId) return { paperId: detail.publishedPaperId };
+  if (detail.status === 'processing') throw new Error('This paper is still being read.');
   if (detail.items.length === 0) throw new Error('Add a question before publishing.');
+  const notOffered = detail.items
+    .filter((item) => !isEnabledQuestionType(item.type ?? 'SHORT_DESC'))
+    .map((item) => item.index);
+  if (notOffered.length) {
+    throw new Error(
+      `Questions ${notOffered.join(', ')} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+    );
+  }
   if (!detail.classroomId || !detail.subjectId) throw new Error('Choose a classroom and subject.');
   const built = publishedPaper({
     id: `paper_custom_${params[0]}`,
@@ -2255,18 +2915,17 @@ route('POST', /^\/teacher\/custom-papers\/([^/]+)\/publish$/, ({ params }) => {
 });
 
 /**
- * "Upload a PDF" — the reader, faked: the paper lands ready to review, holding
- * a board paper's questions from the same subject with the answers and some
- * hints it found, and none of the TEAM parts a PDF does not carry.
+ * "Upload a PDF" — the reader, faked: the paper sits in "Reading paper…" for
+ * `PDF_READ_MS`, as the worker's extraction does, then `settleReads` fills it
+ * (see `uploadedItems`). The rows go into the edits at that moment rather than
+ * being derived on each read, so they survive a reload like any edit.
  */
 route('POST', /^\/teacher\/custom-upload$/, ({ body }) => {
   const row = createPaper(body, 'UPLOAD');
-  const found = papersFor(row.board, row.grade).find((p) => p.subjectId === row.subjectId);
-  // The rows go into the edits now rather than being derived on each read from
-  // a map that does not survive a reload — or the upload would come back empty.
-  if (found) customPaperEdits.set(row.id, itemsAsFound(found.id, false));
+  row.status = 'processing';
+  customPaperEdits.set(row.id, []);
   persistPapers();
-  return { customPaperId: row.id, status: 'review' };
+  return { customPaperId: row.id, status: row.status };
 });
 
 // ─────────────────────────── question review queue ───────────────────────────
@@ -2309,8 +2968,11 @@ route('PATCH', /^\/admin\/questions\/([^/]+)$/, () => ({ ok: true }));
 route('POST', /^\/admin\/questions$/, ({ body }) => {
   const subtopicId = String(body.subtopicId ?? '');
   if (!subtopicById.get(subtopicId)) throw new Error('Tag the question with a sub-topic first.');
-  const id = `q_authored_${Date.now()}`;
   const payload = body as unknown as TeamItem & { board: Board; grade: Grade; tags?: string[] };
+  if (!isEnabledQuestionType(payload.type ?? 'SHORT_DESC')) {
+    throw new Error('Questions are multiple choice only for now.');
+  }
+  const id = `q_authored_${Date.now()}`;
   AUTHORED.unshift({
     question: authoredQuestion({ ...payload, id, subtopicId, tags: payload.tags ?? [] }),
     workspace: workspaceHere(),
@@ -2321,7 +2983,21 @@ route('POST', /^\/admin\/questions$/, ({ body }) => {
 
 // ─────────────────────────── platform console ───────────────────────────
 
-const TENANTS = [
+// `boards` is what each school was set up with — the platform list prints it,
+// the school's Curriculum screen offers only these, and Edit school changes them.
+const TENANTS: {
+  id: string;
+  name: string;
+  slug: string;
+  type: 'FIRST_PARTY' | 'SCHOOL';
+  status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
+  signupPolicy: 'OPEN_APPROVAL' | 'ROSTER_ACTIVATION' | 'INVITE_CODE' | 'CLOSED';
+  boards: string[];
+  createdAt: string;
+  classroomCount: number;
+  memberCount: number;
+  roleCounts: Record<string, number>;
+}[] = [
   {
     id: 'tenant_cwy',
     name: 'CWY',
@@ -2329,6 +3005,7 @@ const TENANTS = [
     type: 'FIRST_PARTY' as const,
     status: 'ACTIVE' as const,
     signupPolicy: 'OPEN_APPROVAL' as const,
+    boards: ['CBSE', 'ICSE'],
     createdAt: '2026-03-28T06:00:00.000Z',
     classroomCount: 2,
     memberCount: 1840,
@@ -2341,6 +3018,7 @@ const TENANTS = [
     type: 'SCHOOL' as const,
     status: 'ACTIVE' as const,
     signupPolicy: 'ROSTER_ACTIVATION' as const,
+    boards: ['CBSE'],
     createdAt: '2026-04-01T04:00:00.000Z',
     classroomCount: CLASSROOMS.length,
     memberCount: STUDENTS.length + STAFF.length,
@@ -2353,10 +3031,16 @@ const TENANTS = [
     type: 'SCHOOL' as const,
     status: 'ACTIVE' as const,
     signupPolicy: 'INVITE_CODE' as const,
+    boards: ['CBSE'],
     createdAt: '2026-05-14T04:00:00.000Z',
-    classroomCount: 6,
-    memberCount: 214,
-    roleCounts: { STUDENT: 202, TEACHER: 11, SCHOOL_ADMIN: 1 },
+    // Its own small roster (NPS_SCHOOL in data.ts) — what Manage opens onto.
+    classroomCount: NPS_SCHOOL.classrooms.length,
+    memberCount: NPS_SCHOOL.students.length + NPS_SCHOOL.staff.length,
+    roleCounts: {
+      STUDENT: NPS_SCHOOL.students.length,
+      TEACHER: NPS_SCHOOL.staff.filter((s) => s.role === 'TEACHER').length,
+      SCHOOL_ADMIN: NPS_SCHOOL.staff.filter((s) => s.role === 'SCHOOL_ADMIN').length,
+    },
   },
   {
     id: 'tenant_svm',
@@ -2365,6 +3049,7 @@ const TENANTS = [
     type: 'SCHOOL' as const,
     status: 'SUSPENDED' as const,
     signupPolicy: 'CLOSED' as const,
+    boards: ['ICSE'],
     createdAt: '2026-06-02T04:00:00.000Z',
     classroomCount: 3,
     memberCount: 96,
@@ -2393,8 +3078,14 @@ route('POST', /^\/platform\/tenants$/, ({ body }) => ({
   adminUserId: `user_${Date.now()}`,
   adminTemporaryPassword: 'Tmp-4821-Kite',
 }));
+/** A tenant's console data, by its platform row — never another school's. */
+function schoolOfTenant(tenant: (typeof TENANTS)[number]): MockSchool | null {
+  return MOCK_SCHOOLS.find((s) => s.slug === tenant.slug) ?? null;
+}
+
 route('GET', /^\/platform\/tenants\/([^/]+)$/, ({ params }) => {
-  const tenant = TENANTS.find((t) => t.id === params[0]) ?? TENANTS[1];
+  const tenant = TENANTS.find((t) => t.id === params[0]);
+  if (!tenant) throw new Error('Not found');
   return {
     id: tenant.id,
     name: tenant.name,
@@ -2404,15 +3095,56 @@ route('GET', /^\/platform\/tenants\/([^/]+)$/, ({ params }) => {
     teachersMayCreateStudents: true,
     teachersMayResetStudents: false,
     studentsMayEditOwnName: true,
-    staff: STAFF.map((s) => ({
+    boards: tenant.boards,
+    // That school's own staff. It once listed Delhi Public School's for every
+    // school, so "Administrators" named the wrong principal.
+    staff: (schoolOfTenant(tenant)?.staff ?? []).map((s) => ({
       id: s.membershipId,
       role: s.role,
-      status: 'ACTIVE',
+      status: s.status ?? 'ACTIVE',
       user: { id: s.userId, name: s.name, email: s.email },
     })),
   };
 });
-route('PATCH', /^\/platform\/tenants\/([^/]+)$/, ({ body }) => ({ ok: true, ...body }));
+/**
+ * The product's PATCH: settings, plus boards for a super admin, through the
+ * same rules as `setTenantBoards` — at least one, a known code, and never a
+ * board the school still runs a class under.
+ */
+route('PATCH', /^\/platform\/tenants\/([^/]+)$/, ({ params, body }) => {
+  const tenant = TENANTS.find((t) => t.id === params[0]);
+  if (!tenant) throw new Error('Not found');
+  if (Array.isArray(body.boards)) {
+    if (me().account.platformRole !== 'PLATFORM_SUPER_ADMIN') {
+      throw new Error('Only a CWY super admin can change the boards a school teaches.');
+    }
+    if (tenant.type !== 'SCHOOL') {
+      throw new Error('CWY’s own workspace teaches every board; only a school has boards.');
+    }
+    const boards = [...new Set(body.boards as string[])];
+    if (boards.length === 0) throw new Error('Choose at least one board.');
+    const unknown = boards.filter((b) => !BOARDS_LIST.includes(b));
+    if (unknown.length > 0) throw new Error(`Unknown board: ${unknown.join(', ')}.`);
+    const removed = tenant.boards.filter((b) => !boards.includes(b));
+    const inUse = removed.filter((b) =>
+      (schoolOfTenant(tenant)?.classrooms ?? []).some((room) => room.board === b),
+    );
+    if (inUse.length > 0) {
+      throw new Error(
+        `This school still has ${inUse.join(', ')} classes. Archive them before removing the board.`,
+      );
+    }
+    tenant.boards = boards.sort();
+  }
+  if (typeof body.name === 'string' && body.name.trim()) tenant.name = body.name.trim();
+  return {
+    id: tenant.id,
+    name: tenant.name,
+    slug: tenant.slug,
+    signupPolicy: tenant.signupPolicy,
+    boards: tenant.boards,
+  };
+});
 route('PATCH', /^\/platform\/tenants\/([^/]+)\/status$/, () => ({ ok: true }));
 
 route('GET', /^\/platform\/staff$/, () => [
@@ -2506,21 +3238,149 @@ function newClassroom(body: Record<string, unknown>): ClassroomDTO {
     scope: [],
     classTeacher: null,
   };
-  CLASSROOMS.push(created);
+  school().classrooms.push(created);
   return created;
 }
 
-route('GET', /^\/tenant-admin\/classrooms$/, () => CLASSROOMS);
-route('POST', /^\/tenant-admin\/classrooms$/, ({ body }) => newClassroom(body));
-route('PUT', /^\/tenant-admin\/classrooms\/([^/]+)\/teachers$/, () => ({ ok: true }));
+// What the product's /tenant-admin router does, in memory. The rules that
+// matter for the screens are the product's own, imported rather than restated:
+// sign-in IDs come from `pickStudentLoginId` (via `issueLoginId`), and teacher
+// scope rows are normalized by `normalizeScopeRows` — the same functions the
+// API calls.
 
-route('GET', /^\/tenant-admin\/students$/, () =>
-  STUDENTS.map((s) => ({
+/** CWY support in the product is the super admin acting through a school's console. */
+const actingAsCwy = () => me().account.platformRole === 'PLATFORM_SUPER_ADMIN';
+
+const PROTECTED_BY_CWY =
+  'This account was added by CWY, so only CWY can suspend, remove, re-role or reset it. Contact CWY support.';
+
+function staffByMembership(membershipId: string) {
+  const member = school().staff.find((s) => s.membershipId === membershipId);
+  if (!member) throw new Error('Not found');
+  return member;
+}
+
+function withClassTeacher(room: ClassroomDTO): ClassroomDTO {
+  const membershipId = school().classTeacherOf[room.id];
+  const teacher = membershipId ? school().staff.find((s) => s.membershipId === membershipId) : null;
+  return { ...room, classTeacher: teacher ? { membershipId, name: teacher.name } : null };
+}
+
+/** Rebuild a classroom's scope rows from (teacher, subject, unit) triples. */
+function setRoomScope(
+  room: ClassroomDTO,
+  scopes: { membershipId: string; subjectId: string; unitId: string | null }[],
+) {
+  const rows = normalizeScopeRows(scopes.map((scope) => ({ ...scope, classroomId: room.id })));
+  room.scope = rows.flatMap((row) => {
+    const teacher = school().staff.find((s) => s.membershipId === row.membershipId);
+    const subject = subjectById.get(row.subjectId);
+    if (!teacher || !subject) return [];
+    const unit = row.unitId ? subject.units.find((u) => u.id === row.unitId) : null;
+    if (row.unitId && !unit) return [];
+    return [
+      {
+        membershipId: row.membershipId,
+        teacherName: teacher.name,
+        subjectId: row.subjectId,
+        subjectName: subject.name,
+        unitId: row.unitId,
+        unitName: unit?.name ?? null,
+      },
+    ];
+  });
+  room.teacherCount = new Set(room.scope.map((s) => s.membershipId)).size;
+}
+
+/** One teacher's classes, written into the classroom rows — merge or replace. */
+function writeTeacherClassesMock(
+  membershipId: string,
+  body: Record<string, unknown>,
+  mode: 'merge' | 'replace',
+) {
+  const assignments = (Array.isArray(body.assignments) ? body.assignments : []) as {
+    classroomId: string;
+    subjectId: string;
+    unitIds: string[] | null;
+  }[];
+  const incoming = expandAssignments(membershipId, assignments);
+  const held = school().classrooms.flatMap((room) =>
+    room.scope
+      .filter((s) => s.membershipId === membershipId)
+      .map((s) => ({
+        classroomId: room.id,
+        membershipId,
+        subjectId: s.subjectId,
+        unitId: s.unitId,
+      })),
+  );
+  const rows = mergeTeacherScope(held, incoming, mode);
+  for (const room of school().classrooms) {
+    const others = room.scope
+      .filter((s) => s.membershipId !== membershipId)
+      .map((s) => ({ membershipId: s.membershipId, subjectId: s.subjectId, unitId: s.unitId }));
+    setRoomScope(room, [...others, ...rows.filter((r) => r.classroomId === room.id)]);
+  }
+
+  const classTeacherOf = body.classTeacherOf as string | null | undefined;
+  if (mode === 'replace' && classTeacherOf !== undefined) {
+    for (const [roomId, holder] of Object.entries(school().classTeacherOf)) {
+      if (holder === membershipId && roomId !== classTeacherOf)
+        delete school().classTeacherOf[roomId];
+    }
+  }
+  if (classTeacherOf) school().classTeacherOf[classTeacherOf] = membershipId;
+
+  const member = school().staff.find((s) => s.membershipId === membershipId);
+  if (member) {
+    const mine = school().classrooms.flatMap((room) =>
+      room.scope.filter((s) => s.membershipId === membershipId).map((s) => ({ room, s })),
+    );
+    member.subjects = [...new Set(mine.map(({ s }) => s.subjectName))];
+    member.classroomCount = new Set(mine.map(({ room }) => room.id)).size;
+  }
+}
+
+route('GET', /^\/tenant-admin\/classrooms$/, () => school().classrooms.map(withClassTeacher));
+route('POST', /^\/tenant-admin\/classrooms$/, ({ body }) => newClassroom(body));
+route('PUT', /^\/tenant-admin\/classrooms\/([^/]+)\/teachers$/, ({ params, body }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  const scopes = (Array.isArray(body.scopes) ? body.scopes : []) as {
+    membershipId: string;
+    subjectId: string;
+    unitId: string | null;
+  }[];
+  // Persisted, so the card shows what was assigned — the stub returned ok and
+  // forgot it, which made every Assign look like it failed.
+  setRoomScope(room, scopes);
+  return { scopeCount: room.scope.length, rejected: 0 };
+});
+route('PUT', /^\/tenant-admin\/classrooms\/([^/]+)\/class-teacher$/, ({ params, body }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  const membershipId = (body.membershipId as string | null) ?? null;
+  if (membershipId) {
+    const member = staffByMembership(membershipId);
+    if (member.role !== 'TEACHER') {
+      throw new Error('Only an active teacher at your school can be a class teacher.');
+    }
+    school().classTeacherOf[room.id] = membershipId;
+  } else {
+    delete school().classTeacherOf[room.id];
+  }
+  return { classroomId: room.id, membershipId };
+});
+
+/** One roster row, as `GET /tenant-admin/students` answers it. */
+function rosterRow(s: (typeof DPS_SCHOOL.students)[number]) {
+  return {
     membershipId: s.membershipId,
     userId: s.id,
     name: s.name,
-    status: 'ACTIVE',
-    loginId: s.rollNumber,
+    status: 'ACTIVE' as const,
+    joinedAt: ago(120),
+    loginId: s.loginId,
     credentialMode: 'TENANT_MANAGED' as const,
     pendingPasswordChange: Number(s.rollNumber) % 7 === 0,
     board: s.board,
@@ -2532,87 +3392,507 @@ route('GET', /^\/tenant-admin\/students$/, () =>
     classrooms: [
       {
         id: s.classroomId,
-        name: CLASSROOMS.find((c) => c.id === s.classroomId)?.name ?? '',
+        name: school().classrooms.find((c) => c.id === s.classroomId)?.name ?? '',
       },
     ],
-  })),
-);
-route('POST', /^\/tenant-admin\/students$/, () => ({
-  userId: `user_${Date.now()}`,
-  temporaryPassword: 'Tmp-5502-Neem',
-}));
-route('POST', /^\/tenant-admin\/students\/import$/, ({ body }) => {
-  const rows = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]) : [];
-  return {
-    created: rows.slice(0, Math.max(0, rows.length - 1)).map((row, i) => ({
-      row: i + 1,
-      name: String(row.name ?? ''),
-      loginId: String(row.loginId ?? ''),
-      classroomCode: String(row.classroomCode ?? ''),
-    })),
-    failed: rows.slice(Math.max(0, rows.length - 1)).map((row, i) => ({
-      row: rows.length - 1 + i + 1,
-      loginId: String(row.loginId ?? ''),
-      error: 'A student with this roll number already exists in that class.',
-    })),
   };
+}
+
+/**
+ * The product's roster query: `q` (name or sign-in ID), `classroomId`, and a
+ * cursor page, newest first — so search and the class filter are tested
+ * against more than one page here too.
+ */
+route('GET', /^\/tenant-admin\/students$/, ({ query }) => {
+  const q = (query.get('q') ?? '').trim().toLowerCase();
+  const classroomId = query.get('classroomId') ?? '';
+  const limit = Math.min(200, Math.max(1, Number(query.get('limit') ?? 50) || 50));
+  const cursor = query.get('cursor');
+  const matching = [...school().students]
+    .reverse()
+    .filter((s) => !classroomId || s.classroomId === classroomId)
+    .filter((s) => !q || s.name.toLowerCase().includes(q) || s.loginId.toLowerCase().includes(q));
+  const from = cursor ? matching.findIndex((s) => s.membershipId === cursor) + 1 : 0;
+  const page = matching.slice(from, from + limit);
+  return {
+    students: page.map(rosterRow),
+    nextCursor:
+      from + limit < matching.length ? (page[page.length - 1]?.membershipId ?? null) : null,
+  };
+});
+
+/** Who is in one class now, in register order. */
+route('GET', /^\/tenant-admin\/classrooms\/([^/]+)\/students$/, ({ params }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  return school()
+    .students.filter((s) => s.classroomId === room.id)
+    .map((s) => ({
+      membershipId: s.membershipId,
+      name: s.name,
+      rollNumber: s.rollNumber,
+      loginId: s.loginId,
+      status: 'ACTIVE' as const,
+    }))
+    .sort((a, b) => a.rollNumber.localeCompare(b.rollNumber, 'en', { numeric: true }));
+});
+
+// ── Class books ──
+//
+// The product's rules, in memory: a presign hands back a key under THIS school
+// and THIS class, the register refuses any other, and a student sees only the
+// books of the class they are in. The shelf persists across persona switches
+// (bookStore.ts); the bytes of a file uploaded in this load are kept too, so
+// "Open" shows the real PDF until the next reload and a titled placeholder
+// after it.
+
+/** The bytes the mock "uploaded", by key — `mock/api.ts` hands them over. */
+const uploadedBytes = new Map<string, Blob>();
+const keyForUploadUrl = new Map<string, string>();
+
+/** Called by the mock `uploadToS3` with what it PUT, so a book can be opened. */
+export function rememberUpload(uploadUrl: string, blob: Blob): void {
+  const key = keyForUploadUrl.get(uploadUrl);
+  if (key) uploadedBytes.set(key, blob);
+}
+
+function bookPrefix(slug: string, classroomId: string): string {
+  return `prototype/tenants/${slug}/books/${classroomId}/`;
+}
+
+function bookUrl(book: StoredBook): { url: string; expiresInSeconds: number } {
+  const blob = uploadedBytes.get(book.s3Key) ?? placeholderPdf(book.title);
+  return { url: URL.createObjectURL(blob), expiresInSeconds: 300 };
+}
+
+// Size and type are the product's own limits (`MAX_BOOK_BYTES`), imported.
+route('POST', /^\/tenant-admin\/classrooms\/([^/]+)\/books\/presign$/, ({ params, body }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  const size = Number(body.sizeBytes);
+  if (body.contentType !== PDF_CONTENT_TYPE || !(size > 0) || size > MAX_BOOK_BYTES) {
+    throw new Error(`Choose a PDF up to ${Math.floor(MAX_BOOK_BYTES / 1024 / 1024)} MB.`);
+  }
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const s3Key = `${bookPrefix(school().slug, room.id)}${id}.pdf`;
+  const uploadUrl = `/__prototype-upload/books/${id}`;
+  keyForUploadUrl.set(uploadUrl, s3Key);
+  return { uploadUrl, s3Key };
+});
+route('POST', /^\/tenant-admin\/classrooms\/([^/]+)\/books$/, ({ params, body }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  const s3Key = String(body.s3Key ?? '');
+  // The prefix IS the ownership check, as in the product.
+  if (s3Key.includes('..') || !s3Key.startsWith(bookPrefix(school().slug, room.id))) {
+    throw new Error('That upload does not belong to this class.');
+  }
+  const title = String(body.title ?? '').trim();
+  if (!title) throw new Error('Give the book a title.');
+  const books = readBooks();
+  if (books.some((b) => b.s3Key === s3Key)) {
+    throw new Error('That book is already on this class’s shelf.');
+  }
+  const viewer = me();
+  const book: StoredBook = {
+    id: `book_${Date.now()}`,
+    schoolSlug: school().slug,
+    classroomId: room.id,
+    title: title.slice(0, 200),
+    fileName: String(body.fileName ?? 'book.pdf'),
+    sizeBytes: Number(body.sizeBytes) || 0,
+    // CWY support acts with no membership, so the product records no uploader.
+    uploadedBy: viewer.account.membership ? viewer.account.name : null,
+    createdAt: new Date().toISOString(),
+    s3Key,
+    removedAt: null,
+  };
+  writeBooks([book, ...books]);
+  return toBookDTO(book);
+});
+route('GET', /^\/tenant-admin\/classrooms\/([^/]+)\/books$/, ({ params }) => {
+  const room = school().classrooms.find((c) => c.id === params[0]);
+  if (!room) throw new Error('Not found');
+  return readBooks()
+    .filter((b) => b.schoolSlug === school().slug && b.classroomId === room.id && !b.removedAt)
+    .map(toBookDTO);
+});
+route('GET', /^\/tenant-admin\/books\/([^/]+)\/url$/, ({ params }) => {
+  const book = readBooks().find(
+    (b) => b.id === params[0] && b.schoolSlug === school().slug && !b.removedAt,
+  );
+  if (!book) throw new Error('Not found');
+  return bookUrl(book);
+});
+route('DELETE', /^\/tenant-admin\/books\/([^/]+)$/, ({ params }) => {
+  const books = readBooks();
+  const book = books.find(
+    (b) => b.id === params[0] && b.schoolSlug === school().slug && !b.removedAt,
+  );
+  if (!book) throw new Error('Not found');
+  book.removedAt = new Date().toISOString();
+  writeBooks(books);
+  uploadedBytes.delete(book.s3Key);
+  return { removed: true };
+});
+
+/** What the console sees: the stored row without its key or address. */
+function toBookDTO(book: StoredBook): ClassBookDTO {
+  return {
+    id: book.id,
+    classroomId: book.classroomId,
+    title: book.title,
+    fileName: book.fileName,
+    sizeBytes: book.sizeBytes,
+    uploadedBy: book.uploadedBy,
+    createdAt: book.createdAt,
+  };
+}
+
+/** The classes the signed-in student sits in, in their own school. */
+function myBookClasses(): { school: MockSchool; classroomIds: Set<string> } | null {
+  const persona = me();
+  const home = MOCK_SCHOOLS.find((s) => s.slug === persona.tenantSlug);
+  if (!home) return null;
+  const mine = home.students.filter((s) => s.id === persona.account.id);
+  return { school: home, classroomIds: new Set(mine.map((s) => s.classroomId)) };
+}
+
+function myBooks(): StoredBook[] {
+  const mine = myBookClasses();
+  if (!mine) return [];
+  return readBooks().filter(
+    (b) =>
+      b.schoolSlug === mine.school.slug && mine.classroomIds.has(b.classroomId) && !b.removedAt,
+  );
+}
+
+route('GET', /^\/me\/books$/, (): StudentBookDTO[] => {
+  const mine = myBookClasses();
+  return myBooks().map((b) => ({
+    id: b.id,
+    title: b.title,
+    fileName: b.fileName,
+    sizeBytes: b.sizeBytes,
+    createdAt: b.createdAt,
+    classroom: {
+      id: b.classroomId,
+      name: mine?.school.classrooms.find((c) => c.id === b.classroomId)?.name ?? '',
+    },
+  }));
+});
+route('GET', /^\/me\/books\/([^/]+)\/url$/, ({ params }) => {
+  // "Not found" for a book in someone else's class, exactly as the API says.
+  const book = myBooks().find((b) => b.id === params[0]);
+  if (!book) throw new Error('Not found');
+  return bookUrl(book);
+});
+
+/** The mock's createStudent: roll unique per class, ID from the product generator. */
+function addStudent(row: { name: string; rollNumber: string; room: ClassroomDTO }): {
+  userId: string;
+  loginId: string;
+} {
+  const roll = row.rollNumber.trim();
+  if (!ROLL_NUMBER_RE.test(roll) || roll.length > ROLL_NUMBER_MAX) {
+    throw new Error('A roll number is letters and digits only.');
+  }
+  if (
+    school().students.some(
+      (s) => s.classroomId === row.room.id && s.rollNumber.toLowerCase() === roll.toLowerCase(),
+    )
+  ) {
+    throw new Error(`Roll number ${roll} is already taken in that class.`);
+  }
+  const here = school();
+  const input = {
+    name: row.name,
+    rollNumber: roll,
+    grade: row.room.grade,
+    section: row.room.section,
+  };
+  // DPS shares one issued-ID set with the rest of the mock; any other school's
+  // IDs carry its own slug and clash only with its own roster.
+  const loginId =
+    here === DPS_SCHOOL
+      ? issueLoginId(input)
+      : pickStudentLoginId({ ...input, schoolSlug: here.slug }, (id) =>
+          here.students.some((s) => s.loginId === id),
+        );
+  const n = school().students.length + 1;
+  school().students.push({
+    id: `student_new_${n}`,
+    membershipId: `mem_student_new_${n}`,
+    name: row.name.trim(),
+    rollNumber: roll,
+    admissionNumber: `${here.slug.split('-')[0]!.toUpperCase()}/2026/${1200 + n}`,
+    classroomId: row.room.id,
+    board: row.room.board,
+    grade: row.room.grade,
+    section: row.room.section ?? '',
+    loginId,
+  });
+  row.room.studentCount += 1;
+  return { userId: `student_new_${n}`, loginId };
+}
+
+route('POST', /^\/tenant-admin\/students$/, ({ body }) => {
+  const room = school().classrooms.find((c) => c.id === body.classroomId);
+  if (!room) throw new Error('Not found');
+  const created = addStudent({
+    name: String(body.name ?? ''),
+    rollNumber: String(body.rollNumber ?? ''),
+    room,
+  });
+  return { ...created, temporaryPassword: String(body.password ?? '') };
+});
+route('POST', /^\/tenant-admin\/students\/import$/, ({ body }) => {
+  // `students`, as the contract and the page send it — the mock once read
+  // `rows`, so every import here reported nothing at all.
+  const rows = Array.isArray(body.students) ? (body.students as Record<string, unknown>[]) : [];
+  const created: {
+    row: number;
+    name: string;
+    rollNumber: string;
+    loginId: string;
+    classroomCode: string;
+  }[] = [];
+  const failed: { row: number; name: string; rollNumber: string; error: string }[] = [];
+  rows.forEach((raw, i) => {
+    const who = {
+      row: i + 1,
+      name: String(raw.name ?? ''),
+      rollNumber: String(raw.rollNumber ?? ''),
+    };
+    const code = String(raw.classroomCode ?? '')
+      .trim()
+      .toLowerCase();
+    const room = school().classrooms.find((c) => c.code === code);
+    if (!room) {
+      failed.push({ ...who, error: 'No class with that code.' });
+      return;
+    }
+    try {
+      const { loginId } = addStudent({ name: who.name, rollNumber: who.rollNumber, room });
+      created.push({ ...who, loginId, classroomCode: room.code });
+    } catch (err) {
+      failed.push({
+        ...who,
+        error: err instanceof Error ? err.message : 'Could not create this student.',
+      });
+    }
+  });
+  return { created, failed };
 });
 route('POST', /^\/tenant-admin\/students\/([^/]+)\/reset-password$/, () => ({
   temporaryPassword: 'Tmp-9147-Palm',
 }));
 
-route('GET', /^\/tenant-admin\/staff$/, () =>
-  STAFF.map((s) => ({
-    membershipId: s.membershipId,
-    userId: s.userId,
-    name: s.name,
-    email: s.email,
-    role: s.role,
+route('GET', /^\/tenant-admin\/staff$/, () => {
+  const viewer = me().account.membership?.id ?? null;
+  return school().staff.map((s) => {
+    const assignments = school().classrooms.flatMap((room) =>
+      room.scope
+        .filter((row) => row.membershipId === s.membershipId)
+        .map((row) => ({
+          classroomId: room.id,
+          classroomName: room.name,
+          subjectId: row.subjectId,
+          subjectName: row.subjectName,
+          unitId: row.unitId,
+          unitName: row.unitName,
+        })),
+    );
+    return {
+      membershipId: s.membershipId,
+      userId: s.userId,
+      name: s.name,
+      email: s.email,
+      role: s.role,
+      status: s.status ?? 'ACTIVE',
+      joinedAt: s.joinedAt,
+      pendingPasswordChange: s.pendingPasswordChange,
+      subjects: s.subjects,
+      classroomCount: s.classroomCount,
+      provisionedByPlatform: s.provisionedByPlatform ?? false,
+      manageable: s.membershipId !== viewer && (!s.provisionedByPlatform || actingAsCwy()),
+      classTeacherOf: school()
+        .classrooms.filter((room) => school().classTeacherOf[room.id] === s.membershipId)
+        .map((room) => ({ id: room.id, name: room.name })),
+      assignments,
+    };
+  });
+});
+route('POST', /^\/tenant-admin\/staff$/, ({ body }) => {
+  const n = school().staff.length + 1;
+  const role = body.role === 'SCHOOL_ADMIN' ? 'SCHOOL_ADMIN' : 'TEACHER';
+  const member = {
+    userId: `user_staff_new_${n}`,
+    membershipId: `mem_staff_new_${n}`,
+    name: String(body.name ?? '').trim(),
+    email: String(body.email ?? '')
+      .trim()
+      .toLowerCase(),
+    role,
+    subjects: [],
+    joinedAt: new Date().toISOString(),
+    classroomCount: 0,
+    pendingPasswordChange: true,
+    provisionedByPlatform: actingAsCwy(),
     status: 'ACTIVE',
-    joinedAt: s.joinedAt,
-    pendingPasswordChange: s.pendingPasswordChange,
-    subjects: s.subjects,
-    classroomCount: s.classroomCount,
-  })),
-);
-route('POST', /^\/tenant-admin\/staff$/, () => ({
-  userId: `user_${Date.now()}`,
-  membershipId: `mem_${Date.now()}`,
-  temporaryPassword: 'Tmp-6620-Fern',
-}));
-route('PATCH', /^\/tenant-admin\/staff\/([^/]+)$/, () => ({ ok: true }));
-route('POST', /^\/tenant-admin\/staff\/([^/]+)\/reset-password$/, () => ({
-  temporaryPassword: 'Tmp-2284-Teak',
-}));
+  } satisfies MockStaff;
+  school().staff.push(member);
+  if (role === 'TEACHER') writeTeacherClassesMock(member.membershipId, body, 'merge');
+  return {
+    userId: member.userId,
+    membershipId: member.membershipId,
+    temporaryPassword: 'Tmp-6620-Fern',
+  };
+});
+route('PATCH', /^\/tenant-admin\/staff\/([^/]+)$/, ({ params, body }) => {
+  const member = staffByMembership(params[0]);
+  if (member.membershipId === me().account.membership?.id) {
+    throw new Error('You cannot change your own role or status.');
+  }
+  if (member.provisionedByPlatform && !actingAsCwy()) throw new Error(PROTECTED_BY_CWY);
+  if (body.role !== undefined && body.role !== 'SCHOOL_ADMIN' && body.role !== 'TEACHER') {
+    throw new Error('A staff member can be a school admin or a teacher.');
+  }
+  if (body.role) member.role = body.role as 'SCHOOL_ADMIN' | 'TEACHER';
+  if (body.status) member.status = body.status as 'ACTIVE' | 'SUSPENDED' | 'LEFT';
+  return { id: member.membershipId, role: member.role, status: member.status ?? 'ACTIVE' };
+});
+route('PUT', /^\/tenant-admin\/staff\/([^/]+)\/classes$/, ({ params, body }) => {
+  const member = staffByMembership(params[0]);
+  if (member.role === 'SCHOOL_ADMIN')
+    throw new Error('Only an active teacher at your school can be given classes.');
+  writeTeacherClassesMock(member.membershipId, body, 'replace');
+  return { scopeCount: 0, classTeacherOf: (body.classTeacherOf as string | null) ?? null };
+});
+route('POST', /^\/tenant-admin\/staff\/([^/]+)\/reset-password$/, ({ params }) => {
+  const member = staffByMembership(params[0]);
+  if (member.provisionedByPlatform && !actingAsCwy()) throw new Error(PROTECTED_BY_CWY);
+  return { temporaryPassword: 'Tmp-2284-Teak' };
+});
 
-route('GET', /^\/tenant-admin\/curriculum$/, (): CurriculumSelectionDTO => ({
-  academicYear: { id: ACADEMIC_YEAR.id, label: ACADEMIC_YEAR.label, slug: ACADEMIC_YEAR.slug },
-  boards: ['CBSE'],
-  excludedSubtopicIds: [],
-  grades: [
-    { board: 'CBSE', grade: 'TEN' },
-    { board: 'CBSE', grade: 'TWELVE' },
-  ],
-  // A school runs most of the tree but not all of it — the point of the screen.
-  chapterIds: ALL_CHAPTERS.filter(
-    (c) => subjectById.get(c.subjectId)?.board === 'CBSE' && pick(`${c.id}sel`, 0, 9) > 1,
-  ).map((c) => c.id),
-}));
-route('PUT', /^\/tenant-admin\/curriculum$/, ({ body }) => ({ ok: true, ...body }));
+/** The managed school's boards — what CWY set, and what Edit school changes. */
+function schoolBoards(): Board[] {
+  return (TENANTS.find((t) => t.slug === school().slug)?.boards ?? ['CBSE']) as Board[];
+}
+
+route('GET', /^\/tenant-admin\/curriculum$/, (): CurriculumSelectionDTO => {
+  const boards = schoolBoards();
+  return {
+    academicYear: (({ id, label, slug }) => ({ id, label, slug }))(yearOfSchool()),
+    // The school's boards, set by CWY — the Curriculum screen offers only these.
+    boards,
+    grades: boards.flatMap((board) => [
+      { board, grade: 'TEN' as Grade },
+      { board, grade: 'TWELVE' as Grade },
+    ]),
+    // A school runs most of the tree but not all of it — the point of the screen.
+    chapterIds: ALL_CHAPTERS.filter((c) => {
+      const board = subjectById.get(c.subjectId)?.board;
+      return board !== undefined && boards.includes(board) && pick(`${c.id}sel`, 0, 9) > 1;
+    }).map((c) => c.id),
+    // Nothing skipped below topic level yet; the screen's sub-topic ticks start full.
+    excludedSubtopicIds: [],
+  };
+});
+route('PUT', /^\/tenant-admin\/curriculum$/, ({ body }) => {
+  // A principal chooses what they teach under their boards, never which boards.
+  const grades = (Array.isArray(body.grades) ? body.grades : []) as { board: string }[];
+  const boards = schoolBoards() as string[];
+  const foreign = grades.find((g) => !boards.includes(g.board));
+  if (foreign) {
+    throw new Error(
+      `Your school does not teach ${foreign.board}. Boards are set by CWY — contact CWY support to add one.`,
+    );
+  }
+  return { ok: true, ...body };
+});
+
+// ── Academic year rollover (the product's startAcademicYear, in memory) ──
+
+function rolloverCounts() {
+  const rooms = school().classrooms;
+  return {
+    classes: rooms.length,
+    classTeachers: rooms.filter((r) => school().classTeacherOf[r.id]).length,
+    teacherAssignments: rooms.reduce((n, r) => n + r.scope.length, 0),
+    droppedAssignments: [],
+    studentsToReimport: rooms.reduce((n, r) => n + r.studentCount, 0),
+  };
+}
+
+function nextYearOfSchool() {
+  const current = yearOfSchool();
+  return (
+    [...ACADEMIC_YEARS]
+      .sort((a, b) => a.slug.localeCompare(b.slug))
+      .find((y) => y.slug.localeCompare(current.slug) > 0) ?? null
+  );
+}
+
+route('GET', /^\/tenant-admin\/academic-year$/, (): AcademicYearStatusDTO => {
+  const current = yearOfSchool();
+  const next = nextYearOfSchool();
+  return {
+    current: { id: current.id, label: current.label },
+    available: next ? [{ id: next.id, label: next.label, ready: true, missingBoards: [] }] : [],
+    next: next ? { id: next.id, label: next.label } : null,
+    preview: next ? { ...rolloverCounts(), missingCohorts: [] } : null,
+  };
+});
+
+route('POST', /^\/tenant-admin\/academic-year\/start$/, ({ body }): StartAcademicYearResultDTO => {
+  const from = yearOfSchool();
+  const to = ACADEMIC_YEARS.find((y) => y.id === body.academicYearId);
+  if (!to) throw new Error('That academic year does not exist.');
+  if (to.id === from.id) {
+    return {
+      classes: 0,
+      classTeachers: 0,
+      teacherAssignments: 0,
+      droppedAssignments: [],
+      studentsToReimport: 0,
+      academicYear: { id: to.id, label: to.label },
+      previousYear: { id: from.id, label: from.label },
+      alreadyStarted: true,
+    };
+  }
+  if (to.slug.localeCompare(from.slug) < 0) {
+    throw new Error(`Your school is already in ${from.label}. Choose a later year than that.`);
+  }
+  const counts = rolloverCounts();
+  // Same classes, same codes, same teachers — next year's rows. The rosters
+  // are what does not carry: every class starts empty until the import.
+  for (const room of school().classrooms) {
+    room.academicYear = { id: to.id, label: to.label };
+    room.studentCount = 0;
+  }
+  SCHOOL_YEAR.set(school().slug, to.id);
+  return {
+    ...counts,
+    academicYear: { id: to.id, label: to.label },
+    previousYear: { id: from.id, label: from.label },
+    alreadyStarted: false,
+  };
+});
 
 route('GET', /^\/tenant-admin\/settings$/, () => ({
-  id: 'tenant_dps',
-  name: SCHOOL_NAME,
-  slug: SCHOOL_SLUG,
+  id: TENANTS.find((t) => t.slug === school().slug)?.id ?? 'tenant_dps',
+  name: school().name,
+  slug: school().slug,
   signupPolicy: 'ROSTER_ACTIVATION' as const,
   teachersMayCreateStudents: true,
   teachersMayResetStudents: false,
   studentsMayEditOwnName: true,
 }));
 route('PATCH', /^\/tenant-admin\/settings$/, ({ body }) => ({
-  id: 'tenant_dps',
-  name: SCHOOL_NAME,
-  slug: SCHOOL_SLUG,
+  id: TENANTS.find((t) => t.slug === school().slug)?.id ?? 'tenant_dps',
+  name: school().name,
+  slug: school().slug,
   signupPolicy: 'ROSTER_ACTIVATION' as const,
   teachersMayCreateStudents: true,
   teachersMayResetStudents: false,
@@ -2630,16 +3910,614 @@ const AUDIT_ACTIONS = [
   'tenant.roster.imported',
 ];
 
-route('GET', /^\/tenant-admin\/audit$/, () => ({
-  entries: AUDIT_ACTIONS.flatMap((action, i) =>
-    [0, 1].map((n) => ({
-      id: `audit_${i}_${n}`,
-      action,
-      createdAt: ago(i * 2 + n),
-      metadata: { count: pick(`${action}${n}`, 1, 28) },
-      actorUser: { id: STAFF[0].userId, name: STAFF[0].name },
-      targetUser: n === 0 ? { id: STUDENTS[i].id, name: STUDENTS[i].name } : null,
-    })),
-  ),
-  nextCursor: null,
+route('GET', /^\/tenant-admin\/audit$/, () => {
+  const { staff, students } = school();
+  // A school with nobody in it has done nothing yet.
+  const actor = staff[0];
+  if (!actor) return { entries: [], nextCursor: null };
+  return {
+    entries: AUDIT_ACTIONS.flatMap((action, i) =>
+      [0, 1].map((n) => {
+        const target = n === 0 ? students[i % Math.max(1, students.length)] : undefined;
+        return {
+          id: `audit_${i}_${n}`,
+          action,
+          createdAt: ago(i * 2 + n),
+          metadata: { count: pick(`${action}${n}`, 1, 28) },
+          actorUser: { id: actor.userId, name: actor.name },
+          targetUser: target ? { id: target.id, name: target.name } : null,
+        };
+      }),
+    ),
+    nextCursor: null,
+  };
+});
+
+// ─────────────────────────── platform past papers ───────────────────────────
+//
+// `/admin/papers` as a platform operator: CWY's own board papers for every
+// school. Drafts and what they publish live in localStorage like the teacher's
+// papers (`paperStore.ts`), because switching persona is a full navigation and
+// the point of the demo is that a student then SEES the paper. An upload is a
+// simulated read: the draft shows "Reading PDF…" for a moment, then holds a
+// board paper's MCQs from the same subject, each already filed under its
+// sub-topic — as the worker's tagging step leaves it.
+
+interface PlatformDraft {
+  id: string;
+  title: string;
+  subjectId: string;
+  board: Board;
+  grade: Grade;
+  examYear: number;
+  status: 'draft' | 'processing' | 'review' | 'published' | 'failed';
+  source: 'UPLOAD' | 'MANUAL';
+  fileName: string | null;
+  publishedPaperId: string | null;
+  items: TeamItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PlatformStore {
+  drafts: PlatformDraft[];
+  published: { paper: MockPaper; questions: MockQuestion[] }[];
+  withdrawn: string[];
+}
+
+const PLATFORM_KEY = 'cwy_prototype_platform_papers';
+
+function readPlatform(): PlatformStore {
+  try {
+    const raw = localStorage.getItem(PLATFORM_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<PlatformStore>) : {};
+    return {
+      drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
+      published: Array.isArray(parsed.published) ? parsed.published : [],
+      withdrawn: Array.isArray(parsed.withdrawn) ? parsed.withdrawn : [],
+    };
+  } catch {
+    return { drafts: [], published: [], withdrawn: [] };
+  }
+}
+
+const PLATFORM = readPlatform();
+const WITHDRAWN = new Set(PLATFORM.withdrawn);
+// What an operator published here is a past paper like any seeded one.
+for (const { paper, questions } of PLATFORM.published) registerPastPaper(paper, questions);
+
+function savePlatform(): void {
+  try {
+    const state: PlatformStore = { ...PLATFORM, withdrawn: [...WITHDRAWN] };
+    localStorage.setItem(PLATFORM_KEY, JSON.stringify(state));
+  } catch {
+    // Storage blocked: it still works for the rest of this load.
+  }
+}
+
+/** Read at request time, so the routes above can call it. */
+function isWithdrawn(paperId: string): boolean {
+  return WITHDRAWN.has(paperId);
+}
+
+function registerPastPaper(paper: MockPaper, questions: MockQuestion[]): void {
+  for (const q of questions) questionById.set(q.id, q);
+  paperById.set(paper.id, paper);
+  if (!ALL_PAPERS.some((p) => p.id === paper.id)) ALL_PAPERS.unshift(paper);
+}
+
+/** The simulated read finishes a couple of seconds after the upload. */
+const READ_MS = 2_500;
+
+function draftOf(id: string): PlatformDraft {
+  const draft = PLATFORM.drafts.find((d) => d.id === id);
+  if (!draft) throw new Error('Paper not found.');
+  if (draft.status === 'processing' && Date.now() - Date.parse(draft.createdAt) > READ_MS) {
+    const source = papersFor(draft.board, draft.grade, 'pyq').find(
+      (p) => p.subjectId === draft.subjectId,
+    );
+    draft.items = source
+      ? questionsOf(source.id)
+          .filter((q) => q.type === 'MCQ')
+          .slice(0, 6)
+          .map((q, i) => ({ ...itemFromQuestion(q, i + 1), explanation: '', mistakes: [] }))
+      : [];
+    draft.status = draft.items.length ? 'review' : 'failed';
+    draft.updatedAt = new Date().toISOString();
+    savePlatform();
+  }
+  return draft;
+}
+
+function platformDraftDTO(d: PlatformDraft): PlatformPaperDraftDTO {
+  return {
+    id: d.id,
+    title: d.title,
+    fileName: d.fileName,
+    board: d.board,
+    grade: d.grade,
+    subjectId: d.subjectId,
+    subjectName: subjectById.get(d.subjectId)?.name ?? null,
+    examYear: d.examYear,
+    status: d.status,
+    source: d.source,
+    error: d.status === 'failed' ? 'No questions could be extracted from this paper.' : null,
+    publishedPaperId: d.publishedPaperId,
+    questionCount: d.items.length,
+    totalMarks: d.items.reduce((sum, i) => sum + (i.marks ?? 1), 0),
+    items: d.items,
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+  };
+}
+
+function newPlatformDraft(
+  body: Record<string, unknown>,
+  source: PlatformDraft['source'],
+): PlatformDraft {
+  const subject = subjectById.get(String(body.subjectId ?? ''));
+  if (!subject) throw new Error('Subject not found.');
+  const examYear = Number(body.examYear);
+  if (!Number.isInteger(examYear) || examYear < 1990) throw new Error('Give the year of the exam.');
+  const now = new Date().toISOString();
+  const draft: PlatformDraft = {
+    id: `pp_${Date.now()}`,
+    title: String(body.title ?? 'Untitled paper'),
+    subjectId: subject.id,
+    board: subject.board,
+    grade: subject.grade,
+    examYear,
+    status: source === 'UPLOAD' ? 'processing' : 'draft',
+    source,
+    fileName: source === 'UPLOAD' ? String(body.fileName ?? 'paper.pdf') : 'Manual entry',
+    publishedPaperId: null,
+    items: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  PLATFORM.drafts.unshift(draft);
+  savePlatform();
+  return draft;
+}
+
+route('GET', /^\/platform\/papers$/, ({ query }): PlatformPaperRow[] => {
+  const board = query.get('board');
+  const grade = query.get('grade');
+  const year = Number(query.get('year')) || null;
+  const status = query.get('status') ?? 'all';
+  const inScope = (r: { board: string; grade: string; examYear: number | null }) =>
+    (!board || r.board === board) &&
+    (!grade || r.grade === grade) &&
+    (!year || r.examYear === year);
+  const mine = new Map(PLATFORM.drafts.map((d) => [d.publishedPaperId, d]));
+  const drafts =
+    status === 'all' || status === 'draft'
+      ? PLATFORM.drafts
+          .filter((d) => !d.publishedPaperId)
+          .map((d) => draftOf(d.id))
+          .filter(inScope)
+          .map((d): PlatformPaperRow => {
+            const dto = platformDraftDTO(d);
+            return {
+              kind: 'DRAFT',
+              id: dto.id,
+              title: dto.title,
+              board: dto.board,
+              grade: dto.grade,
+              subjectId: dto.subjectId,
+              subjectName: dto.subjectName,
+              examYear: dto.examYear,
+              state: d.status,
+              source: dto.source,
+              questionCount: dto.questionCount,
+              totalMarks: dto.totalMarks,
+              error: dto.error,
+              sittings: 0,
+              createdAt: dto.createdAt,
+              updatedAt: dto.updatedAt,
+            };
+          })
+      : [];
+  const papers =
+    status === 'draft'
+      ? []
+      : ALL_PAPERS.filter((p) => p.source === 'pyq' && p.examYear !== null && inScope(p))
+          .filter((p) =>
+            status === 'published'
+              ? !isWithdrawn(p.id)
+              : status === 'withdrawn'
+                ? isWithdrawn(p.id)
+                : true,
+          )
+          .sort((a, b) => (b.examYear ?? 0) - (a.examYear ?? 0))
+          .map((p): PlatformPaperRow => ({
+            kind: 'PAPER',
+            id: p.id,
+            title: p.title,
+            board: p.board,
+            grade: p.grade,
+            subjectId: p.subjectId,
+            subjectName: p.subjectName,
+            examYear: p.examYear,
+            state: isWithdrawn(p.id) ? 'withdrawn' : 'published',
+            source: mine.get(p.id)?.source ?? 'SEED',
+            questionCount: p.questionIds.length,
+            totalMarks: p.totalMarks,
+            error: null,
+            sittings: mine.has(p.id) ? 0 : pick(`${p.id}sittings`, 3, 240),
+            createdAt: p.createdAt,
+            updatedAt: p.createdAt,
+          }));
+  return [...drafts, ...papers];
+});
+
+route('GET', /^\/platform\/papers\/concepts$/, ({ query }) =>
+  conceptsFor(query.get('subjectId') ?? ''),
+);
+
+route('POST', /^\/platform\/papers\/drafts$/, ({ body }) =>
+  platformDraftDTO(newPlatformDraft(body, 'MANUAL')),
+);
+
+route('POST', /^\/platform\/papers\/presign$/, ({ body }) => ({
+  uploadUrl: '/__prototype-upload/past-papers',
+  s3Key: `past-papers/${me().account.id}/${Date.now()}-${String(body.fileName ?? 'paper.pdf')}`,
 }));
+
+route('POST', /^\/platform\/papers\/drafts\/from-pdf$/, ({ body }) =>
+  platformDraftDTO(newPlatformDraft(body, 'UPLOAD')),
+);
+
+route('GET', /^\/platform\/papers\/drafts\/([^/]+)$/, ({ params }) =>
+  platformDraftDTO(draftOf(params[0])),
+);
+
+route('PATCH', /^\/platform\/papers\/drafts\/([^/]+)$/, ({ params, body }) => {
+  const d = draftOf(params[0]);
+  if (d.status === 'published' || d.status === 'processing') {
+    throw new Error('This paper is not editable.');
+  }
+  if (typeof body.title === 'string' && body.title.trim()) d.title = body.title.trim();
+  if (Number.isInteger(body.examYear)) d.examYear = Number(body.examYear);
+  if (Array.isArray(body.items)) {
+    d.items = (body.items as TeamItem[]).map((item, i) => ({ ...item, index: i + 1 }));
+    if (d.status === 'failed') d.status = 'draft';
+  }
+  d.updatedAt = new Date().toISOString();
+  savePlatform();
+  return platformDraftDTO(d);
+});
+
+route('DELETE', /^\/platform\/papers\/drafts\/([^/]+)$/, ({ params }) => {
+  const d = draftOf(params[0]);
+  if (d.publishedPaperId) throw new Error('Only a draft that was never published can be deleted.');
+  PLATFORM.drafts = PLATFORM.drafts.filter((row) => row.id !== d.id);
+  savePlatform();
+  return { deleted: true };
+});
+
+/** The mock's "AI" tag: the word-match, reported as the model's pick. */
+function mockTag(question: string, subjectId: string): PlatformTagResult {
+  const tag = tagConcept(question, subjectId);
+  return tag
+    ? {
+        tag: {
+          subtopicId: tag.subtopicId,
+          name: tag.name,
+          chapterName: tag.chapterName,
+          sure: tag.sure,
+        },
+        by: 'ai',
+        note: null,
+      }
+    : {
+        tag: null,
+        by: null,
+        note: 'AI could not place this question confidently. Choose its sub-topic yourself.',
+      };
+}
+
+route('POST', /^\/platform\/papers\/drafts\/([^/]+)\/tag$/, ({ params, body }) => {
+  const d = draftOf(params[0]);
+  const index = Number(body.index);
+  const row = d.items.find((item) => item.index === index);
+  if (!row) throw new Error('Question not found in this paper.');
+  const result = mockTag(row.question, d.subjectId);
+  const tag = result.tag;
+  if (tag) {
+    d.items = d.items.map((item) =>
+      item.index === index ? { ...item, subtopicId: tag.subtopicId, concept: tag.name } : item,
+    );
+    savePlatform();
+  }
+  return { ...platformDraftDTO(d), ...result };
+});
+
+route('POST', /^\/platform\/papers\/drafts\/([^/]+)\/generate-content$/, ({ params, body }) => {
+  const d = draftOf(params[0]);
+  const index = Number(body.index);
+  const asked = Array.isArray(body.parts) ? (body.parts as string[]) : [...TEAM_PARTS];
+  d.items = d.items.map((item) =>
+    item.index === index
+      ? applyDraft(item, asked, body.mode === 'rewrite', d.subjectId, `${d.id}__${index}`)
+      : item,
+  );
+  savePlatform();
+  return platformDraftDTO(d);
+});
+
+route('POST', /^\/platform\/papers\/drafts\/([^/]+)\/publish$/, ({ params }) => {
+  const d = draftOf(params[0]);
+  if (d.publishedPaperId) return { paperId: d.publishedPaperId, questionCount: d.items.length };
+  if (d.items.length === 0) throw new Error('This paper has no questions to publish.');
+  const list = (rows: TeamItem[]) => rows.map((i) => i.index).join(', ');
+  const notMcq = d.items.filter((i) => !isEnabledQuestionType(i.type ?? 'SHORT_DESC'));
+  if (notMcq.length) {
+    throw new Error(
+      `Questions ${list(notMcq)} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+    );
+  }
+  const incomplete = d.items.filter(
+    (i) =>
+      !i.question.trim() ||
+      (i.options ?? []).filter((o) => o.trim()).length < 2 ||
+      i.correctOptionIdx === null ||
+      i.correctOptionIdx === undefined,
+  );
+  if (incomplete.length) {
+    throw new Error(
+      `Questions ${list(incomplete)} need text, at least two options and a correct choice.`,
+    );
+  }
+  const real = new Set(conceptsFor(d.subjectId).map((c) => c.subtopicId));
+  const untagged = d.items.filter((i) => !i.subtopicId || !real.has(i.subtopicId));
+  if (untagged.length) {
+    throw new Error(
+      `Questions ${list(untagged)} are not filed under a sub-topic of ${subjectById.get(d.subjectId)?.name ?? 'this subject'}. A past paper reaches every school, so choose one for each before publishing.`,
+    );
+  }
+  const built = publishedPaper({
+    id: `pyq_platform_${d.id}`,
+    title: d.title,
+    subjectId: d.subjectId,
+    subjectName: subjectById.get(d.subjectId)?.name ?? '',
+    board: d.board,
+    grade: d.grade,
+    classroomId: '',
+    items: d.items.map((item) => ({
+      ...item,
+      answer: item.answer?.trim() || (item.options?.[item.correctOptionIdx ?? 0] ?? ''),
+    })),
+  });
+  // Every school's, not a class's: a past paper with its year.
+  const paper: MockPaper = {
+    ...built.paper,
+    source: 'pyq',
+    examYear: d.examYear,
+    classroomId: null,
+  };
+  registerPastPaper(paper, built.questions);
+  PLATFORM.published.push({ paper, questions: built.questions });
+  d.status = 'published';
+  d.publishedPaperId = paper.id;
+  d.updatedAt = new Date().toISOString();
+  savePlatform();
+  return { paperId: paper.id, questionCount: d.items.length };
+});
+
+function publishedOf(paperId: string): MockPaper {
+  const paper = paperById.get(paperId);
+  if (!paper || paper.source !== 'pyq') throw new Error('Paper not found.');
+  return paper;
+}
+
+route('GET', /^\/platform\/papers\/published\/([^/]+)$/, ({ params }): PublishedPaperDTO => {
+  const paper = publishedOf(params[0]);
+  const fromHere = PLATFORM.published.some((p) => p.paper.id === paper.id);
+  return {
+    id: paper.id,
+    title: paper.title,
+    board: paper.board,
+    grade: paper.grade,
+    subjectId: paper.subjectId,
+    subjectName: paper.subjectName,
+    examYear: paper.examYear,
+    source: fromHere ? 'PLATFORM_UPLOAD' : 'SEED',
+    withdrawnAt: isWithdrawn(paper.id) ? new Date().toISOString() : null,
+    sittings: fromHere ? 0 : pick(`${paper.id}sittings`, 3, 240),
+    totalMarks: paper.totalMarks,
+    totalSeconds: paper.totalSeconds,
+    items: questionsOf(paper.id).map((q, i): PublishedPaperItem => ({
+      ...itemFromQuestion(q, i + 1),
+      questionId: q.id,
+    })),
+  };
+});
+
+route('POST', /^\/platform\/papers\/published\/([^/]+)\/(withdraw|restore)$/, ({ params }) => {
+  const paper = publishedOf(params[0]);
+  if (params[1] === 'withdraw') WITHDRAWN.add(paper.id);
+  else WITHDRAWN.delete(paper.id);
+  savePlatform();
+  return {
+    paperId: paper.id,
+    withdrawnAt: isWithdrawn(paper.id) ? new Date().toISOString() : null,
+  };
+});
+
+/** The editor's Explanation, as a question stores it: a theory line, then the steps. */
+function applyExplanation(q: MockQuestion, explanation: string): void {
+  const [theory = '', ...steps] = explanation
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  q.theoryRef = theory;
+  q.workedExamples = steps.map((line, i) => {
+    const flat = line.replace(/^\s*\d+[.)]\s*/, '');
+    const at = flat.indexOf(' — ');
+    return at > 0
+      ? { step: flat.slice(0, at), explanation: flat.slice(at + 3) }
+      : { step: `Step ${i + 1}`, explanation: flat };
+  });
+}
+
+route(
+  'PATCH',
+  /^\/platform\/papers\/published\/([^/]+)\/questions\/([^/]+)$/,
+  ({ params, body }) => {
+    const paper = publishedOf(params[0]);
+    const q = questionById.get(params[1]);
+    if (!q || !paper.questionIds.includes(q.id)) throw new Error('Question not found.');
+    const index = paper.questionIds.indexOf(q.id) + 1;
+    const before = itemFromQuestion(q, index);
+    const item = body.item as TeamItem;
+    const changed: string[] = [];
+    const same = (a: unknown, b: unknown) =>
+      JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    if (!same(item.lightHint, before.lightHint) || !same(item.strongHint, before.strongHint)) {
+      q.tipsText = item.lightHint ?? '';
+      q.strongHintText = item.strongHint ?? '';
+      changed.push('hints');
+    }
+    if (!same(item.explanation, before.explanation)) {
+      applyExplanation(q, item.explanation ?? '');
+      changed.push('explanation');
+    }
+    if (!same(item.mistakes, before.mistakes)) {
+      q.commonErrors = (item.mistakes ?? []).map((description) => ({ description, frequency: 0 }));
+      changed.push('mistakes');
+    }
+    if (!same(item.videoRef ?? null, before.videoRef ?? null)) {
+      q.videoRef = item.videoRef ?? null;
+      changed.push('video');
+    }
+    if (item.subtopicId && item.subtopicId !== q.subtopicId) {
+      const st = subtopicById.get(item.subtopicId);
+      if (!st) throw new Error('That sub-topic is not in this subject’s syllabus.');
+      q.subtopicId = st.id;
+      q.subtopicName = st.name;
+      q.topicName = chapterById.get(st.chapterId)?.name ?? q.topicName;
+      changed.push('sub-topic');
+    }
+    const keyChanged =
+      !same(item.question, before.question) ||
+      !same(item.options, before.options) ||
+      !same(item.correctOptionIdx, before.correctOptionIdx);
+    if (keyChanged) {
+      if (!body.confirmKeyChange) {
+        throw new Error(
+          'Students have already sat this question, and their results will not be re-marked. Confirm to change its question or answer key anyway.',
+        );
+      }
+      q.text = item.question;
+      q.options = item.options ?? undefined;
+      q.correctOptionIdx = item.correctOptionIdx ?? undefined;
+      q.correctAnswer = item.options?.[item.correctOptionIdx ?? 0] ?? item.answer;
+      changed.push('answer key');
+    }
+    savePlatform();
+    return { item: { ...itemFromQuestion(q, index), questionId: q.id }, changed };
+  },
+);
+
+route('POST', /^\/platform\/papers\/tag$/, ({ body }) =>
+  mockTag(String(body.question ?? ''), String(body.subjectId ?? '')),
+);
+
+route('POST', /^\/platform\/papers\/team-draft$/, ({ body }) => {
+  const item = body.item as TeamItem;
+  const asked = Array.isArray(body.parts) ? (body.parts as string[]) : [...TEAM_PARTS];
+  const subjectId = String(body.subjectId ?? '');
+  return applyDraft(item, asked, body.mode === 'rewrite', subjectId, `pp__${item.question}`);
+});
+
+route('GET', /^\/platform\/papers\/published\/([^/]+)\/help$/, ({ params }): PaperHelpContent => {
+  const paper = publishedOf(params[0]);
+  return {
+    format: PAPER_HELP_FORMAT,
+    paperId: paper.id,
+    title: paper.title,
+    questions: Object.fromEntries(
+      questionsOf(paper.id).map((q, i) => [
+        q.id,
+        {
+          number: i + 1,
+          prompt: q.text,
+          tipsText: q.tipsText ?? '',
+          strongHintText: q.strongHintText ?? '',
+          theoryRef: q.theoryRef ?? '',
+          videoRef: q.videoRef ?? '',
+          workedExamples: q.workedExamples,
+          commonErrors: q.commonErrors.map((e) => ({ description: e.description, weight: 1 })),
+        },
+      ]),
+    ),
+  };
+});
+
+/** The product's own schema validates the upload, so a file the mock takes the API takes. */
+route('PUT', /^\/platform\/papers\/published\/([^/]+)\/help$/, ({ params, body }) => {
+  const paper = publishedOf(params[0]);
+  const parsed = paperHelpSchema.safeParse(body.content);
+  if (!parsed.success) {
+    throw new Error(
+      `This file is not a valid paper help file — ${describeTheoryNoteErrors(parsed.error).join('; ')}`,
+    );
+  }
+  if (parsed.data.paperId !== paper.id) {
+    throw new Error(`This help file is for paper ${parsed.data.paperId}, not this one.`);
+  }
+  const strangers = Object.keys(parsed.data.questions).filter(
+    (id) => !paper.questionIds.includes(id),
+  );
+  if (strangers.length) {
+    throw new Error(`These questions are not on this paper: ${strangers.join(', ')}.`);
+  }
+  let updated = 0;
+  // Only what differs is written, as in the API: a download → upload round-trip changes nothing.
+  const text = (v: string | null | undefined) => v?.trim() || '';
+  for (const [id, help] of Object.entries(parsed.data.questions)) {
+    const q = questionById.get(id)!;
+    let changed = false;
+    const set = <K extends 'tipsText' | 'strongHintText' | 'theoryRef'>(
+      key: K,
+      v?: string | null,
+    ) => {
+      if (v !== undefined && text(v) !== text(q[key])) {
+        q[key] = text(v);
+        changed = true;
+      }
+    };
+    set('tipsText', help.tipsText);
+    set('strongHintText', help.strongHintText);
+    set('theoryRef', help.theoryRef);
+    if (help.videoRef !== undefined && text(help.videoRef) !== text(q.videoRef)) {
+      q.videoRef = text(help.videoRef) || null;
+      changed = true;
+    }
+    if (
+      help.workedExamples &&
+      JSON.stringify(help.workedExamples) !== JSON.stringify(q.workedExamples)
+    ) {
+      q.workedExamples = help.workedExamples;
+      changed = true;
+    }
+    const descriptions = (help.commonErrors ?? []).map((e) =>
+      typeof e === 'string' ? e : e.description,
+    );
+    if (
+      help.commonErrors &&
+      JSON.stringify(descriptions) !== JSON.stringify(q.commonErrors.map((e) => e.description))
+    ) {
+      const seen = new Map(q.commonErrors.map((e) => [e.description, e.frequency]));
+      q.commonErrors = descriptions.map((description) => ({
+        description,
+        frequency: seen.get(description) ?? 0,
+      }));
+      changed = true;
+    }
+    if (changed) updated += 1;
+  }
+  savePlatform();
+  return { updated, unchanged: Object.keys(parsed.data.questions).length - updated };
+});

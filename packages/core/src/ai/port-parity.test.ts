@@ -17,6 +17,8 @@ import {
   gradingHumanPrompt,
   gradingSystemPrompt,
   contentIngestSystemPrompt,
+  commonErrorsSystemPrompt,
+  videoHintSystemPrompt,
   conceptTagSystemPrompt,
   teamDraftSystemPrompt,
   paperSystemPrompt,
@@ -106,6 +108,8 @@ describe('prompts that guardrails fingerprint', () => {
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
     ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
     ['content ingest', contentIngestSystemPrompt('CBSE', 'TEN')],
+    ['common errors', commonErrorsSystemPrompt('CBSE', 'TEN')],
+    ['video hint', videoHintSystemPrompt('CBSE', 'TEN')],
     ['concept tag', conceptTagSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
@@ -127,6 +131,8 @@ describe('prompts that guardrails fingerprint', () => {
     ['paper', paperSystemPrompt('CBSE', 'TEN')],
     ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
     ['content ingest', contentIngestSystemPrompt('ICSE', 'TWELVE')],
+    ['common errors', commonErrorsSystemPrompt('ICSE', 'TWELVE')],
+    ['video hint', videoHintSystemPrompt('ICSE', 'TWELVE')],
     ['concept tag', conceptTagSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);

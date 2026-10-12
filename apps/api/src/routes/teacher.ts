@@ -10,6 +10,7 @@ import {
 } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
+  ENABLED_QUESTION_TYPES,
   paperSeconds,
   teacherPaperCreateBody,
   teacherPaperEditBody,
@@ -57,7 +58,9 @@ import {
   aiFailure,
   conceptsForSubject,
   draftRowTeam,
+  editorItems,
   placeOf,
+  publishableItems,
   visibleTo,
 } from '../lib/paperAuthoring';
 import {
@@ -734,23 +737,6 @@ function marksForItems(items: unknown): number {
   }, 0);
 }
 
-function normalizeMcqItem<T extends Pick<PaperSolveItem, 'options' | 'correctOptionIdx'>>(
-  item: T,
-): T {
-  if (!Array.isArray(item.options)) return item;
-  const originalOptions = item.options;
-  const options = originalOptions.map((option) => option.trim()).filter(Boolean);
-  const selectedOption =
-    item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
-      ? originalOptions[item.correctOptionIdx]?.trim()
-      : undefined;
-  return {
-    ...item,
-    options,
-    correctOptionIdx: selectedOption ? options.indexOf(selectedOption) : null,
-  };
-}
-
 /** GET /api/v1/teacher/custom-papers/:id — poll while processing. */
 teacherRouter.get(
   '/custom-papers/:id',
@@ -909,18 +895,6 @@ teacherRouter.patch(
     );
   }),
 );
-
-/** A draft's stored rows, in the editor's shape. Old extractions stored one `hint`. */
-function editorItems(raw: unknown): CustomPaperItem[] {
-  const stored = Array.isArray(raw)
-    ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
-    : [];
-  return stored.map(({ hint, ...item }) => ({
-    ...item,
-    lightHint: item.lightHint || hint || '',
-    strongHint: item.strongHint || '',
-  }));
-}
 
 /**
  * POST /api/v1/teacher/custom-papers/:id/generate-content — draft TEAM for one
@@ -1110,47 +1084,10 @@ teacherRouter.post(
       return fail(res, 400, 'This upload has no class. Upload it again to choose one.');
     }
 
-    const items = editorItems(cp.items)
-      .map(normalizeMcqItem)
-      // An MCQ's answer IS its marked option; a teacher who ticked the option
-      // and left the Answer box blank has still said what the answer is.
-      .map((item) =>
-        item.type === 'MCQ' && !item.answer?.trim() && item.correctOptionIdx != null
-          ? { ...item, answer: item.options?.[item.correctOptionIdx] ?? '' }
-          : item,
-      )
-      .sort((a, b) => a.index - b.index);
-    if (items.length === 0) return fail(res, 400, 'This paper has no questions to publish.');
-    const bad = items
-      .filter((item) => !item.question?.trim() || !item.answer?.trim())
-      .map((item) => item.index);
-    if (bad.length) {
-      return fail(
-        res,
-        400,
-        `Questions ${bad.join(', ')} are missing text or an answer — fix them before publishing.`,
-      );
-    }
-    const badMcq = items
-      .filter((item) => {
-        if (item.type !== 'MCQ') return false;
-        const options = Array.isArray(item.options)
-          ? item.options.filter((option) => option.trim().length > 0)
-          : [];
-        return (
-          options.length < 2 ||
-          item.correctOptionIdx === null ||
-          item.correctOptionIdx === undefined
-        );
-      })
-      .map((item) => item.index);
-    if (badMcq.length) {
-      return fail(
-        res,
-        400,
-        `Questions ${badMcq.join(', ')} need at least two options and a correct choice.`,
-      );
-    }
+    // The one publish rule, shared with the platform's past papers.
+    const prepared = publishableItems(cp.items);
+    if (!prepared.ok) return fail(res, 400, prepared.error);
+    const { items } = prepared;
 
     // A row tagged with a REAL sub-topic of this subject is published under
     // it, so its results land in the syllabus the class report reads. The id
@@ -1236,8 +1173,8 @@ teacherRouter.post(
         questionIds.push(question.id);
         totalMarks += fields.maxMarks;
       }
-      // The clock a student counts down from: each question's time plus its
-      // reading window — the same figure the editor showed as "about N min".
+      // The clock a student counts down from: the sum of the questions' own
+      // times — the same figure the editor showed as "about N min".
       const totalSeconds = paperSeconds(
         items.map((item) => ({ ...item, type: questionTypeFor(item) })),
       );
@@ -1676,6 +1613,7 @@ teacherRouter.post(
         ...visibleTo(req.tenant!.id),
         board: source.board,
         grade: source.grade,
+        type: { in: [...ENABLED_QUESTION_TYPES] },
       },
       orderBy: { frequencyCount: 'desc' },
       take: parsed.data.questionCount,

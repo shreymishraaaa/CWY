@@ -1,10 +1,10 @@
 /**
  * Gemini client and resilient invocation.
  *
- * Gemini 3.6 Flash is the ONLY model in the project. In the old stack that was
- * *almost* true — GPT-4o handled photo-doubt and Google Cloud Vision handled
- * scan OCR — and consolidating onto one natively multimodal model removed both
- * exceptions along with two sets of credentials.
+ * Gemini 3.6 Flash runs every AI surface except the two student tutors, which
+ * run on OpenAI (`./openai.ts`). In the old stack GPT-4o handled photo-doubt and
+ * Google Cloud Vision handled scan OCR; consolidating those onto one natively
+ * multimodal model removed both exceptions along with two sets of credentials.
  *
  * Resilience therefore comes from bounded retries against Gemini itself, not
  * cross-provider failover:

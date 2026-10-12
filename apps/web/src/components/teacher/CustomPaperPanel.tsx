@@ -302,8 +302,6 @@ function CustomPaperReview({
       type,
       options: type === 'MCQ' ? ['', '', '', ''] : null,
       correctOptionIdx: null,
-      // The reading window is a subjective question's; an MCQ never carries one.
-      ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
     });
   };
 
@@ -355,15 +353,15 @@ function CustomPaperReview({
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    // The hints are the first two lifelines; without them a student gets a
-    // stock line on attempts 2 and 3 instead of help.
-    const hintless = items.filter((i) => !i.lightHint?.trim() && !i.strongHint?.trim());
+    // The hint is the first lifeline; without it a student gets a stock line
+    // on attempts 2 and 3 instead of help.
+    const hintless = items.filter((i) => !i.lightHint?.trim());
     const warning = [
       off.length
         ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
         : '',
       hintless.length
-        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hints — “Generate TEAM with AI” can write them.`
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hint — “Generate TEAM with AI” can write one.`
         : '',
     ]
       .filter(Boolean)

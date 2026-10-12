@@ -3,7 +3,7 @@
 // bank cannot drift apart: they are the same component.
 //
 // Per question: type and marks; a time, defaulting to the publish rule; on a
-// subjective question a reading window and a word limit; a live maths preview;
+// subjective question a word limit; a live maths preview;
 // TEAM (Tips, Explanation, Answer with its marking scheme, common Mistakes),
 // which AI can fill or rewrite part by part and which stays editable; the
 // third-attempt video; and a concept tag that points at a real sub-topic.
@@ -13,7 +13,7 @@ import {
   TEAM_PARTS,
   blankTeamParts,
   defaultAllocatedSeconds,
-  readingSeconds,
+  isEnabledQuestionType,
   schemeTotal,
   wordCount,
   wordLimitFor,
@@ -21,7 +21,7 @@ import {
 } from '@cwy/config/contracts';
 import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
-import { QUESTION_TYPES, type PaperQuestionType } from './editorItems';
+import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 
 const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide';
 const INPUT =
@@ -112,6 +112,14 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
+          {/* A row read out of a PDF can arrive as a written question. Show it
+              as what it is rather than a blank select — it cannot be published
+              until it is changed to multiple choice or removed. */}
+          {!isEnabledQuestionType(type) && (
+            <option value={type} disabled>
+              {QUESTION_TYPE_LABEL[type]} — not offered
+            </option>
+          )}
         </select>
         <label className="flex items-center gap-1 text-xs text-slate-500">
           Marks
@@ -162,34 +170,6 @@ export function PaperItemEditor({
             <span className="ml-1 text-[11px] text-slate-400">default</span>
           )}
         </label>
-
-        {type !== 'MCQ' && (
-          <label
-            className="flex items-center gap-1 text-xs text-slate-500"
-            title="The student reads the question for this long before the answer box opens. The question timer — Green or Purple — starts when it does."
-          >
-            Reading time
-            <input
-              type="number"
-              min={0}
-              max={600}
-              step={5}
-              value={readingSeconds(item) || ''}
-              placeholder="0"
-              disabled={locked}
-              onChange={(event) =>
-                onPatch(item.index, {
-                  answerUnlockSeconds:
-                    event.target.value === ''
-                      ? null
-                      : Math.min(600, Math.max(0, Math.round(Number(event.target.value)))),
-                })
-              }
-              className={SMALL_NUMBER}
-            />
-            s
-          </label>
-        )}
 
         {limit !== null && (
           <label className="flex items-center gap-1 text-xs text-slate-500">
@@ -396,30 +376,18 @@ function TeamEditor({
       </div>
 
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block">
-            <span className={`${LABEL} text-amber-600`}>Light hint · after a wrong first try</span>
-            <textarea
-              value={item.lightHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Point to the method"
-              onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-          <label className="block">
-            <span className={`${LABEL} text-orange-700`}>Strong hint · after a second</span>
-            <textarea
-              value={item.strongHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Name the exact next step"
-              onChange={(event) => onPatch(item.index, { strongHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-        </div>
+        {/* One hint per question, kept in `lightHint`; `strongHint` is retired. */}
+        <label className="block">
+          <span className={`${LABEL} text-amber-600`}>Hint · after a wrong first try</span>
+          <textarea
+            value={item.lightHint ?? ''}
+            disabled={locked}
+            rows={2}
+            placeholder="Point to the method without giving the answer"
+            onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
+            className={`${INPUT} resize-y`}
+          />
+        </label>
       </TeamPartRow>
 
       <TeamPartRow part="E" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>

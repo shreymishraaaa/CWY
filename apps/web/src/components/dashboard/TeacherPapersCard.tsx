@@ -32,14 +32,22 @@ export function TeacherPapersCard() {
   const papers = useMemo(() => papersQuery.data ?? [], [papersQuery.data]);
 
   // Group by subject so a student sees "Physics — from your teacher" etc.
+  // Newest first, inside a subject and across them: the paper a teacher has
+  // just set is the one the student came here for, so it leads the card
+  // rather than waiting its turn in the alphabet.
   const bySubject = useMemo(() => {
+    const newest = (list: TeacherPaperSummaryDTO[]) =>
+      Math.max(...list.map((p) => Date.parse(p.createdAt) || 0));
     const m = new Map<string, TeacherPaperSummaryDTO[]>();
     for (const p of papers) {
       const arr = m.get(p.subjectName) ?? [];
       arr.push(p);
       m.set(p.subjectName, arr);
     }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    for (const list of m.values()) {
+      list.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+    }
+    return [...m.entries()].sort((a, b) => newest(b[1]) - newest(a[1]));
   }, [papers]);
 
   // Quietly absent until a teacher publishes something for this board/grade.
@@ -66,7 +74,17 @@ export function TeacherPapersCard() {
                 return (
                   <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-ink">{p.title}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-bold text-ink">{p.title}</span>
+                        {!p.attempt && (
+                          <span
+                            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                            style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
+                          >
+                            New
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-ink-faint" data-numeric="">
                         {p.questionCount} question{p.questionCount === 1 ? '' : 's'} · {p.totalMarks} marks · about {minutes} min
                       </div>

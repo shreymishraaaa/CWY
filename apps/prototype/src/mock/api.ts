@@ -7,12 +7,15 @@
  * be dead code no one could see in a demo.
  */
 import type { ApiEnvelope } from '@cwy/config/contracts';
-import { isFirstParty, tenant } from '@/lib/tenant';
-import { resolve, setUrlWorkspace } from '~/mock/handlers';
+import { isFirstParty, supportSchoolSlug, tenant } from '@/lib/tenant';
+import { rememberUpload, resolve, setSupportSlugReader, setUrlWorkspace } from '~/mock/handlers';
 
 // The product sends the workspace as a header on every request; the mock's
 // equivalent is telling the route table once, since a tab never changes it.
 setUrlWorkspace(isFirstParty ? null : tenant.slug);
+// And the school platform support is managing, which the product attaches to
+// `/tenant-admin` calls — read per call, because Manage changes it in-tab.
+setSupportSlugReader(supportSchoolSlug);
 
 /** Enough to see a spinner, not enough to feel slow. */
 const LATENCY_MS = 140;
@@ -94,4 +97,7 @@ export async function uploadToS3(
     await delay(null);
   }
   await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: blob });
+  // The sink keeps nothing; the route table keeps the bytes for this load, so
+  // an uploaded class book opens as itself rather than a placeholder.
+  rememberUpload(uploadUrl, blob);
 }

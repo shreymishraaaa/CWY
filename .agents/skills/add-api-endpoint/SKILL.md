@@ -113,7 +113,7 @@ path or body, ask what stops the caller passing someone else's.
 Any endpoint that serves a `Question` must project it:
 
 - `stripQuestionForExam()` — exam and practice delivery. Removes the answer key
-  **and** all seven learning-support fields.
+  **and** all eight learning-support fields (`ASSIST_FIELDS`).
 - `stripQuestionAnswerFields()` — post-submission surfaces (task cards, reports),
   where support material is legitimately visible.
 

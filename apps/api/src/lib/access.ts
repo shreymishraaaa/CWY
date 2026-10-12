@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { prisma } from '@cwy/db';
+import { prisma, type Prisma } from '@cwy/db';
 import { can, staffTeachesStudent, scopeOfStudentInTenant } from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
@@ -100,3 +100,68 @@ export async function scopeOfStudent(
 ): Promise<{ board: Board; grade: Grade } | null> {
   return scopeOfStudentInTenant(tenantId, studentId);
 }
+
+/**
+ * The id prefix of the reusable weak-areas drill paper. Drill sessions are
+ * answered one question at a time through `/practice/sessions/:id/attempts`
+ * and are never submitted, so they stay `in_progress` for good.
+ */
+export const DRILL_PAPER_PREFIX = 'drill_';
+
+/**
+ * Is this question in a sitting the student has open — an exam, a mini test, a
+ * practice-by-topic paper — anywhere in this workspace?
+ *
+ * The routes that grade a single answer on the spot (drills, scaffold) must
+ * refuse such a question. Otherwise each one is an answer-key oracle for the
+ * open paper: try the four options there, then answer the paper first time for
+ * Green. Drill sittings are excluded because they are never closed; they are
+ * graded by exactly the route this guards.
+ */
+export async function questionInOpenSitting(
+  tenantId: string,
+  studentId: string,
+  questionId: string,
+): Promise<boolean> {
+  const open = await prisma.studentPaper.findFirst({
+    where: {
+      tenantId,
+      studentId,
+      status: 'in_progress',
+      paper: {
+        questionIds: { has: questionId },
+        NOT: { id: { startsWith: DRILL_PAPER_PREFIX } },
+      },
+    },
+    select: { id: true },
+  });
+  return open !== null;
+}
+
+/** The id prefix of the per-cohort diagnostic — a placement test, not a paper to beat. */
+export const DIAGNOSTIC_PAPER_PREFIX = 'diagnostic_';
+
+/**
+ * A paper a teacher set: published for a class, or spun off one as a mini test.
+ * Sat once — it is the teacher's measurement, and a re-sit would overwrite the
+ * reading the teacher set it to take. Defined once, so "Beat your best" and the
+ * start route cannot disagree about which papers it covers.
+ */
+export const teacherSetPaperWhere = {
+  OR: [
+    { source: 'TEACHER_UPLOAD' },
+    { classroomId: { not: null } },
+    { mode: 'MINI_TEST' as const },
+  ],
+} satisfies Prisma.PaperWhereInput;
+
+/**
+ * The papers "Beat your best" offers: CWY's own full papers — past board papers
+ * and mocks. Not a teacher's, not practice or a drill, not the diagnostic.
+ */
+export const beatYourBestPaperWhere = {
+  mode: 'EXAM' as const,
+  // A withdrawn past paper leaves the list; its sittings and reports remain.
+  withdrawnAt: null,
+  NOT: [teacherSetPaperWhere, { id: { startsWith: DIAGNOSTIC_PAPER_PREFIX } }],
+} satisfies Prisma.PaperWhereInput;

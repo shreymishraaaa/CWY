@@ -22,6 +22,150 @@ function uploadSink(): Plugin {
   };
 }
 
+/** A tutor turn as the client sends it — the product's `tutorSessionBody` caps. */
+interface TutorTurnIn {
+  role: 'student' | 'tutor';
+  message: string;
+}
+
+const MAX_TURNS = 8;
+const MAX_TURN_CHARS = 1_000;
+/** A spend cap for the whole dev server, per day — the product's is per student. */
+const TUTOR_TURNS_PER_DAY = 300;
+
+/**
+ * The Pink-card AI Tutor — the real one, on OpenAI.
+ *
+ * The prototype has no API server, so this dev-server endpoint stands in for
+ * `POST /tutor/session` in `apps/api`. It runs the product's own
+ * `tutorReply()` from `packages/core/src/ai/tutor.ts` — the same Socratic
+ * prompt, the same two guardrail layers, the same OpenAI call — loaded through
+ * Vite so its TypeScript runs as-is. The browser never sees the key: it lives
+ * in the repo-root `.env` as `OPENAI_API_KEY`, which `@cwy/config` reads here,
+ * on the server.
+ *
+ * The mock route (`mock/handlers.ts`, `POST /tutor/session`) does the gating —
+ * the card must be the caller's own Pink card — and sends the question's
+ * display text only, never its answer key, exactly as the product route does.
+ *
+ * Dev server only (`pnpm --filter @cwy/prototype dev`). A static build has no
+ * server, and the tutor says so rather than pretending.
+ */
+function pinkTutor(): Plugin {
+  let day = '';
+  let turnsToday = 0;
+  return {
+    name: 'prototype-pink-tutor',
+    configureServer(server) {
+      server.middlewares.use('/__prototype-ai/tutor', async (req, res) => {
+        const reply = (status: number, body: unknown) => {
+          res.statusCode = status;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(body));
+        };
+        if (req.method !== 'POST') return reply(405, { error: 'POST only.' });
+
+        let input: {
+          board?: unknown;
+          grade?: unknown;
+          history?: unknown;
+          question?: {
+            prompt?: unknown;
+            options?: unknown;
+            topicName?: unknown;
+            subtopicName?: unknown;
+          };
+        };
+        try {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk as Buffer);
+          input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          return reply(400, { error: 'The tutor could not read that message.' });
+        }
+
+        const history: TutorTurnIn[] = Array.isArray(input.history)
+          ? input.history
+              .filter(
+                (t): t is TutorTurnIn =>
+                  !!t &&
+                  (t.role === 'student' || t.role === 'tutor') &&
+                  typeof t.message === 'string' &&
+                  t.message.trim().length > 0,
+              )
+              .slice(-MAX_TURNS)
+              .map((t) => ({ role: t.role, message: t.message.slice(0, MAX_TURN_CHARS) }))
+          : [];
+        const q = input.question ?? {};
+        if (
+          history.at(-1)?.role !== 'student' ||
+          typeof input.board !== 'string' ||
+          typeof input.grade !== 'string' ||
+          typeof q.prompt !== 'string'
+        ) {
+          return reply(400, { error: 'Ask the tutor a question first.' });
+        }
+
+        const today = new Date().toISOString().slice(0, 10);
+        if (today !== day) {
+          day = today;
+          turnsToday = 0;
+        }
+        if (turnsToday >= TUTOR_TURNS_PER_DAY) {
+          return reply(429, { error: "Today's AI Tutor limit is used up. It resets tomorrow." });
+        }
+        turnsToday += 1;
+
+        try {
+          // Loaded per request (Vite caches it) so a config error reads as a
+          // tutor error, not as a dev server that will not start.
+          const tutor = await server.ssrLoadModule(
+            path.resolve(import.meta.dirname, '../../packages/core/src/ai/tutor.ts'),
+          );
+          const result = await tutor.tutorReply({
+            history,
+            board: input.board,
+            grade: input.grade,
+            question: {
+              prompt: q.prompt,
+              options: Array.isArray(q.options) ? q.options.map(String) : null,
+              topicName: typeof q.topicName === 'string' ? q.topicName : '',
+              subtopicName: typeof q.subtopicName === 'string' ? q.subtopicName : '',
+            },
+          });
+          return reply(200, result);
+        } catch (err) {
+          // A turn that got no answer does not count against the cap.
+          turnsToday -= 1;
+          const name = err instanceof Error ? err.name : '';
+          const message = err instanceof Error ? err.message : String(err);
+          server.config.logger.error(`[pink-tutor] ${name}: ${message}`);
+          if (name === 'OpenAiNotConfigured') {
+            return reply(503, {
+              error:
+                'The AI Tutor is not set up: add OPENAI_API_KEY to the .env at the repo root, then restart the prototype.',
+            });
+          }
+          if (name === 'OpenAiQuotaExhausted') {
+            return reply(503, {
+              error: 'The AI Tutor is unavailable: the OpenAI account has no credit left.',
+            });
+          }
+          if (message.startsWith('Invalid environment configuration')) {
+            return reply(503, {
+              error: 'The AI Tutor cannot start: the repo-root .env is missing settings.',
+            });
+          }
+          return reply(502, {
+            error:
+              'The AI Tutor is unavailable right now. Try the theory note or Scaffold Mode instead.',
+          });
+        }
+      });
+    },
+  };
+}
+
 const web = path.resolve(import.meta.dirname, '../web/src');
 const here = path.resolve(import.meta.dirname, 'src');
 
@@ -39,7 +183,7 @@ const here = path.resolve(import.meta.dirname, 'src');
  */
 export default defineConfig({
   clearScreen: false,
-  plugins: [react(), tailwindcss(), uploadSink()],
+  plugins: [react(), tailwindcss(), uploadSink(), pinkTutor()],
   publicDir: path.resolve(import.meta.dirname, '../web/public'),
   resolve: {
     alias: [
@@ -82,6 +226,12 @@ export default defineConfig({
         replacement: path.join(here, 'pages/AuthorQuestionPage.tsx'),
       },
       { find: /^@\/components\/AppShell$/, replacement: path.join(here, 'components/AppShell.tsx') },
+      // The student's bell gains a "New" list — a paper a teacher has set —
+      // that clears once it has been opened.
+      {
+        find: /^@\/components\/dashboard\/NotificationBadge$/,
+        replacement: path.join(here, 'components/NotificationBadge.tsx'),
+      },
       // My papers, wrapped: the new-paper form gains "From your content".
       {
         find: /^@\/pages\/TeacherPapersPage$/,

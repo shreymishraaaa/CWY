@@ -6,7 +6,7 @@
 // only says where the question will land.
 //
 // The question itself is edited by the paper editor's own `PaperItemEditor`
-// (type, marks, time, reading window, word limit, maths preview, TEAM with AI,
+// (type, marks, time, word limit, maths preview, TEAM with AI,
 // video, concept tag), so a question authored here and one written into a
 // paper cannot drift: they are one component. Around it: which subject, the
 // other sub-topics it also tests, and difficulty. Saved questions come back in
@@ -285,7 +285,6 @@ export function AuthorQuestionPage() {
                 type,
                 options: type === 'MCQ' ? ['', '', '', ''] : null,
                 correctOptionIdx: null,
-                ...(type === 'MCQ' ? { answerUnlockSeconds: null } : {}),
               }))
             }
             onGenerate={(parts, mode) => generate.mutate({ parts, mode })}

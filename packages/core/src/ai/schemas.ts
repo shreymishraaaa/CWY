@@ -196,6 +196,10 @@ export const tutorResponseSchema = z.object({
 });
 export type TutorResponse = z.infer<typeof tutorResponseSchema>;
 
+/**
+ * The tutor runs on OpenAI Structured Outputs in strict mode, which rejects a
+ * schema unless every property is required and `additionalProperties` is false.
+ */
 export const tutorResponseJsonSchema = {
   type: 'object',
   properties: {
@@ -203,7 +207,8 @@ export const tutorResponseJsonSchema = {
     suggestScaffold: { type: 'boolean' },
   },
   required: ['tutorMessage', 'suggestScaffold'],
-} as const;
+  additionalProperties: false,
+};
 
 // ──────────────────────────── Paper solve ────────────────────────────
 

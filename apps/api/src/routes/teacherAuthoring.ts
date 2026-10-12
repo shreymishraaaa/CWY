@@ -4,6 +4,8 @@ import { prisma, UPLOAD_UNIT_NAME, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   BANK_PAGE,
+  ENABLED_QUESTION_TYPES,
+  isEnabledQuestionType,
   authorQuestionBody,
   conceptTagBody,
   contentIngestBody,
@@ -179,7 +181,9 @@ teacherAuthoringRouter.get(
       ...visibleTo(tenantId),
       board: subject.board,
       grade: subject.grade,
-      type: type ?? { not: 'AUDIO' },
+      // Only what a paper may carry: a written question picked from the bank
+      // would arrive in a paper that cannot be published.
+      type: { in: ENABLED_QUESTION_TYPES.filter((t) => !type || t === type) },
       subtopic: {
         topic: {
           subject: { conceptKey: subject.conceptKey },
@@ -228,7 +232,6 @@ teacherAuthoringRouter.get(
           commonErrors: true,
           videoRef: true,
           wordLimit: true,
-          answerUnlockSeconds: true,
           ownerTenantId: true,
           subtopic: {
             select: { id: true, name: true, topic: { select: { id: true, name: true } } },
@@ -359,6 +362,9 @@ teacherAuthoringRouter.post(
     }
 
     const type = questionTypeFor(item);
+    if (!isEnabledQuestionType(type)) {
+      return fail(res, 400, 'Questions are multiple choice only for now.');
+    }
     const fields = questionFieldsFromItem(
       item,
       type,

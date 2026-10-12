@@ -47,6 +47,9 @@ export type GuardSurface =
   | 'doubt'
   | 'tutor'
   | 'paper'
+  | 'common_errors'
+  | 'video_hint'
+  | 'theory_hint'
   | 'concept_tag';
 
 export interface GuardVerdict {

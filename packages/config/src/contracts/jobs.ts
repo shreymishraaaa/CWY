@@ -14,6 +14,7 @@ export const QUEUE_NAMES = {
   CUSTOM_PAPER_EXTRACT: 'custom-paper-extract',
   NOTIFICATIONS: 'notifications',
   STUDY_PLAN: 'study-plan',
+  COMMON_ERRORS: 'common-errors',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -82,6 +83,23 @@ export const NOTIFICATION_JOBS = {
 } as const;
 
 export const STUDY_PLAN_JOB = 'daily-study-plan' as const;
+
+/**
+ * Practice-topic common errors. The nightly SWEEP finds every (tenant, topic)
+ * with new practice data and enqueues one REFRESH per pair, so a model call
+ * that fails is retried on its own instead of re-running the whole night.
+ */
+export const COMMON_ERRORS_JOBS = {
+  SWEEP: 'common-errors-sweep',
+  REFRESH_TOPIC: 'common-errors-refresh-topic',
+} as const;
+
+/** One topic at one school. `conceptKey` is the TOPIC's, year-independent. */
+export const topicCommonErrorsJobSchema = z.object({
+  ...tenantScoped,
+  conceptKey: z.string().min(1).max(400),
+});
+export type TopicCommonErrorsJobData = z.infer<typeof topicCommonErrorsJobSchema>;
 
 /** Discriminator for `Job` rows, mirroring the queue that produced them. */
 export const JOB_TYPES = ['AI_GRADE', 'REPORT_GENERATION', 'CUSTOM_PAPER_EXTRACT'] as const;

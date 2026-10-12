@@ -10,6 +10,12 @@ import {
 } from '@cwy/db';
 import { logger, type BinColor } from '@cwy/config';
 import {
+  ENABLED_QUESTION_TYPES,
+  topicCommonErrorsSchema,
+  type TopicCommonErrorsDTO,
+} from '@cwy/config/contracts';
+import {
+  PRACTICE_TOPIC_PAPER_PREFIX,
   assignBin,
   confidenceBandsFor,
   revealSupportContent,
@@ -18,7 +24,7 @@ import {
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { studentScope } from '../lib/access';
+import { questionInOpenSitting, studentScope } from '../lib/access';
 import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
@@ -126,6 +132,8 @@ practiceRouter.post(
             grade: s.grade,
             // CWY's shared bank or this school's own — never another school's.
             ...visibleTo(req.tenant!.id),
+            // Only what a paper may carry (MCQ, for now).
+            type: { in: [...ENABLED_QUESTION_TYPES] },
             ...questionsUnderWhere(subtopics),
           },
           orderBy: { frequencyCount: 'desc' },
@@ -136,7 +144,20 @@ practiceRouter.post(
     // A practice session is a REUSABLE Paper (deterministic id, upserted) plus a
     // fresh StudentPaper. Reusing the paper avoids unbounded Paper growth on every
     // practice start; session history still lives in the StudentPaper rows.
-    const practicePaperId = `practice_${s.board}_${s.grade}_${topic.id}`.toLowerCase();
+    //
+    // The id names everything that decides the question list, because the
+    // upsert below rewrites it under every OPEN sitting on that paper. A
+    // school's paper carries its tenant (which sub-topics it skips), and a
+    // sub-topic practice carries the sub-topic — otherwise one student starting
+    // "Euclid's lemma" swapped the questions out from under a classmate halfway
+    // through "HCF and LCM" of the same topic. The first-party whole-topic id is
+    // unchanged so its existing rows are reused.
+    const scope = parsed.data.subtopicId ? `${topic.id}_${parsed.data.subtopicId}` : topic.id;
+    const practicePaperId = (
+      req.tenant!.type === 'SCHOOL'
+        ? `${PRACTICE_TOPIC_PAPER_PREFIX}${req.tenant!.id}_${s.board}_${s.grade}_${scope}`
+        : `${PRACTICE_TOPIC_PAPER_PREFIX}${s.board}_${s.grade}_${scope}`
+    ).toLowerCase();
     const questionIds = questions.map((q) => q.id);
     const totalMarks = questions.reduce((a, q) => a + q.maxMarks, 0);
     const totalSeconds = questions.reduce((a, q) => a + q.allocatedSeconds, 0);
@@ -156,6 +177,12 @@ practiceRouter.post(
         totalSeconds,
         mode: 'PRACTICE' as const,
         timerMode: 'ADVISORY' as const,
+        // A school's practice paper is built from its own selection (and maybe
+        // its own bank), so it belongs to it. Left GLOBAL, any workspace could
+        // open it by id.
+        ...(req.tenant!.type === 'SCHOOL'
+          ? { visibility: 'TENANT' as const, ownerTenantId: req.tenant!.id }
+          : {}),
         createdBy: req.user!.id,
       },
     });
@@ -194,16 +221,30 @@ practiceRouter.post(
     const parsed = practiceAttempt.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid attempt payload.');
 
-    const session = await prisma.studentPaper.findUnique({
-      where: { id: param(req, 'sessionId') },
+    // Tenant in the lookup, and the paper with it: the question must be one
+    // this session actually set.
+    const session = await prisma.studentPaper.findFirst({
+      where: { id: param(req, 'sessionId'), tenantId: req.tenant!.id },
+      include: { paper: { select: { questionIds: true } } },
     });
     if (!session || session.studentId !== req.user!.id) return fail(res, 404, 'Session not found.');
+    if (!session.paper.questionIds.includes(parsed.data.questionId)) {
+      return fail(res, 404, 'Question not found.');
+    }
 
     const question = await prisma.question.findUnique({ where: { id: parsed.data.questionId } });
     if (!question) return fail(res, 404, 'Question not found.');
 
     if (parsed.data.answerMethod !== 'OPTION' || question.type !== 'MCQ') {
       return fail(res, 400, 'Practice grading supports MCQ only.');
+    }
+
+    // Graded on the spot with no ladder — so never a question that a paper the
+    // student has open is still asking. This session's own paper included,
+    // unless it is a drill: a practice-by-topic sitting is answered on the
+    // exam ladder, and this route would be a free look at its answers.
+    if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
     }
 
     const isCorrect = Number(parsed.data.answer) === question.correctOptionIdx;
@@ -286,54 +327,60 @@ practiceRouter.get(
   }),
 );
 
-/** GET /api/v1/practice/common-errors */
+/**
+ * GET /api/v1/practice/topics/:topicId/common-errors
+ *
+ * What students at THIS school most often get wrong in one Practice topic — the
+ * summary the nightly `common-errors` job writes from the school's own
+ * practice-by-topic attempts (packages/core/src/commonErrors.ts). Read only:
+ * nothing here calls the model, so a briefing never waits on one.
+ *
+ * The topic must be one the school offers, the same as starting a session on
+ * it; the summary is read by (tenant, concept), so another school's is never
+ * found. An empty list with `refreshedAt: null` is the honest "not enough
+ * practice yet" state, not an error.
+ */
 practiceRouter.get(
-  '/common-errors',
+  '/topics/:topicId/common-errors',
   asyncHandler(async (req, res) => {
     const s = studentScope(req);
     if (!s) return fail(res, 400, 'Finish onboarding to set your board and grade first.');
 
-    const failures = await prisma.questionResult.findMany({
+    const topic = await prisma.topic.findFirst({
       where: {
-        studentPaper: { studentId: req.user!.id },
-        finalBin: { in: FAIL_BINS },
-        question: { board: s.board, grade: s.grade },
+        id: param(req, 'topicId'),
+        subject: { board: s.board, grade: s.grade },
+        ...offeredTopicWhere(req.tenant!),
       },
-      select: {
-        question: { select: { commonErrors: true, subtopic: { select: { id: true, name: true } } } },
-      },
+      select: { id: true, name: true, conceptKey: true },
+    });
+    if (!topic) return fail(res, 404, 'Topic not found for your board/grade.');
+
+    const row = await prisma.topicCommonErrors.findUnique({
+      where: { tenantId_conceptKey: { tenantId: req.tenant!.id, conceptKey: topic.conceptKey } },
+      select: { errors: true, sampleSize: true, studentCount: true, refreshedAt: true },
     });
 
-    const bySubtopic = new Map<
-      string,
-      { subtopicId: string; subtopicName: string; errors: Map<string, number> }
-    >();
-    for (const failure of failures) {
-      const subtopic = failure.question.subtopic;
-      const agg =
-        bySubtopic.get(subtopic.id) ??
-        { subtopicId: subtopic.id, subtopicName: subtopic.name, errors: new Map<string, number>() };
-      for (const entry of (failure.question.commonErrors as unknown[]) ?? []) {
-        const description =
-          typeof entry === 'object' && entry && 'description' in entry
-            ? String((entry as { description: unknown }).description)
-            : String(entry);
-        agg.errors.set(description, (agg.errors.get(description) ?? 0) + 1);
-      }
-      bySubtopic.set(subtopic.id, agg);
+    // Re-parsed on the way out: a row written by anything but the job is kept
+    // off a student's screen rather than half-rendered.
+    const parsed = topicCommonErrorsSchema.safeParse(row?.errors ?? []);
+    if (!parsed.success) {
+      logger.warn('Unreadable common-errors row', {
+        tenantId: req.tenant!.id,
+        conceptKey: topic.conceptKey,
+      });
     }
+    const hasSummary = Boolean(row?.refreshedAt) && parsed.success && parsed.data.length > 0;
 
-    ok(
-      res,
-      [...bySubtopic.values()].map((agg) => ({
-        subtopicId: agg.subtopicId,
-        subtopicName: agg.subtopicName,
-        errors: [...agg.errors.entries()]
-          .map(([description, frequency]) => ({ description, frequency }))
-          .sort((a, b) => b.frequency - a.frequency)
-          .slice(0, 5),
-      })),
-    );
+    const body: TopicCommonErrorsDTO = {
+      topicId: topic.id,
+      topicName: topic.name,
+      errors: hasSummary && parsed.success ? parsed.data : [],
+      sampleSize: hasSummary ? row!.sampleSize : 0,
+      studentCount: hasSummary ? row!.studentCount : 0,
+      refreshedAt: hasSummary ? row!.refreshedAt!.toISOString() : null,
+    };
+    ok(res, body);
   }),
 );
 

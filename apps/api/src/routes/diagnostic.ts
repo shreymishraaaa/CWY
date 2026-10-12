@@ -3,14 +3,15 @@ import { prisma, questionsUnderWhere, subjectInYear } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
-import { studentScope } from '../lib/access';
+import { DIAGNOSTIC_PAPER_PREFIX, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 export const diagnosticRouter: Router = Router();
 diagnosticRouter.use(requireAuth, requireTenantContext);
 
 const MAX_QUESTIONS = 15;
-const paperIdFor = (board: Board, grade: Grade): string => `diagnostic_${board}_${grade}`.toLowerCase();
+const paperIdFor = (board: Board, grade: Grade): string =>
+  `${DIAGNOSTIC_PAPER_PREFIX}${board}_${grade}`.toLowerCase();
 
 // POST /api/v1/diagnostic — (re)build the diagnostic paper + start a fresh session.
 diagnosticRouter.post(

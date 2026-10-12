@@ -5,7 +5,7 @@
  * a model answer and a free-text concept, and its AI fill writes only into blank
  * fields and switches itself off once they are full. The client asked for more:
  *
- *  - a **TEAM** section per question — Tips, Explanation, the Answer with its
+ *  - a **TEAM** section per question — a Hint, Explanation, the Answer with its
  *    marking scheme, common Mistakes — drafted by AI, editable, re-draftable;
  *  - a **time** the teacher sets, not only one derived at publish;
  *  - a **word limit** per question type;
@@ -17,6 +17,7 @@
  * product's `CustomPaperItem` has none of these fields.
  */
 import type { Board, CustomPaperItem, Grade, QuestionType } from '@cwy/config/contracts';
+import { isEnabledQuestionType, paperSeconds } from '@cwy/config/contracts';
 import {
   ALL_QUESTIONS,
   chapterById,
@@ -62,35 +63,11 @@ export function defaultAllocatedSeconds(type: PaperQuestionType, marks: number):
 }
 
 /**
- * How long the answer box stays shut on this question, in seconds.
- *
- * Subjective questions only — the client asked for a reading window on written
- * answers, where a student who starts typing at once is writing before they
- * have read. Zero means the box opens with the question.
+ * A whole paper's time — the product's own rule, not a copy of it: the sum of
+ * the questions' own times. Read by the editor's "about N min" and by publish,
+ * so the figure a teacher sees is the one the student's clock counts down from.
  */
-export function readingSeconds(item: {
-  type?: QuestionType | null;
-  answerUnlockSeconds?: number | null;
-}): number {
-  if (item.type === 'MCQ') return 0;
-  return Math.max(0, Math.round(item.answerUnlockSeconds ?? 0));
-}
-
-/**
- * A whole paper's time: each question's own time plus its reading window.
- *
- * One definition, read by the editor's "about N min" and by publish, so the
- * figure a teacher sees is the one the student's clock counts down from.
- */
-export function paperSeconds(items: TeamItem[]): number {
-  return items.reduce(
-    (sum, i) =>
-      sum +
-      (i.allocatedSeconds ?? defaultAllocatedSeconds(i.type ?? 'SHORT_DESC', i.marks ?? 1)) +
-      readingSeconds(i),
-    0,
-  );
-}
+export { paperSeconds };
 
 /**
  * A link the exam can play in place, or null.
@@ -117,13 +94,20 @@ export function wordCount(text: string): number {
   return flat.split(/\s+/).filter(Boolean).length;
 }
 
+/**
+ * How long the simulated read of an uploaded PDF takes — long enough on a stage
+ * to show the reader working. The mock settles the paper once it has passed,
+ * and the editor's loader counts down the same figure.
+ */
+export const PDF_READ_MS = 30_000;
+
 // ─────────────────────────── the item ───────────────────────────
 
 export const TEAM_PARTS = ['T', 'E', 'A', 'M'] as const;
 export type TeamPart = (typeof TEAM_PARTS)[number];
 
 export const TEAM_PART_LABEL: Record<TeamPart, string> = {
-  T: 'Tips',
+  T: 'Hint',
   E: 'Explanation',
   A: 'Answer',
   M: 'Common mistakes',
@@ -141,8 +125,6 @@ export interface TeamItem extends CustomPaperItem {
   allocatedSeconds?: number | null;
   /** Absent or null means `WORD_LIMIT` for the type. */
   wordLimit?: number | null;
-  /** The reading window before the answer box opens. See `readingSeconds`. */
-  answerUnlockSeconds?: number | null;
   /** A video the teacher chose for the third-attempt lifeline. Blank means the sub-topic's. */
   videoRef?: string | null;
   /** The sub-topic the concept names — the tag, as opposed to its label. */
@@ -160,7 +142,8 @@ export function blankParts(item: TeamItem): TeamPart[] {
   return TEAM_PARTS.filter((part) => {
     switch (part) {
       case 'T':
-        return blank(item.lightHint) || blank(item.strongHint);
+        // One hint per question, kept in `lightHint`; `strongHint` is retired.
+        return blank(item.lightHint);
       case 'E':
         return blank(item.explanation);
       case 'A':
@@ -260,12 +243,7 @@ export function tagConcept(
  * hint points at the method and the strong one names the next step — the
  * product's `HINT_LADDER_RULES` distinction, kept in the prototype's copy.
  */
-const LIGHT = [
-  (t: string) => `Start from the definition of ${t} before substituting any numbers.`,
-  (t: string) => `Name the idea this tests — ${t} — before you write anything else.`,
-  (t: string) => `Underline what is given and what is asked; ${t} is what links the two.`,
-];
-const STRONG = [
+const HINT = [
   (t: string) =>
     `Write down what is given and what is asked, then apply ${t} directly. The step most miss is the unit conversion.`,
   (t: string) =>
@@ -322,8 +300,8 @@ export function draftTeam(
 
   const out: Partial<TeamItem> = {};
   if (parts.includes('T')) {
-    out.lightHint = LIGHT[v](topic);
-    out.strongHint = STRONG[v](topic);
+    out.lightHint = HINT[v](topic);
+    out.strongHint = '';
   }
   if (parts.includes('E')) out.explanation = EXPLAIN[v](topic, where);
   if (parts.includes('A')) {
@@ -409,7 +387,6 @@ export function authoredQuestion(
     markingScheme: p.markingScheme ?? [],
     commonErrors: (p.mistakes ?? []).map((description) => ({ description, frequency: 0 })),
     tags: p.tags,
-    answerUnlockSeconds: readingSeconds(p) || null,
   };
 }
 
@@ -432,7 +409,6 @@ export interface BankQuestion {
   explanation: string;
   markingScheme: { step: string; marks: number }[];
   mistakes: string[];
-  answerUnlockSeconds: number | null;
   /** Only a link someone chose — the generated sub-topic search is not carried into a paper. */
   videoRef: string | null;
   authored: boolean;
@@ -466,7 +442,6 @@ function toBank(q: MockQuestion, authored: boolean): BankQuestion | null {
       .join('\n'),
     markingScheme: q.markingScheme,
     mistakes: q.commonErrors.map((e) => e.description),
-    answerUnlockSeconds: q.answerUnlockSeconds ?? null,
     videoRef: embeddableVideo(q.videoRef) ? (q.videoRef ?? null) : null,
     authored,
   };
@@ -498,6 +473,8 @@ export function searchBank(args: {
     if (!b) return false;
     if (chapterById.get(b.chapterId)?.subjectId !== args.subjectId) return false;
     if (args.chapterId && b.chapterId !== args.chapterId) return false;
+    // Only what a paper may carry, as `GET /teacher/question-bank` serves it.
+    if (!isEnabledQuestionType(b.type)) return false;
     if (args.type && b.type !== args.type) return false;
     if (!needle) return true;
     return `${b.text} ${b.subtopicName} ${b.chapterName}`.toLowerCase().includes(needle);
@@ -523,8 +500,9 @@ export function bankToItem(b: BankQuestion, index: number): TeamItem {
         ? b.options[b.correctOptionIdx]
         : b.correctAnswer,
     marks: b.maxMarks,
-    lightHint: b.tipsText,
-    strongHint: b.strongHintText,
+    // One hint: the bank's first, or its second when that is all it has.
+    lightHint: b.tipsText || b.strongHintText,
+    strongHint: '',
     concept: b.subtopicName,
     subtopicId: b.subtopicId,
     options: b.options,
@@ -534,7 +512,6 @@ export function bankToItem(b: BankQuestion, index: number): TeamItem {
     mistakes: b.mistakes,
     allocatedSeconds: null,
     wordLimit: null,
-    answerUnlockSeconds: b.answerUnlockSeconds,
     videoRef: b.videoRef,
     bankId: b.id,
     aiDrafted: [],
