@@ -312,9 +312,14 @@ export function normalizeLoginIdentifier(raw: string | undefined | null): string
  * Only used to label the stored row for display and reporting. Lookup never
  * branches on type — it matches the normalized value within the tenant — so a
  * misclassification here cannot lock anyone out.
+ *
+ * An '@' alone does not make an address. A generated student ID
+ * (`aarav.sharma@dps-rkp_01`, see `studentLoginId.ts`) has one too, and what
+ * tells them apart is the part after it: a mail domain has a dot and no
+ * underscore, and a school slug followed by a roll has an underscore and no dot.
  */
 export function classifyLoginIdentifier(raw: string): LoginIdentifierType {
-  if (raw.includes('@')) return 'EMAIL';
+  if (/^[^\s@]+@[^\s@_]+\.[^\s@_]+$/.test(raw.trim())) return 'EMAIL';
   if (/^[0-9]+$/.test(raw.trim())) return 'ADMISSION_NUMBER';
   return 'USERNAME';
 }

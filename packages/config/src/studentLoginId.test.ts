@@ -11,7 +11,7 @@ import {
   studentLoginName,
   type StudentLoginIdInput,
 } from './studentLoginId';
-import { normalizeLoginIdentifier } from './constants';
+import { classifyLoginIdentifier, normalizeLoginIdentifier } from './constants';
 
 const aarav: StudentLoginIdInput = {
   name: 'Aarav Sharma',
@@ -132,5 +132,12 @@ describe('a generated ID and the rest of the login path', () => {
     for (const candidate of firstN(3, { ...aarav, name: 'Zoë Fernández' })) {
       expect(normalizeLoginIdentifier(candidate)).toBe(candidate);
     }
+  });
+
+  it('is classified as a username, not an email', () => {
+    expect(classifyLoginIdentifier('aarav.sharma@dps-rkp_01')).toBe('USERNAME');
+    expect(classifyLoginIdentifier('aarav.sharma@dps-rkp_10a01-2')).toBe('USERNAME');
+    expect(classifyLoginIdentifier('priya@school.edu.in')).toBe('EMAIL');
+    expect(classifyLoginIdentifier('1234')).toBe('ADMISSION_NUMBER');
   });
 });
