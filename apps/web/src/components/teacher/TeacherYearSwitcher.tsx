@@ -16,7 +16,7 @@ export function TeacherYearSwitcher() {
     <div className="flex items-center gap-2">
       {classes && (
         <span
-          className="hidden rounded-full px-2.5 py-0.5 text-[11px] font-semibold md:inline"
+          className="hidden rounded-full px-2.5 py-0.5 text-fs-11 font-semibold md:inline"
           style={{ background: 'var(--bin-green-bg)', color: 'var(--bin-green-deep)' }}
           title="You look after this class: you read every subject's work in it and manage its roster."
         >

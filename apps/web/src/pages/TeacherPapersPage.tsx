@@ -181,14 +181,14 @@ function PaperList() {
                   <tr key={paper.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink">{paper.title}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-fs-11 text-slate-400">
                         {paper.board} · Grade {paper.grade === 'TEN' ? '10' : '12'}
                       </p>
                       {/* Which file this was — the question "which paper did I
                           upload?" has no other answer on this screen. */}
                       {paper.source === 'UPLOAD' && paper.fileName && (
                         <p
-                          className="mt-0.5 max-w-[280px] truncate text-[11px] text-slate-500"
+                          className="mt-0.5 max-w-[280px] truncate text-fs-11 text-slate-500"
                           title={paper.fileName}
                         >
                           {paper.fileName}
@@ -204,7 +204,7 @@ function PaperList() {
                     <td className="px-4 py-3 text-center text-slate-700">{paper.questionCount}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_CLASS[paper.status]}`}
+                        className={`rounded-full px-2.5 py-1 text-fs-11 font-semibold ${STATUS_CLASS[paper.status]}`}
                       >
                         {STATUS_LABEL[paper.status]}
                       </span>

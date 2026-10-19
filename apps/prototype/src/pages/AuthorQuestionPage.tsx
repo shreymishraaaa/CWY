@@ -254,7 +254,7 @@ export function AuthorQuestionPage() {
       {/* A board question often tests two ideas at once. The concept above is
           where the mastery sheet files it; these say what else it asks. */}
       <div className="rounded-xl border border-line bg-card p-3">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="mb-2 text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
           Also tests
         </p>
         <div className="flex flex-wrap items-center gap-1.5">

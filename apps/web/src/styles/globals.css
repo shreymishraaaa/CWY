@@ -184,8 +184,20 @@ body {
   background: var(--surface-app); /* warm paper canvas */
   color: var(--text-body); /* warm ink */
   font-family: var(--font-body); /* Hanken Grotesk */
+  /* Text with no size class of its own gets the same bump as everything else
+     (tokens.css). On BODY, not html: the root stays 112.5% so rem spacing does
+     not move. */
+  font-size: max(var(--font-min), calc(1rem + var(--font-bump)));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* A one-off pixel size — what used to be a hard-coded `text-[11px]` class —
+   bumped by the same rule as the type scale: `text-fs-11` is 11px + the bump,
+   never below the minimum. Kept as a utility so those sizes still read as their
+   design value in the markup, and still move when the knobs in tokens.css do. */
+@utility text-fs-* {
+  font-size: max(var(--font-min), calc(--value(number) * 1px + var(--font-bump)));
 }
 
 /* Form-control pseudo-states. The ds primitives in components/ds/Field.tsx

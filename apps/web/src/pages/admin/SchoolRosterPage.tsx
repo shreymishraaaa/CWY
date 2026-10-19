@@ -38,6 +38,7 @@ import type {
   TenantStudentDTO,
   TenantStudentPageDTO,
 } from '@cwy/config/contracts';
+import { fontPx } from '@/lib/fontSize';
 import {
   Button,
   Card,
@@ -493,7 +494,7 @@ export function SchoolRosterPage() {
                     width: '100%',
                     padding: '10px 12px',
                     fontFamily: 'var(--font-mono, monospace)',
-                    fontSize: 13,
+                    fontSize: fontPx(13),
                     color: 'var(--text-body)',
                     background: 'var(--surface-card)',
                     border: '1px solid var(--border-default)',
@@ -515,7 +516,7 @@ export function SchoolRosterPage() {
                   {classrooms.data?.map((classroom) => (
                     <code
                       key={classroom.id}
-                      className="rounded bg-paper-dim px-1.5 py-0.5 text-[11.5px] font-semibold text-forest"
+                      className="rounded bg-paper-dim px-1.5 py-0.5 text-fs-11.5 font-semibold text-forest"
                       title={classroom.name}
                     >
                       {classroom.code}
@@ -605,14 +606,14 @@ export function SchoolRosterPage() {
                     {student.loginId && (
                       <code
                         data-numeric=""
-                        className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft"
+                        className="rounded bg-slate-100 px-1.5 py-0.5 text-fs-11 font-semibold text-ink-soft"
                       >
                         {student.loginId}
                       </code>
                     )}
                     {student.status !== 'ACTIVE' && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                         style={{ background: 'var(--bin-pink-bg)', color: 'var(--bin-pink-deep)' }}
                       >
                         {student.status === 'SUSPENDED' ? 'Suspended' : 'Left'}
@@ -620,7 +621,7 @@ export function SchoolRosterPage() {
                     )}
                     {student.pendingPasswordChange && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                         style={{
                           background: 'var(--bin-orange-bg)',
                           color: 'var(--bin-orange-deep)',
@@ -631,7 +632,7 @@ export function SchoolRosterPage() {
                     )}
                     {student.credentialMode === 'SELF_MANAGED' && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                         style={{ background: 'var(--blue-bg)', color: 'var(--blue-deep)' }}
                         title="This student manages their own password. Your school can no longer reset it."
                       >

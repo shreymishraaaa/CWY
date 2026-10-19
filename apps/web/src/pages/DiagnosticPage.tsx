@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
+import { fontPx } from '@/lib/fontSize';
 
 interface DiagStatus {
   completed: boolean;
@@ -55,7 +56,7 @@ export function DiagnosticPage() {
             <>
               <p className="text-ink">Takes about 10–15 minutes. You can pause and come back.</p>
               <Button
-                style={{ padding: '12px 22px', fontSize: '15px' }}
+                style={{ padding: '12px 22px', fontSize: fontPx(15) }}
                 disabled={start.isPending}
                 onClick={() => start.mutate()}
               >

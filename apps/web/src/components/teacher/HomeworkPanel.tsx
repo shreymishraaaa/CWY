@@ -134,7 +134,7 @@ export function HomeworkPanel({
                 className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left"
               >
                 <span
-                  className="min-w-0 flex-1 truncate text-[13px] font-bold"
+                  className="min-w-0 flex-1 truncate text-fs-13 font-bold"
                   style={{ color: 'var(--text-strong)' }}
                 >
                   {nameFor(row.studentId)}
@@ -151,7 +151,7 @@ export function HomeworkPanel({
                 {row.flags.map((flag) => (
                   <span
                     key={flag}
-                    className="flex-none rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    className="flex-none rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
                     style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
                   >
                     {FLAG_LABEL[flag] ?? flag}
@@ -159,7 +159,7 @@ export function HomeworkPanel({
                 ))}
 
                 <span
-                  className="flex-none text-[11px] font-bold"
+                  className="flex-none text-fs-11 font-bold"
                   style={{ color: sent.has(row.homeworkId) ? 'var(--green-text)' : 'var(--ink-3)' }}
                 >
                   {sent.has(row.homeworkId) ? 'Sent' : 'Preview'}
@@ -170,7 +170,7 @@ export function HomeworkPanel({
                 <div className="px-4 pb-3" style={{ background: 'var(--paper-sunk)' }}>
                   <label className="block pt-2">
                     <span
-                      className="mb-1 block text-[10px] font-bold uppercase tracking-[0.08em]"
+                      className="mb-1 block text-fs-10 font-bold uppercase tracking-[0.08em]"
                       style={{ color: 'var(--ink-3)' }}
                     >
                       Note to {nameFor(row.studentId).split(' ')[0]} · drafted for you, yours to
@@ -182,7 +182,7 @@ export function HomeworkPanel({
                         patchRow(row.homeworkId, () => ({ message: event.target.value }))
                       }
                       rows={3}
-                      className="w-full rounded-lg p-2 text-[12px]"
+                      className="w-full rounded-lg p-2 text-fs-12"
                       style={{
                         background: 'var(--surface-card)',
                         border: '1px solid var(--border-default)',
@@ -197,7 +197,7 @@ export function HomeworkPanel({
                         className="flex items-center justify-between gap-3 py-1"
                       >
                         <span
-                          className="text-[12px] font-semibold"
+                          className="text-fs-12 font-semibold"
                           style={{ color: TYPE_TONE[item.type] }}
                         >
                           {item.label}
@@ -209,7 +209,7 @@ export function HomeworkPanel({
                         <button
                           type="button"
                           onClick={() => removeItem(row.homeworkId, index)}
-                          className="flex-none text-[11px] font-bold"
+                          className="flex-none text-fs-11 font-bold"
                           style={{ color: 'var(--danger)' }}
                         >
                           Remove
@@ -217,7 +217,7 @@ export function HomeworkPanel({
                       </li>
                     ))}
                     {row.items.length === 0 && (
-                      <li className="py-1 text-[12px] italic" style={{ color: 'var(--ink-3)' }}>
+                      <li className="py-1 text-fs-12 italic" style={{ color: 'var(--ink-3)' }}>
                         Nothing left to send — this paper is all first-attempt solves.
                       </li>
                     )}

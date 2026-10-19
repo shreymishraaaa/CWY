@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { roleLabel, workspaceLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
 import { signOut } from '@/lib/session';
+import { fontPx } from '@/lib/fontSize';
 
 export function ProfileMenu() {
   const navigate = useNavigate();
@@ -70,7 +71,7 @@ export function ProfileMenu() {
             width: 34,
             background: 'var(--brand-lime)',
             color: 'var(--brand-forest)',
-            fontSize: 14,
+            fontSize: fontPx(14),
           }}
         >
           {initial}
@@ -96,7 +97,7 @@ export function ProfileMenu() {
           <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--border-default)' }}>
             <div
               style={{
-                fontSize: 13,
+                fontSize: fontPx(13),
                 fontWeight: 700,
                 color: 'var(--text-body)',
                 wordBreak: 'break-all',
@@ -107,9 +108,9 @@ export function ProfileMenu() {
             {/* Role first, workspace second: which authority you are acting with
                 matters more than where, and a school admin who has forgotten they
                 are signed in as an admin is the mistake worth preventing. */}
-            <div style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 2 }}>{role}</div>
+            <div style={{ fontSize: fontPx(11.5), color: 'var(--text-hint)', marginTop: 2 }}>{role}</div>
             {workspace && (
-              <div style={{ fontSize: 11.5, color: 'var(--text-hint)', marginTop: 1 }}>
+              <div style={{ fontSize: fontPx(11.5), color: 'var(--text-hint)', marginTop: 1 }}>
                 {workspace}
               </div>
             )}
@@ -166,7 +167,7 @@ function MenuItem({
         width: '100%',
         textAlign: 'left',
         padding: '10px 14px',
-        fontSize: 13,
+        fontSize: fontPx(13),
         fontWeight: 500,
         border: 'none',
         background: 'transparent',

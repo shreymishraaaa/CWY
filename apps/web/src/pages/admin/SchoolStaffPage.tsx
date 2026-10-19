@@ -311,13 +311,13 @@ export function SchoolStaffPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-bold text-ink">{member.name}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-11 font-semibold text-ink-soft">
                         {MEMBERSHIP_ROLE_LABEL[member.role]}
                       </span>
                       {member.classTeacherOf.map((room) => (
                         <span
                           key={room.id}
-                          className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                          className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                           style={{
                             background: 'var(--bin-green-bg)',
                             color: 'var(--bin-green-deep)',
@@ -328,7 +328,7 @@ export function SchoolStaffPage() {
                       ))}
                       {member.provisionedByPlatform && (
                         <span
-                          className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft"
+                          className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-11 font-semibold text-ink-soft"
                           title="CWY created this account. Only CWY can suspend, remove or reset it."
                         >
                           Added by CWY
@@ -336,7 +336,7 @@ export function SchoolStaffPage() {
                       )}
                       {member.status !== 'ACTIVE' && (
                         <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                          className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                           style={{
                             background: 'var(--bin-pink-bg)',
                             color: 'var(--bin-pink-deep)',
@@ -347,7 +347,7 @@ export function SchoolStaffPage() {
                       )}
                       {member.pendingPasswordChange && (
                         <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                          className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                           style={{
                             background: 'var(--bin-orange-bg)',
                             color: 'var(--bin-orange-deep)',

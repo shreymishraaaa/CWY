@@ -56,7 +56,7 @@ export function HeaderField({ label, value }: { label: string; value: string }) 
   return (
     <div className="min-w-0">
       <div
-        className="text-[10px] font-bold uppercase tracking-[0.08em]"
+        className="text-fs-10 font-bold uppercase tracking-[0.08em]"
         style={{ color: 'var(--ink-3)' }}
       >
         {label}
@@ -84,7 +84,7 @@ export function FooterStat({
       style={{ borderRight: '1px solid var(--border-subtle)' }}
     >
       <span
-        className="text-[10px] font-bold uppercase tracking-[0.08em]"
+        className="text-fs-10 font-bold uppercase tracking-[0.08em]"
         style={{ color: 'var(--ink-3)' }}
       >
         {label}
@@ -145,7 +145,7 @@ export function BandTag({
       <span className="font-extrabold" style={{ fontSize: size }}>
         {BIN_LABEL[bin]}
       </span>
-      {note && <span className="text-[10px] font-semibold opacity-80">· {BIN_NOTE[bin]}</span>}
+      {note && <span className="text-fs-10 font-semibold opacity-80">· {BIN_NOTE[bin]}</span>}
     </span>
   );
 }
@@ -190,7 +190,7 @@ export function TopicRankBars({
         return (
           <li key={topic.topicId} className="flex items-center gap-2">
             <span
-              className="w-40 flex-none truncate text-[11.5px] font-semibold sm:w-56"
+              className="w-40 flex-none truncate text-fs-11.5 font-semibold sm:w-56"
               style={{ color: 'var(--text-body)' }}
               title={topic.topicName}
             >
@@ -210,7 +210,7 @@ export function TopicRankBars({
             </span>
             <span
               data-numeric=""
-              className="w-12 flex-none text-right text-[11.5px] font-extrabold"
+              className="w-12 flex-none text-right text-fs-11.5 font-extrabold"
               style={{ color: ramp.text }}
             >
               {topic.averagePercent}%
@@ -247,7 +247,7 @@ export function StartHere({
       }}
     >
       <p
-        className="text-[10px] font-bold uppercase tracking-[0.08em]"
+        className="text-fs-10 font-bold uppercase tracking-[0.08em]"
         style={{ color: 'var(--brand-ink)' }}
       >
         {title}
@@ -256,7 +256,7 @@ export function StartHere({
         {items.map((item) => (
           <li key={item.topicName} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <BandTag bin={item.bin} size={12} />
-            <span className="text-[13px] font-bold" style={{ color: 'var(--text-strong)' }}>
+            <span className="text-fs-13 font-bold" style={{ color: 'var(--text-strong)' }}>
               {item.topicName}
             </span>
             <span data-numeric="" className="text-xs font-bold" style={{ color: 'var(--ink-2)' }}>
@@ -294,7 +294,7 @@ export function BandLegend({
       style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
     >
       {order.map((bin) => (
-        <span key={bin} className="flex items-baseline gap-1.5 text-[11px]">
+        <span key={bin} className="flex items-baseline gap-1.5 text-fs-11">
           <BandTag bin={bin} size={11} />
           <span style={{ color: 'var(--ink-2)' }}>{actions[bin]}</span>
         </span>
@@ -341,19 +341,19 @@ export function TopicHeading({
       style={{ background: ramp.fill, color: ramp.deep }}
     >
       <span className="flex items-baseline gap-2">
-        <span data-numeric="" className="text-[13px] font-extrabold">
+        <span data-numeric="" className="text-fs-13 font-extrabold">
           {index}.
         </span>
-        <span className="text-[13px] font-extrabold">{topicName}</span>
+        <span className="text-fs-13 font-extrabold">{topicName}</span>
       </span>
-      <span className="flex items-center gap-1.5 text-[11px] font-bold">
+      <span className="flex items-center gap-1.5 text-fs-11 font-bold">
         <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
         {BIN_LABEL[bin]}
         <span className="font-semibold opacity-80">· {BIN_NOTE[bin]}</span>
       </span>
       <span className="ml-auto flex items-center gap-3">
         {right}
-        <span data-numeric="" className="text-[15px] font-extrabold">
+        <span data-numeric="" className="text-fs-15 font-extrabold">
           {averagePercent}%
         </span>
       </span>

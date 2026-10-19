@@ -13,6 +13,7 @@
  */
 import { useState } from 'react';
 import { Button } from '@/components/ds';
+import { fontPx } from '@/lib/fontSize';
 
 export interface SecretRevealProps {
   title: string;
@@ -70,7 +71,7 @@ export function SecretReveal({ title, identifier, secret, onDismiss }: SecretRev
             </span>
             <code
               data-numeric=""
-              style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-body)' }}
+              style={{ fontSize: fontPx(15), fontWeight: 700, color: 'var(--text-body)' }}
             >
               {identifier}
             </code>
@@ -82,7 +83,7 @@ export function SecretReveal({ title, identifier, secret, onDismiss }: SecretRev
           </span>
           <code
             data-numeric=""
-            style={{ fontSize: 19, fontWeight: 800, letterSpacing: '0.04em' }}
+            style={{ fontSize: fontPx(19), fontWeight: 800, letterSpacing: '0.04em' }}
           >
             {secret}
           </code>

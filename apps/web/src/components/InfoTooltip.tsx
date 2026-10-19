@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { SacInfo, SacKey } from '@/content/sacInfo';
 import { SAC_INFO } from '@/content/sacInfo';
+import { fontPx } from '@/lib/fontSize';
 
 interface InfoTooltipProps {
   /** A registry key, or an inline SacInfo object. */
@@ -86,8 +87,8 @@ export function InfoTooltip({ info, label }: InfoTooltipProps) {
 
   const section = (heading: string, text: string) => (
     <div style={{ marginTop: 8 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--text-hint)' }}>{heading}</div>
-      <div style={{ fontSize: 12.5, lineHeight: 1.45, color: 'var(--text-body)', marginTop: 1 }}>{text}</div>
+      <div style={{ fontSize: fontPx(10.5), fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--text-hint)' }}>{heading}</div>
+      <div style={{ fontSize: fontPx(12.5), lineHeight: 1.45, color: 'var(--text-body)', marginTop: 1 }}>{text}</div>
     </div>
   );
 
@@ -112,7 +113,7 @@ export function InfoTooltip({ info, label }: InfoTooltipProps) {
         style={{
           display: 'inline-grid', placeItems: 'center', width: 16, height: 16, marginLeft: 2,
           borderRadius: '50%', border: '1px solid var(--border-default)', background: 'transparent',
-          color: 'var(--text-hint)', fontSize: 11, fontWeight: 700, lineHeight: 1, cursor: 'pointer', flex: '0 0 auto',
+          color: 'var(--text-hint)', fontSize: fontPx(11), fontWeight: 700, lineHeight: 1, cursor: 'pointer', flex: '0 0 auto',
         }}
       >
         i
@@ -134,7 +135,7 @@ export function InfoTooltip({ info, label }: InfoTooltipProps) {
             pointerEvents: 'auto',
           }}
         >
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-accent)' }}>{data.name}</div>
+          <div style={{ fontSize: fontPx(13.5), fontWeight: 700, color: 'var(--text-accent)' }}>{data.name}</div>
           {section('What it measures', data.measures)}
           {section('Why it matters', data.matters)}
           {section('How to improve it', data.improve)}

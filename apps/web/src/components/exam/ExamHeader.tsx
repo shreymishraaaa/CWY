@@ -69,7 +69,7 @@ export function ExamHeader({
               </span>
               {streak > 0 && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-fs-11 font-bold"
                   style={{ background: 'var(--orange-bg)', color: '#BA5A17' }}
                   title="Finish today's set to keep your streak"
                 >
@@ -81,7 +81,7 @@ export function ExamHeader({
 
           {/* Centre: completion progress */}
           <div className="flex-1">
-            <div className="mb-1 flex justify-between text-[11px] text-slate-500">
+            <div className="mb-1 flex justify-between text-fs-11 text-slate-500">
               <span>Progress</span>
               <span>{progressPct}%</span>
             </div>
@@ -99,13 +99,13 @@ export function ExamHeader({
               />
             </div>
             {submitted > 0 && (
-              <div className="mt-0.5 text-[11px] text-slate-400">{submitted} graded</div>
+              <div className="mt-0.5 text-fs-11 text-slate-400">{submitted} graded</div>
             )}
           </div>
 
           {/* Right: time bar */}
           <div className="sm:w-44">
-            <div className="mb-1 flex justify-between text-[11px] text-slate-500">
+            <div className="mb-1 flex justify-between text-fs-11 text-slate-500">
               <span>{timerMode === 'ENFORCED' ? 'Time (enforced)' : 'Time'}</span>
               <span style={timeWarning ? { fontWeight: 700, color: 'var(--danger)' } : undefined}>
                 {fmt(elapsedSeconds)} / {fmt(totalSeconds)}

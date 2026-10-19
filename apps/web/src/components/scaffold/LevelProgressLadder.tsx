@@ -47,13 +47,13 @@ export function LevelProgressLadder({ current, completed, sidebranched, onSelect
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13.5px] font-bold" style={{ color: 'var(--text-strong)' }}>{node.label}</span>
+                    <span className="truncate text-fs-13.5 font-bold" style={{ color: 'var(--text-strong)' }}>{node.label}</span>
                     {sidebranched.has(level) && <span className="text-xs" title="Explored side-branch">↳</span>}
                   </div>
-                  <div className="hidden text-[11.5px] font-medium lg:block" style={{ color: 'var(--ink-3)' }}>{node.desc}</div>
+                  <div className="hidden text-fs-11.5 font-medium lg:block" style={{ color: 'var(--ink-3)' }}>{node.desc}</div>
                 </div>
                 <span
-                  className="hidden flex-none rounded-full px-2 py-0.5 text-[10.5px] font-bold lg:inline-block"
+                  className="hidden flex-none rounded-full px-2 py-0.5 text-fs-10.5 font-bold lg:inline-block"
                   style={{
                     background: isDone ? 'var(--green-bg)' : isActive ? `var(--${node.varKey}-border)` : 'var(--paper-sunk)',
                     color: isDone ? 'var(--green-text)' : isActive ? '#fff' : 'var(--ink-3)',

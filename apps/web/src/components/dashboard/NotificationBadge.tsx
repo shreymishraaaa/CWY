@@ -28,7 +28,7 @@ export function NotificationBadge() {
           <path d="M10 20a2 2 0 0 0 4 0" strokeLinecap="round" />
         </svg>
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-red-600 px-0.5 text-[9px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-red-600 px-0.5 text-fs-9 font-bold text-white">
             {count > 99 ? '99+' : count}
           </span>
         )}

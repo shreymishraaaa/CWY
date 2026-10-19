@@ -134,7 +134,7 @@ export function QuestionBankPicker({
                 className="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5 text-fs-10 font-bold">
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
                       {TYPE_LABEL[b.type]}
                     </span>
@@ -167,7 +167,7 @@ export function QuestionBankPicker({
         </ul>
 
         {data && data.total > BANK_PAGE && (
-          <p className="border-t border-line px-4 py-2 text-[11px] text-slate-500">
+          <p className="border-t border-line px-4 py-2 text-fs-11 text-slate-500">
             Showing {BANK_PAGE} of {data.total}. Narrow the search to see the rest.
           </p>
         )}

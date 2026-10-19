@@ -38,7 +38,7 @@ export function ReportButton({ questionId }: { questionId: string }) {
       </button>
       {open && (
         <div className="absolute right-0 z-20 mt-1 w-48 rounded-card border border-line bg-card p-1 shadow-lg">
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">What’s wrong?</div>
+          <div className="px-2 py-1 text-fs-10 font-semibold uppercase tracking-wide text-ink-faint">What’s wrong?</div>
           {REASONS.map((r) => (
             <button
               key={r.value}

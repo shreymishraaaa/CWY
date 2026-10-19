@@ -51,7 +51,7 @@ const studentUrl = (path: string): string => `${window.location.origin}${tenantP
  */
 function StudentLink({ path }: { path: string }) {
   return (
-    <span className="block text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+    <span className="block text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
       Student’s link · <code>{path}</code>
     </span>
   );
@@ -61,7 +61,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <section className="border-t px-4 py-3" style={{ borderColor: 'var(--border-subtle)' }}>
       <h4
-        className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+        className="mb-1.5 text-fs-10 font-bold uppercase tracking-[0.08em]"
         style={{ color: 'var(--ink-3)' }}
       >
         {title}
@@ -93,7 +93,7 @@ function Sendable({
         onChange={() => onToggle(id, label)}
         className="mt-0.5 h-3.5 w-3.5 flex-none"
       />
-      <span className="flex-1 text-[12px]" style={{ color: 'var(--ink-2)' }}>
+      <span className="flex-1 text-fs-12" style={{ color: 'var(--ink-2)' }}>
         {children ?? label}
       </span>
     </label>
@@ -135,7 +135,7 @@ function PickButton({ on, onClick, label }: { on: boolean; onClick: () => void; 
       type="button"
       onClick={onClick}
       title={label}
-      className="flex-none rounded-full px-2 py-0.5 text-[10px] font-bold transition"
+      className="flex-none rounded-full px-2 py-0.5 text-fs-10 font-bold transition"
       style={{
         background: on ? 'var(--brand-lime-soft)' : 'var(--surface-card)',
         border: `1px solid ${on ? 'var(--brand-ink)' : 'var(--border-default)'}`,
@@ -170,12 +170,12 @@ function TeamPanel({
       </Section>
 
       <Section title="Explanations">
-        <p className="text-[12px]" style={{ color: 'var(--ink-2)' }}>
+        <p className="text-fs-12" style={{ color: 'var(--ink-2)' }}>
           {data.theoryRef}
         </p>
         <ol className="mt-1.5 flex flex-col gap-1">
           {data.workedExamples.map((w, i) => (
-            <li key={w.step} className="text-[12px]" style={{ color: 'var(--ink-2)' }}>
+            <li key={w.step} className="text-fs-12" style={{ color: 'var(--ink-2)' }}>
               <span className="font-bold" style={{ color: 'var(--text-body)' }}>
                 {i + 1}. {w.step}
               </span>{' '}
@@ -186,7 +186,7 @@ function TeamPanel({
         {/* ★ The client was explicit that Orange and Pink need building up from
             the basics, not the same theory page a Green student skims. It is
             always in what goes home, so it is shown here, not ticked. */}
-        <p className="mt-2 text-[12px] font-bold" style={{ color: 'var(--brand-ink)' }}>
+        <p className="mt-2 text-fs-12 font-bold" style={{ color: 'var(--brand-ink)' }}>
           The scaffold for {data.subtopicName.toLowerCase()} goes home with every message
         </p>
         <StudentLink path={data.scaffoldHref} />
@@ -194,14 +194,14 @@ function TeamPanel({
 
       <Section title={`The answer · marked out of ${data.maxMarks}`}>
         <p
-          className="rounded-lg p-2 text-[12px]"
+          className="rounded-lg p-2 text-fs-12"
           style={{ background: 'var(--paper-sunk)', color: 'var(--text-body)' }}
         >
           {data.correctAnswer}
         </p>
         <ul className="mt-2 flex flex-col gap-1">
           {data.markingScheme.map((m) => (
-            <li key={m.step} className="flex items-baseline gap-2 text-[12px]">
+            <li key={m.step} className="flex items-baseline gap-2 text-fs-12">
               <span
                 data-numeric=""
                 className="flex-none rounded px-1.5 font-bold"
@@ -217,11 +217,11 @@ function TeamPanel({
         </ul>
         {/* No per-step counts: marks are kept per question, with the attempt
             multiplier in them, so a step "lost by" would be a guess. */}
-        <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+        <p className="mt-1.5 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
           {data.reached} in this class reached it. Marks are recorded per question, not per step, so
           where each child lost theirs is in their working, not here.
         </p>
-        <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+        <p className="mt-1.5 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
           Teacher copy. The answer and its scheme are stripped from anything a student can open.
         </p>
       </Section>
@@ -229,7 +229,7 @@ function TeamPanel({
       <Section title="Common mistakes">
         <ul className="flex flex-col gap-1">
           {data.commonErrors.map((e) => (
-            <li key={e.description} className="text-[12px]" style={{ color: 'var(--ink-2)' }}>
+            <li key={e.description} className="text-fs-12" style={{ color: 'var(--ink-2)' }}>
               {e.description}
             </li>
           ))}
@@ -274,7 +274,7 @@ function WatchPanel({
           </span>
         </div>
       ))}
-      <p className="mt-2 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+      <p className="mt-2 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
         <strong>Pick</strong> keeps one for this sub-topic, so the two or three you have vetted are
         already marked next time anyone in your school opens it. Picked videos are listed first; the
         three at the end are searches, not a checked-over library.
@@ -322,7 +322,7 @@ function PracticePanel({
           </span>
         </div>
       ))}
-      <p className="mt-2 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+      <p className="mt-2 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
         <strong>Pick</strong> assigns one to this sub-topic, so it rides along with the next
         generated homework for the children who are Orange or Pink on it. Ticking the box instead
         just adds it to “Send home” below.
@@ -368,7 +368,7 @@ function SendHome({ data, picked }: { data: HelplineBundle; picked: Map<string, 
     >
       <div className="flex items-center justify-between gap-2">
         <h4
-          className="text-[11px] font-bold uppercase tracking-wide"
+          className="text-fs-11 font-bold uppercase tracking-wide"
           style={{ color: 'var(--ink-2)' }}
         >
           Send home
@@ -377,13 +377,13 @@ function SendHome({ data, picked }: { data: HelplineBundle; picked: Map<string, 
           type="button"
           onClick={copy}
           disabled={count === 0}
-          className="rounded-full px-3 py-1 text-[11px] font-bold transition disabled:opacity-40"
+          className="rounded-full px-3 py-1 text-fs-11 font-bold transition disabled:opacity-40"
           style={{ background: 'var(--brand-ink)', color: 'var(--text-on-forest)' }}
         >
           {copied ? 'Copied' : `Copy ${count || ''}`.trim()}
         </button>
       </div>
-      <p className="mt-1 text-[10.5px]" style={{ color: 'var(--ink-3)' }}>
+      <p className="mt-1 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
         {count === 0
           ? 'Tick one or two things above.'
           : 'Copies the text below — paste it into your class group. Nothing is sent from here.'}
@@ -393,7 +393,7 @@ function SendHome({ data, picked }: { data: HelplineBundle; picked: Map<string, 
           readOnly
           value={message}
           rows={Math.min(6, count + 2)}
-          className="mt-2 w-full rounded-lg p-2 text-[11px]"
+          className="mt-2 w-full rounded-lg p-2 text-fs-11"
           style={{
             background: 'var(--surface-card)',
             border: '1px solid var(--border-default)',
@@ -474,7 +474,7 @@ function Panel({
             {HELPLINE_LABEL[panel.kind]}{' '}
             <span style={{ color: 'var(--ink-3)' }}>· Q{panel.qNumber}</span>
           </p>
-          <p className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
+          <p className="text-fs-11" style={{ color: 'var(--ink-3)' }}>
             {HELPLINE_BLURB[panel.kind]}
           </p>
         </div>
@@ -496,7 +496,7 @@ function Panel({
         />
       )}
       {isError && (
-        <p className="p-4 text-[12px]" style={{ color: 'var(--ink-3)' }}>
+        <p className="p-4 text-fs-12" style={{ color: 'var(--ink-3)' }}>
           Could not load the helplines for this question.
         </p>
       )}

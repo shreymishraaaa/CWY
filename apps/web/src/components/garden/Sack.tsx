@@ -67,7 +67,7 @@ export function SacksList({ rows }: { rows: SackRow[] }) {
                 {r.count}
               </span>
             </div>
-            <div className="text-[11px] text-ink-faint">{r.note}</div>
+            <div className="text-fs-11 text-ink-faint">{r.note}</div>
             <div
               className="mt-1.5 h-2 overflow-hidden rounded-full"
               style={{ background: 'var(--track)' }}

@@ -45,7 +45,7 @@ function Heading({ children, note }: { children: React.ReactNode; note?: string 
 function Band({ bin }: { bin: BinColor }) {
   return (
     <span
-      className="inline-flex items-center gap-1 text-[12px] font-bold"
+      className="inline-flex items-center gap-1 text-fs-12 font-bold"
       style={{ color: binRamp(bin).text }}
     >
       <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
@@ -124,7 +124,7 @@ export function PTMReportPage() {
       <SheetFrame id="cwy-ptm-report">
         <header className="px-5 py-4" style={{ background: 'var(--paper-sunk)' }}>
           <p
-            className="text-[10px] font-bold uppercase tracking-[0.08em]"
+            className="text-fs-10 font-bold uppercase tracking-[0.08em]"
             style={{ color: 'var(--ink-3)' }}
           >
             Parents’ evening · progress this term
@@ -181,7 +181,7 @@ export function PTMReportPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr
-                className="text-[10px] uppercase tracking-[0.08em]"
+                className="text-fs-10 uppercase tracking-[0.08em]"
                 style={{ color: 'var(--ink-3)' }}
               >
                 <th className="pb-1 font-bold">Subject</th>

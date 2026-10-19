@@ -64,7 +64,7 @@ export function PastPapersPage() {
                     {p.examYear ?? '—'}
                   </span>
                   <span
-                    className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                     style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
                   >
                     {p.questionCount} Q · {p.totalMarks} marks

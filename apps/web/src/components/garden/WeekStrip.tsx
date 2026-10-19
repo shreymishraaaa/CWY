@@ -20,7 +20,7 @@ export function WeekStrip({ active, count }: { active?: boolean[]; count?: numbe
           >
             {on[i] && <Icon name="flame" size={13} />}
           </div>
-          <div className="text-[10px] text-ink-faint">{d}</div>
+          <div className="text-fs-10 text-ink-faint">{d}</div>
         </div>
       ))}
     </div>

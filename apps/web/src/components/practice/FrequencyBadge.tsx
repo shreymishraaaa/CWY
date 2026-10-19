@@ -23,7 +23,7 @@ export function FrequencyBadge({ tier }: { tier: FrequencyTier }) {
   const m = META[tier];
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-fs-11 font-bold"
       style={{ color: 'var(--ink-2)', background: 'var(--paper-sunk)' }}
     >
       <Bars n={m.bars} />

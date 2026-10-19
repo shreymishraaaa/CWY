@@ -46,6 +46,7 @@ import { ACCOUNT_KEY } from '@/hooks/useSession';
 import { signIn } from '@/lib/session';
 import { surfaceForPath, tenant, tenantPath, type LoginBox } from '@/lib/tenant';
 import { useTenantInfo } from '@/hooks/useTenant';
+import { fontPx } from '@/lib/fontSize';
 
 interface SchoolLoginResponse {
   userId: string;
@@ -180,7 +181,7 @@ export function LoginPage({ box }: { box: LoginBox }) {
         <AuthHeading title="This school link doesn’t work">
           Check the address with your school, or sign in at the main CWY site.
         </AuthHeading>
-        <a href="/login" style={{ fontSize: 14 }}>
+        <a href="/login" style={{ fontSize: fontPx(14) }}>
           Go to CWY sign in
         </a>
       </AuthLayout>

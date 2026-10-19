@@ -44,7 +44,7 @@ export function ScaffoldPage() {
         style={{ background: 'var(--brand-forest)' }}
       >
         <div
-          className="text-[11.5px] font-bold uppercase tracking-wide"
+          className="text-fs-11.5 font-bold uppercase tracking-wide"
           style={{ color: 'var(--brand-lime)' }}
         >
           Scaffold · rung {current + 1} of {MAX_LEVEL + 1}
@@ -52,7 +52,7 @@ export function ScaffoldPage() {
         <div className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
           Let's build this one from the roots.
         </div>
-        <p className="mt-1.5 max-w-xl text-[13.5px] font-medium" style={{ color: '#b9d197' }}>
+        <p className="mt-1.5 max-w-xl text-fs-13.5 font-medium" style={{ color: '#b9d197' }}>
           Climb one rung at a time — nothing here is scored. Explore side-branches whenever you need
           more examples.
         </p>

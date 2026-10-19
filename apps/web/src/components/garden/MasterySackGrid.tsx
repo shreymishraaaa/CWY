@@ -31,7 +31,7 @@ export function MasterySackGrid({ byBin }: { byBin: Record<BinColor, TaskCardDTO
               </span>
             </div>
             <div className="text-xs font-bold leading-tight text-ink">{BIN_LABEL[bin]}</div>
-            <div className="mt-0.5 text-[10.5px] font-medium text-ink-faint">{BIN_NOTE[bin]}</div>
+            <div className="mt-0.5 text-fs-10.5 font-medium text-ink-faint">{BIN_NOTE[bin]}</div>
           </div>
         );
       })}

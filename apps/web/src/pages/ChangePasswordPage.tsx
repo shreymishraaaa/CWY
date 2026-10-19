@@ -23,6 +23,7 @@ import { MIN_PASSWORD_LENGTH, signOut } from '@/lib/session';
 import { useAccount } from '@/hooks/useSession';
 import { landingPathForAccount } from '@/lib/auth';
 import { tenantPath } from '@/lib/tenant';
+import { fontPx } from '@/lib/fontSize';
 
 export function ChangePasswordPage() {
   const account = useAccount(true);
@@ -121,7 +122,7 @@ export function ChangePasswordPage() {
             background: 'none',
             border: 'none',
             padding: 0,
-            fontSize: 14,
+            fontSize: fontPx(14),
             color: 'var(--text-hint)',
             cursor: 'pointer',
             textAlign: 'left',

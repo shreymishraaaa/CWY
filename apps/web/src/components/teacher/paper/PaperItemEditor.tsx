@@ -23,7 +23,7 @@ import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 
-const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide';
+const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
   'w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk';
 const SMALL_NUMBER =
@@ -36,7 +36,7 @@ export function MathPreview({ text }: { text: string }) {
   if (!text.includes('$')) return null;
   return (
     <div className="mt-1.5 rounded-lg bg-paper-sunk px-3 py-2 text-sm text-ink">
-      <span className="mr-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+      <span className="mr-2 text-fs-10 font-bold uppercase tracking-wide text-slate-400">
         Preview
       </span>
       <MathText>{text}</MathText>
@@ -161,13 +161,13 @@ export function PaperItemEditor({
               type="button"
               disabled={shapeLocked}
               onClick={() => onPatch(item.index, { allocatedSeconds: null })}
-              className="ml-1 text-[11px] font-semibold text-forest hover:underline disabled:opacity-50"
+              className="ml-1 text-fs-11 font-semibold text-forest hover:underline disabled:opacity-50"
               title={`The default for this type and marks is ${defaultSeconds / 60} min`}
             >
               set by you · reset
             </button>
           ) : (
-            <span className="ml-1 text-[11px] text-slate-400">default</span>
+            <span className="ml-1 text-fs-11 text-slate-400">default</span>
           )}
         </label>
 
@@ -215,7 +215,7 @@ export function PaperItemEditor({
 
       {type === 'MCQ' && (
         <div className="mt-3 rounded-xl bg-paper-sunk p-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <p className="mb-2 text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
             Options · select the correct choice
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -279,7 +279,7 @@ export function PaperItemEditor({
           className={INPUT}
         />
         {item.videoRef?.trim() && !youTubeEmbedUrl(item.videoRef) && (
-          <span className="mt-1 block text-[11px] text-bin-orange-text">
+          <span className="mt-1 block text-fs-11 text-bin-orange-text">
             Not a link to one video, so it can’t play inside the exam — students get it as a link to
             open instead. Paste a watch or share link to play it in place.
           </span>
@@ -358,8 +358,8 @@ function TeamEditor({
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex flex-wrap items-center gap-2 bg-paper-sunk px-3 py-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-forest">TEAM</span>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-fs-11 font-bold uppercase tracking-[0.08em] text-forest">TEAM</span>
+        <span className="text-fs-11 text-slate-500">
           {TEAM_PARTS.length - blanks.length} of 4 written
         </span>
         {editable && (
@@ -423,7 +423,7 @@ function TeamEditor({
         />
         {limit !== null && item.answer.trim() && (
           <p
-            className={`mt-1 text-[11px] ${answerWords > limit ? 'text-bin-orange-text' : 'text-slate-400'}`}
+            className={`mt-1 text-fs-11 ${answerWords > limit ? 'text-bin-orange-text' : 'text-slate-400'}`}
           >
             Model answer {answerWords} words · students get {limit}
             {answerWords > limit && ' — either the answer or the limit needs another look'}
@@ -489,7 +489,7 @@ function TeamEditor({
           )}
           {scheme.length > 0 && (
             <span
-              className={`text-[11px] font-semibold ${total === marks ? 'text-bin-green-text' : 'text-bin-orange-text'}`}
+              className={`text-fs-11 font-semibold ${total === marks ? 'text-bin-green-text' : 'text-bin-orange-text'}`}
             >
               {total === marks
                 ? `Totals ${marks} of ${marks} ✓`
@@ -543,7 +543,7 @@ function TeamPartRow({
         <div className="mb-1.5 flex items-center gap-2">
           <span className="text-xs font-bold text-ink">{TEAM_PART_LABEL[part]}</span>
           {drafted && (
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-fs-10 font-bold text-amber-700">
               AI draft — review
             </span>
           )}
@@ -552,7 +552,7 @@ function TeamPartRow({
               type="button"
               disabled={locked || !item.question.trim()}
               onClick={() => onRewrite([part], 'rewrite')}
-              className="ml-auto text-[11px] font-semibold text-slate-500 hover:text-forest disabled:opacity-40"
+              className="ml-auto text-fs-11 font-semibold text-slate-500 hover:text-forest disabled:opacity-40"
               title={`Rewrite ${TEAM_PART_LABEL[part].toLowerCase()} with AI`}
             >
               ↻ Rewrite
@@ -600,7 +600,7 @@ function ConceptTag({
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <span className="text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
         Concept
       </span>
       {editing ? (

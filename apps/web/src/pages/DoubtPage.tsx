@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { apiPost } from '@/lib/api';
 import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
+import { fontPx } from '@/lib/fontSize';
 
 interface DoubtResult {
   problemText: string;
@@ -107,7 +108,7 @@ export function DoubtPage() {
 
           <div>
             <Button
-              style={{ padding: '11px 20px', fontSize: '15px' }}
+              style={{ padding: '11px 20px', fontSize: fontPx(15) }}
               disabled={!canSolve}
               onClick={solve}
             >

@@ -74,19 +74,19 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className="rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+                className="rounded-full px-2.5 py-1 text-fs-11.5 font-bold"
                 style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
               >
                 {subjectName(t.subjectId)}
               </span>
               <FrequencyBadge tier={tiers.get(t) ?? 'Low'} />
             </div>
-            <span className="text-[16px] font-extrabold tracking-tight" style={{ color: 'var(--text-strong)' }}>
+            <span className="text-fs-16 font-extrabold tracking-tight" style={{ color: 'var(--text-strong)' }}>
               {t.name}
             </span>
             {t.confidenceBand && (
               <span
-                className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-fs-11 font-bold"
                 style={{ background: BAND_FILL[t.confidenceBand], color: '#fff' }}
               >
                 {BAND_TAG[t.confidenceBand]}

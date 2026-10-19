@@ -79,7 +79,7 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
               {tooltipId === q.id && (q.topicName || q.subtopicName) && (
                 <div
                   role="tooltip"
-                  className="absolute left-2 top-full z-20 mt-1 w-max max-w-[12rem] rounded-lg bg-slate-900 px-2 py-1 text-[11px] text-white shadow-lg"
+                  className="absolute left-2 top-full z-20 mt-1 w-max max-w-[12rem] rounded-lg bg-slate-900 px-2 py-1 text-fs-11 text-white shadow-lg"
                 >
                   {q.topicName}
                   {q.subtopicName ? ` · ${q.subtopicName}` : ''}

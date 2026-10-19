@@ -130,7 +130,7 @@ function ReportCard({
                     </div>
                   );
                 })}
-                <p className="text-[11px] text-ink-faint">Click an option to set it as the correct answer key.</p>
+                <p className="text-fs-11 text-ink-faint">Click an option to set it as the correct answer key.</p>
               </div>
             )}
 

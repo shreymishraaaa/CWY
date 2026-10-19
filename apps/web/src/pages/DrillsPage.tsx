@@ -11,6 +11,7 @@ import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
 import { ReportButton } from '@/components/ReportButton';
 import { MotivationBanner } from '@/components/MotivationBanner';
+import { fontPx } from '@/lib/fontSize';
 
 interface WeakTag {
   tag: string;
@@ -273,7 +274,7 @@ export function DrillsPage() {
           </div>
           <div>
             <Button
-              style={{ padding: '12px 22px', fontSize: '15px' }}
+              style={{ padding: '12px 22px', fontSize: fontPx(15) }}
               disabled={starting}
               onClick={startDrill}
             >

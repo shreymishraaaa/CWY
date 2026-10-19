@@ -241,7 +241,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                       key={t.key}
                       onClick={() => setTab(t.key)}
                       whileTap={{ scale: 0.93 }}
-                      className="relative overflow-hidden rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                      className="relative overflow-hidden rounded-full px-2.5 py-1 text-fs-11 font-semibold"
                       style={{
                         color: active ? '#fff' : '#475569',
                         border: '1px solid ' + (active ? 'var(--brand-forest)' : '#e2e8f0'),
@@ -330,7 +330,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                     <button
                       key={t.key}
                       onClick={() => setTab(t.key)}
-                      className="relative pb-2 text-[12px] font-semibold transition-colors"
+                      className="relative pb-2 text-fs-12 font-semibold transition-colors"
                       style={{ color: active ? 'var(--brand-forest)' : '#64748b' }}
                     >
                       {t.label}

@@ -134,7 +134,7 @@ export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onB
                       {paper.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-fs-10 font-semibold ${badge.cls}`}
                     >
                       {badge.text}
                     </span>

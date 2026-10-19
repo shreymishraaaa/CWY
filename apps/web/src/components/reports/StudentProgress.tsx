@@ -32,6 +32,7 @@ import { apiGet } from '@/lib/api';
 import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
 import { MasterySheet } from '@/components/reports/MasterySheet';
 import type { BinColor, MasterySheetOption } from '@cwy/config/contracts';
+import { fontPx } from '@/lib/fontSize';
 
 const MODE_LABEL: Record<string, string> = {
   EXAM: 'Exam',
@@ -125,7 +126,7 @@ function ScoreTrend({
               <XAxis
                 dataKey="tick"
                 interval={0}
-                tick={{ fontSize: 11, fill: 'var(--ink-3)' }}
+                tick={{ style: { fontSize: fontPx(11) }, fill: 'var(--ink-3)' }}
                 stroke="var(--border-default)"
                 tickLine={false}
               />
@@ -133,7 +134,7 @@ function ScoreTrend({
                 domain={[0, 100]}
                 ticks={[0, 25, 50, 75, 100]}
                 tickFormatter={(v: number) => `${v}%`}
-                tick={{ fontSize: 10, fill: 'var(--ink-3)' }}
+                tick={{ style: { fontSize: fontPx(10) }, fill: 'var(--ink-3)' }}
                 stroke="var(--border-default)"
                 tickLine={false}
                 width={46}
@@ -320,7 +321,7 @@ export function StudentProgress({
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span
-                    className="truncate text-[11px] font-bold uppercase tracking-wide"
+                    className="truncate text-fs-11 font-bold uppercase tracking-wide"
                     style={{ color: 'var(--ink-3)' }}
                   >
                     {p.subject}
@@ -335,7 +336,7 @@ export function StudentProgress({
                 </span>
 
                 <span
-                  className="line-clamp-2 text-[12px] font-semibold leading-snug"
+                  className="line-clamp-2 text-fs-12 font-semibold leading-snug"
                   style={{ color: 'var(--text-body)' }}
                 >
                   {p.title}
@@ -343,7 +344,7 @@ export function StudentProgress({
 
                 <RampBar counts={p.binCounts} />
 
-                <span className="text-[10px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+                <span className="text-fs-10 font-semibold" style={{ color: 'var(--ink-3)' }}>
                   {MODE_LABEL[p.mode] ?? p.mode} · {fmtDate(p.date)}
                 </span>
               </button>

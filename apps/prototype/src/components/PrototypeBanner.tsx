@@ -15,7 +15,7 @@ export function PrototypeBanner() {
     <div className="fixed bottom-3 right-3 z-50 text-xs">
       {open && (
         <div className="mb-2 w-64 rounded-xl border border-line bg-paper-raised p-2 shadow-lg">
-          <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+          <p className="px-2 py-1 text-fs-11 font-semibold uppercase tracking-wide text-ink-faint">
             Switch persona
           </p>
           {PERSONAS.map((p) => (
@@ -33,7 +33,7 @@ export function PrototypeBanner() {
               }`}
             >
               {p.label}
-              <span className="block text-[11px] text-ink-faint">
+              <span className="block text-fs-11 text-ink-faint">
                 {p.tenantSlug ? p.tenantSlug : 'root domain'}
               </span>
             </button>
