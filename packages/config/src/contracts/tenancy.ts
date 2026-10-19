@@ -14,7 +14,6 @@
 
 import { z } from 'zod';
 import { zBoard, zGrade } from './api';
-import { ROLL_NUMBER_MAX, ROLL_NUMBER_RE } from '../studentLoginId';
 import {
   LEVEL_CODE_RE,
   PASSWORD_MIN_LENGTH,
@@ -282,25 +281,7 @@ export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
 // ── Tenant: students ────────────────────────────────────────────────────────
 
 /**
- * A roll number, exactly as the school writes it — leading zeros kept, because
- * it is printed into the student's sign-in ID (`aarav.sharma@dps-rkp_01`).
- *
- * Unique per CLASS, not per school: 10-A and 10-B both have a roll 01. That is
- * why it is no longer the ID by itself.
- */
-export const zRollNumber = z
-  .string()
-  .trim()
-  .min(1, 'Enter a roll number.')
-  .max(ROLL_NUMBER_MAX)
-  .regex(ROLL_NUMBER_RE, { error: 'A roll number is letters and digits only.' });
-
-/**
  * One rostered student.
- *
- * No login ID: the server generates it from the name, the school and the roll
- * number (`studentLoginId.ts`) and returns it, so no two staff members invent
- * two conventions, and a clash is settled by a rule rather than a retry.
  *
  * `email` is optional and that is the substantive difference from B2C signup: a
  * school student may have no address at all. When absent the credential adapter
@@ -310,12 +291,13 @@ export const zRollNumber = z
 export const createStudentBody = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(255).optional(),
+  loginId: zLoginIdentifier,
   // The classroom states the cohort. Board, grade and section are read from it
   // rather than sent alongside, because two statements of the same fact in one
   // request need a rule for which wins, and nobody writes that rule down.
   classroomId: z.string().min(1),
-  rollNumber: zRollNumber,
   admissionNumber: z.string().trim().max(64).optional(),
+  rollNumber: z.string().trim().max(64).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
   // Required, exactly as in the import. The staff member issuing the account is
   // the one writing it on the slip they hand over, and a generated password
@@ -347,7 +329,7 @@ export type CreateStudentBody = z.infer<typeof createStudentBody>;
 export const importStudentRow = z.object({
   name: z.string().trim().min(1).max(120),
   classroomCode: z.string().trim().min(1).max(80),
-  rollNumber: zRollNumber,
+  loginId: zLoginIdentifier,
   password: zPassword,
 });
 export type ImportStudentRow = z.infer<typeof importStudentRow>;

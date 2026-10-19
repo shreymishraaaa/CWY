@@ -18,8 +18,6 @@ import {
   classifyLoginIdentifier,
   logger,
   normalizeLoginIdentifier,
-  pickStudentLoginId,
-  studentLoginIdPrefix,
   type Board,
   type Grade,
   type MembershipRole,
@@ -50,7 +48,7 @@ export interface CreatedCredential {
 }
 
 export interface CreatedStudent extends CreatedCredential {
-  /** The generated sign-in ID, exactly as stored and as the student types it. */
+  /** The sign-in ID as the school typed it — echoed so the slip can be printed. */
   loginId: string;
 }
 
@@ -78,14 +76,12 @@ export interface CreateStudentInput {
   actor: ActorContext;
   name: string;
   email?: string;
-  /** The school's URL slug — the middle of every ID this school issues. */
-  schoolSlug: string;
+  loginId: string;
   board: Board;
   grade: Grade;
   section?: string;
   admissionNumber?: string;
-  /** Unique per CLASS; printed into the sign-in ID with its leading zeros. */
-  rollNumber: string;
+  rollNumber?: string;
   classroomId?: string;
   parentEmail?: string;
   /**
@@ -101,13 +97,7 @@ export interface CreateStudentInput {
 }
 
 /**
- * Create one rostered student, and generate their sign-in ID.
- *
- * The ID is `<first>.<last>@<school>_<roll>`, falling back to the class form and
- * then a numbered class form on a clash — the rule lives once, in
- * `studentLoginId.ts` in @cwy/config. Every candidate shares a prefix, so the
- * taken ones are read in one query; the tenant's unique index on the normalized
- * identifier remains the real guarantee if two creates race.
+ * Create one rostered student.
  *
  * Ordering note, which is the subtle part: Better Auth's sign-up runs BEFORE the
  * transaction, because it manages its own `User` and `Account` rows and cannot
@@ -125,46 +115,25 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedS
     grade,
     section,
     admissionNumber,
+    rollNumber,
     classroomId,
     parentEmail,
   } = input;
-  const rollNumber = input.rollNumber.trim();
+  const loginId = input.loginId.trim();
 
-  // A roll number is unique per CLASS — 10-A and 10-B both have a roll 01 — so
-  // that is where it is checked. Before anything is created, so the common case
-  // fails with a sentence rather than halfway in.
-  if (classroomId) {
-    const taken = await prisma.studentMembershipProfile.findFirst({
-      where: {
-        tenantId,
-        rollNumber: { equals: rollNumber, mode: 'insensitive' },
-        membership: {
-          tenantId,
-          classroomEnrollment: { some: { classroomId, tenantId, leftAt: null } },
-        },
-      },
-      select: { id: true },
-    });
-    if (taken) {
-      throw new ProvisioningError(`Roll number ${rollNumber} is already taken in that class.`, 409);
-    }
-  }
-
-  const prefix = studentLoginIdPrefix(name, input.schoolSlug);
-  const issued = await prisma.tenantLoginIdentifier.findMany({
-    where: { tenantId, identifierNormalized: { startsWith: prefix } },
-    select: { identifierNormalized: true },
-  });
-  const takenIds = new Set(issued.map((row) => row.identifierNormalized));
-  const loginId = pickStudentLoginId(
-    { name, schoolSlug: input.schoolSlug, rollNumber, grade, section },
-    (candidate) => takenIds.has(candidate),
-  );
-  // The generator emits normalized IDs; normalizing again is the uniqueness
-  // rule asserting it, not a transformation.
   const normalized = normalizeLoginIdentifier(loginId);
-  if (normalized !== loginId) {
-    throw new ProvisioningError('Could not make a sign-in ID from that name.');
+  if (!normalized) throw new ProvisioningError('Enter a valid login ID.');
+
+  // Checked before creating anything, so the common case fails with a message a
+  // staff member can act on rather than through a constraint violation halfway
+  // in. The unique index remains the actual guarantee — this check can lose a
+  // race, the index cannot.
+  const clash = await prisma.tenantLoginIdentifier.findUnique({
+    where: { tenantId_identifierNormalized: { tenantId, identifierNormalized: normalized } },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new ProvisioningError(`The ID "${loginId}" is already in use at this school.`, 409);
   }
 
   const temporaryPassword = input.password.trim();
