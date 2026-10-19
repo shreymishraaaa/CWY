@@ -55,6 +55,7 @@ import {
   requireTenantContextOrSupport,
 } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
+import { importStudent } from '../lib/importStudent';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
@@ -632,8 +633,8 @@ tenantAdminRouter.post(
  * should create 397 students and tell the admin about the three, rather
  * than reject the lot and make them find the problems by bisection.
  *
- * Each row goes through the SAME createStudent as a single create, so an
- * imported student is identical to a created one in every field.
+ * New IDs use the same createStudent as single creation. Existing IDs retain
+ * their account and password when a school admin re-enrols them after rollover.
  */
 tenantAdminRouter.post(
   '/students/import',
@@ -683,28 +684,34 @@ tenantAdminRouter.post(
       }
 
       try {
-        const result = await createStudent({
-          tenantId,
-          actor: actorOf(req),
-          name: student.name,
-          loginId: student.loginId,
-          password: student.password,
-          // Read from the classroom, never from the row. The classroom is the
-          // one place a student's cohort is stated, so it is the only place it
-          // can be wrong.
-          board: classroom.board,
-          grade: classroom.grade,
-          section: classroom.section ?? undefined,
-          // The third column is the school's own number for the student. It is
-          // the login ID, and stored as the roll number too.
-          rollNumber: student.loginId,
-          classroomId: classroom.id,
+        const result = await importStudent(
+          {
+            tenantId,
+            actor: actorOf(req),
+            name: student.name,
+            loginId: student.loginId,
+            password: student.password,
+            // Read from the classroom, never from the row. The classroom is the
+            // one place a student's cohort is stated, so it is the only place it
+            // can be wrong.
+            board: classroom.board,
+            grade: classroom.grade,
+            section: classroom.section ?? undefined,
+            // The third column is the school's own number for the student. It is
+            // the login ID, and stored as the roll number too.
+            rollNumber: student.loginId,
+            classroomId: classroom.id,
+          },
+          actsSchoolWide(req),
+        );
+        created.push({
+          ...who,
+          loginId: result.loginId,
+          classroomCode: classroom.code,
+          existing: result.existing,
         });
-        created.push({ ...who, loginId: result.loginId, classroomCode: classroom.code });
       } catch (err) {
-        // Idempotent in effect: re-running an import after fixing three rows
-        // re-reports the already-created ones ("already in use") rather than
-        // producing a second copy of each.
+        // Row failures leave successful imports available for an idempotent retry.
         failed.push({
           ...who,
           error: err instanceof ProvisioningError ? err.message : 'Could not create this student.',
@@ -712,6 +719,7 @@ tenantAdminRouter.post(
       }
     }
 
+    const existing = created.filter((student) => student.existing).length;
     await writeAudit({
       action: 'STUDENT_BULK_IMPORTED',
       tenantId,
@@ -719,14 +727,16 @@ tenantAdminRouter.post(
       actorMembershipId: req.membership?.id ?? null,
       metadata: {
         attempted: parsed.data.students.length,
-        created: created.length,
+        created: created.length - existing,
+        existing,
         failed: failed.length,
       },
     });
 
     logger.info('Roster import complete', {
       tenantId,
-      created: created.length,
+      created: created.length - existing,
+      existing,
       failed: failed.length,
     });
     // Deliberately no passwords in the response: the admin chose them and

@@ -262,7 +262,9 @@ export function SchoolRosterPage() {
       )}
 
       {importResult && (
-        <Card title={`Imported ${importResult.created.length} students`}>
+        <Card
+          title={`Imported ${importResult.created.length} student${importResult.created.length === 1 ? '' : 's'}`}
+        >
           {importResult.failed.length > 0 && (
             <div className="mb-3">
               <p className="text-sm font-semibold text-danger">
@@ -278,14 +280,13 @@ export function SchoolRosterPage() {
             </div>
           )}
 
-          {/* Printed once, as a table. There is no way back to these passwords,
-              which is why the whole set is shown together rather than one at a
-              time — an admin needs to print the lot in one go. */}
+          {/* The result distinguishes new credentials from accounts whose password was retained. */}
           {importResult.created.length > 0 && (
             <>
               <p className="mb-2 text-sm text-ink-soft">
-                These students can sign in now with the ID below and the password you set. Each is
-                asked to choose their own password the first time they use it.
+                New students use the password in your import and change it at first sign-in.
+                Returning students keep their existing password and history; the imported password
+                is ignored.
               </p>
               <div style={{ overflowX: 'auto' }}>
                 <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
@@ -294,6 +295,7 @@ export function SchoolRosterPage() {
                       <th className="py-1.5 text-left font-semibold">Name</th>
                       <th className="py-1.5 text-left font-semibold">Sign-in ID</th>
                       <th className="py-1.5 text-left font-semibold">Class</th>
+                      <th className="py-1.5 text-left font-semibold">Account</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -305,6 +307,9 @@ export function SchoolRosterPage() {
                         </td>
                         <td className="py-1.5" data-numeric="">
                           {row.classroomCode}
+                        </td>
+                        <td className="py-1.5">
+                          {row.existing ? 'Existing · password unchanged' : 'New'}
                         </td>
                       </tr>
                     ))}
@@ -402,12 +407,14 @@ export function SchoolRosterPage() {
             <div>
               <Button
                 type="submit"
-                disabled={!passwordValid || !loginId.trim() || !classroomId || createStudent.isPending}
+                disabled={
+                  !passwordValid || !loginId.trim() || !classroomId || createStudent.isPending
+                }
               >
                 {createStudent.isPending ? 'Adding…' : 'Add student'}
               </Button>
               <p className="mt-2 text-xs text-ink-soft">
-                Their sign-in ID is made for you and shown once they are added.
+                Their sign-in ID is the roll or admission number you entered.
               </p>
             </div>
           </form>
@@ -416,6 +423,12 @@ export function SchoolRosterPage() {
 
       {mode === 'many' && (
         <Card title="Import a list of students">
+          <p className="mb-4 text-sm text-ink-soft">
+            Use a permanent ID unique to each student in this school. After starting a new year, a
+            school admin can import returning students with the same ID and name into their new
+            class. Their login, password and history stay the same. Do not reuse an ID for another
+            student.
+          </p>
           <div className="flex flex-col gap-4">
             {/* The file is read here, in the browser, into the same box a paste
                 fills — so a CSV and a paste go through one parser, and the admin
@@ -459,7 +472,7 @@ export function SchoolRosterPage() {
 
             <Field
               label="Or paste one student per line"
-              hint="Name, class code, roll number, password — one student per line, separated by commas or tabs. The roll number is what the student types to sign in. The password is the one you hand out; the student is asked to change it at first sign-in."
+              hint="Name, class code, roll number, password — one student per line, separated by commas or tabs. The roll number is what the student types to sign in. For new students, the password is the one you hand out and they change it at first sign-in. Existing passwords are unchanged."
             >
               {({ id }) => (
                 <textarea

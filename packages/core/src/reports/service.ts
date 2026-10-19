@@ -196,13 +196,17 @@ export async function loadPaperSittings(
             name: true,
             section: true,
             grade: true,
+            archivedAt: true,
             enrollments: {
               where: {
                 tenantId,
-                leftAt: null,
-                membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
+                membership: { tenantId, role: 'STUDENT' },
+                OR: [
+                  { classroom: { archivedAt: { not: null } } },
+                  { leftAt: null, membership: { status: 'ACTIVE' } },
+                ],
               },
-              select: { membership: { select: { userId: true } } },
+              select: { enrolledAt: true, leftAt: true, membership: { select: { userId: true } } },
             },
             teacherScope: {
               where: { tenantId },
@@ -230,13 +234,29 @@ export async function loadPaperSittings(
   const sittingsQuery = await prisma.studentPaper.findMany({
     where: { tenantId, paperId: { in: paperIds } },
     orderBy: { startedAt: 'desc' },
-    select: { id: true, studentId: true, paperId: true, status: true },
+    select: { id: true, studentId: true, paperId: true, status: true, startedAt: true },
   });
-  // Latest sitting per (paper, student) — a retake replaces the earlier one.
-  const latest = new Map<string, (typeof sittingsQuery)[number]>();
-  for (const sp of sittingsQuery) {
-    const key = `${sp.paperId}:${sp.studentId}`;
-    if (!latest.has(key)) latest.set(key, sp);
+  // Pick within each archived enrolment period. A later retake of a shared
+  // paper must not rewrite the previous year's report after re-enrolment.
+  const latestByTarget = new Map<string, Map<string, (typeof sittingsQuery)[number]>>();
+  for (const target of targets) {
+    const room = target.classroomId ? classroomById.get(target.classroomId) : null;
+    const roster = room ? new Map(room.enrollments.map((e) => [e.membership.userId, e])) : null;
+    const latest = new Map<string, (typeof sittingsQuery)[number]>();
+    for (const sp of sittingsQuery) {
+      if (sp.paperId !== target.paperId || latest.has(sp.studentId)) continue;
+      if (target.classroomId && !roster?.has(sp.studentId)) continue;
+      const enrollment = roster?.get(sp.studentId);
+      if (
+        room?.archivedAt &&
+        enrollment &&
+        (sp.startedAt < enrollment.enrolledAt ||
+          sp.startedAt > (enrollment.leftAt ?? room.archivedAt))
+      )
+        continue;
+      latest.set(sp.studentId, sp);
+    }
+    latestByTarget.set(targetKey(target), latest);
   }
 
   const rosterIdsFor = (t: SittingTarget): string[] => {
@@ -244,13 +264,15 @@ export async function loadPaperSittings(
       const room = classroomById.get(t.classroomId);
       return room ? room.enrollments.map((e) => e.membership.userId) : [];
     }
-    return [...latest.values()].filter((sp) => sp.paperId === t.paperId).map((sp) => sp.studentId);
+    return [...latestByTarget.get(targetKey(t))!.keys()];
   };
 
   const allStudentIds = [...new Set(targets.flatMap(rosterIdsFor))];
-  const onARoster = new Set(allStudentIds);
-  const relevantSps = [...latest.values()].filter((sp) => onARoster.has(sp.studentId));
-  const spIds = relevantSps.map((sp) => sp.id);
+  const spIds = [
+    ...new Set(
+      [...latestByTarget.values()].flatMap((latest) => [...latest.values()].map((sp) => sp.id)),
+    ),
+  ];
 
   const [questions, results, seconds, people] = await Promise.all([
     loadQuestions(papers.flatMap((p) => p.questionIds)),
@@ -296,7 +318,7 @@ export async function loadPaperSittings(
 
     const sittings = new Map<string, StudentSitting>();
     for (const student of roster) {
-      const sp = latest.get(`${paper.id}:${student.id}`);
+      const sp = latestByTarget.get(targetKey(target))!.get(student.id);
       if (!sp) continue;
       sittings.set(student.id, {
         studentPaperId: sp.id,

@@ -316,14 +316,13 @@ export type CreateStudentBody = z.infer<typeof createStudentBody>;
  * classroom the code names rather than repeated per row — a row that disagreed
  * with its own classroom would have to be resolved by a rule nobody wrote down.
  *
- * The sign-in ID is generated per row and returned in the result, exactly as a
- * single create does it. The password is the school's, not generated: it is
+ * The school supplies a permanent sign-in ID. Returning students keep their
+ * existing account and password. For new students the supplied password is
  * temporary in the only sense that matters — `mustChangePassword` is set, and
  * the student replaces it at first sign-in.
  *
- * Each row runs through the SAME domain service as single creation rather than
- * a faster bulk path — a second implementation is how the two drift until an
- * imported student differs from a created one in some field nobody compares.
+ * New students run through the same domain service as single creation. Existing
+ * IDs are matched within the school and re-enrolled without recreating people.
  * Capped so one request cannot hold the server indefinitely.
  */
 export const importStudentRow = z.object({
