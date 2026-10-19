@@ -48,12 +48,17 @@ scaffoldRouter.get(
     if (!parsed.success) return fail(res, 400, 'subjectId is required.');
     const { subjectId, fromTopicId } = parsed.data;
 
-    const subject = await prisma.subject.findFirst({ where: { id: subjectId, board: s.board, grade: s.grade } });
+    const subject = await prisma.subject.findFirst({
+      where: { id: subjectId, board: s.board, grade: s.grade },
+    });
     if (!subject) return fail(res, 404, 'Subject not found for your board/grade.');
 
     let fromOrder: number | null = null;
     if (fromTopicId) {
-      const fromTopic = await prisma.topic.findFirst({ where: { id: fromTopicId, subjectId }, select: { order: true } });
+      const fromTopic = await prisma.topic.findFirst({
+        where: { id: fromTopicId, subjectId },
+        select: { order: true },
+      });
       fromOrder = fromTopic?.order ?? null;
     }
 
@@ -150,7 +155,14 @@ scaffoldRouter.get(
 
     // Practice questions for this level (answer keys stripped).
     const practiceQuestions = sl.practiceQIds.length
-      ? await prisma.question.findMany({ where: { id: { in: sl.practiceQIds } } })
+      ? await prisma.question.findMany({
+          where: {
+            id: { in: sl.practiceQIds },
+            board: s.board,
+            grade: s.grade,
+            ...visibleTo(req.tenant!.id),
+          },
+        })
       : [];
 
     // Side-branch: extra same-subtopic practice ranked by frequency, excluding the level's set.
@@ -203,6 +215,7 @@ scaffoldRouter.post(
       ? await prisma.question.findFirst({
           where: {
             id: parsed.data.questionId,
+            ...visibleTo(req.tenant!.id),
             ...questionsUnderWhere(subtopics),
             board: s.board,
             grade: s.grade,
@@ -221,7 +234,11 @@ scaffoldRouter.post(
     if (parsed.data.answerMethod === 'OPTION' && question.type === 'MCQ') {
       isCorrect = Number(parsed.data.answer) === question.correctOptionIdx;
     } else {
-      return fail(res, 400, 'Typed/scan scaffold grading routes via the AI service (not implemented here).');
+      return fail(
+        res,
+        400,
+        'Typed/scan scaffold grading routes via the AI service (not implemented here).',
+      );
     }
 
     // Practice-only tracking — no bin assignment on QuestionResult.

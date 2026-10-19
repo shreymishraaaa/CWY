@@ -197,7 +197,9 @@ practiceRouter.post(
       {
         session,
         topic,
-        questions: questions.map((q) => stripQuestionForExam(q as unknown as Record<string, unknown>)),
+        questions: questions.map((q) =>
+          stripQuestionForExam(q as unknown as Record<string, unknown>),
+        ),
       },
       201,
     );
@@ -402,7 +404,12 @@ practiceRouter.get(
     const subtopics = await subtopicConcepts(prisma, [param(req, 'id')]);
     const questions = subtopics.length
       ? await prisma.question.findMany({
-          where: { ...questionsUnderWhere(subtopics), board: s.board, grade: s.grade },
+          where: {
+            ...questionsUnderWhere(subtopics),
+            board: s.board,
+            grade: s.grade,
+            ...visibleTo(req.tenant!.id),
+          },
           select: { theoryRef: true, videoRef: true },
         })
       : [];
@@ -423,7 +430,7 @@ practiceRouter.get(
   '/progress',
   asyncHandler(async (req, res) => {
     const results = await prisma.practiceResult.findMany({
-      where: { studentId: req.user!.id },
+      where: { tenantId: req.tenant!.id, studentId: req.user!.id },
       select: { bin: true, source: true },
     });
     const binCounts: Record<BinColor, number> = {

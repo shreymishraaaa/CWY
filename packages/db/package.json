@@ -16,7 +16,8 @@
     "seed": "dotenv -e ${ENV_FILE:-../../.env} -- tsx prisma/seed.ts",
     "seed:demo": "dotenv -e ${ENV_FILE:-../../.env} -- tsx prisma/demo-student.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "status": "dotenv -e ${ENV_FILE:-../../.env} -- prisma migrate status"
   },
   "dependencies": {
     "@cwy/config": "workspace:*",
