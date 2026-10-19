@@ -7,6 +7,7 @@
 // off to. Same brand bar, same warm paper canvas, same forest headings.
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { forwardRef, useId } from 'react';
+import { fontPx } from '@/lib/fontSize';
 
 interface AuthLayoutProps {
   children: ReactNode;
@@ -129,5 +130,5 @@ export function AuthError({ children }: { children: ReactNode }) {
 export const AUTH_BUTTON_STYLE: CSSProperties = {
   width: '100%',
   padding: '13px 20px',
-  fontSize: '15px',
+  fontSize: fontPx(15),
 };

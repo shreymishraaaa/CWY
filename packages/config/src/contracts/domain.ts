@@ -1025,7 +1025,7 @@ export interface TenantStaffMemberDTO {
 /** `POST /tenant-admin/students` — the student just created. */
 export interface CreatedStudentDTO {
   userId: string;
-  /** The generated sign-in ID — what goes on the slip. */
+  /** The sign-in ID as the school typed it — what goes on the slip. */
   loginId: string;
   /** The school's own password, echoed once so the slip can be printed. */
   temporaryPassword: string;
@@ -1036,12 +1036,10 @@ export interface RosterImportResultDTO {
   created: {
     row: number;
     name: string;
-    rollNumber: string;
-    /** Generated. Printed on the slip, and what the student types. */
     loginId: string;
     classroomCode: string;
   }[];
-  failed: { row: number; name: string; rollNumber: string; error: string }[];
+  failed: { row: number; name: string; loginId: string; error: string }[];
 }
 
 /** `GET /tenant-admin/students` — one row of the school roster. */

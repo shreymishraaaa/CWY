@@ -105,7 +105,7 @@ function SupportSchoolScope({ slug }: { slug: string }) {
                     <NavLink
                       key={section.to}
                       to={section.to}
-                      className="rounded-full px-3 py-1 text-[13px] font-semibold no-underline transition-colors duration-150"
+                      className="rounded-full px-3 py-1 text-fs-13 font-semibold no-underline transition-colors duration-150"
                       style={({ isActive }) => ({
                         background: isActive ? 'var(--surface-inverse)' : 'transparent',
                         color: isActive ? 'var(--text-on-forest)' : 'var(--text-body)',

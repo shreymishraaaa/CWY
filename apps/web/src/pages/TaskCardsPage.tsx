@@ -92,18 +92,18 @@ function CardTile({
       }}
     >
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="truncate text-[11px] font-bold" style={{ color: `var(--${key}-text)` }}>
+        <span className="truncate text-fs-11 font-bold" style={{ color: `var(--${key}-text)` }}>
           {card.subtopicName}
         </span>
         <span
-          className="flex-none text-[11px] font-semibold"
+          className="flex-none text-fs-11 font-semibold"
           style={{ color: 'var(--ink-3)' }}
           data-numeric=""
         >
           {card.earnedMarks}/{card.maxMarks}
         </span>
       </div>
-      <div className="line-clamp-2 text-[13px]" style={{ color: 'var(--text-body)' }}>
+      <div className="line-clamp-2 text-fs-13" style={{ color: 'var(--text-body)' }}>
         <MathText>{card.questionText || 'Question'}</MathText>
       </div>
     </motion.div>
@@ -142,7 +142,7 @@ export function TaskCardsPage() {
         action={
           <button
             onClick={() => navigate('/learn/basics')}
-            className="inline-flex flex-none items-center gap-2 rounded-full px-4 py-2 text-[13px] font-bold transition"
+            className="inline-flex flex-none items-center gap-2 rounded-full px-4 py-2 text-fs-13 font-bold transition"
             style={{ border: '1px solid var(--border-strong)', color: 'var(--text-body)' }}
           >
             <Icon name="sprout" size={14} /> Open scaffold
@@ -175,15 +175,15 @@ export function TaskCardsPage() {
               >
                 <div className="mb-0.5 flex items-center justify-between px-1">
                   <div>
-                    <div className="text-[13px] font-bold" style={{ color: `var(--${key}-text)` }}>
+                    <div className="text-fs-13 font-bold" style={{ color: `var(--${key}-text)` }}>
                       {BIN_LABEL[bin]}
                     </div>
-                    <div className="text-[10.5px] font-medium" style={{ color: 'var(--ink-3)' }}>
+                    <div className="text-fs-10.5 font-medium" style={{ color: 'var(--ink-3)' }}>
                       {BIN_NOTE[bin]}
                     </div>
                   </div>
                   <span
-                    className="flex-none rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    className="flex-none rounded-full px-2 py-0.5 text-fs-11 font-bold"
                     style={{ background: `var(--${key}-bg)`, color: `var(--${key}-text)` }}
                     data-numeric=""
                   >

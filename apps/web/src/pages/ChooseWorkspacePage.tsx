@@ -19,6 +19,7 @@ import { pathInTenant, tenant } from '@/lib/tenant';
 import { AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
 import { AuthSplash } from '@/components/AuthGate';
 import { MEMBERSHIP_ROLE_LABEL, gradeLabel } from '@cwy/config/contracts';
+import { fontPx } from '@/lib/fontSize';
 
 export function ChooseWorkspacePage() {
   const account = useAccount(true);
@@ -88,7 +89,7 @@ export function ChooseWorkspacePage() {
             background: 'none',
             border: 'none',
             padding: 0,
-            fontSize: 14,
+            fontSize: fontPx(14),
             color: 'var(--text-hint)',
             cursor: 'pointer',
             textAlign: 'left',

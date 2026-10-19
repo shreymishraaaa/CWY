@@ -14,6 +14,7 @@
  */
 import { roleLabel, workspaceLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
+import { fontPx } from '@/lib/fontSize';
 
 /**
  * Colour by authority, using the existing palette rather than new tokens.
@@ -60,7 +61,7 @@ export function RoleBadge() {
             gap: 5,
             padding: '3px 9px',
             borderRadius: 999,
-            fontSize: 11,
+            fontSize: fontPx(11),
             fontWeight: 800,
             letterSpacing: '0.02em',
             background: 'var(--danger)',
@@ -78,7 +79,7 @@ export function RoleBadge() {
           gap: 6,
           padding: '3px 10px',
           borderRadius: 999,
-          fontSize: 11.5,
+          fontSize: fontPx(11.5),
           fontWeight: 700,
           background: tone.bg,
           color: tone.fg,

@@ -41,7 +41,7 @@ export function MCQInput({ options, disabled, submitting, onSubmit }: MCQInputPr
                 onChange={() => setSelected(idx)}
               />
               <span
-                className="flex h-7 w-7 flex-none items-center justify-center rounded-lg text-[13px] font-extrabold"
+                className="flex h-7 w-7 flex-none items-center justify-center rounded-lg text-fs-13 font-extrabold"
                 style={{
                   border: `1.5px solid ${checked ? 'var(--green-border)' : 'var(--border-strong)'}`,
                   background: checked ? 'var(--green-border)' : 'var(--surface-card)',
@@ -50,7 +50,7 @@ export function MCQInput({ options, disabled, submitting, onSubmit }: MCQInputPr
               >
                 {'ABCD'[idx] ?? idx + 1}
               </span>
-              <span className="flex-1 text-[15px] font-medium" style={{ color: 'var(--text-body)' }}>
+              <span className="flex-1 text-fs-15 font-medium" style={{ color: 'var(--text-body)' }}>
                 <MathText>{opt}</MathText>
               </span>
             </label>
@@ -62,7 +62,7 @@ export function MCQInput({ options, disabled, submitting, onSubmit }: MCQInputPr
         type="button"
         disabled={!canSubmit}
         onClick={() => selected !== null && onSubmit(selected)}
-        className="mt-4 w-full rounded-2xl px-4 py-3 text-[15px] font-bold transition"
+        className="mt-4 w-full rounded-2xl px-4 py-3 text-fs-15 font-bold transition"
         style={{
           background: canSubmit ? 'var(--action-bg)' : 'var(--line-strong)',
           color: '#fff',

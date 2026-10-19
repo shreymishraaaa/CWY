@@ -3,6 +3,7 @@
 // Lives outside the app shell (its own full-bleed brand layout).
 import { useNavigate } from 'react-router-dom';
 import { Button, BinPill, type DsBin } from '@/components/ds';
+import { fontPx } from '@/lib/fontSize';
 
 // The core loop, in the order a student lives it. Friendly, no jargon.
 const STEPS: { n: string; title: string; body: string }[] = [
@@ -55,7 +56,7 @@ export function LandingPage() {
       {/* ── Slim brand bar ── */}
       <header className="mx-auto flex max-w-[1080px] items-center gap-3 px-5 py-4">
         <img src="/cwy-mark.svg" alt="CWY" width={36} height={36} style={{ borderRadius: '9px' }} />
-        <span className="text-[15px] font-semibold text-forest">CWY · Compete With Yourself</span>
+        <span className="text-fs-15 font-semibold text-forest">CWY · Compete With Yourself</span>
         <button
           onClick={() => navigate('/login')}
           className="ml-auto text-sm font-medium text-ink-soft transition hover:text-forest"
@@ -82,12 +83,12 @@ export function LandingPage() {
             getting sharper every week.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Button size="md" style={{ padding: '12px 22px', fontSize: '15px' }} onClick={() => navigate('/signup')}>
+            <Button size="md" style={{ padding: '12px 22px', fontSize: fontPx(15) }} onClick={() => navigate('/signup')}>
               Start learning — it’s free
             </Button>
             <Button
               variant="secondary"
-              style={{ padding: '12px 22px', fontSize: '15px' }}
+              style={{ padding: '12px 22px', fontSize: fontPx(15) }}
               onClick={() => navigate('/signup')}
             >
               Set up in 2 minutes
@@ -113,7 +114,7 @@ export function LandingPage() {
                 >
                   {s.n}
                 </div>
-                <h3 className="mt-3 text-[15px] font-semibold text-ink">{s.title}</h3>
+                <h3 className="mt-3 text-fs-15 font-semibold text-ink">{s.title}</h3>
                 <p className="mt-1.5 text-sm text-ink-soft">{s.body}</p>
               </div>
             ))}
@@ -159,7 +160,7 @@ export function LandingPage() {
           Set your board and grade, take a short diagnostic, and watch your concepts start climbing.
         </p>
         <div className="mt-6">
-          <Button size="md" style={{ padding: '13px 26px', fontSize: '15px' }} onClick={() => navigate('/signup')}>
+          <Button size="md" style={{ padding: '13px 26px', fontSize: fontPx(15) }} onClick={() => navigate('/signup')}>
             Start learning — it’s free
           </Button>
         </div>

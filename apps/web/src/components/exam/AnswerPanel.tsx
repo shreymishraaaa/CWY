@@ -635,7 +635,7 @@ function TheoryDrawerBody({
       ) : (
         questionNote && (
           <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+            <p className="text-fs-10 font-bold uppercase tracking-[0.08em] text-slate-500">
               For this question
             </p>
             <h4 className="mt-1 text-sm font-semibold text-ink">

@@ -127,16 +127,16 @@ export function DashboardPage() {
             style={{ background: 'var(--brand-forest)' }}
           >
             <div
-              className="text-[11px] font-bold uppercase tracking-wide"
+              className="text-fs-11 font-bold uppercase tracking-wide"
               style={{ color: 'var(--brand-lime)' }}
             >
               Today's set
             </div>
-            <div className="mt-2 text-[24px] font-extrabold leading-tight text-white">
+            <div className="mt-2 text-fs-24 font-extrabold leading-tight text-white">
               Practise {setSize} cards
             </div>
             <div
-              className="mt-1 text-[13.5px] font-medium"
+              className="mt-1 text-fs-13.5 font-medium"
               style={{ color: '#b9d197' }}
               data-numeric=""
             >
@@ -167,7 +167,7 @@ export function DashboardPage() {
         <div className="flex flex-col gap-4">
           <Card>
             <div className="flex flex-col items-center text-center">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">
+              <div className="text-fs-11 font-bold uppercase tracking-wide text-ink-faint">
                 Daily goal
               </div>
               <div className="mt-2">

@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 import { AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
 import { landingPathFor } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
+import { fontPx } from '@/lib/fontSize';
 
 export function NotFoundPage() {
   const claims = useClaims();
@@ -32,7 +33,7 @@ export function NotFoundPage() {
         <Link
           to={home}
           className="font-semibold text-forest underline-offset-2 hover:underline"
-          style={{ fontSize: 14 }}
+          style={{ fontSize: fontPx(14) }}
         >
           Go to {home}
         </Link>

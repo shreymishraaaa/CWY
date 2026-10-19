@@ -5,8 +5,8 @@
  *   /staff              ·  /school/:slug/staff    everyone else
  *
  * The split is the IDENTIFIER, and nothing else. School students sign in with a
- * school-issued ID (`aarav.sharma@dps-rkp_01`, generated from name, school and roll
- * number), unique only within that school; everyone else uses an email, because a
+ * school-local ID (a roll or admission number), which is what makes "1234" mean a
+ * different student at two schools; everyone else uses an email, because a
  * self-managed credential has to work across workspaces. The surrounding links
  * follow from the same fact — only a first-party student can create an account,
  * and only a self-managed password has a reset flow.
@@ -46,6 +46,7 @@ import { ACCOUNT_KEY } from '@/hooks/useSession';
 import { signIn } from '@/lib/session';
 import { surfaceForPath, tenant, tenantPath, type LoginBox } from '@/lib/tenant';
 import { useTenantInfo } from '@/hooks/useTenant';
+import { fontPx } from '@/lib/fontSize';
 
 interface SchoolLoginResponse {
   userId: string;
@@ -180,7 +181,7 @@ export function LoginPage({ box }: { box: LoginBox }) {
         <AuthHeading title="This school link doesn’t work">
           Check the address with your school, or sign in at the main CWY site.
         </AuthHeading>
-        <a href="/login" style={{ fontSize: 14 }}>
+        <a href="/login" style={{ fontSize: fontPx(14) }}>
           Go to CWY sign in
         </a>
       </AuthLayout>
@@ -197,20 +198,14 @@ export function LoginPage({ box }: { box: LoginBox }) {
         <AuthError>{error}</AuthError>
 
         <TextField
-          // A school ID contains an '@' (aarav.sharma@dps-rkp_01) but is not an
-          // address: the field stays type="text" and goes to the school login,
-          // never to email sign-in. Which form is used is decided by the box,
-          // not by sniffing the value.
-          label={useLocalId ? 'School ID' : 'Email address'}
+          label={useLocalId ? 'Roll or admission number' : 'Email address'}
           type={useLocalId ? 'text' : 'email'}
           name={useLocalId ? 'username' : 'email'}
           autoComplete={useLocalId ? 'username' : 'email'}
           inputMode={useLocalId ? 'text' : 'email'}
           autoFocus
           required
-          placeholder={useLocalId ? 'e.g. aarav.sharma@dps-rkp_01' : 'you@example.com'}
-          autoCapitalize="none"
-          spellCheck={false}
+          placeholder={useLocalId ? 'e.g. 1234' : 'you@example.com'}
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           disabled={busy}

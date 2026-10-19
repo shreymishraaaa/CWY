@@ -45,13 +45,13 @@ export function TodayHero({
     >
       <div className="min-w-0">
         <div
-          className="text-[11px] font-bold uppercase tracking-wide"
+          className="text-fs-11 font-bold uppercase tracking-wide"
           style={{ color: 'var(--text-hint)' }}
         >
           Today
         </div>
         <h2
-          className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight sm:text-[30px]"
+          className="mt-1 text-fs-26 font-extrabold leading-tight tracking-tight sm:text-fs-30"
           style={{ color: 'var(--text-accent)' }}
         >
           Good {greetingWord()}, {name}
@@ -68,10 +68,10 @@ export function TodayHero({
       <div className="flex flex-none items-center gap-3">
         <Ring pct={donePct} big={String(doneToday)} sm={`of ${goalToday}`} tone="good" size={54} />
         <div>
-          <div className="text-[15px] font-extrabold" style={{ color: 'var(--text-strong)' }}>
+          <div className="text-fs-15 font-extrabold" style={{ color: 'var(--text-strong)' }}>
             Today&rsquo;s goal
           </div>
-          <div className="text-[12.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-fs-12.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
             {toGo > 0 ? `${toGo} more to finish` : 'Finished for today'}
           </div>
         </div>

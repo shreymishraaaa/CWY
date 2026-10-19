@@ -16,7 +16,7 @@ import { MathText } from '@/components/exam/MathText';
 function Label({ children }: { children: string }) {
   return (
     <h4
-      className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+      className="mb-1.5 text-fs-10 font-bold uppercase tracking-[0.08em]"
       style={{ color: 'var(--ink-3)' }}
     >
       {children}

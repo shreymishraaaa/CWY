@@ -184,7 +184,7 @@ export function ClassBooksPanel({ classroom }: { classroom: ClassroomDTO }) {
               key={book.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
             >
-              <span className="min-w-0 text-[13px]">
+              <span className="min-w-0 text-fs-13">
                 <strong className="font-semibold text-forest">{book.title}</strong>
                 <span className="text-ink-soft">
                   {' '}

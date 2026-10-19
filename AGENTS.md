@@ -342,12 +342,11 @@ step reads the one above it: **Curriculum** (untick what you skip) → **Staff**
 the people) → **Classrooms** (board · grade · section, and which subjects each
 teacher takes here) → **Students** (import `name, class code, roll number,
 password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
-carries the board because a workspace can run two. Nobody types a student's
-sign-in ID: it is generated as `<first>.<last>@<slug>_<roll>`
-(`aarav.sharma@dps-rkp_01`), falling back to `…_<grade><section><roll>` and then
-`-2`, `-3` on a clash, by `pickStudentLoginId()` in
-`packages/config/src/studentLoginId.ts` and nowhere else. Roll numbers are
-unique per class, not per school.
+carries the board because a workspace can run two. The third column is the
+student's sign-in ID, typed by the school (a roll or admission number) and
+unique within the school under `normalizeLoginIdentifier()`. A generated
+`<first>.<last>@<slug>_<roll>` form was built and then reverted at the user's
+request — do not reintroduce it.
 
 The super admin reaches the same four screens for any active school from the
 platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes

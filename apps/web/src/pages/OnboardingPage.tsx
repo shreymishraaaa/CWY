@@ -37,6 +37,7 @@ import {
   AuthLayout,
   TextField,
 } from '@/components/auth/AuthLayout';
+import { fontPx } from '@/lib/fontSize';
 
 // Only the board · grade pairs CWY has a syllabus for, from the API — a board a
 // platform operator just created, with nothing under it yet, is not offered.
@@ -148,7 +149,7 @@ export function OnboardingPage() {
 
           <div>
             <Button
-              style={{ padding: '11px 20px', fontSize: '15px' }}
+              style={{ padding: '11px 20px', fontSize: fontPx(15) }}
               disabled={saveDetails.isPending}
               onClick={() => {
                 setTouched(true);
@@ -217,7 +218,7 @@ export function OnboardingPage() {
               ← Back
             </Button>
             <Button
-              style={{ padding: '11px 20px', fontSize: '15px' }}
+              style={{ padding: '11px 20px', fontSize: fontPx(15) }}
               disabled={!board || !grade || saveCurriculum.isPending}
               onClick={() => saveCurriculum.mutate()}
             >

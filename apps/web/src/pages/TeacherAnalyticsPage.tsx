@@ -293,7 +293,7 @@ export function TeacherAnalyticsPage() {
                   >
                     <span className="flex items-baseline justify-between gap-2">
                       <span
-                        className="truncate text-[11px] font-bold uppercase tracking-wide"
+                        className="truncate text-fs-11 font-bold uppercase tracking-wide"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         {p.classroomName} · {p.subject}
@@ -308,7 +308,7 @@ export function TeacherAnalyticsPage() {
                     </span>
 
                     <span
-                      className="line-clamp-2 text-[12px] font-semibold leading-snug"
+                      className="line-clamp-2 text-fs-12 font-semibold leading-snug"
                       style={{ color: 'var(--text-body)' }}
                     >
                       {p.title}
@@ -318,7 +318,7 @@ export function TeacherAnalyticsPage() {
 
                     <span
                       data-numeric=""
-                      className="text-[10px] font-semibold"
+                      className="text-fs-10 font-semibold"
                       style={{ color: 'var(--ink-3)' }}
                     >
                       {MODE_LABEL[p.mode] ?? p.mode} · {fmtDate(p.date)} · {p.submitted}/
@@ -365,14 +365,14 @@ export function TeacherAnalyticsPage() {
                       >
                         <span className="flex items-baseline justify-between gap-2">
                           <span
-                            className="truncate text-[12px] font-bold"
+                            className="truncate text-fs-12 font-bold"
                             style={{ color: 'var(--text-strong)' }}
                           >
                             {s.studentName}
                           </span>
                           <span
                             data-numeric=""
-                            className="flex-none text-[12px] font-extrabold"
+                            className="flex-none text-fs-12 font-extrabold"
                             style={{
                               color: s.submitted === null ? 'var(--ink-3)' : binRamp(worst).text,
                             }}
@@ -383,7 +383,7 @@ export function TeacherAnalyticsPage() {
                         <BandRamp counts={s.binCounts} height={5} />
                         <span
                           data-numeric=""
-                          className="text-[10px] font-semibold"
+                          className="text-fs-10 font-semibold"
                           style={{ color: 'var(--ink-3)' }}
                         >
                           Roll {s.rollNumber}

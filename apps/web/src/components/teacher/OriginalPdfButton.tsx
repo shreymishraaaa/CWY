@@ -51,7 +51,7 @@ export function OriginalPdfButton({
       >
         {download.isPending ? 'Preparing…' : label}
       </button>
-      {error && <span className="mt-0.5 text-[11px] font-medium text-red-700">{error}</span>}
+      {error && <span className="mt-0.5 text-fs-11 font-medium text-red-700">{error}</span>}
     </span>
   );
 }

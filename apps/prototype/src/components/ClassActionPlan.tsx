@@ -68,6 +68,7 @@ import {
   type HelplineKind,
 } from '~/mock/helplines';
 import { HelplineStack, panelKey, type OpenPanel } from '~/components/HelplineStack';
+import { fontPx } from '@/lib/fontSize';
 
 /**
  * Pink to Green — the teacher reads this sheet the other way round from a
@@ -127,12 +128,12 @@ function TimeSpent({ allocated, average }: { allocated: number; average: number 
   const over = deltaPct > 0;
   return (
     <span className="flex flex-col items-center leading-tight">
-      <span data-numeric="" className="text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+      <span data-numeric="" className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
         {mins(allocated)} / <strong style={{ color: 'var(--text-body)' }}>{mins(average)}</strong>
       </span>
       <span
         data-numeric=""
-        className="text-[10px] font-bold"
+        className="text-fs-10 font-bold"
         style={{ color: over ? 'var(--orange-deep)' : 'var(--ink-3)' }}
       >
         {deltaPct > 0 ? '+' : ''}
@@ -169,7 +170,7 @@ function BandShare({ counts }: { counts: Record<BinColor, number> }) {
       {shares.map(({ bin, whole }) => (
         <span
           key={bin}
-          className="flex items-center gap-1 text-[10px] font-bold"
+          className="flex items-center gap-1 text-fs-10 font-bold"
           style={{ color: binRamp(bin).text }}
           title={`${BIN_LABEL[bin]} — ${counts[bin]} of ${total} answers`}
         >
@@ -197,7 +198,7 @@ function HelplineCell({
           type="button"
           onClick={() => onOpen(row.questionId, row.qNumber, kind)}
           title={`${HELPLINE_LABEL[kind]} — ${HELPLINE_BLURB[kind]}`}
-          className="rounded-full px-2 py-0.5 text-[10px] font-bold transition hover:opacity-80"
+          className="rounded-full px-2 py-0.5 text-fs-10 font-bold transition hover:opacity-80"
           style={{
             background: 'var(--surface-card)',
             border: '1px solid var(--border-default)',
@@ -274,7 +275,7 @@ function ReteachList({
 }) {
   if (row.reteachStudents.length === 0) {
     return (
-      <span className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>
+      <span className="text-fs-11.5" style={{ color: 'var(--ink-3)' }}>
         Clean — nobody needs this one again
       </span>
     );
@@ -286,14 +287,14 @@ function ReteachList({
         // feedback to the whole class at once — the client's "collective
         // feedback", which is the accurate name for it.
         <span
-          className="mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+          className="mb-1 inline-block rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
           style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
           title="Half the class or more needs this one — take it back to everyone at once."
         >
           Collective feedback · whole class
         </span>
       )}
-      <span className="block text-[11px] leading-snug" style={{ color: 'var(--ink-2)' }}>
+      <span className="block text-fs-11 leading-snug" style={{ color: 'var(--ink-2)' }}>
         {row.reteachStudents.map((s, i) => (
           <span
             key={s.studentId}
@@ -360,7 +361,7 @@ function QuestionChips({ numbers, bin }: { numbers: number[]; bin: ReteachBin })
         <span
           key={q}
           data-numeric=""
-          className="rounded-md px-1.5 py-0.5 text-[10.5px] font-bold"
+          className="rounded-md px-1.5 py-0.5 text-fs-10.5 font-bold"
           style={{ background: TONE[bin].fill, color: TONE[bin].deep }}
           title={`Q${q} — ${BIN_LABEL[bin]}`}
         >
@@ -401,13 +402,13 @@ function BandGroup({
           </h4>
           <span
             data-numeric=""
-            className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold"
+            className="ml-auto rounded-full px-2 py-0.5 text-fs-11 font-bold"
             style={{ background: tone.fill, color: tone.deep }}
           >
             {students.length} {students.length === 1 ? 'student' : 'students'}
           </span>
         </div>
-        <p className="mt-1 text-[11px]" style={{ color: tone.text }}>
+        <p className="mt-1 text-fs-11" style={{ color: tone.text }}>
           {meaning} <strong>{BAND_ACTION[bin]}.</strong>
         </p>
       </header>
@@ -424,7 +425,7 @@ function BandGroup({
               className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2"
               style={i > 0 ? { borderTop: `1px solid ${tone.border}` } : undefined}
             >
-              <span data-numeric="" className="w-6 text-[11px]" style={{ color: 'var(--ink-3)' }}>
+              <span data-numeric="" className="w-6 text-fs-11" style={{ color: 'var(--ink-3)' }}>
                 {s.rollNumber}
               </span>
               {onOpenStudent ? (
@@ -473,7 +474,7 @@ function BandSplit({
     <div style={{ borderTop: '1.5px solid var(--border-strong)' }}>
       <div className="px-4 pt-3">
         <p
-          className="text-[10px] font-bold uppercase tracking-[0.08em]"
+          className="text-fs-10 font-bold uppercase tracking-[0.08em]"
           style={{ color: 'var(--ink-3)' }}
         >
           Who needs you — the class in Pink and Orange
@@ -575,7 +576,7 @@ function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
         {TEACHER_BIN_ORDER.map((bin) => (
           <span
             key={bin}
-            className="flex items-center gap-1.5 text-[11px] font-bold"
+            className="flex items-center gap-1.5 text-fs-11 font-bold"
             style={{ color: binRamp(bin).text }}
           >
             <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
@@ -591,14 +592,14 @@ function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
               tickFormatter={(v: number) => `${v}%`}
-              tick={{ fontSize: 11 }}
+              tick={{ style: { fontSize: fontPx(11) } }}
               stroke="var(--ink-3)"
             />
             <YAxis
               type="category"
               dataKey="topicName"
               width={140}
-              tick={{ fontSize: 11 }}
+              tick={{ style: { fontSize: fontPx(11) } }}
               stroke="var(--ink-3)"
             />
             <Tooltip content={<BandTooltip />} cursor={{ fill: 'var(--paper-sunk)' }} />
@@ -699,7 +700,7 @@ export function ClassActionPlan({
             </div>
             <div
               data-numeric=""
-              className="mt-1 text-[10px] font-bold uppercase tracking-wide"
+              className="mt-1 text-fs-10 font-bold uppercase tracking-wide"
               style={{ color: 'var(--ink-3)' }}
             >
               {data.submitted} of {data.totalStudents} uploaded
@@ -720,7 +721,7 @@ export function ClassActionPlan({
       {/* ── The ranking ── */}
       <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
         <p
-          className="mb-2 text-[10px] font-bold uppercase tracking-[0.08em]"
+          className="mb-2 text-fs-10 font-bold uppercase tracking-[0.08em]"
           style={{ color: 'var(--ink-3)' }}
         >
           Topics, strongest first
@@ -746,7 +747,7 @@ export function ClassActionPlan({
           {/* Desktop: the ruled grid. */}
           <div className="hidden overflow-x-auto sm:block">
             <table
-              className="text-left text-[12.5px]"
+              className="text-left text-fs-12.5"
               style={{ borderCollapse: 'separate', borderSpacing: 0, minWidth: '100%' }}
             >
               <thead>
@@ -754,7 +755,7 @@ export function ClassActionPlan({
                   {COLUMNS.map((c) => (
                     <th
                       key={c.key}
-                      className="px-2 py-2 align-bottom text-[10px] font-bold uppercase leading-tight tracking-[0.06em]"
+                      className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
                       style={{
                         width: c.width,
                         minWidth: c.width,
@@ -784,7 +785,7 @@ export function ClassActionPlan({
                       <span className="flex flex-col items-center gap-0.5">
                         <BinGlyph bin={DS_BIN[bin]} size={9} title={null} />
                         <span
-                          className="text-[9px] font-bold uppercase tracking-tight"
+                          className="text-fs-9 font-bold uppercase tracking-tight"
                           style={{ color: binRamp(bin).text }}
                         >
                           {BIN_LABEL[bin]}
@@ -795,7 +796,7 @@ export function ClassActionPlan({
                   {TAIL.map((c, i) => (
                     <th
                       key={c.key}
-                      className="px-2 py-2 align-bottom text-[10px] font-bold uppercase leading-tight tracking-[0.06em]"
+                      className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
                       style={{
                         width: c.width,
                         minWidth: c.width,
@@ -839,7 +840,7 @@ export function ClassActionPlan({
                           {row.qNumber}
                         </span>
                         <span
-                          className="mt-0.5 block text-[10px] font-semibold"
+                          className="mt-0.5 block text-fs-10 font-semibold"
                           style={{ color: 'var(--ink-3)' }}
                         >
                           {TYPE_LABEL[row.type] ?? row.type}
@@ -867,13 +868,13 @@ export function ClassActionPlan({
                           {row.subtopicName}
                         </span>
                         <span
-                          className="mt-0.5 block text-[11.5px]"
+                          className="mt-0.5 block text-fs-11.5"
                           style={{ color: 'var(--ink-2)' }}
                         >
                           {row.descriptor}
                         </span>
                         <span
-                          className="mt-1 block text-[10.5px]"
+                          className="mt-1 block text-fs-10.5"
                           style={{ color: 'var(--ink-3)' }}
                         >
                           Common slip: {row.commonError.toLowerCase()}
@@ -940,7 +941,7 @@ export function ClassActionPlan({
                     >
                       Q{row.qNumber}
                       <span
-                        className="ml-1.5 text-[10px] font-semibold"
+                        className="ml-1.5 text-fs-10 font-semibold"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         {TYPE_LABEL[row.type] ?? row.type} · {row.maxMarks} marks
@@ -956,12 +957,12 @@ export function ClassActionPlan({
                   </div>
 
                   <p
-                    className="mt-0.5 text-[12px] font-semibold"
+                    className="mt-0.5 text-fs-12 font-semibold"
                     style={{ color: 'var(--text-body)' }}
                   >
                     {row.subtopicName}
                   </p>
-                  <p className="text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+                  <p className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
                     {row.descriptor}
                   </p>
 
@@ -969,7 +970,7 @@ export function ClassActionPlan({
                     {TEACHER_BIN_ORDER.filter((bin) => row.binCounts[bin] > 0).map((bin) => (
                       <span
                         key={bin}
-                        className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide"
+                        className="flex items-center gap-1 text-fs-10 font-bold uppercase tracking-wide"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         {BIN_LABEL[bin]} <Count value={row.binCounts[bin]} bin={bin} />
@@ -977,7 +978,7 @@ export function ClassActionPlan({
                     ))}
                     {row.notAttempted > 0 && (
                       <span
-                        className="text-[10px] font-bold uppercase tracking-wide"
+                        className="text-fs-10 font-bold uppercase tracking-wide"
                         style={{ color: 'var(--ink-3)' }}
                       >
                         QNA {row.notAttempted}
@@ -985,7 +986,7 @@ export function ClassActionPlan({
                     )}
                   </div>
 
-                  <p className="mt-1.5 text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                  <p className="mt-1.5 text-fs-11" style={{ color: 'var(--ink-2)' }}>
                     <span data-numeric="">
                       {mins(row.allocatedSeconds)} set · {mins(row.averageSeconds)} taken
                     </span>
@@ -1027,7 +1028,7 @@ export function ClassActionPlan({
             style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--brand-lime-soft)' }}
           >
             <span
-              className="text-[11px] font-bold uppercase tracking-[0.06em]"
+              className="text-fs-11 font-bold uppercase tracking-[0.06em]"
               style={{ color: 'var(--brand-ink)' }}
             >
               Marks waiting for this chapter
@@ -1120,7 +1121,7 @@ export function ClassActionPlan({
           every band, and what order to do them in. The order differs by who is
           reading — that is the point of printing both. */}
       <div
-        className="flex flex-col gap-1.5 px-4 py-3 text-[11px]"
+        className="flex flex-col gap-1.5 px-4 py-3 text-fs-11"
         style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--paper-sunk)' }}
       >
         <p style={{ color: 'var(--ink-2)' }}>{STANDING_NOTE}</p>

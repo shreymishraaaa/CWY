@@ -14,6 +14,7 @@ import { Icon, type IconName } from '@/components/garden';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { RoleBadge } from '@/components/RoleBadge';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { fontPx } from '@/lib/fontSize';
 
 export interface ShellNavItem {
   to: string;
@@ -33,7 +34,7 @@ const sidebarLinkStyle = (isActive: boolean, collapsed = false): CSSProperties =
   gap: '11px',
   padding: collapsed ? '10px' : '10px 13px',
   borderRadius: '12px',
-  fontSize: '14px',
+  fontSize: fontPx(14),
   fontWeight: isActive ? 700 : 600,
   textDecoration: 'none',
   color: isActive ? 'var(--slab-strong)' : 'var(--sidebar-link)',
@@ -220,7 +221,7 @@ export function SidebarShell({
             height={30}
             style={{ borderRadius: '7px' }}
           />
-          {!sidebarCollapsed && <span className="text-[16px] font-extrabold">CWY</span>}
+          {!sidebarCollapsed && <span className="text-fs-16 font-extrabold">CWY</span>}
         </NavLink>
         <PrimaryNav items={nav} collapsed={sidebarCollapsed} />
         {/* The account lives in the header, not here — see the header's own
@@ -260,7 +261,7 @@ export function SidebarShell({
                 height={28}
                 style={{ borderRadius: '7px' }}
               />
-              <span className="text-[15px] font-extrabold">CWY</span>
+              <span className="text-fs-15 font-extrabold">CWY</span>
             </NavLink>
           </div>
 
@@ -367,7 +368,7 @@ export function SidebarShell({
                       height={28}
                       style={{ borderRadius: '7px' }}
                     />
-                    <span className="text-[15px] font-extrabold">CWY</span>
+                    <span className="text-fs-15 font-extrabold">CWY</span>
                   </div>
                   <button
                     onClick={() => setDrawerOpen(false)}

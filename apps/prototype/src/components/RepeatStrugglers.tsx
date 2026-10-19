@@ -74,7 +74,7 @@ export function RepeatStrugglers({
             <button
               type="button"
               onClick={() => onOpenStudent(row.studentId)}
-              className="text-[13px] font-bold underline-offset-2 hover:underline"
+              className="text-fs-13 font-bold underline-offset-2 hover:underline"
               style={{ color: 'var(--text-strong)' }}
             >
               {row.studentName}
@@ -92,7 +92,7 @@ export function RepeatStrugglers({
               {row.repeatTopics.slice(0, TOPICS_SHOWN).map((topic) => (
                 <span
                   key={topic.topicId}
-                  className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                   style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
                   title={`Wrong in ${topic.papers} of the ${topic.opportunities} papers that asked it — ${topic.questions} questions in all`}
                 >
@@ -104,7 +104,7 @@ export function RepeatStrugglers({
                 </span>
               ))}
               {row.repeatTopics.length > TOPICS_SHOWN && (
-                <span className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
+                <span className="text-fs-11" style={{ color: 'var(--ink-3)' }}>
                   +{row.repeatTopics.length - TOPICS_SHOWN} more
                 </span>
               )}

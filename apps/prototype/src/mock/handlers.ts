@@ -68,11 +68,9 @@ import {
   PAPER_HELP_FORMAT,
   MAX_BOOK_BYTES,
   PDF_CONTENT_TYPE,
-  pickStudentLoginId,
   describeTheoryNoteErrors,
   paperHelpSchema,
-  ROLL_NUMBER_MAX,
-  ROLL_NUMBER_RE,
+  normalizeLoginIdentifier,
   expandAssignments,
   isEnabledQuestionType,
   mergeTeacherScope,
@@ -138,7 +136,6 @@ import {
   STUDENTS,
   STUDENT_PAPERS,
   getStudentPaper,
-  issueLoginId,
   answeredQuestion,
   isLivePaper,
   saveSittings,
@@ -3244,7 +3241,7 @@ function newClassroom(body: Record<string, unknown>): ClassroomDTO {
 
 // What the product's /tenant-admin router does, in memory. The rules that
 // matter for the screens are the product's own, imported rather than restated:
-// sign-in IDs come from `pickStudentLoginId` (via `issueLoginId`), and teacher
+// a typed sign-in ID is compared by `normalizeLoginIdentifier`, and teacher
 // scope rows are normalized by `normalizeScopeRows` — the same functions the
 // API calls.
 
@@ -3588,43 +3585,25 @@ route('GET', /^\/me\/books\/([^/]+)\/url$/, ({ params }) => {
   return bookUrl(book);
 });
 
-/** The mock's createStudent: roll unique per class, ID from the product generator. */
-function addStudent(row: { name: string; rollNumber: string; room: ClassroomDTO }): {
+/** The mock's createStudent: the school types the ID, unique within the school. */
+function addStudent(row: { name: string; loginId: string; room: ClassroomDTO }): {
   userId: string;
   loginId: string;
 } {
-  const roll = row.rollNumber.trim();
-  if (!ROLL_NUMBER_RE.test(roll) || roll.length > ROLL_NUMBER_MAX) {
-    throw new Error('A roll number is letters and digits only.');
-  }
-  if (
-    school().students.some(
-      (s) => s.classroomId === row.room.id && s.rollNumber.toLowerCase() === roll.toLowerCase(),
-    )
-  ) {
-    throw new Error(`Roll number ${roll} is already taken in that class.`);
-  }
+  const loginId = row.loginId.trim();
+  const normalized = normalizeLoginIdentifier(loginId);
+  if (!normalized) throw new Error('Enter a valid login ID.');
   const here = school();
-  const input = {
-    name: row.name,
-    rollNumber: roll,
-    grade: row.room.grade,
-    section: row.room.section,
-  };
-  // DPS shares one issued-ID set with the rest of the mock; any other school's
-  // IDs carry its own slug and clash only with its own roster.
-  const loginId =
-    here === DPS_SCHOOL
-      ? issueLoginId(input)
-      : pickStudentLoginId({ ...input, schoolSlug: here.slug }, (id) =>
-          here.students.some((s) => s.loginId === id),
-        );
+  if (here.students.some((s) => normalizeLoginIdentifier(s.loginId) === normalized)) {
+    throw new Error(`The ID "${loginId}" is already in use at this school.`);
+  }
   const n = school().students.length + 1;
   school().students.push({
     id: `student_new_${n}`,
     membershipId: `mem_student_new_${n}`,
     name: row.name.trim(),
-    rollNumber: roll,
+    // The typed number is the roll number too, as the API's import stores it.
+    rollNumber: loginId,
     admissionNumber: `${here.slug.split('-')[0]!.toUpperCase()}/2026/${1200 + n}`,
     classroomId: row.room.id,
     board: row.room.board,
@@ -3641,7 +3620,7 @@ route('POST', /^\/tenant-admin\/students$/, ({ body }) => {
   if (!room) throw new Error('Not found');
   const created = addStudent({
     name: String(body.name ?? ''),
-    rollNumber: String(body.rollNumber ?? ''),
+    loginId: String(body.loginId ?? ''),
     room,
   });
   return { ...created, temporaryPassword: String(body.password ?? '') };
@@ -3650,19 +3629,13 @@ route('POST', /^\/tenant-admin\/students\/import$/, ({ body }) => {
   // `students`, as the contract and the page send it — the mock once read
   // `rows`, so every import here reported nothing at all.
   const rows = Array.isArray(body.students) ? (body.students as Record<string, unknown>[]) : [];
-  const created: {
-    row: number;
-    name: string;
-    rollNumber: string;
-    loginId: string;
-    classroomCode: string;
-  }[] = [];
-  const failed: { row: number; name: string; rollNumber: string; error: string }[] = [];
+  const created: { row: number; name: string; loginId: string; classroomCode: string }[] = [];
+  const failed: { row: number; name: string; loginId: string; error: string }[] = [];
   rows.forEach((raw, i) => {
     const who = {
       row: i + 1,
       name: String(raw.name ?? ''),
-      rollNumber: String(raw.rollNumber ?? ''),
+      loginId: String(raw.loginId ?? ''),
     };
     const code = String(raw.classroomCode ?? '')
       .trim()
@@ -3673,7 +3646,7 @@ route('POST', /^\/tenant-admin\/students\/import$/, ({ body }) => {
       return;
     }
     try {
-      const { loginId } = addStudent({ name: who.name, rollNumber: who.rollNumber, room });
+      const { loginId } = addStudent({ name: who.name, loginId: who.loginId, room });
       created.push({ ...who, loginId, classroomCode: room.code });
     } catch (err) {
       failed.push({

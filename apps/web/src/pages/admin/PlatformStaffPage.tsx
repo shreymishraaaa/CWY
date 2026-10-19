@@ -223,12 +223,12 @@ export function PlatformStaffPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-bold text-ink">{row.name}</span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-11 font-semibold text-ink-soft">
                       {roleLabelOf(row)}
                     </span>
                     {row.isBootstrapAdmin && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                         style={{ background: 'var(--brand-lime)', color: 'var(--brand-forest)' }}
                         title="Reconciled from the deployment environment on every API startup."
                       >
@@ -237,7 +237,7 @@ export function PlatformStaffPage() {
                     )}
                     {!row.enabled && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
                         style={{ background: 'var(--bin-pink-bg)', color: 'var(--bin-pink-deep)' }}
                       >
                         Disabled

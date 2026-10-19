@@ -64,7 +64,7 @@ export function PeerPairs({
           }}
         >
           <span
-            className="text-[11px] font-bold uppercase tracking-wide"
+            className="text-fs-11 font-bold uppercase tracking-wide"
             style={{ color: 'var(--orange-deep)' }}
           >
             Re-teach, don't pair
@@ -87,7 +87,7 @@ export function PeerPairs({
             <button
               type="button"
               onClick={() => onOpenStudent(pair.learnerId)}
-              className="text-[13px] font-bold underline-offset-2 hover:underline"
+              className="text-fs-13 font-bold underline-offset-2 hover:underline"
               style={{ color: 'var(--text-strong)' }}
             >
               {pair.learnerName}
@@ -100,7 +100,7 @@ export function PeerPairs({
             <button
               type="button"
               onClick={() => onOpenStudent(pair.mentorId)}
-              className="text-[13px] font-bold underline-offset-2 hover:underline"
+              className="text-fs-13 font-bold underline-offset-2 hover:underline"
               style={{ color: 'var(--green-text)' }}
             >
               {pair.mentorName}
@@ -111,7 +111,7 @@ export function PeerPairs({
             </span>
 
             {pair.uncovered.length > 0 && (
-              <span className="text-[11px]" style={{ color: 'var(--ink-3)' }}>
+              <span className="text-fs-11" style={{ color: 'var(--ink-3)' }}>
                 (Q{pair.uncovered.map((q) => q.qNumber).join(', Q')} still needs you)
               </span>
             )}

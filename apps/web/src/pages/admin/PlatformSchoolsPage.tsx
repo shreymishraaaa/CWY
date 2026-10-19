@@ -15,21 +15,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useClaims } from '@/hooks/useSession';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import {
-  slugifyTenantName,
-  isValidTenantSlug,
-  SIGNUP_POLICIES,
-} from '@cwy/config/contracts';
+import { slugifyTenantName, isValidTenantSlug, SIGNUP_POLICIES } from '@cwy/config/contracts';
 import type { Board, SignupPolicy } from '@cwy/config/contracts';
-import {
-  Button,
-  Card,
-  Field,
-  Input,
-  Select,
-  StudentPage,
-  StudentPageHeader,
-} from '@/components/ds';
+import { Button, Card, Field, Input, Select, StudentPage } from '@/components/ds';
+import { AdminBlock, AdminHero } from '@/components/admin/AdminBlocks';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { SchoolEditPanel } from '@/components/admin/SchoolEditPanel';
 import { BoardPicker } from '@/components/admin/BoardPicker';
@@ -85,6 +74,7 @@ export function PlatformSchoolsPage() {
   const [created, setCreated] = useState<{ result: CreatedTenant; email: string } | null>(null);
   /** Which school's edit panel is open. One at a time — this is a list, not a form. */
   const [editing, setEditing] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
   const createTenant = useMutation({
     mutationFn: () =>
@@ -141,17 +131,114 @@ export function PlatformSchoolsPage() {
     if (canSubmit) createTenant.mutate();
   };
 
+  const schools = (tenants.data ?? []).filter((row) => row.type === 'SCHOOL');
+  const visibleTenants = (tenants.data ?? []).filter((row) =>
+    `${row.name} ${row.slug} ${row.boards.join(' ')}`
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  const loaded = tenants.isSuccess;
+
   return (
-    <StudentPage>
-      <StudentPageHeader
-        title="Schools"
-        subtitle="Every workspace on the platform. Student data stays inside its own school."
+    <StudentPage className="!max-w-none">
+      <AdminHero
+        eyebrow="CWY · Platform workspace"
+        title="Your platform, at a glance."
+        description="Build the curriculum, bring schools on board and give every classroom a strong place to start."
         action={
-          <Button onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Cancel' : 'Add a school'}
-          </Button>
+          <>
+            <Button onClick={() => setShowForm((v) => !v)}>
+              {showForm ? 'Cancel' : 'Add a school'}
+            </Button>
+            <Button variant="secondary" onClick={() => navigate('/admin/curriculum')}>
+              Open curriculum <span aria-hidden="true">↗</span>
+            </Button>
+          </>
         }
-      />
+      >
+        <div className="rounded-card bg-slate-900 p-5 text-white">
+          <p className="text-fs-11 font-bold uppercase tracking-widest text-lime">
+            The bigger picture
+          </p>
+          <p className="mt-2 text-xl font-semibold leading-snug">
+            One shared foundation.
+            <br />
+            Every school's own journey.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2 text-fs-11 font-semibold">
+            <span className="rounded-lg bg-bin-green-fill px-3 py-2 text-bin-green-deep">
+              Curriculum
+            </span>
+            <span className="rounded-lg bg-bin-purple-fill px-3 py-2 text-bin-purple-deep">
+              Content
+            </span>
+            <span className="rounded-lg bg-bin-orange-fill px-3 py-2 text-bin-orange-deep">
+              Classrooms
+            </span>
+          </div>
+        </div>
+      </AdminHero>
+
+      <section aria-label="Platform at a glance" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <AdminBlock
+          label="Schools"
+          value={loaded ? schools.length : '—'}
+          detail="School workspaces on CWY"
+          tone="GREEN"
+        />
+        <AdminBlock
+          label="Active schools"
+          value={loaded ? schools.filter((row) => row.status === 'ACTIVE').length : '—'}
+          detail="Ready for their teaching day"
+          tone="PURPLE"
+        />
+        <AdminBlock
+          label="Classrooms"
+          value={loaded ? schools.reduce((sum, row) => sum + row.classroomCount, 0) : '—'}
+          detail="Across school workspaces"
+          tone="BLUE"
+        />
+        <AdminBlock
+          label="Boards in use"
+          value={loaded ? new Set(schools.flatMap((row) => row.boards)).size : '—'}
+          detail="From the schools' assigned boards"
+          tone="ORANGE"
+        />
+      </section>
+
+      <section aria-labelledby="platform-tools-title">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="platform-tools-title" className="text-lg font-bold text-forest">
+            Make room for learning
+          </h2>
+          <p className="text-xs text-ink-soft">Your everyday platform tools</p>
+        </div>
+        <div className={`grid gap-3 ${superAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+          <AdminBlock
+            label="01 · Build the foundation"
+            value="Curriculum"
+            detail="Shape boards, grades, subjects and the concepts beneath them."
+            tone="PURPLE"
+            to="/admin/curriculum"
+          />
+          <AdminBlock
+            label="02 · Prepare the practice"
+            value="Past papers"
+            detail="Review and publish board papers for the students who need them."
+            tone="BLUE"
+            to="/admin/papers"
+          />
+          {superAdmin && (
+            <AdminBlock
+              label="03 · Bring your people"
+              value="Staff"
+              detail="Manage platform operators and CWY's own teaching team."
+              tone="PINK"
+              to="/admin/staff"
+            />
+          )}
+        </div>
+      </section>
 
       {created?.result.adminTemporaryPassword && (
         <SecretReveal
@@ -276,117 +363,162 @@ export function PlatformSchoolsPage() {
         </Card>
       )}
 
-      {tenants.isPending && <p className="text-ink-soft">Loading schools…</p>}
+      <section aria-labelledby="schools-title" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="schools-title" className="text-lg font-bold text-forest">
+              Your school community
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft">
+              Manage workspaces and their setup from one place.
+            </p>
+          </div>
+          <label className="flex w-full flex-col gap-1.5 text-xs font-semibold text-ink-soft sm:w-72">
+            Find a workspace
+            <Input
+              type="search"
+              placeholder="Search name, slug or board…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+        </div>
+        {tenants.isPending && (
+          <p className="text-ink-soft" role="status">
+            Loading schools…
+          </p>
+        )}
+        {tenants.isError && (
+          <p className="text-sm text-danger" role="alert">
+            Could not load schools. Please refresh to try again.
+          </p>
+        )}
+        {loaded && visibleTenants.length === 0 && (
+          <Card>
+            <p className="text-sm text-ink-soft">
+              {search.trim()
+                ? 'No workspaces match your search.'
+                : 'Your first school starts here. Add a school to get going.'}
+            </p>
+          </Card>
+        )}
 
-      <div className="flex flex-col gap-2.5">
-        {tenants.data?.map((tenant) => (
-          <Card key={tenant.id} padding="14px 16px">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="truncate text-base font-bold text-forest">{tenant.name}</h3>
-                  {tenant.type === 'FIRST_PARTY' && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-                      CWY direct
-                    </span>
-                  )}
-                  {tenant.status !== 'ACTIVE' && (
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                      style={{ background: 'var(--bin-pink-bg)', color: 'var(--bin-pink-deep)' }}
-                    >
-                      {tenant.status === 'SUSPENDED' ? 'Suspended' : 'Archived'}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-xs text-ink-soft">
-                  /school/{tenant.slug}
-                  {tenant.boards.length > 0 && ` · ${tenant.boards.join(' + ')}`}
-                  {tenant.academicYear && ` · ${tenant.academicYear.label}`}
-                  {/* Each count opens the matching Manage tab — the names
+        <div className="flex flex-col gap-2.5">
+          {visibleTenants.map((tenant) => (
+            <Card
+              key={tenant.id}
+              padding="18px 20px"
+              style={{
+                borderLeft: `4px solid var(--${tenant.type === 'FIRST_PARTY' ? 'purple' : 'green'}-border)`,
+              }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 max-w-full">
+                  <div className="flex items-center gap-2">
+                    <h3 className="truncate text-base font-bold text-forest">{tenant.name}</h3>
+                    {tenant.type === 'FIRST_PARTY' && (
+                      <span className="rounded-full bg-bin-purple-bg px-2 py-0.5 text-fs-11 font-semibold text-bin-purple-text">
+                        CWY direct
+                      </span>
+                    )}
+                    {tenant.status !== 'ACTIVE' && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
+                        style={{ background: 'var(--pink-bg)', color: 'var(--pink-text)' }}
+                      >
+                        {tenant.status === 'SUSPENDED' ? 'Suspended' : 'Archived'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+                    /school/{tenant.slug}
+                    {tenant.boards.length > 0 && ` · ${tenant.boards.join(' + ')}`}
+                    {tenant.academicYear && ` · ${tenant.academicYear.label}`}
+                    {/* Each count opens the matching Manage tab — the names
                       behind it, inside the school as audited support — only
                       where Manage itself is offered. */}
-                  <SchoolCounts
-                    tenant={tenant}
-                    manageBase={
-                      superAdmin && tenant.type === 'SCHOOL' && tenant.status === 'ACTIVE'
-                        ? `/admin/schools/${tenant.slug}`
-                        : null
-                    }
-                  />
-                </p>
-              </div>
+                    <SchoolCounts
+                      tenant={tenant}
+                      manageBase={
+                        superAdmin && tenant.type === 'SCHOOL' && tenant.status === 'ACTIVE'
+                          ? `/admin/schools/${tenant.slug}`
+                          : null
+                      }
+                    />
+                  </div>
+                </div>
 
-              {tenant.type === 'SCHOOL' && (
-                <div className="flex flex-none items-center gap-2">
-                  {/* Staff, students, classes and curriculum inside the school,
+                {tenant.type === 'SCHOOL' && (
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    {/* Staff, students, classes and curriculum inside the school,
                       as audited support. Super admin only — the server admits
                       no one else — and only while the school is active. */}
-                  {superAdmin && tenant.status === 'ACTIVE' && (
-                    <Button onClick={() => navigate(`/admin/schools/${tenant.slug}`)}>
-                      Manage
-                    </Button>
-                  )}
-                  {/* The school as its students see it — their sign-in page, in a
+                    {superAdmin && tenant.status === 'ACTIVE' && (
+                      <Button onClick={() => navigate(`/admin/schools/${tenant.slug}`)}>
+                        Manage
+                      </Button>
+                    )}
+                    {/* The school as its students see it — their sign-in page, in a
                       new tab. Not its admin console: that is Manage, above,
                       which keeps the platform menu and a way back. */}
-                  <a
-                    href={`/school/${tenant.slug}/login`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm font-semibold no-underline"
-                    style={{ color: 'var(--text-accent)' }}
-                  >
-                    Student sign-in
-                  </a>
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      setEditing((current) => (current === tenant.id ? null : tenant.id))
-                    }
-                  >
-                    {editing === tenant.id ? 'Close' : 'Edit'}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={setStatus.isPending}
-                    onClick={() => {
-                      // Suspension locks every member out immediately and
-                      // revokes their sessions. Worth confirming.
-                      const next = tenant.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-                      const message =
-                        next === 'SUSPENDED'
-                          ? `Suspend ${tenant.name}? Everyone there is signed out immediately and the school URL stops working. Nothing is deleted.`
-                          : `Reactivate ${tenant.name}?`;
-                      if (window.confirm(message)) {
-                        setStatus.mutate({ id: tenant.id, status: next });
+                    <a
+                      href={`/school/${tenant.slug}/login`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-semibold no-underline"
+                      style={{ color: 'var(--text-accent)' }}
+                    >
+                      Student sign-in
+                    </a>
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        setEditing((current) => (current === tenant.id ? null : tenant.id))
                       }
-                    }}
-                  >
-                    {tenant.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
-                  </Button>
-                </div>
-              )}
+                    >
+                      {editing === tenant.id ? 'Close' : 'Edit'}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={setStatus.isPending}
+                      onClick={() => {
+                        // Suspension locks every member out immediately and
+                        // revokes their sessions. Worth confirming.
+                        const next = tenant.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+                        const message =
+                          next === 'SUSPENDED'
+                            ? `Suspend ${tenant.name}? Everyone there is signed out immediately and the school URL stops working. Nothing is deleted.`
+                            : `Reactivate ${tenant.name}?`;
+                        if (window.confirm(message)) {
+                          setStatus.mutate({ id: tenant.id, status: next });
+                        }
+                      }}
+                    >
+                      {tenant.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'}
+                    </Button>
+                  </div>
+                )}
 
-              {/* CWY's own workspace: its classes live here, beside it, now that
+                {/* CWY's own workspace: its classes live here, beside it, now that
                   Classrooms is not a platform menu entry of its own. */}
-              {tenant.type === 'FIRST_PARTY' && (
-                <div className="flex flex-none items-center gap-2">
-                  <Button variant="secondary" onClick={() => navigate('/admin/classrooms')}>
-                    Classes
-                  </Button>
+                {tenant.type === 'FIRST_PARTY' && (
+                  <div className="flex flex-none items-center gap-2">
+                    <Button variant="secondary" onClick={() => navigate('/admin/classrooms')}>
+                      Classes
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {editing === tenant.id && (
+                <div className="mt-3">
+                  <SchoolEditPanel tenantId={tenant.id} onDone={() => setEditing(null)} />
                 </div>
               )}
-            </div>
-
-            {editing === tenant.id && (
-              <div className="mt-3">
-                <SchoolEditPanel tenantId={tenant.id} onDone={() => setEditing(null)} />
-              </div>
-            )}
-          </Card>
-        ))}
-      </div>
+            </Card>
+          ))}
+        </div>
+      </section>
     </StudentPage>
   );
 }

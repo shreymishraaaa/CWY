@@ -12,10 +12,8 @@
  * different capabilities, and the server enforces the difference — this file
  * only decides which controls to draw.
  *
- * Board and grade are shown as fixed lists rather than editable ones because
- * they are the MVP scope boundary: the database column type is an enum, so
- * offering an "add a board" button would promise something the schema refuses.
- * When that opens up, this column gains the same footer as the others.
+ * Boards and grades are data too: platform operators manage their permanent
+ * codes through the same workspace, using the curriculum-level endpoints.
  */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -36,11 +34,16 @@ import type {
 } from '@cwy/config/contracts';
 import { Button, Card, Input, StudentPage, StudentPageHeader } from '@/components/ds';
 import { FinderColumn, type FinderItem } from '@/components/admin/FinderColumn';
+import { AdminBlock, AdminHero } from '@/components/admin/AdminBlocks';
 import { QueryState } from '@/components/admin/QueryState';
 import { TheoryNotePanel } from '@/components/admin/TheoryNotePanel';
 import { useSupportSchool } from '@/components/admin/SupportSchool';
 import { useClaims } from '@/hooks/useSession';
-import { CURRICULUM_LEVELS_KEY, levelLabel, useCurriculumLevels } from '@/hooks/useCurriculumLevels';
+import {
+  CURRICULUM_LEVELS_KEY,
+  levelLabel,
+  useCurriculumLevels,
+} from '@/hooks/useCurriculumLevels';
 import { isFirstParty } from '@/lib/tenant';
 
 const cohortKey = (board: Board, grade: Grade) => `${board}:${grade}`;
@@ -372,12 +375,18 @@ export function CurriculumPage() {
   const levelRemove = (kind: 'BOARD' | 'GRADE') => {
     if (!authoring) return undefined;
     return (code: string) => {
-      const row = levels.data?.[kind === 'BOARD' ? 'boards' : 'grades'].find((l) => l.code === code);
+      const row = levels.data?.[kind === 'BOARD' ? 'boards' : 'grades'].find(
+        (l) => l.code === code,
+      );
       if (row?.inUse) {
         setError(`${code} has subjects or students under it, so it stays.`);
         return;
       }
-      if (window.confirm(`Remove ${kind === 'BOARD' ? 'board' : 'grade'} ${code}? This cannot be undone.`)) {
+      if (
+        window.confirm(
+          `Remove ${kind === 'BOARD' ? 'board' : 'grade'} ${code}? This cannot be undone.`,
+        )
+      ) {
         setError('');
         removeLevel.mutate({ kind, code });
       }
@@ -432,7 +441,9 @@ export function CurriculumPage() {
         ? [
             year.isActive ? 'Current' : null,
             year.subjectCount === 0 ? 'empty' : null,
-            year.schoolCount ? `${year.schoolCount} school${year.schoolCount === 1 ? '' : 's'}` : null,
+            year.schoolCount
+              ? `${year.schoolCount} school${year.schoolCount === 1 ? '' : 's'}`
+              : null,
           ]
             .filter(Boolean)
             .join(' · ') || undefined
@@ -493,31 +504,27 @@ export function CurriculumPage() {
     leaf: true,
     checked: selectable ? chapterOffered && !draft.skipped.has(row.id) : undefined,
   }));
+  const allUnits = subjects.flatMap((row) => row.units);
+  const allChapters = allUnits.flatMap((row) => row.chapters);
+  const path = [
+    levelLabel(levels.data, 'boards', board),
+    shownYear?.label,
+    levels.data ? levelLabel(levels.data, 'grades', grade) : `Grade ${gradeLabel(grade)}`,
+    subject?.name,
+    unit?.name,
+    chapterItems.find((row) => row.id === chapterId)?.label,
+    subtopicItems.find((row) => row.id === subtopicId)?.label,
+  ].filter((label): label is string => Boolean(label));
 
   return (
-    <StudentPage>
-      <StudentPageHeader
-        title="Curriculum"
-        subtitle={
-          authoring
-            ? 'The syllabus every workspace teaches from. Schools choose which parts of it they run.'
-            : 'Tick what this school runs, down to the sub-topic. Students only see what is ticked, and classes and teacher subjects read it too.'
-        }
-        action={
-          selectable ? (
+    <StudentPage className={authoring ? '!max-w-none' : ''}>
+      {authoring ? (
+        <AdminHero
+          eyebrow="CWY · Curriculum studio"
+          title="Great learning starts here."
+          description="Build a clear path from the first subject to the smallest concept. Every school starts with the foundation you create."
+          action={
             <Button
-              disabled={!dirty || saveSelection.isPending}
-              onClick={() => saveSelection.mutate()}
-            >
-              {saveSelection.isPending ? 'Saving…' : dirty ? 'Save selection' : 'Saved'}
-            </Button>
-          ) : authoring ? (
-            /* Opening a year moves no school — each starts it from its own
-               console — so this is safe to offer. It opens a dialog rather
-               than acting, because the label is permanent once anything is
-               filed under it. */
-            <Button
-              variant="secondary"
               disabled={opening !== null || !latestYear}
               onClick={() => {
                 setError('');
@@ -527,11 +534,45 @@ export function CurriculumPage() {
                 });
               }}
             >
-              Open next year
+              Open next year <span aria-hidden="true">↗</span>
             </Button>
-          ) : undefined
-        }
-      />
+          }
+        >
+          <div className="rounded-card border border-line bg-bin-green-bg p-5 text-bin-green-text">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-fs-11 font-bold uppercase tracking-widest">Academic year</p>
+              <span className="rounded-full bg-card px-2.5 py-1 text-fs-10 font-semibold">
+                {shownYear?.isActive
+                  ? 'Current for new schools'
+                  : shownYear
+                    ? 'Available year'
+                    : 'Loading…'}
+              </span>
+            </div>
+            <p className="mt-3 text-4xl font-bold tracking-tight">{shownYear?.label ?? '—'}</p>
+            <p className="mt-2 text-xs leading-relaxed">
+              {shownYear
+                ? `${shownYear.schoolCount} school${shownYear.schoolCount === 1 ? '' : 's'} running this year. Schools move forward when they are ready.`
+                : 'Choose a year to explore its syllabus.'}
+            </p>
+          </div>
+        </AdminHero>
+      ) : (
+        <StudentPageHeader
+          title="Curriculum"
+          subtitle="Tick what this school runs, down to the sub-topic. Students only see what is ticked, and classes and teacher subjects read it too."
+          action={
+            selectable ? (
+              <Button
+                disabled={!dirty || saveSelection.isPending}
+                onClick={() => saveSelection.mutate()}
+              >
+                {saveSelection.isPending ? 'Saving…' : dirty ? 'Save selection' : 'Saved'}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
@@ -576,9 +617,9 @@ export function CurriculumPage() {
               </label>
             </div>
             <p className="text-xs text-ink-soft">
-              The new year is available to schools as soon as it has a syllabus, and no school
-              moves until its own admin starts it. Making it current only changes the year new
-              schools start on.
+              The new year is available to schools as soon as it has a syllabus, and no school moves
+              until its own admin starts it. Making it current only changes the year new schools
+              start on.
             </p>
             <div className="flex gap-2">
               <Button type="submit" disabled={openNextYear.isPending || !opening.label.trim()}>
@@ -621,115 +662,207 @@ export function CurriculumPage() {
       )}
 
       <QueryState isPending={tree.isPending || years.isPending} error={tree.error ?? years.error}>
-        <Card padding="0">
-          <div className="flex h-[520px] overflow-x-auto">
-            <FinderColumn
-              title="Board"
-              items={boardItems}
-              selectedId={board}
-              footer={levelFooter('BOARD')}
-              onRemove={levelRemove('BOARD')}
-              onSelect={(id) => {
-                setBoard(id as Board);
-                setSubjectId(null);
-                setUnitId(null);
-                setChapterId(null);
-              }}
-            />
-            <FinderColumn
-              title="Academic year"
-              items={yearItems}
-              selectedId={activeYearId}
-              onSelect={(id) => {
-                setYearId(id);
-                setSubjectId(null);
-                setUnitId(null);
-                setChapterId(null);
-              }}
-            />
-            <FinderColumn
-              title="Grade"
-              items={gradeItems}
-              selectedId={grade}
-              footer={levelFooter('GRADE')}
-              onRemove={levelRemove('GRADE')}
-              onSelect={(id) => {
-                setGrade(id as Grade);
-                setSubjectId(null);
-                setUnitId(null);
-                setChapterId(null);
-              }}
-              onToggle={
-                selectable ? (id) => toggleCohort(cohortKey(board, id as Grade)) : undefined
-              }
-            />
-            <FinderColumn
-              title="Subject"
-              items={subjectItems}
-              selectedId={subjectId}
-              onSelect={(id) => {
-                setSubjectId(id);
-                setUnitId(null);
-                setChapterId(null);
-              }}
-              onToggle={
-                selectable
-                  ? (id) => {
-                      const node = subjects.find((row) => row.id === id);
-                      if (node) toggleChapters(chaptersUnder(node).map((each) => each.id));
-                    }
-                  : undefined
-              }
-              onRename={renameIn('SUBJECT', subjectItems)}
-              onRemove={removeIn('SUBJECT', subjectItems)}
-              footer={addFooter('SUBJECT', activeYearId, 'a subject')}
-              emptyLabel="No subjects for this board and grade"
-            />
-            <FinderColumn
-              title="Unit"
-              items={unitItems}
-              selectedId={unitId}
-              onSelect={(id) => {
-                setUnitId(id);
-                setChapterId(null);
-              }}
-              onToggle={
-                selectable
-                  ? (id) => {
-                      const node = subject?.units.find((row) => row.id === id);
-                      if (node) toggleChapters(node.chapters.map((each) => each.id));
-                    }
-                  : undefined
-              }
-              onRename={renameIn('UNIT', unitItems)}
-              onRemove={removeIn('UNIT', unitItems)}
-              footer={addFooter('UNIT', subjectId, 'a unit')}
-              emptyLabel={subject ? 'No units yet' : 'Choose a subject'}
-            />
-            <FinderColumn
-              title="Topic"
-              items={chapterItems}
-              selectedId={chapterId}
-              onSelect={setChapterId}
-              onToggle={selectable ? (id) => toggleChapters([id]) : undefined}
-              onRename={renameIn('CHAPTER', chapterItems)}
-              onRemove={removeIn('CHAPTER', chapterItems)}
-              footer={addFooter('CHAPTER', unitId, 'a topic')}
-              emptyLabel={unit ? 'No topics yet' : 'Choose a unit'}
-            />
-            <FinderColumn
-              title="Sub-topic"
-              items={subtopicItems}
-              selectedId={subtopicId}
-              onSelect={setSubtopicId}
-              onToggle={selectable ? toggleSubtopic : undefined}
-              onRename={renameIn('SUBTOPIC', subtopicItems)}
-              onRemove={removeIn('SUBTOPIC', subtopicItems)}
-              footer={addFooter('SUBTOPIC', chapterId, 'a sub-topic')}
-              emptyLabel={chapterId ? 'No sub-topics yet' : 'Choose a topic'}
-            />
+        {authoring && (
+          <>
+            <section
+              aria-label="Curriculum totals for the selected board, grade and year"
+              className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+            >
+              <AdminBlock
+                label="Subjects"
+                value={subjects.length}
+                detail="The starting points for learning"
+                tone="GREEN"
+              />
+              <AdminBlock
+                label="Units"
+                value={allUnits.length}
+                detail="Organised into focused areas"
+                tone="PURPLE"
+              />
+              <AdminBlock
+                label="Topics"
+                value={allChapters.length}
+                detail="The ideas students work through"
+                tone="BLUE"
+              />
+              <AdminBlock
+                label="Sub-topics"
+                value={allChapters.reduce((sum, row) => sum + row.subtopicCount, 0)}
+                detail="Smaller steps towards understanding"
+                tone="ORANGE"
+              />
+            </section>
+            <div>
+              <h2 className="text-lg font-bold text-forest">Shape your syllabus</h2>
+              <p className="mt-1 text-xs text-ink-soft">
+                Choose a board, academic year and grade. The totals above reflect this selection.
+              </p>
+            </div>
+          </>
+        )}
+        <div
+          className={
+            authoring
+              ? 'flex flex-col gap-5'
+              : 'overflow-hidden rounded-card border border-line bg-card'
+          }
+        >
+          <div className={authoring ? 'contents' : 'flex h-[520px] overflow-x-auto'}>
+            <div className={authoring ? 'grid gap-3 md:grid-cols-3' : 'contents'}>
+              <FinderColumn
+                title="Board"
+                tone={authoring ? 'GREEN' : undefined}
+                step={authoring ? '01' : undefined}
+                className={authoring ? 'h-[240px]' : ''}
+                items={boardItems}
+                selectedId={board}
+                footer={levelFooter('BOARD')}
+                onRemove={levelRemove('BOARD')}
+                onSelect={(id) => {
+                  setBoard(id as Board);
+                  setSubjectId(null);
+                  setUnitId(null);
+                  setChapterId(null);
+                }}
+              />
+              <FinderColumn
+                title="Academic year"
+                tone={authoring ? 'PURPLE' : undefined}
+                step={authoring ? '02' : undefined}
+                className={authoring ? 'h-[240px]' : ''}
+                items={yearItems}
+                selectedId={activeYearId}
+                onSelect={(id) => {
+                  setYearId(id);
+                  setSubjectId(null);
+                  setUnitId(null);
+                  setChapterId(null);
+                }}
+              />
+              <FinderColumn
+                title="Grade"
+                tone={authoring ? 'BLUE' : undefined}
+                step={authoring ? '03' : undefined}
+                className={authoring ? 'h-[240px]' : ''}
+                items={gradeItems}
+                selectedId={grade}
+                footer={levelFooter('GRADE')}
+                onRemove={levelRemove('GRADE')}
+                onSelect={(id) => {
+                  setGrade(id as Grade);
+                  setSubjectId(null);
+                  setUnitId(null);
+                  setChapterId(null);
+                }}
+                onToggle={
+                  selectable ? (id) => toggleCohort(cohortKey(board, id as Grade)) : undefined
+                }
+              />
+            </div>
+            {authoring && (
+              <div className="rounded-card border border-line bg-card px-4 py-3">
+                <p className="mb-2 text-fs-10 font-bold uppercase tracking-widest text-ink-soft">
+                  Your current path
+                </p>
+                <ol
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-forest"
+                  aria-label="Selected curriculum path"
+                >
+                  {path.map((label, index) => (
+                    <li key={index} className="flex items-center gap-2">
+                      {index > 0 && (
+                        <span aria-hidden="true" className="text-ink-faint">
+                          ›
+                        </span>
+                      )}
+                      {label}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            <div className={authoring ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4' : 'contents'}>
+              <FinderColumn
+                title="Subject"
+                tone={authoring ? 'PURPLE' : undefined}
+                step={authoring ? '04' : undefined}
+                className={authoring ? 'h-[420px]' : ''}
+                items={subjectItems}
+                selectedId={subjectId}
+                onSelect={(id) => {
+                  setSubjectId(id);
+                  setUnitId(null);
+                  setChapterId(null);
+                }}
+                onToggle={
+                  selectable
+                    ? (id) => {
+                        const node = subjects.find((row) => row.id === id);
+                        if (node) toggleChapters(chaptersUnder(node).map((each) => each.id));
+                      }
+                    : undefined
+                }
+                onRename={renameIn('SUBJECT', subjectItems)}
+                onRemove={removeIn('SUBJECT', subjectItems)}
+                footer={addFooter('SUBJECT', activeYearId, 'a subject')}
+                emptyLabel="No subjects for this board and grade"
+              />
+              <FinderColumn
+                title="Unit"
+                tone={authoring ? 'BLUE' : undefined}
+                step={authoring ? '05' : undefined}
+                className={authoring ? 'h-[420px]' : ''}
+                items={unitItems}
+                selectedId={unitId}
+                onSelect={(id) => {
+                  setUnitId(id);
+                  setChapterId(null);
+                }}
+                onToggle={
+                  selectable
+                    ? (id) => {
+                        const node = subject?.units.find((row) => row.id === id);
+                        if (node) toggleChapters(node.chapters.map((each) => each.id));
+                      }
+                    : undefined
+                }
+                onRename={renameIn('UNIT', unitItems)}
+                onRemove={removeIn('UNIT', unitItems)}
+                footer={addFooter('UNIT', subjectId, 'a unit')}
+                emptyLabel={subject ? 'No units yet' : 'Choose a subject'}
+              />
+              <FinderColumn
+                title="Topic"
+                tone={authoring ? 'ORANGE' : undefined}
+                step={authoring ? '06' : undefined}
+                className={authoring ? 'h-[420px]' : ''}
+                items={chapterItems}
+                selectedId={chapterId}
+                onSelect={setChapterId}
+                onToggle={selectable ? (id) => toggleChapters([id]) : undefined}
+                onRename={renameIn('CHAPTER', chapterItems)}
+                onRemove={removeIn('CHAPTER', chapterItems)}
+                footer={addFooter('CHAPTER', unitId, 'a topic')}
+                emptyLabel={unit ? 'No topics yet' : 'Choose a unit'}
+              />
+              <FinderColumn
+                title="Sub-topic"
+                tone={authoring ? 'PINK' : undefined}
+                step={authoring ? '07' : undefined}
+                className={authoring ? 'h-[420px]' : ''}
+                items={subtopicItems}
+                selectedId={subtopicId}
+                onSelect={setSubtopicId}
+                onToggle={selectable ? toggleSubtopic : undefined}
+                onRename={renameIn('SUBTOPIC', subtopicItems)}
+                onRemove={removeIn('SUBTOPIC', subtopicItems)}
+                footer={addFooter('SUBTOPIC', chapterId, 'a sub-topic')}
+                emptyLabel={chapterId ? 'No sub-topics yet' : 'Choose a topic'}
+              />
+            </div>
           </div>
-        </Card>
+        </div>
 
         {authoring && (
           <p className="text-xs text-ink-soft">
@@ -792,7 +925,15 @@ function AddLevelInline({
 }) {
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
+  const [expanded, setExpanded] = useState(false);
   const ready = code.trim() && label.trim();
+  if (!expanded) {
+    return (
+      <Button size="sm" variant="ghost" className="w-full" onClick={() => setExpanded(true)}>
+        + Add a {kind === 'BOARD' ? 'board' : 'grade'}
+      </Button>
+    );
+  }
   return (
     <form
       className="flex flex-col gap-1.5"
@@ -817,7 +958,9 @@ function AddLevelInline({
           controlSize="sm"
           value={label}
           maxLength={60}
-          placeholder={kind === 'BOARD' ? 'Name, e.g. International Baccalaureate' : 'Name, e.g. Grade 9'}
+          placeholder={
+            kind === 'BOARD' ? 'Name, e.g. International Baccalaureate' : 'Name, e.g. Grade 9'
+          }
           aria-label={kind === 'BOARD' ? 'Board name' : 'Grade name'}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -825,7 +968,16 @@ function AddLevelInline({
           +
         </Button>
       </div>
-      <p className="text-[11px] text-ink-soft">The code is permanent once added.</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-fs-11 text-ink-soft">The code is permanent once added.</p>
+        <button
+          type="button"
+          className="text-fs-11 font-semibold text-ink-soft underline"
+          onClick={() => setExpanded(false)}
+        >
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }

@@ -482,7 +482,7 @@ function Badge({ children, tone }: { children: React.ReactNode; tone: 'green' | 
       ? { background: 'var(--green-bg, #dcfce7)', color: 'var(--green-text, #166534)' }
       : { background: '#fef3c7', color: '#92400e' };
   return (
-    <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold" style={styles}>
+    <span className="flex-none rounded-full px-2 py-0.5 text-fs-11 font-semibold" style={styles}>
       {children}
     </span>
   );

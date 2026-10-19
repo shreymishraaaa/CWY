@@ -83,7 +83,7 @@ function SheetHeader({ header, what }: { header: PrintHeader; what: string }) {
         </p>
       </div>
       <div className="text-right">
-        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider" style={ink}>
+        <p className="mb-1 text-fs-10 font-bold uppercase tracking-wider" style={ink}>
           Paper code
         </p>
         <CodeBoxes code={header.paperCode} />
@@ -173,7 +173,7 @@ export function PrintablePaper({ header, items }: { header: PrintHeader; items: 
 function Bubble({ label }: { label: string }) {
   return (
     <span
-      className="flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[10px] font-bold"
+      className="flex h-6 w-6 flex-none items-center justify-center rounded-full border text-fs-10 font-bold"
       style={{ borderColor: '#111', ...ink }}
     >
       {label}
@@ -250,7 +250,7 @@ export function OmrSheet({ header, items }: { header: PrintHeader; items: TeamIt
             ))}
           </div>
           {overflow.length > 0 && (
-            <p className="mt-2 text-[10px] italic">
+            <p className="mt-2 text-fs-10 italic">
               {overflow.map((i) => `Q${i.index}`).join(', ')} need more than {OMR_MAX_CIRCLES}{' '}
               circles. How 4–5 mark questions go on an OMR is still an open question.
             </p>

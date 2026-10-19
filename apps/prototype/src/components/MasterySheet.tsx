@@ -182,7 +182,7 @@ export function MasterySheet({ spId }: { spId: string }) {
         {/* ── The grid (desktop) ── */}
         <div className="hidden overflow-x-auto sm:block">
           <table
-            className="text-left text-[12.5px]"
+            className="text-left text-fs-12.5"
             style={{ borderCollapse: 'separate', borderSpacing: 0, minWidth: '100%' }}
           >
             <thead>
@@ -201,7 +201,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                 {COLUMNS.map((c, i) => (
                   <th
                     key={c.key}
-                    className="px-2 py-2.5 align-bottom text-[10px] font-bold uppercase leading-tight tracking-[0.06em]"
+                    className="px-2 py-2.5 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
                     style={{
                       width: c.width,
                       minWidth: c.width,
@@ -255,14 +255,14 @@ export function MasterySheet({ spId }: { spId: string }) {
                                 color="currentColor"
                                 title={null}
                               />
-                              <span className="text-[13px] font-extrabold">{BIN_LABEL[bin]}</span>
+                              <span className="text-fs-13 font-extrabold">{BIN_LABEL[bin]}</span>
                             </span>
-                            <span className="mt-0.5 block text-[10px] font-semibold opacity-80">
+                            <span className="mt-0.5 block text-fs-10 font-semibold opacity-80">
                               {BIN_NOTE[bin]}
                             </span>
                             <span
                               data-numeric=""
-                              className="mt-1 block text-[11px] font-bold opacity-90"
+                              className="mt-1 block text-fs-11 font-bold opacity-90"
                             >
                               {bandRows.length} Q
                             </span>
@@ -293,7 +293,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                                   Q{row.qNumber}
                                 </span>
                                 <span
-                                  className="mt-0.5 block text-[10px] font-semibold"
+                                  className="mt-0.5 block text-fs-10 font-semibold"
                                   style={{ color: 'var(--ink-3)' }}
                                 >
                                   {TYPE_LABEL[row.type] ?? row.type}
@@ -327,7 +327,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                               </span>
                               <span
                                 data-numeric=""
-                                className="block text-[10px]"
+                                className="block text-fs-10"
                                 style={{ color: 'var(--ink-3)' }}
                               >
                                 of {fmt(row.allocatedSeconds)}
@@ -346,7 +346,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                               {row.subtopicName}
                             </td>
                             <td
-                              className="px-2 py-2 text-[11.5px]"
+                              className="px-2 py-2 text-fs-11.5"
                               style={{ ...cell, color: 'var(--ink-2)' }}
                             >
                               {row.descriptor}
@@ -369,7 +369,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                             </td>
 
                             <td
-                              className="px-2 py-2 text-[11.5px]"
+                              className="px-2 py-2 text-fs-11.5"
                               style={{ ...cell, color: 'var(--ink-2)' }}
                             >
                               {row.commonError ? (
@@ -393,7 +393,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                                 <button
                                   type="button"
                                   onClick={() => setOpenRow(row)}
-                                  className="rounded-full px-2.5 py-1 text-[11px] font-bold transition"
+                                  className="rounded-full px-2.5 py-1 text-fs-11 font-bold transition"
                                   style={{
                                     background: ramp.border,
                                     color: 'var(--text-on-forest)',
@@ -456,7 +456,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                       >
                         Q{row.qNumber}
                         <span
-                          className="ml-1.5 text-[10px] font-semibold"
+                          className="ml-1.5 text-fs-10 font-semibold"
                           style={{ color: 'var(--ink-3)' }}
                         >
                           {TYPE_LABEL[row.type] ?? row.type}
@@ -473,17 +473,17 @@ export function MasterySheet({ spId }: { spId: string }) {
                     </div>
 
                     <p
-                      className="mt-0.5 text-[12px] font-semibold"
+                      className="mt-0.5 text-fs-12 font-semibold"
                       style={{ color: 'var(--text-body)' }}
                     >
                       {row.topicName} · {row.subtopicName}
                     </p>
-                    <p className="text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+                    <p className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
                       {row.descriptor}
                     </p>
 
                     <div
-                      className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wide"
+                      className="mt-1.5 flex flex-wrap items-center gap-2 text-fs-10 font-bold uppercase tracking-wide"
                       style={{ color: 'var(--ink-3)' }}
                     >
                       <span
@@ -510,7 +510,7 @@ export function MasterySheet({ spId }: { spId: string }) {
                     </div>
 
                     {row.commonError && (
-                      <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
+                      <p className="mt-1 text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
                         {row.commonError}
                       </p>
                     )}
@@ -570,7 +570,7 @@ export function MasterySheet({ spId }: { spId: string }) {
             whole reason the sheet is sorted by band. Said once, in the child's
             words, with the client's name for it. */}
         <p
-          className="px-4 py-2 text-[11px]"
+          className="px-4 py-2 text-fs-11"
           style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--ink-3)' }}
         >
           Look at how you got each mark — first try, after a hint, or not yet. Noticing that about

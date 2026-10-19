@@ -579,8 +579,7 @@ tenantAdminRouter.get(
 /**
  * POST /api/v1/tenant-admin/students
  *
- * Name, class, roll number and the school's password in; the generated sign-in
- * ID out. Who may: a school admin into any class; a teacher into their own
+ * Name, class, the login ID and the school's password in. Who may: a school admin into any class; a teacher into their own
  * classes when the school allows it; a class teacher into THEIR class always.
  */
 tenantAdminRouter.post(
@@ -614,7 +613,6 @@ tenantAdminRouter.post(
         tenantId: req.tenant!.id,
         actor: actorOf(req),
         ...parsed.data,
-        schoolSlug: req.tenant!.slug,
         board: classroom.board,
         grade: classroom.grade,
         section: classroom.section ?? undefined,
@@ -630,8 +628,8 @@ tenantAdminRouter.post(
 /**
  * POST /api/v1/tenant-admin/students/import — bulk roster import.
  *
- * Per-row results, not all-or-nothing: a 400-row paste with three duplicate roll
- * numbers should create 397 students and tell the admin about the three, rather
+ * Per-row results, not all-or-nothing: a 400-row paste with three duplicate IDs
+ * should create 397 students and tell the admin about the three, rather
  * than reject the lot and make them find the problems by bisection.
  *
  * Each row goes through the SAME createStudent as a single create, so an
@@ -670,11 +668,9 @@ tenantAdminRouter.post(
     const created: RosterImportResultDTO['created'] = [];
     const failed: RosterImportResultDTO['failed'] = [];
 
-    // Rows run in order, one at a time, so two Aarav Sharmas in one paste get
-    // two different IDs: the second sees the first's and takes the class form.
     for (const [index, student] of parsed.data.students.entries()) {
       const row = index + 1;
-      const who = { row, name: student.name, rollNumber: student.rollNumber };
+      const who = { row, name: student.name, loginId: student.loginId };
       const classroom = byCode.get(normalizeClassroomCode(student.classroomCode));
       if (!classroom) {
         failed.push({ ...who, error: 'No class with that code.' });
@@ -691,7 +687,7 @@ tenantAdminRouter.post(
           tenantId,
           actor: actorOf(req),
           name: student.name,
-          schoolSlug: req.tenant!.slug,
+          loginId: student.loginId,
           password: student.password,
           // Read from the classroom, never from the row. The classroom is the
           // one place a student's cohort is stated, so it is the only place it
@@ -699,14 +695,16 @@ tenantAdminRouter.post(
           board: classroom.board,
           grade: classroom.grade,
           section: classroom.section ?? undefined,
-          rollNumber: student.rollNumber,
+          // The third column is the school's own number for the student. It is
+          // the login ID, and stored as the roll number too.
+          rollNumber: student.loginId,
           classroomId: classroom.id,
         });
         created.push({ ...who, loginId: result.loginId, classroomCode: classroom.code });
       } catch (err) {
         // Idempotent in effect: re-running an import after fixing three rows
-        // re-reports the already-created ones ("roll number taken in that
-        // class") rather than producing a second copy of each.
+        // re-reports the already-created ones ("already in use") rather than
+        // producing a second copy of each.
         failed.push({
           ...who,
           error: err instanceof ProvisioningError ? err.message : 'Could not create this student.',
@@ -733,8 +731,7 @@ tenantAdminRouter.post(
     });
     // Deliberately no passwords in the response: the admin chose them and
     // already has them. Echoing them back would put every credential in the
-    // school into a browser tab and a response log. The generated IDs ARE
-    // returned — they are what the admin does not have yet.
+    // school into a browser tab and a response log.
     ok(res, { created, failed } satisfies RosterImportResultDTO, 201);
   }),
 );

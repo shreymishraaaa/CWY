@@ -13,6 +13,7 @@ import { apiPost } from '@/lib/api';
 import { Button } from '@/components/ds';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { useMyProfile } from '@/hooks/useSession';
+import { fontPx } from '@/lib/fontSize';
 
 const REFERENCE_PAPER_ID = 'paper_cbse10_mock1';
 
@@ -57,7 +58,7 @@ export function StartPage() {
         <div className="flex flex-wrap gap-3">
           {hasPlacement && (
             <Button
-              style={{ padding: '12px 22px', fontSize: '15px' }}
+              style={{ padding: '12px 22px', fontSize: fontPx(15) }}
               disabled={placement.isPending}
               onClick={() => placement.mutate()}
             >
@@ -66,7 +67,7 @@ export function StartPage() {
           )}
           <Button
             variant={hasPlacement ? 'secondary' : 'primary'}
-            style={{ padding: '12px 22px', fontSize: '15px' }}
+            style={{ padding: '12px 22px', fontSize: fontPx(15) }}
             onClick={() => navigate('/today')}
           >
             {hasPlacement ? 'Skip to home' : 'Go to my home →'}

@@ -75,7 +75,7 @@ export function PracticeAnswerCard({
         <div className="mb-3.5 flex items-center gap-2.5">
           {subjectLabel && (
             <span
-              className="rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+              className="rounded-full px-2.5 py-1 text-fs-11.5 font-bold"
               style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
             >
               {subjectLabel}
@@ -89,7 +89,7 @@ export function PracticeAnswerCard({
         </div>
       )}
 
-      <div className="text-[19px] font-bold leading-snug tracking-tight" style={{ color: 'var(--text-strong)' }}>
+      <div className="text-fs-19 font-bold leading-snug tracking-tight" style={{ color: 'var(--text-strong)' }}>
         <MathText>{question.text || 'Question'}</MathText>
       </div>
 
@@ -97,14 +97,14 @@ export function PracticeAnswerCard({
       <div className="mt-4 flex gap-2 text-sm">
         <button
           onClick={() => setTab('help')}
-          className="rounded-full px-3.5 py-1.5 text-[13px] font-bold transition"
+          className="rounded-full px-3.5 py-1.5 text-fs-13 font-bold transition"
           style={tab === 'help' ? { background: 'var(--brand-forest)', color: '#fff' } : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
         >
           Helplines
         </button>
         <button
           onClick={() => setTab('examples')}
-          className="rounded-full px-3.5 py-1.5 text-[13px] font-bold transition"
+          className="rounded-full px-3.5 py-1.5 text-fs-13 font-bold transition"
           style={tab === 'examples' ? { background: 'var(--brand-forest)', color: '#fff' } : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
         >
           Worked examples

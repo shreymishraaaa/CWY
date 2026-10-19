@@ -4,6 +4,7 @@
 // competing with the daily goal and garden content. Encouraging, not distracting.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pickQuoteIndex, quoteAt, type QuoteProgress } from '@/lib/quoteEngine';
+import { fontPx } from '@/lib/fontSize';
 
 const ROTATE_MS = 60_000;
 const FADE_MS = 220;
@@ -73,7 +74,7 @@ export function StickyQuote({ progress }: { progress: QuoteProgress }) {
       />
       <div
         style={{
-          fontSize: 10,
+          fontSize: fontPx(10),
           fontWeight: 800,
           letterSpacing: '.08em',
           textTransform: 'uppercase',
@@ -86,7 +87,7 @@ export function StickyQuote({ progress }: { progress: QuoteProgress }) {
         aria-live="polite"
         style={{
           margin: '5px 0 6px',
-          fontSize: 13.5,
+          fontSize: fontPx(13.5),
           lineHeight: 1.35,
           fontWeight: 600,
           flex: 1,
@@ -101,7 +102,7 @@ export function StickyQuote({ progress }: { progress: QuoteProgress }) {
       >
         {quote.text}
       </p>
-      <div style={{ fontSize: 9.5, fontWeight: 700, opacity: 0.5, textAlign: 'right' }}>
+      <div style={{ fontSize: fontPx(9.5), fontWeight: 700, opacity: 0.5, textAlign: 'right' }}>
         tap for another
       </div>
     </div>

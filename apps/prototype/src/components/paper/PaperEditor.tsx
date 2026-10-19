@@ -78,7 +78,7 @@ const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
 const isReviewable = (status: string) =>
   status === 'draft' || status === 'review' || status === 'done';
 
-const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide';
+const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
   'w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk';
 
@@ -321,7 +321,7 @@ export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onB
                       {paper.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-fs-10 font-semibold ${badge.cls}`}
                     >
                       {badge.text}
                     </span>
@@ -731,7 +731,7 @@ function MathPreview({ text }: { text: string }) {
   if (!text.includes('$')) return null;
   return (
     <div className="mt-1.5 rounded-lg bg-paper-sunk px-3 py-2 text-sm text-ink">
-      <span className="mr-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+      <span className="mr-2 text-fs-10 font-bold uppercase tracking-wide text-slate-400">
         Preview
       </span>
       <MathText>{text}</MathText>
@@ -840,13 +840,13 @@ export function PaperItemEditor({
               type="button"
               disabled={locked}
               onClick={() => onPatch(item.index, { allocatedSeconds: null })}
-              className="ml-1 text-[11px] font-semibold text-forest hover:underline disabled:opacity-50"
+              className="ml-1 text-fs-11 font-semibold text-forest hover:underline disabled:opacity-50"
               title={`The default for this type and marks is ${defaultSeconds / 60} min`}
             >
               set by you · reset
             </button>
           ) : (
-            <span className="ml-1 text-[11px] text-slate-400">default</span>
+            <span className="ml-1 text-fs-11 text-slate-400">default</span>
           )}
         </label>
 
@@ -893,7 +893,7 @@ export function PaperItemEditor({
 
       {type === 'MCQ' && (
         <div className="mt-3 rounded-xl bg-paper-sunk p-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <p className="mb-2 text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
             Options · select the correct choice
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -955,7 +955,7 @@ export function PaperItemEditor({
           className={INPUT}
         />
         {item.videoRef?.trim() && !embeddableVideo(item.videoRef) && (
-          <span className="mt-1 block text-[11px] text-bin-orange-text">
+          <span className="mt-1 block text-fs-11 text-bin-orange-text">
             Not a link to one video, so it can’t play in the exam — students will get a search
             instead. Paste a watch or share link.
           </span>
@@ -1036,8 +1036,8 @@ function TeamEditor({
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-line">
       <div className="flex flex-wrap items-center gap-2 bg-paper-sunk px-3 py-2">
-        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-forest">TEAM</span>
-        <span className="text-[11px] text-slate-500">{4 - blanks.length} of 4 written</span>
+        <span className="text-fs-11 font-bold uppercase tracking-[0.08em] text-forest">TEAM</span>
+        <span className="text-fs-11 text-slate-500">{4 - blanks.length} of 4 written</span>
         {editable && (
           <button
             onClick={runMain}
@@ -1091,7 +1091,7 @@ function TeamEditor({
         />
         {limit !== null && item.answer.trim() && (
           <p
-            className="mt-1 text-[11px]"
+            className="mt-1 text-fs-11"
 
             style={{ color: answerWords > limit ? 'var(--orange-text)' : 'var(--ink-3)' }}
           >
@@ -1159,7 +1159,7 @@ function TeamEditor({
           )}
           {scheme.length > 0 && (
             <span
-              className="text-[11px] font-semibold"
+              className="text-fs-11 font-semibold"
 
               style={{ color: total === marks ? 'var(--green-text)' : 'var(--orange-text)' }}
             >
@@ -1216,7 +1216,7 @@ function TeamPartRow({
         <div className="mb-1.5 flex items-center gap-2">
           <span className="text-xs font-bold text-ink">{TEAM_PART_LABEL[part]}</span>
           {drafted && (
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-fs-10 font-bold text-amber-700">
               AI draft — review
             </span>
           )}
@@ -1225,7 +1225,7 @@ function TeamPartRow({
               type="button"
               disabled={locked || !item.question.trim()}
               onClick={() => onRewrite([part], 'rewrite')}
-              className="ml-auto text-[11px] font-semibold text-slate-500 hover:text-forest disabled:opacity-40"
+              className="ml-auto text-fs-11 font-semibold text-slate-500 hover:text-forest disabled:opacity-40"
               title={`Rewrite ${TEAM_PART_LABEL[part].toLowerCase()} with AI`}
             >
               ↻ Rewrite
@@ -1272,7 +1272,7 @@ function ConceptTag({
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <span className="text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
         Concept
       </span>
       {editing ? (

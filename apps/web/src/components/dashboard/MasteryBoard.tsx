@@ -102,7 +102,7 @@ export function MasteryBoard({
                 <span className="text-ink-faint" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }}>›</span>
               </span>
             </div>
-            <div className="text-[11px] text-ink-faint">
+            <div className="text-fs-11 text-ink-faint">
               {dragging ? `Drop here to move to ${BIN_LABEL[bin]}` : meta.note}
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
@@ -159,7 +159,7 @@ export function MasteryBoard({
 
   const groupHeader = (text: string) => (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">{text}</span>
+      <span className="text-fs-11 font-bold uppercase tracking-wide text-ink-faint">{text}</span>
       <span className="h-px flex-1" style={{ background: 'var(--line, #e5e5e5)' }} />
     </div>
   );
@@ -182,7 +182,7 @@ export function MasteryBoard({
       {/* Bifurcation: the Blue line separates mastered from still-growing. */}
       <div className="my-1 flex items-center gap-2">
         <span className="h-[2px] flex-1 rounded-full" style={{ background: 'var(--blue-border, #1565C0)', opacity: 0.5 }} />
-        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+        <span className="rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
           style={{ background: 'var(--blue-bg)', color: 'var(--blue-text)' }}>
           The Blue line
         </span>

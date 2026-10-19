@@ -60,7 +60,7 @@ export function TeacherPapersCard() {
           <div key={subjectName}>
             <div className="mb-1.5 flex items-center gap-2">
               <span
-                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                className="rounded-full px-2.5 py-0.5 text-fs-11 font-bold uppercase tracking-wide"
                 style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
               >
                 {subjectName}
@@ -78,7 +78,7 @@ export function TeacherPapersCard() {
                         <span className="truncate text-sm font-bold text-ink">{p.title}</span>
                         {!p.attempt && (
                           <span
-                            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                            className="shrink-0 rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
                             style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
                           >
                             New

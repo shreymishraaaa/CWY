@@ -176,7 +176,7 @@ export function SubjectUnitsPicker({
       </Field>
       {subject && (
         <div className="flex flex-col gap-1.5">
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-fs-13">
             <input
               type="checkbox"
               checked={whole}
@@ -194,7 +194,7 @@ export function SubjectUnitsPicker({
               aria-label={`Units of ${subject.name}`}
             >
               {subject.units.map((unit) => (
-                <label key={unit.id} className="flex items-center gap-2 text-[13px] text-ink">
+                <label key={unit.id} className="flex items-center gap-2 text-fs-13 text-ink">
                   <input
                     type="checkbox"
                     checked={chosen.has(unit.id)}
@@ -355,7 +355,7 @@ export function ClassroomsManager({
                 {classroomName(chosen.board, chosen.grade, newSection || null)}
               </strong>
               , code{' '}
-              <code className="rounded bg-paper-dim px-1 py-0.5 text-[11.5px] font-semibold text-forest">
+              <code className="rounded bg-paper-dim px-1 py-0.5 text-fs-11.5 font-semibold text-forest">
                 {classroomCode(chosen.board, chosen.grade, newSection || null)}
               </code>
               . The code is what a roster import names.
@@ -387,7 +387,7 @@ export function ClassroomsManager({
                 <div className="min-w-0">
                   <h3 className="truncate text-base font-bold text-forest">
                     {classroom.name}{' '}
-                    <code className="ml-1 rounded bg-paper-dim px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-soft">
+                    <code className="ml-1 rounded bg-paper-dim px-1.5 py-0.5 text-fs-11.5 font-semibold text-ink-soft">
                       {classroom.code}
                     </code>
                   </h3>
@@ -588,7 +588,7 @@ function TeacherScopeEditor({
               key={`${row.membershipId}:${row.subjectId}:${row.unitId ?? 'all'}`}
               className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
             >
-              <span className="min-w-0 truncate text-[13px]">
+              <span className="min-w-0 truncate text-fs-13">
                 <strong className="font-semibold text-forest">{row.teacherName}</strong>
                 <span className="text-ink-soft">
                   {' '}
