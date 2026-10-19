@@ -14,7 +14,7 @@
 // uses half marks), and "Filled by" / "Checked by" — the second peer's
 // signature is what makes a peer-marked sheet trustworthy. No QR: descoped, so
 // the code is printed as digits a person and a scanner can both read.
-import { questionSeconds, wordLimitFor } from '@cwy/config/contracts';
+import { paperSeconds, wordLimitFor } from '@cwy/config/contracts';
 import type { CustomPaperItem } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 
@@ -102,9 +102,8 @@ export function PrintablePaper({
   items: CustomPaperItem[];
 }) {
   const totalMarks = items.reduce((s, i) => s + (i.marks ?? 0), 0);
-  // Answering time only: a reading window is part of the on-screen paper, not
-  // of a printed one, where the student reads at their own pace.
-  const minutes = Math.round(items.reduce((s, i) => s + questionSeconds(i), 0) / 60);
+  // The same figure as the on-screen paper's clock and the editor's "about N min".
+  const minutes = Math.round(paperSeconds(items) / 60);
   // Printed in the teacher's order. Sections appear only when she SET the paper
   // in sections (each type in one run); regrouping a mixed paper would have to
   // renumber it, and a paper that says "5" where the report says "Q4" sends a

@@ -21,5 +21,8 @@ export * from './analytics';
 export * from './teacherOverview';
 export * from './tenancy/index';
 export * from './reports/index';
+export * from './theory';
 export * from './paperAuthoring';
 export * from './contentIngest';
+export * from './commonErrors';
+export * from './subjectConcepts';

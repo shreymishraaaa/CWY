@@ -162,7 +162,6 @@ export function toCandidates(
       mistakes: [],
       allocatedSeconds: null,
       wordLimit: null,
-      answerUnlockSeconds: null,
       videoRef: null,
       bankId: null,
       aiDrafted: [],

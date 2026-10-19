@@ -38,7 +38,8 @@ export const MODE_LABEL: Record<string, string> = {
   PRACTICE: 'Practice',
 };
 
-export const GRADE_LABEL: Record<string, string> = { TEN: '10', TWELVE: '12' };
+// The one grade rule, re-exported for the kit's own importers.
+export { gradeLabel } from '@cwy/config/contracts';
 
 export function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {

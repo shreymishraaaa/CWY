@@ -123,12 +123,13 @@ describe('drafting TEAM', () => {
     const mine = item({ lightHint: 'My hint', answer: 'Six' });
     const parts = partsToDraft(mine, ['T', 'E', 'A', 'M'], 'fill');
     const out = applyTeamDraft(mine, draft, parts, 'fill');
+    // One hint per question: the teacher's is the whole of T, so T is skipped.
     expect(out.lightHint).toBe('My hint');
-    expect(out.strongHint).toBe(draft.strongHint);
+    expect(out.strongHint).toBe('');
     expect(out.answer).toBe('Six');
     // Scheme was blank, so it is written — and fitted to the question's 2 marks.
     expect(schemeTotal(out.markingScheme)).toBe(2);
-    expect(out.aiDrafted).toEqual(['T', 'E', 'A', 'M']);
+    expect(out.aiDrafted).toEqual(['E', 'A', 'M']);
   });
 
   it('asks for nothing when there is nothing blank to fill', () => {
@@ -198,7 +199,6 @@ describe('an editor row as a Question', () => {
         ],
         mistakes: ['Gives the LCM'],
         allocatedSeconds: 150,
-        answerUnlockSeconds: 20,
         videoRef: 'https://youtu.be/dQw4w9WgXcQ',
       }),
       'SHORT_DESC',
@@ -207,7 +207,6 @@ describe('an editor row as a Question', () => {
     expect(fields).toMatchObject({
       allocatedSeconds: 150,
       wordLimit: 40,
-      answerUnlockSeconds: 20,
       tipsText: 'L',
       strongHintText: 'S',
       theoryRef: 'Prime factorisation',
@@ -221,7 +220,6 @@ describe('an editor row as a Question', () => {
     const fields = questionFieldsFromItem(item({ answer: 'HCF = 6' }), 'SHORT_DESC', place);
     expect(fields.markingScheme).toBe('HCF = 6');
     expect(fields.videoRef).toContain('search_query=CBSE');
-    expect(fields.answerUnlockSeconds).toBeNull();
     expect(fields.allocatedSeconds).toBe(180);
   });
 });
@@ -244,7 +242,6 @@ describe('a bank question back in the editor', () => {
     commonErrors: ['gives the LCM'],
     videoRef: 'https://www.youtube.com/results?search_query=hcf',
     wordLimit: null,
-    answerUnlockSeconds: null,
     ownerTenantId: null,
     subtopic: { id: 'st2', name: 'HCF and LCM', topic: { id: 'c1', name: 'Real numbers' } },
   };

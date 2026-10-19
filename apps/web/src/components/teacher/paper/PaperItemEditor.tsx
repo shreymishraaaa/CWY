@@ -3,7 +3,7 @@
 // bank cannot drift apart: they are the same component.
 //
 // Per question: type and marks; a time, defaulting to the publish rule; on a
-// subjective question a reading window and a word limit; a live maths preview;
+// subjective question a word limit; a live maths preview;
 // TEAM (Tips, Explanation, Answer with its marking scheme, common Mistakes),
 // which AI can fill or rewrite part by part and which stays editable; the
 // third-attempt video; and a concept tag that points at a real sub-topic.
@@ -13,7 +13,7 @@ import {
   TEAM_PARTS,
   blankTeamParts,
   defaultAllocatedSeconds,
-  readingSeconds,
+  isEnabledQuestionType,
   schemeTotal,
   wordCount,
   wordLimitFor,
@@ -21,7 +21,7 @@ import {
 } from '@cwy/config/contracts';
 import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
-import { QUESTION_TYPES, type PaperQuestionType } from './editorItems';
+import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 
 const LABEL = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide';
 const INPUT =
@@ -57,6 +57,9 @@ export function PaperItemEditor({
   onGenerate,
   onTag,
   onRemove,
+  lockKey = false,
+  lockShape = false,
+  retagLabel = '↻ Re-tag',
 }: {
   /** Keeps radio-group names unique when several editors share a page. */
   idPrefix: string;
@@ -72,11 +75,23 @@ export function PaperItemEditor({
   onTag: () => void;
   /** Absent where there is nothing to remove the question from — the Author page. */
   onRemove?: () => void;
+  /**
+   * Hold the question, its options, the marked choice and the Answer part
+   * still while the help stays editable — a published paper's key, which
+   * students may already have been marked against.
+   */
+  lockKey?: boolean;
+  /** Hold type, marks, time and word limit still — fixed once a paper is published. */
+  lockShape?: boolean;
+  /** The re-tag button's words, where tagging is the model's rather than the word-match. */
+  retagLabel?: string;
 }) {
   const type = item.type ?? 'SHORT_DESC';
   const marks = item.marks ?? 1;
   const options = item.options?.length ? item.options : type === 'MCQ' ? ['', '', '', ''] : [];
   const locked = !editable || busy;
+  const keyLocked = locked || lockKey;
+  const shapeLocked = locked || lockShape;
 
   const defaultSeconds = defaultAllocatedSeconds(type, marks);
   const seconds = item.allocatedSeconds ?? defaultSeconds;
@@ -88,7 +103,7 @@ export function PaperItemEditor({
         <span className="text-sm font-bold text-ink">Q{item.index}</span>
         <select
           value={type}
-          disabled={locked}
+          disabled={shapeLocked}
           onChange={(event) => onTypeChange(item.index, event.target.value as PaperQuestionType)}
           className="rounded-lg border border-line bg-card px-2 py-1.5 text-xs text-slate-700 outline-none focus:border-forest disabled:bg-paper-sunk"
         >
@@ -97,6 +112,14 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
+          {/* A row read out of a PDF can arrive as a written question. Show it
+              as what it is rather than a blank select — it cannot be published
+              until it is changed to multiple choice or removed. */}
+          {!isEnabledQuestionType(type) && (
+            <option value={type} disabled>
+              {QUESTION_TYPE_LABEL[type]} — not offered
+            </option>
+          )}
         </select>
         <label className="flex items-center gap-1 text-xs text-slate-500">
           Marks
@@ -105,7 +128,7 @@ export function PaperItemEditor({
             min={0.5}
             step={0.5}
             value={item.marks ?? ''}
-            disabled={locked}
+            disabled={shapeLocked}
             onChange={(event) =>
               onPatch(item.index, {
                 marks: event.target.value === '' ? null : Number(event.target.value),
@@ -123,7 +146,7 @@ export function PaperItemEditor({
             min={0.5}
             step={0.5}
             value={seconds / 60}
-            disabled={locked}
+            disabled={shapeLocked}
             onChange={(event) =>
               onPatch(item.index, {
                 allocatedSeconds:
@@ -136,7 +159,7 @@ export function PaperItemEditor({
           {item.allocatedSeconds !== null && item.allocatedSeconds !== undefined ? (
             <button
               type="button"
-              disabled={locked}
+              disabled={shapeLocked}
               onClick={() => onPatch(item.index, { allocatedSeconds: null })}
               className="ml-1 text-[11px] font-semibold text-forest hover:underline disabled:opacity-50"
               title={`The default for this type and marks is ${defaultSeconds / 60} min`}
@@ -148,34 +171,6 @@ export function PaperItemEditor({
           )}
         </label>
 
-        {type !== 'MCQ' && (
-          <label
-            className="flex items-center gap-1 text-xs text-slate-500"
-            title="The student reads the question for this long before the answer box opens. The question timer — Green or Purple — starts when it does."
-          >
-            Reading time
-            <input
-              type="number"
-              min={0}
-              max={600}
-              step={5}
-              value={readingSeconds(item) || ''}
-              placeholder="0"
-              disabled={locked}
-              onChange={(event) =>
-                onPatch(item.index, {
-                  answerUnlockSeconds:
-                    event.target.value === ''
-                      ? null
-                      : Math.min(600, Math.max(0, Math.round(Number(event.target.value)))),
-                })
-              }
-              className={SMALL_NUMBER}
-            />
-            s
-          </label>
-        )}
-
         {limit !== null && (
           <label className="flex items-center gap-1 text-xs text-slate-500">
             Answer in ≤
@@ -184,7 +179,7 @@ export function PaperItemEditor({
               min={5}
               step={5}
               value={limit}
-              disabled={locked}
+              disabled={shapeLocked}
               onChange={(event) =>
                 onPatch(item.index, {
                   wordLimit: event.target.value === '' ? null : Number(event.target.value),
@@ -210,7 +205,7 @@ export function PaperItemEditor({
 
       <textarea
         value={item.question}
-        disabled={locked}
+        disabled={keyLocked}
         onChange={(event) => onPatch(item.index, { question: event.target.value })}
         rows={3}
         placeholder="Question text — maths in $…$, e.g. $x^2 + 5x + 6 = 0$"
@@ -233,12 +228,12 @@ export function PaperItemEditor({
                   type="radio"
                   name={`correct-${idPrefix}-${item.index}`}
                   checked={item.correctOptionIdx === optionIndex}
-                  disabled={locked || !option.trim()}
+                  disabled={keyLocked || !option.trim()}
                   onChange={() => onPatch(item.index, { correctOptionIdx: optionIndex })}
                 />
                 <input
                   value={option}
-                  disabled={locked}
+                  disabled={keyLocked}
                   placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
                   onChange={(event) => {
                     const next = [...options];
@@ -250,7 +245,7 @@ export function PaperItemEditor({
               </div>
             ))}
           </div>
-          {editable && options.length < 6 && (
+          {editable && !lockKey && options.length < 6 && (
             <button
               type="button"
               onClick={() => onPatch(item.index, { options: [...options, ''] })}
@@ -268,6 +263,7 @@ export function PaperItemEditor({
         limit={limit}
         editable={editable}
         locked={locked}
+        keyLocked={keyLocked}
         generating={generating}
         onPatch={onPatch}
         onGenerate={onGenerate}
@@ -296,6 +292,7 @@ export function PaperItemEditor({
         editable={editable}
         locked={locked}
         tagging={tagging}
+        retagLabel={retagLabel}
         onPatch={onPatch}
         onTag={onTag}
       />
@@ -313,6 +310,7 @@ function TeamEditor({
   limit,
   editable,
   locked,
+  keyLocked,
   generating,
   onPatch,
   onGenerate,
@@ -321,6 +319,8 @@ function TeamEditor({
   limit: number | null;
   editable: boolean;
   locked: boolean;
+  /** The Answer part, held still where the key is (`lockKey`). */
+  keyLocked: boolean;
   generating: boolean;
   onPatch: PatchItem;
   onGenerate: (parts: TeamPart[], mode: 'fill' | 'rewrite') => void;
@@ -376,30 +376,18 @@ function TeamEditor({
       </div>
 
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="block">
-            <span className={`${LABEL} text-amber-600`}>Light hint · after a wrong first try</span>
-            <textarea
-              value={item.lightHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Point to the method"
-              onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-          <label className="block">
-            <span className={`${LABEL} text-orange-700`}>Strong hint · after a second</span>
-            <textarea
-              value={item.strongHint ?? ''}
-              disabled={locked}
-              rows={2}
-              placeholder="Name the exact next step"
-              onChange={(event) => onPatch(item.index, { strongHint: event.target.value }, 'T')}
-              className={`${INPUT} resize-y`}
-            />
-          </label>
-        </div>
+        {/* One hint per question, kept in `lightHint`; `strongHint` is retired. */}
+        <label className="block">
+          <span className={`${LABEL} text-amber-600`}>Hint · after a wrong first try</span>
+          <textarea
+            value={item.lightHint ?? ''}
+            disabled={locked}
+            rows={2}
+            placeholder="Point to the method without giving the answer"
+            onChange={(event) => onPatch(item.index, { lightHint: event.target.value }, 'T')}
+            className={`${INPUT} resize-y`}
+          />
+        </label>
       </TeamPartRow>
 
       <TeamPartRow part="E" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
@@ -416,10 +404,16 @@ function TeamEditor({
         <MathPreview text={item.explanation ?? ''} />
       </TeamPartRow>
 
-      <TeamPartRow part="A" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
+      <TeamPartRow
+        part="A"
+        item={item}
+        editable={editable}
+        locked={keyLocked}
+        onRewrite={onGenerate}
+      >
         <textarea
           value={item.answer}
-          disabled={locked}
+          disabled={keyLocked}
           rows={3}
           placeholder={
             item.type === 'MCQ' ? 'What the correct option says, in full' : 'The model answer'
@@ -443,7 +437,7 @@ function TeamEditor({
             <li key={i} className="flex items-center gap-2">
               <input
                 value={s.step}
-                disabled={locked}
+                disabled={keyLocked}
                 placeholder="What earns the mark"
                 onChange={(event) =>
                   setScheme(
@@ -457,7 +451,7 @@ function TeamEditor({
                 min={0.5}
                 step={0.5}
                 value={s.marks}
-                disabled={locked}
+                disabled={keyLocked}
                 onChange={(event) =>
                   setScheme(
                     scheme.map((x, j) =>
@@ -468,10 +462,10 @@ function TeamEditor({
                 className="w-16 rounded-xl border border-line px-2 py-2 text-center text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
                 aria-label="Marks for this step"
               />
-              {editable && (
+              {editable && !keyLocked && (
                 <button
                   type="button"
-                  disabled={locked}
+                  disabled={keyLocked}
                   onClick={() => setScheme(scheme.filter((_, j) => j !== i))}
                   className="text-xs font-semibold text-slate-400 hover:text-red-600"
                   aria-label="Remove this step"
@@ -483,10 +477,10 @@ function TeamEditor({
           ))}
         </ul>
         <div className="mt-1.5 flex flex-wrap items-center gap-3">
-          {editable && (
+          {editable && !keyLocked && (
             <button
               type="button"
-              disabled={locked}
+              disabled={keyLocked}
               onClick={() => setScheme([...scheme, { step: '', marks: 1 }])}
               className="text-xs font-semibold text-forest hover:underline disabled:opacity-50"
             >
@@ -583,6 +577,7 @@ function ConceptTag({
   editable,
   locked,
   tagging,
+  retagLabel,
   onPatch,
   onTag,
 }: {
@@ -591,6 +586,7 @@ function ConceptTag({
   editable: boolean;
   locked: boolean;
   tagging: boolean;
+  retagLabel: string;
   onPatch: PatchItem;
   onTag: () => void;
 }) {
@@ -664,7 +660,7 @@ function ConceptTag({
             className="text-xs font-semibold text-slate-500 hover:text-forest disabled:opacity-40"
             title="Re-read the question and tag it with the sub-topic it names"
           >
-            {tagging ? 'Reading…' : '↻ Re-tag'}
+            {tagging ? 'Reading…' : retagLabel}
           </button>
         </>
       )}

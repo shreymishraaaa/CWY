@@ -20,6 +20,7 @@
       "@/pages/AuthorQuestionPage": ["./src/pages/AuthorQuestionPage.tsx"],
       "@/pages/TeacherPapersPage": ["./src/pages/TeacherPapersPage.tsx"],
       "@/components/AppShell": ["./src/components/AppShell.tsx"],
+      "@/components/dashboard/NotificationBadge": ["./src/components/NotificationBadge.tsx"],
       "@cwy/core/redaction": ["../../packages/core/src/redaction.ts"],
       "@/*": ["../web/src/*"],
       "~/*": ["./src/*"]

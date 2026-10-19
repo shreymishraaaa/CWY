@@ -3,24 +3,103 @@ import type { Job } from 'bullmq';
 import { Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import type { CustomPaperExtractJobData } from '@cwy/config/contracts';
-import { solvePaper } from '@cwy/core/ai';
+import { subjectConcepts } from '@cwy/core';
+import {
+  AiContentRefused,
+  AiNotConfigured,
+  AiQuotaExhausted,
+  applyConceptTags,
+  isGeminiConfigured,
+  solvePaper,
+  tagQuestionsWithAi,
+  type PaperSolveItem,
+} from '@cwy/core/ai';
 import { getObjectBytes } from '@cwy/utilities';
 
 /**
- * Teacher custom-paper extraction and solving.
+ * Custom-paper extraction, solving and tagging — a teacher's upload, or a
+ * platform operator's past paper (`isGlobal`). One job for both: the two
+ * differ only in whose sub-topics a row may be filed under.
  *
- * The teacher presigns and uploads a PDF straight to S3; this worker fetches it,
- * sends the original PDF bytes directly to Gemini 3.6 Flash, and persists the
- * extracted questions and solutions for review.
+ * The uploader presigns and PUTs a PDF straight to S3; this worker fetches it,
+ * sends the original bytes directly to Gemini, files each extracted question
+ * under one of the subject's real sub-topics in a second, much smaller call,
+ * and persists the rows for review. Nothing is published from here.
  *
  * The byte hash is calculated before the paid model call, so re-uploading the
  * same PDF can reuse the prior result without any OCR or text-extraction pass.
  */
 
+/** What an uploader is told. Never the provider's message, which is for operators. */
+const NOT_CONFIGURED_MESSAGE =
+  'AI is not configured, so this PDF could not be read. Type the questions in manually instead.';
+const QUOTA_MESSAGE =
+  'AI reading has hit its daily limit. Try the upload again tomorrow, or type the questions in manually.';
+const GENERIC_MESSAGE =
+  'The AI could not read this paper. Try the upload again in a few minutes, or type the questions in manually.';
+
+/** How an extraction failure reads to the person who uploaded the paper. */
+export function readableExtractFailure(err: unknown): string {
+  if (err instanceof AiNotConfigured) return NOT_CONFIGURED_MESSAGE;
+  if (err instanceof AiQuotaExhausted) return QUOTA_MESSAGE;
+  if (err instanceof AiContentRefused) return err.message;
+  return GENERIC_MESSAGE;
+}
+
 async function failPaper(id: string, error: string): Promise<void> {
   await prisma.customPaper
     .update({ where: { id }, data: { status: 'failed', error } })
     .catch(() => undefined);
+}
+
+/**
+ * File every row under a sub-topic: one model call, the word-match when the
+ * model cannot be asked. Never fails the extraction — an untagged row is
+ * something the reviewer fixes with one click; a paper lost to a tagging
+ * hiccup is an upload to redo.
+ */
+async function tagRows(
+  paper: {
+    id: string;
+    tenantId: string;
+    isGlobal: boolean;
+    board: string;
+    grade: string;
+    subjectId: string | null;
+  },
+  items: PaperSolveItem[],
+): Promise<PaperSolveItem[]> {
+  if (!paper.subjectId || items.length === 0) return items;
+  const [concepts, subject] = await Promise.all([
+    // A paper for every school files only under CWY's shared tree.
+    subjectConcepts(paper.subjectId, paper.isGlobal ? 'GLOBAL' : { tenantId: paper.tenantId }),
+    prisma.subject.findUnique({ where: { id: paper.subjectId }, select: { name: true } }),
+  ]);
+  if (concepts.length === 0) return items;
+
+  let aiTags: Awaited<ReturnType<typeof tagQuestionsWithAi>> | null = null;
+  try {
+    aiTags = await tagQuestionsWithAi({
+      board: paper.board,
+      grade: paper.grade,
+      subject: subject?.name ?? '',
+      concepts,
+      items,
+    });
+  } catch (err) {
+    logger.warn('custom-paper-extract: AI tagging unavailable, using the word-match', {
+      customPaperId: paper.id,
+      err: err instanceof Error ? err.name : String(err),
+    });
+  }
+  const tagged = applyConceptTags(items, concepts, aiTags);
+  logger.info('custom-paper-extract: rows tagged', {
+    customPaperId: paper.id,
+    by: aiTags ? 'ai' : 'rule',
+    tagged: tagged.filter((item) => 'subtopicId' in item && item.subtopicId).length,
+    of: items.length,
+  });
+  return tagged;
 }
 
 export async function processCustomPaperExtract(
@@ -53,6 +132,15 @@ export async function processCustomPaperExtract(
     return;
   }
 
+  // No key is not a transient fault: say so now, in words the uploader can act
+  // on, rather than fetching the file and burning BullMQ's retries on a call
+  // that cannot succeed. The draft stays, and can be filled in by hand.
+  if (!isGeminiConfigured()) {
+    logger.warn('custom-paper-extract: GEMINI_API_KEY is not configured', { customPaperId });
+    await failPaper(paper.id, NOT_CONFIGURED_MESSAGE);
+    return;
+  }
+
   try {
     if (!paper.s3Key) {
       await failPaper(paper.id, 'No uploaded file is associated with this paper.');
@@ -72,7 +160,9 @@ export async function processCustomPaperExtract(
     // ── Content dedupe ──
     //
     // Re-uploading the same PDF must not run a second paid solve. Rows in
-    // 'failed' are excluded so a genuine retry still works.
+    // 'failed' are excluded so a genuine retry still works. Scoped to the same
+    // subject and the same kind of paper, because the copied rows carry tags
+    // that only mean something in that subject's tree.
     const contentHash = crypto.createHash('sha256').update(bytes).digest('hex');
     const alreadySolved = await prisma.customPaper.findFirst({
       where: {
@@ -80,6 +170,8 @@ export async function processCustomPaperExtract(
         contentHash,
         board: paper.board,
         grade: paper.grade,
+        subjectId: paper.subjectId,
+        isGlobal: paper.isGlobal,
         status: { notIn: ['failed', 'processing'] },
         id: { not: paper.id },
       },
@@ -108,23 +200,26 @@ export async function processCustomPaperExtract(
       customPaperId,
       board: paper.board,
       grade: paper.grade,
+      isGlobal: paper.isGlobal,
     });
 
-    const { items } = await solvePaper({
+    const { items: solved } = await solvePaper({
       pdf: { data: bytes, mimeType: 'application/pdf' },
       board: paper.board,
       grade: paper.grade,
     });
 
-    if (items.length === 0) {
+    if (solved.length === 0) {
       await failPaper(paper.id, 'No questions could be extracted from this paper.');
       return;
     }
 
+    const items = await tagRows(paper, solved);
+
     await prisma.customPaper.update({
       where: { id: paper.id },
       data: {
-        // Awaiting teacher review before publish.
+        // Awaiting review before publish.
         status: 'review',
         items: items as unknown as Prisma.InputJsonValue,
         contentHash,
@@ -139,13 +234,19 @@ export async function processCustomPaperExtract(
     const message = err instanceof Error ? err.message : String(err);
     logger.error('Failed to solve custom paper', { customPaperId, err: message });
 
-    // Mark 'failed' only on the FINAL attempt. An earlier failure is about to be
-    // retried, and a premature 'failed' flashes in the teacher's UI and re-opens
-    // the dedupe window mid-retry.
+    // A spent quota or a refused paper will fail identically on a retry.
+    const permanent =
+      err instanceof AiNotConfigured ||
+      err instanceof AiQuotaExhausted ||
+      err instanceof AiContentRefused;
+    // Otherwise mark 'failed' only on the FINAL attempt. An earlier failure is
+    // about to be retried, and a premature 'failed' flashes in the uploader's UI
+    // and re-opens the dedupe window mid-retry.
     const attemptsAllowed = job.opts.attempts ?? 1;
-    if (job.attemptsMade + 1 >= attemptsAllowed) {
-      await failPaper(customPaperId, message);
+    if (permanent || job.attemptsMade + 1 >= attemptsAllowed) {
+      await failPaper(customPaperId, readableExtractFailure(err));
     }
+    if (permanent) return;
     // Rethrow so BullMQ records the failure and retries while attempts remain.
     throw err;
   }

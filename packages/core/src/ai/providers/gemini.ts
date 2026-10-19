@@ -1,10 +1,10 @@
 /**
  * Gemini client and resilient invocation.
  *
- * Gemini 3.6 Flash is the ONLY model in the project. In the old stack that was
- * *almost* true — GPT-4o handled photo-doubt and Google Cloud Vision handled
- * scan OCR — and consolidating onto one natively multimodal model removed both
- * exceptions along with two sets of credentials.
+ * Gemini 3.6 Flash runs every AI surface except the two student tutors, which
+ * run on OpenAI (`./openai.ts`). In the old stack GPT-4o handled photo-doubt and
+ * Google Cloud Vision handled scan OCR; consolidating those onto one natively
+ * multimodal model removed both exceptions along with two sets of credentials.
  *
  * Resilience therefore comes from bounded retries against Gemini itself, not
  * cross-provider failover:
@@ -29,6 +29,7 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 import { env, logger } from '@cwy/config';
+import { AiNotConfigured, AiQuotaExhausted } from './errors';
 
 export { ThinkingLevel };
 
@@ -55,17 +56,17 @@ const BACKOFF_MIN_MS = 1_000;
 const BACKOFF_MAX_MS = 8_000;
 
 /** Thrown when an AI surface is used without `GEMINI_API_KEY` configured. */
-export class GeminiNotConfigured extends Error {
+export class GeminiNotConfigured extends AiNotConfigured {
   constructor() {
-    super('GEMINI_API_KEY is not configured.');
+    super('gemini', 'GEMINI_API_KEY is not configured.');
     this.name = 'GeminiNotConfigured';
   }
 }
 
 /** Thrown when the daily free-tier quota is exhausted — never retried. */
-export class GeminiQuotaExhausted extends Error {
+export class GeminiQuotaExhausted extends AiQuotaExhausted {
   constructor(message: string) {
-    super(message);
+    super('gemini', message);
     this.name = 'GeminiQuotaExhausted';
   }
 }

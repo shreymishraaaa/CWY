@@ -97,6 +97,22 @@ describe('capabilities', () => {
     });
   });
 
+  describe('class teachers', () => {
+    it('may look after a class roster whatever the school toggles say', () => {
+      // The relationship (class teacher of THIS room) is the route's check;
+      // the capability is held by every teacher, toggles off.
+      expect(can(teacher(), 'manage:class-roster')).toBe(true);
+      expect(can(teacher(), 'create:student')).toBe(false);
+      expect(can(teacher(), 'reset:student-credential')).toBe(false);
+    });
+
+    it('is a teaching job — nobody else holds it', () => {
+      expect(can(student(), 'manage:class-roster')).toBe(false);
+      expect(can(schoolAdmin(), 'manage:class-roster')).toBe(false);
+      expect(can(teacher({ membershipActive: false }), 'manage:class-roster')).toBe(false);
+    });
+  });
+
   describe('counsellors', () => {
     it('read the roster but author nothing and reset nothing', () => {
       const counsellor: CapabilityContext = {

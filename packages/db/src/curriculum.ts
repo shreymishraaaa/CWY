@@ -14,7 +14,8 @@
  * bound to a chapter by `conceptKey` rather than by a row id that a re-run
  * would change.
  */
-import type { Board, Grade, PrismaClient, Prisma } from '@prisma/client';
+import type { PrismaClient, Prisma } from '@prisma/client';
+import type { Board, Grade } from '@cwy/config';
 import {
   academicYearSlug,
   conceptKey,
@@ -275,6 +276,62 @@ export async function getActiveAcademicYear(
 }
 
 /**
+ * Which academic year a workspace is IN — the one question every tenant-scoped
+ * "this year" read asks, answered here and nowhere else.
+ *
+ * A SCHOOL rolls itself over: CWY publishes each year's syllabus, and a
+ * principal starts it when the school is ready (`startAcademicYear` in
+ * `@cwy/core`). Until then the school keeps running last year — its classes,
+ * its selection, its pickers — however many newer years exist. So a school's
+ * year is `Tenant.currentAcademicYearId`, and the global active year is only
+ * the fallback for a row that predates the column.
+ *
+ * Every other workspace (CWY's own first-party one) has no rollover of its
+ * own and simply follows the global active year, which is what activating a
+ * year means.
+ *
+ * Returns the year id, or null for "the global active year". Pure, so the
+ * synchronous where-fragments in ./offerings and the async lookup below read
+ * the rule from one place.
+ */
+export function ownYearIdOf(tenant: {
+  type: string;
+  currentAcademicYearId?: string | null;
+}): string | null {
+  return tenant.type === 'SCHOOL' ? (tenant.currentAcademicYearId ?? null) : null;
+}
+
+/** The academic year a workspace is in. See `ownYearIdOf`. */
+export async function academicYearOfTenant(
+  db: Db,
+  tenantId: string,
+): Promise<{ id: string; label: string; slug: string }> {
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      type: true,
+      currentAcademicYearId: true,
+      currentAcademicYear: { select: { id: true, label: true, slug: true } },
+    },
+  });
+  if (tenant && ownYearIdOf(tenant) && tenant.currentAcademicYear) {
+    return tenant.currentAcademicYear;
+  }
+  return getActiveAcademicYear(db);
+}
+
+/**
+ * Is `candidate` a later academic year than `than`?
+ *
+ * By slug, which is how a year is written everywhere ("2026-27" < "2027-28"):
+ * `startsOn` is optional and unset on every row the seed or the console makes,
+ * so it cannot be what orders them.
+ */
+export function isLaterYear(candidate: { slug: string }, than: { slug: string }): boolean {
+  return candidate.slug.localeCompare(than.slug) > 0;
+}
+
+/**
  * Write one board·grade subtree for one academic year, upserting every node on
  * its key.
  *
@@ -359,11 +416,16 @@ export async function cloneCurriculumYear(
     select: { slug: true },
   });
 
+  // CWY's syllabus only. A school's own (TENANT) nodes are that school's, and a
+  // teacher's 'Uploaded papers' unit is one paper's concepts, not syllabus —
+  // carrying either into next year would put last year's tests in every
+  // picker of the new one.
   const subjects = await db.subject.findMany({
-    where: { academicYearId: fromYearId },
+    where: { academicYearId: fromYearId, visibility: 'GLOBAL' },
     orderBy: { order: 'asc' },
     include: {
       units: {
+        where: { visibility: 'GLOBAL', name: { not: UPLOAD_UNIT_NAME } },
         orderBy: { order: 'asc' },
         include: {
           topics: {
@@ -375,29 +437,37 @@ export async function cloneCurriculumYear(
     },
   });
 
-  const input: CurriculumInput[] = subjects.map((subject) => ({
-    board: subject.board,
-    grade: subject.grade,
-    subjects: [
-      {
-        name: subject.name,
-        slug: subject.slug,
-        languageCode: subject.languageCode,
-        units: subject.units.map((unit) => ({
-          name: unit.name,
-          slug: unit.slug,
-          chapters: unit.topics.map((topic) => ({
-            name: topic.name,
-            slug: topic.slug,
-            subtopics: topic.subtopics.map((subtopic) => ({
-              name: subtopic.name,
-              slug: subtopic.slug,
-            })),
+  // One input per board·grade with its subjects in order: `syncCurriculum`
+  // numbers subjects by their position, so a subject per input would have
+  // given every cloned subject order 0.
+  const byCohort = new Map<string, CurriculumInput>();
+  for (const subject of subjects) {
+    const cohortKey = `${subject.board}:${subject.grade}`;
+    const cohort = byCohort.get(cohortKey) ?? {
+      board: subject.board,
+      grade: subject.grade,
+      subjects: [],
+    };
+    cohort.subjects.push({
+      name: subject.name,
+      slug: subject.slug,
+      languageCode: subject.languageCode,
+      units: subject.units.map((unit) => ({
+        name: unit.name,
+        slug: unit.slug,
+        chapters: unit.topics.map((topic) => ({
+          name: topic.name,
+          slug: topic.slug,
+          subtopics: topic.subtopics.map((subtopic) => ({
+            name: subtopic.name,
+            slug: subtopic.slug,
           })),
         })),
-      },
-    ],
-  }));
+      })),
+    });
+    byCohort.set(cohortKey, cohort);
+  }
+  const input = [...byCohort.values()];
 
   const total: SyncedNodeCounts = { subjects: 0, units: 0, chapters: 0, subtopics: 0 };
   for (const one of input) {

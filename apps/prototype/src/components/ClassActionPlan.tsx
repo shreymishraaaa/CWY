@@ -49,7 +49,7 @@ import {
   BandRamp,
   DS_BIN,
   FooterStat,
-  GRADE_LABEL,
+  gradeLabel,
   HeaderField,
   MODE_LABEL,
   SheetFrame,
@@ -709,7 +709,7 @@ export function ClassActionPlan({
             className="shrink-0 rounded-full px-3 py-1 text-xs font-bold"
             style={{ background: 'var(--slab)', color: 'var(--text-on-forest)' }}
           >
-            Grade {GRADE_LABEL[header.grade] ?? header.grade} · {header.board} ·{' '}
+            Grade {gradeLabel(header.grade)} · {header.board} ·{' '}
             {MODE_LABEL[header.mode] ?? header.mode}
           </span>
         </div>

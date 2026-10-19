@@ -13,17 +13,27 @@
  * console.
  */
 
-import { prisma } from '@cwy/db';
+import { getActiveAcademicYear, prisma, setTenantBoards, TenantBoardError } from '@cwy/db';
 import {
   classifyLoginIdentifier,
   logger,
   normalizeLoginIdentifier,
+  pickStudentLoginId,
+  studentLoginIdPrefix,
   type Board,
   type Grade,
   type MembershipRole,
   type SignupPolicy,
 } from '@cwy/config';
-import { generateTemporaryPassword, internalEmailFor, writeAudit } from '@cwy/core';
+import {
+  ClassroomError,
+  generateTemporaryPassword,
+  internalEmailFor,
+  resolveTeacherClasses,
+  writeAudit,
+  writeTeacherClasses,
+  type TeacherClassesInput,
+} from '@cwy/core';
 import { auth } from '../auth';
 import { setUserPassword } from './setPassword';
 
@@ -37,6 +47,11 @@ export interface CreatedCredential {
   userId: string;
   /** Shown to the staff member ONCE and never persisted in plaintext. */
   temporaryPassword: string;
+}
+
+export interface CreatedStudent extends CreatedCredential {
+  /** The generated sign-in ID, exactly as stored and as the student types it. */
+  loginId: string;
 }
 
 /**
@@ -63,12 +78,14 @@ export interface CreateStudentInput {
   actor: ActorContext;
   name: string;
   email?: string;
-  loginId: string;
+  /** The school's URL slug — the middle of every ID this school issues. */
+  schoolSlug: string;
   board: Board;
   grade: Grade;
   section?: string;
   admissionNumber?: string;
-  rollNumber?: string;
+  /** Unique per CLASS; printed into the sign-in ID with its leading zeros. */
+  rollNumber: string;
   classroomId?: string;
   parentEmail?: string;
   /**
@@ -84,7 +101,13 @@ export interface CreateStudentInput {
 }
 
 /**
- * Create one rostered student.
+ * Create one rostered student, and generate their sign-in ID.
+ *
+ * The ID is `<first>.<last>@<school>_<roll>`, falling back to the class form and
+ * then a numbered class form on a clash — the rule lives once, in
+ * `studentLoginId.ts` in @cwy/config. Every candidate shares a prefix, so the
+ * taken ones are read in one query; the tenant's unique index on the normalized
+ * identifier remains the real guarantee if two creates race.
  *
  * Ordering note, which is the subtle part: Better Auth's sign-up runs BEFORE the
  * transaction, because it manages its own `User` and `Account` rows and cannot
@@ -93,7 +116,7 @@ export interface CreateStudentInput {
  * membership pointing at an account that cannot sign in. Of the two that is much
  * the safer one, and the catch block below cleans it up anyway.
  */
-export async function createStudent(input: CreateStudentInput): Promise<CreatedCredential> {
+export async function createStudent(input: CreateStudentInput): Promise<CreatedStudent> {
   const {
     tenantId,
     actor,
@@ -102,24 +125,46 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
     grade,
     section,
     admissionNumber,
-    rollNumber,
     classroomId,
     parentEmail,
   } = input;
+  const rollNumber = input.rollNumber.trim();
 
-  const normalized = normalizeLoginIdentifier(input.loginId);
-  if (!normalized) throw new ProvisioningError('Enter a valid login ID.');
+  // A roll number is unique per CLASS — 10-A and 10-B both have a roll 01 — so
+  // that is where it is checked. Before anything is created, so the common case
+  // fails with a sentence rather than halfway in.
+  if (classroomId) {
+    const taken = await prisma.studentMembershipProfile.findFirst({
+      where: {
+        tenantId,
+        rollNumber: { equals: rollNumber, mode: 'insensitive' },
+        membership: {
+          tenantId,
+          classroomEnrollment: { some: { classroomId, tenantId, leftAt: null } },
+        },
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ProvisioningError(`Roll number ${rollNumber} is already taken in that class.`, 409);
+    }
+  }
 
-  // Checked before creating anything, so the common case fails with a message a
-  // staff member can act on rather than through a constraint violation halfway
-  // in. The unique index remains the actual guarantee — this check can lose a
-  // race, the index cannot.
-  const clash = await prisma.tenantLoginIdentifier.findUnique({
-    where: { tenantId_identifierNormalized: { tenantId, identifierNormalized: normalized } },
-    select: { id: true },
+  const prefix = studentLoginIdPrefix(name, input.schoolSlug);
+  const issued = await prisma.tenantLoginIdentifier.findMany({
+    where: { tenantId, identifierNormalized: { startsWith: prefix } },
+    select: { identifierNormalized: true },
   });
-  if (clash) {
-    throw new ProvisioningError(`The ID "${input.loginId}" is already in use at this school.`, 409);
+  const takenIds = new Set(issued.map((row) => row.identifierNormalized));
+  const loginId = pickStudentLoginId(
+    { name, schoolSlug: input.schoolSlug, rollNumber, grade, section },
+    (candidate) => takenIds.has(candidate),
+  );
+  // The generator emits normalized IDs; normalizing again is the uniqueness
+  // rule asserting it, not a transformation.
+  const normalized = normalizeLoginIdentifier(loginId);
+  if (normalized !== loginId) {
+    throw new ProvisioningError('Could not make a sign-in ID from that name.');
   }
 
   const temporaryPassword = input.password.trim();
@@ -187,9 +232,9 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
         data: {
           tenantId,
           userId: user.id,
-          type: classifyLoginIdentifier(input.loginId),
+          type: classifyLoginIdentifier(loginId),
           identifierNormalized: normalized,
-          displayIdentifier: input.loginId,
+          displayIdentifier: loginId,
         },
       });
 
@@ -216,7 +261,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
           targetUserId: user.id,
           targetMembershipId: membership.id,
           // Safe fields only. Never the temporary password.
-          metadata: { board, grade, section, admissionNumber, rollNumber, classroomId },
+          metadata: { board, grade, section, admissionNumber, rollNumber, classroomId, loginId },
           requestId: actor.requestId ?? null,
         },
         tx,
@@ -238,7 +283,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedC
   // No per-student log line: a 500-row import calls this 500 times, and the
   // route already logs the summary while every student gets an audit row. The
   // audit trail is the record here; the log is for operators watching a process.
-  return { userId: user.id, temporaryPassword };
+  return { userId: user.id, temporaryPassword, loginId };
 }
 
 // ── Staff ───────────────────────────────────────────────────────────────────
@@ -249,6 +294,14 @@ export interface CreateStaffInput {
   email: string;
   name: string;
   role: Extract<MembershipRole, 'SCHOOL_ADMIN' | 'TEACHER'>;
+  /**
+   * The creator is CWY — a platform operator, directly or through audited
+   * support. Such a membership cannot be suspended, re-roled or reset by anyone
+   * inside the school. Decided by the CALLER from the request, never from a body.
+   */
+  provisionedByPlatform?: boolean;
+  /** A teacher's classes and class-teacher room, written in the same transaction. */
+  classes?: TeacherClassesInput;
 }
 
 /**
@@ -262,22 +315,48 @@ export interface CreateStaffInput {
  * An existing CWY account is attached rather than duplicated, so a teacher who
  * works at two schools is one person with two memberships.
  *
- * Creation takes a name, an address and a role — nothing about what they teach.
- * That is decided per classroom, on the classroom, because 'teaches
- * Mathematics' does not answer which students they may see or whose paper they
- * may read, and a school-wide answer kept alongside the per-classroom one only
- * gave two places for the truth to live.
+ * What they teach can be stated here, but is still stored only where it always
+ * was: per classroom, in ClassroomTeacherScope (and the class teacher on the
+ * Classroom), written by `writeTeacherClasses` — the same rules the classroom
+ * editor applies. 'Teaches Mathematics' school-wide would not answer which
+ * students they may see or whose paper they may read, so it is never kept.
+ *
+ * The classes are validated BEFORE anything is created: a unit typo must not
+ * leave a teacher behind with no classes and a password already shown.
  */
 export async function createStaff(
   input: CreateStaffInput,
 ): Promise<{ userId: string; membershipId: string; temporaryPassword: string | null }> {
   const { tenantId, actor, name, role } = input;
   const email = input.email.trim().toLowerCase();
+  const byPlatform = input.provisionedByPlatform === true;
+
+  const classes = input.classes
+    ? await resolveTeacherClasses(prisma, tenantId, input.classes).catch((err: unknown) => {
+        if (err instanceof ClassroomError) throw new ProvisioningError(err.message, err.status);
+        throw err;
+      })
+    : null;
 
   const existing = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, credentialMode: true, platformRole: true },
+    select: {
+      id: true,
+      credentialMode: true,
+      platformRole: true,
+      memberships: { where: { tenantId }, select: { provisionedByPlatform: true } },
+    },
   });
+
+  // Re-adding someone who is already here updates their role. For an account
+  // CWY put in, that would be a school demoting CWY's admin through the back
+  // door of the create form — the same change the staff route refuses.
+  if (existing?.memberships[0]?.provisionedByPlatform && !byPlatform) {
+    throw new ProvisioningError(
+      'That account was added by CWY and can only be changed by CWY. Contact CWY support.',
+      403,
+    );
+  }
 
   let userId: string;
   let temporaryPassword: string | null = null;
@@ -333,11 +412,30 @@ export async function createStaff(
         role,
         status: 'ACTIVE',
         createdByMembershipId: actor.membershipId ?? null,
+        provisionedByPlatform: byPlatform,
       },
-      // Re-inviting someone who left restores them rather than erroring.
-      update: { role, status: 'ACTIVE', leftAt: null },
+      // Re-inviting someone who left restores them rather than erroring. The
+      // protection only ever turns ON here: a school re-adding a member must not
+      // be a way to strip CWY's.
+      update: {
+        role,
+        status: 'ACTIVE',
+        leftAt: null,
+        ...(byPlatform ? { provisionedByPlatform: true } : {}),
+      },
       select: { id: true },
     });
+
+    // Merge, not replace: someone attached from another school, or re-added
+    // here, keeps what they already teach.
+    const written = classes
+      ? await writeTeacherClasses(tx, {
+          tenantId,
+          membershipId: created.id,
+          resolved: classes,
+          mode: 'merge',
+        })
+      : null;
 
     await writeAudit(
       {
@@ -347,7 +445,13 @@ export async function createStaff(
         actorMembershipId: actor.membershipId ?? null,
         targetUserId: userId,
         targetMembershipId: created.id,
-        metadata: { role, attachedExisting: Boolean(existing) },
+        metadata: {
+          role,
+          attachedExisting: Boolean(existing),
+          provisionedByPlatform: byPlatform,
+          scopeCount: written?.scopeCount ?? null,
+          classTeacherOf: written?.classTeacherOf ?? null,
+        },
         requestId: actor.requestId ?? null,
       },
       tx,
@@ -427,6 +531,7 @@ export async function createTenantWithAdmin({
   name,
   slug,
   signupPolicy,
+  boards,
   adminEmail,
   adminName,
 }: {
@@ -434,6 +539,7 @@ export async function createTenantWithAdmin({
   name: string;
   slug: string;
   signupPolicy: SignupPolicy;
+  boards: Board[];
   adminEmail: string;
   adminName: string;
 }): Promise<{
@@ -445,17 +551,45 @@ export async function createTenantWithAdmin({
   const taken = await prisma.tenant.findUnique({ where: { slug }, select: { id: true } });
   if (taken) throw new ProvisioningError('That URL is already taken.', 409);
 
-  const tenant = await prisma.tenant.create({
-    data: { name, slug, type: 'SCHOOL', status: 'ACTIVE', signupPolicy },
-    select: { id: true, slug: true },
-  });
+  // The school and its curriculum together: a school that exists with nothing
+  // offered cannot be given a classroom, so its admin's first screen would be
+  // a dead end until someone ticked a whole syllabus by hand.
+  //
+  // The boards are written as TenantBoard rows by the one function that owns
+  // them — they are what the school may teach, and the school cannot change
+  // them — and that function offers each new board's curriculum as it goes.
+  //
+  // A new school starts on the platform's active year — what activating a
+  // year means — and from then on moves only when its principal starts the
+  // next one. Its curriculum (via `setTenantBoards`) follows that column.
+  const year = await getActiveAcademicYear(prisma);
+  const tenant = await prisma
+    .$transaction(async (tx) => {
+      const row = await tx.tenant.create({
+        data: {
+          name,
+          slug,
+          type: 'SCHOOL',
+          status: 'ACTIVE',
+          signupPolicy,
+          currentAcademicYearId: year.id,
+        },
+        select: { id: true, slug: true },
+      });
+      await setTenantBoards(tx, row.id, boards);
+      return row;
+    })
+    .catch((err: unknown) => {
+      if (err instanceof TenantBoardError) throw new ProvisioningError(err.message, err.status);
+      throw err;
+    });
 
   await writeAudit({
     action: 'TENANT_CREATED',
     tenantId: tenant.id,
     actorUserId: actor.userId,
     targetResourceId: tenant.id,
-    metadata: { name, slug, signupPolicy },
+    metadata: { name, slug, signupPolicy, boards, academicYear: year.label },
     requestId: actor.requestId ?? null,
   });
 
@@ -465,6 +599,9 @@ export async function createTenantWithAdmin({
     email: adminEmail,
     name: adminName,
     role: 'SCHOOL_ADMIN',
+    // CWY made this school's first admin, so nobody the school adds can remove
+    // them — only CWY can, through support or the platform console.
+    provisionedByPlatform: true,
   });
 
   return {

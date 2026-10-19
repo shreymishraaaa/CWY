@@ -10,7 +10,7 @@ import { BANK_PAGE } from '@cwy/config/contracts';
 import { apiGet } from '@/lib/api';
 import type { BankQuestionDTO, QuestionBankPage } from '@/types';
 import { MathText } from '@/components/exam/MathText';
-import { messageFor } from './editorItems';
+import { QUESTION_TYPES, messageFor } from './editorItems';
 
 const TYPE_LABEL: Record<BankQuestionDTO['type'], string> = {
   MCQ: 'MCQ',
@@ -106,10 +106,11 @@ export function QuestionBankPicker({
             className="rounded-lg border border-line bg-card px-2 py-1.5 text-xs outline-none focus:border-forest"
           >
             <option value="">All types</option>
-            <option value="MCQ">Multiple choice</option>
-            <option value="SHORT_DESC">Short answer</option>
-            <option value="MEDIUM_DESC">Medium answer</option>
-            <option value="LONG_DESC">Long answer</option>
+            {QUESTION_TYPES.map((questionType) => (
+              <option key={questionType.value} value={questionType.value}>
+                {questionType.label}
+              </option>
+            ))}
           </select>
         </div>
 

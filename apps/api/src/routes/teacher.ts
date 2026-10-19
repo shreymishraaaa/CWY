@@ -1,19 +1,34 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ensureUploadChapter, type Prisma, prisma } from '@cwy/db';
+import {
+  academicYearOfTenant,
+  ensureUploadChapter,
+  type Prisma,
+  prisma,
+  questionsUnderWhere,
+  subtopicConcepts,
+} from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
+  ENABLED_QUESTION_TYPES,
   paperSeconds,
   teacherPaperCreateBody,
   teacherPaperEditBody,
   teacherPaperGenerateBody,
   teacherPaperTagBody,
   teacherPaperUploadBody,
+  teacherYearQuery,
   zBoard,
   zGrade,
 } from '@cwy/config/contracts';
-import type { CustomPaperItem, TeacherClassroomDTO } from '@cwy/config/contracts';
+import type {
+  CustomPaperItem,
+  TeacherClassroomDTO,
+  TeacherPaperListItem,
+  TeacherYearsDTO,
+} from '@cwy/config/contracts';
 import {
+  ARCHIVED_CLASS,
   computeOverview,
   questionFieldsFromItem,
   questionTypeFor,
@@ -25,9 +40,10 @@ import {
   enqueueCustomPaperExtract,
   getOrSetTeacherOverview,
   isKeyOwnedBy,
+  presignGet,
   recordJobQueued,
 } from '@cwy/utilities';
-import type { BinColor } from '@cwy/config';
+import type { BinColor, Board, Grade } from '@cwy/config';
 import {
   requireAuth,
   requireTenantContext,
@@ -38,7 +54,21 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { aiFailure, conceptsForSubject, draftRowTeam, placeOf } from '../lib/paperAuthoring';
+import {
+  aiFailure,
+  conceptsForSubject,
+  draftRowTeam,
+  editorItems,
+  placeOf,
+  publishableItems,
+  visibleTo,
+} from '../lib/paperAuthoring';
+import {
+  classroomsOfYear,
+  readsWholeTenant,
+  teacherYear,
+  type TeacherYear,
+} from '../lib/teacherScope';
 import { teacherReportsRouter } from './teacherReports';
 import { teacherAuthoringRouter } from './teacherAuthoring';
 
@@ -121,6 +151,7 @@ async function holdsSubjectInClassroom(
 
 type PaperAudience =
   | { kind: 'not-found' }
+  | { kind: 'archived' }
   | { kind: 'invalid-subject' }
   | { kind: 'forbidden' }
   | {
@@ -128,8 +159,8 @@ type PaperAudience =
       classroom: {
         id: string;
         name: string;
-        board: 'CBSE' | 'ICSE';
-        grade: 'TEN' | 'TWELVE';
+        board: Board;
+        grade: Grade;
       };
       subject: { id: string; name: string };
     };
@@ -141,10 +172,20 @@ async function loadPaperAudience(
   subjectId: string,
 ): Promise<PaperAudience> {
   const classroom = await prisma.classroom.findFirst({
-    where: { id: classroomId, tenantId: req.tenant!.id, archivedAt: null },
-    select: { id: true, name: true, board: true, grade: true, academicYearId: true },
+    where: { id: classroomId, tenantId: req.tenant!.id },
+    select: {
+      id: true,
+      name: true,
+      board: true,
+      grade: true,
+      academicYearId: true,
+      archivedAt: true,
+    },
   });
   if (!classroom) return { kind: 'not-found' };
+  // A previous year's class is read-only: its papers can be opened and
+  // printed, never added to.
+  if (classroom.archivedAt) return { kind: 'archived' };
 
   const subject = await prisma.subject.findFirst({
     where: {
@@ -181,12 +222,38 @@ function isReviewable(status: string): boolean {
 }
 
 /**
+ * Is this paper's class a previous year's? Then the paper is history: it can
+ * be opened, printed and downloaded, and nothing about it changes — the
+ * server says so, because a form left open across the rollover will still try.
+ */
+async function inPreviousYear(tenantId: string, classroomId: string | null): Promise<boolean> {
+  if (!classroomId) return false;
+  const room = await prisma.classroom.findFirst({
+    where: { id: classroomId, tenantId },
+    select: { archivedAt: true },
+  });
+  return Boolean(room?.archivedAt);
+}
+
+/**
+ * Papers of one academic year: those set for that year's classes and, in the
+ * current year, the few with no class at all (uploads that predate choosing
+ * one), which have no other year to be listed under.
+ */
+function papersOfYear(year: TeacherYear) {
+  return year.current
+    ? { OR: [{ classroom: { academicYearId: year.id } }, { classroomId: null }] }
+    : { classroom: { academicYearId: year.id } };
+}
+
+/**
  * Load a paper only if this staff member may see its class data.
  *
  * Conditions, all required:
  *   1. the paper belongs to this tenant (or is GLOBAL seeded content);
  *   2. the caller is a school admin, OR created it, OR holds the paper's
- *      subject in the classroom it was set for.
+ *      subject in the classroom it was set for, OR is that classroom's class
+ *      teacher.
  *
  * (2)'s third branch is what makes a co-teacher work: a section split between
  * two Mathematics teachers, or a colleague covering while one is on leave, both
@@ -233,6 +300,17 @@ async function loadTeacherPaper(
     return paper;
   }
 
+  // The class teacher reads every subject's work in their own room — a
+  // relationship to the room, as in teacherScope's read rules. Reading only:
+  // setting a paper still needs the subject (`loadPaperAudience`).
+  if (paper.classroomId) {
+    const theirRoom = await prisma.classroom.findFirst({
+      where: { id: paper.classroomId, tenantId, classTeacherMembershipId: req.membership!.id },
+      select: { id: true },
+    });
+    if (theirRoom) return paper;
+  }
+
   // Seeded GLOBAL content has no classroom to hold a subject in, so it falls
   // back to the subject scope the caller holds anywhere in this school.
   const subjects = assignedSubjects(req);
@@ -242,28 +320,47 @@ async function loadTeacherPaper(
 }
 
 /**
- * GET /api/v1/teacher/classrooms
+ * GET /api/v1/teacher/classrooms?year=
  *
  * The caller's own classes, each with the subjects THEY hold in it — not the
  * classroom's full scope, which would tell a Mathematics teacher exactly what
  * their colleagues take. It is also the list a paper upload picks from, so the
  * shape is "what may I set a paper for", answered once on the server.
  *
- * A school admin holds no scope rows and would see nothing, so they get every
- * classroom in their own tenant with the subjects that classroom's cohort
- * offers — which is what "unscoped within your own school" means here.
+ * A class teacher sees their room even holding no subject in it (`subjects`
+ * empty, `isClassTeacher` set): they read its work, but setting a paper is for
+ * whoever teaches the subject. A school admin holds no scope rows and would
+ * see nothing, so they get every classroom in their own tenant with the
+ * subjects that classroom's cohort offers — "unscoped within your own school".
+ *
+ * One academic year: the school's current one by default. A previous year's
+ * classes come back `readOnly` — listed to open last year's papers, never to
+ * set a new one (the create routes refuse them with 409 regardless).
  */
 teacherRouter.get(
   '/classrooms',
   asyncHandler(async (req, res) => {
+    const parsed = teacherYearQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Invalid academic year.');
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
+
     const tenantId = req.tenant!.id;
+    const membershipId = req.membership!.id;
     const isAdmin = req.membership!.role === 'SCHOOL_ADMIN';
 
     const classrooms = await prisma.classroom.findMany({
       where: {
         tenantId,
-        archivedAt: null,
-        ...(isAdmin ? {} : { teacherScope: { some: { membershipId: req.membership!.id } } }),
+        ...classroomsOfYear(year),
+        ...(isAdmin
+          ? {}
+          : {
+              OR: [
+                { teacherScope: { some: { tenantId, membershipId } } },
+                { classTeacherMembershipId: membershipId },
+              ],
+            }),
       },
       orderBy: [{ grade: 'asc' }, { code: 'asc' }],
       select: {
@@ -273,9 +370,15 @@ teacherRouter.get(
         board: true,
         grade: true,
         academicYearId: true,
-        _count: { select: { enrollments: true } },
+        archivedAt: true,
+        classTeacherMembershipId: true,
+        // Who is IN the class: open enrolments now, every enrolment for a
+        // year that has closed (they all ended at the rollover).
+        _count: {
+          select: { enrollments: year.current ? { where: { leftAt: null } } : true },
+        },
         teacherScope: {
-          where: isAdmin ? {} : { membershipId: req.membership!.id },
+          where: isAdmin ? {} : { membershipId },
           select: {
             subjectId: true,
             unitId: true,
@@ -288,18 +391,19 @@ teacherRouter.get(
 
     // An admin's classrooms carry no scope rows of their own, so their subject
     // list comes from the cohort instead.
-    const adminSubjects = isAdmin
-      ? await prisma.subject.findMany({
-          where: {
-            OR: classrooms.map((classroom) => ({
-              academicYearId: classroom.academicYearId,
-              board: classroom.board,
-              grade: classroom.grade,
-            })),
-          },
-          select: { id: true, name: true, board: true, grade: true, academicYearId: true },
-        })
-      : [];
+    const adminSubjects =
+      isAdmin && classrooms.length > 0
+        ? await prisma.subject.findMany({
+            where: {
+              OR: classrooms.map((classroom) => ({
+                academicYearId: classroom.academicYearId,
+                board: classroom.board,
+                grade: classroom.grade,
+              })),
+            },
+            select: { id: true, name: true, board: true, grade: true, academicYearId: true },
+          })
+        : [];
 
     ok(
       res,
@@ -310,6 +414,8 @@ teacherRouter.get(
         board: classroom.board,
         grade: classroom.grade,
         studentCount: classroom._count.enrollments,
+        isClassTeacher: classroom.classTeacherMembershipId === membershipId,
+        readOnly: Boolean(classroom.archivedAt),
         subjects: isAdmin
           ? adminSubjects
               .filter(
@@ -339,6 +445,60 @@ teacherRouter.get(
   }),
 );
 
+/**
+ * GET /api/v1/teacher/years — the console's year switcher.
+ *
+ * The school's current year, then every earlier year this caller had a class
+ * in (as a subject teacher or a class teacher; a whole-school reader, every
+ * year the school had classes). A year they never taught in is not offered:
+ * it would only ever open onto an empty list.
+ */
+teacherRouter.get(
+  '/years',
+  asyncHandler(async (req, res) => {
+    const tenantId = req.tenant!.id;
+    const membershipId = req.membership!.id;
+    const current = await academicYearOfTenant(prisma, tenantId);
+    const mine = readsWholeTenant(req)
+      ? {}
+      : {
+          OR: [
+            { teacherScope: { some: { tenantId, membershipId } } },
+            { classTeacherMembershipId: membershipId },
+          ],
+        };
+    const [taught, classTeacherOf] = await Promise.all([
+      prisma.classroom.findMany({
+        where: { tenantId, ...mine },
+        select: { academicYear: { select: { id: true, label: true, slug: true } } },
+        distinct: ['academicYearId'],
+      }),
+      prisma.classroom.findMany({
+        where: {
+          tenantId,
+          academicYearId: current.id,
+          archivedAt: null,
+          classTeacherMembershipId: membershipId,
+        },
+        orderBy: { code: 'asc' },
+        select: { id: true, name: true },
+      }),
+    ]);
+    const earlier = taught
+      .map((row) => row.academicYear)
+      .filter((year) => year.id !== current.id && year.slug.localeCompare(current.slug) < 0)
+      .sort((a, b) => b.slug.localeCompare(a.slug));
+    ok(res, {
+      current: { id: current.id, label: current.label },
+      years: [
+        { id: current.id, label: current.label, current: true },
+        ...earlier.map((year) => ({ id: year.id, label: year.label, current: false })),
+      ],
+      classTeacherOf,
+    } satisfies TeacherYearsDTO);
+  }),
+);
+
 // ────────────────── Custom papers (PDF → AI solve) ──────────────────
 
 /**
@@ -358,6 +518,7 @@ teacherRouter.post(
 
     const audience = await loadPaperAudience(req, parsed.data.classroomId, parsed.data.subjectId);
     if (audience.kind === 'not-found') return fail(res, 404, 'Classroom not found.');
+    if (audience.kind === 'archived') return fail(res, 409, ARCHIVED_CLASS);
     if (audience.kind === 'invalid-subject') {
       return fail(res, 400, 'That subject is not taught in this class.');
     }
@@ -421,6 +582,7 @@ teacherRouter.post(
 
     const audience = await loadPaperAudience(req, classroomId, subjectId);
     if (audience.kind === 'not-found') return fail(res, 404, 'Classroom not found.');
+    if (audience.kind === 'archived') return fail(res, 409, ARCHIVED_CLASS);
     if (audience.kind === 'invalid-subject') {
       return fail(res, 400, 'That subject is not taught in this class.');
     }
@@ -453,12 +615,16 @@ teacherRouter.post(
   }),
 );
 
-/** GET /api/v1/teacher/custom-papers */
+/** GET /api/v1/teacher/custom-papers?year= — this caller's drafts and uploads, one year at a time. */
 teacherRouter.get(
   '/custom-papers',
   asyncHandler(async (req, res) => {
+    const parsed = teacherYearQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Invalid academic year.');
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
     const papers = await prisma.customPaper.findMany({
-      where: { tenantId: req.tenant!.id, teacherId: req.user!.id },
+      where: { tenantId: req.tenant!.id, teacherId: req.user!.id, ...papersOfYear(year) },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -471,7 +637,7 @@ teacherRouter.get(
         error: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -500,7 +666,7 @@ type CustomPaperRecord = {
   items: unknown;
   publishedPaperId: string | null;
   classroomId: string | null;
-  classroom: { id: string; name: string } | null;
+  classroom: { id: string; name: string; archivedAt?: Date | null } | null;
   subjectId: string | null;
   subjectName?: string | null;
   createdAt: Date;
@@ -534,6 +700,8 @@ function customPaperDetail(paper: CustomPaperRecord) {
     error: paper.error,
     items,
     publishedPaperId: paper.publishedPaperId,
+    hasOriginal: Boolean(paper.s3Key),
+    readOnly: Boolean(paper.classroom?.archivedAt),
     createdAt: paper.createdAt.toISOString(),
     updatedAt: paper.updatedAt.toISOString(),
   };
@@ -569,23 +737,6 @@ function marksForItems(items: unknown): number {
   }, 0);
 }
 
-function normalizeMcqItem<T extends Pick<PaperSolveItem, 'options' | 'correctOptionIdx'>>(
-  item: T,
-): T {
-  if (!Array.isArray(item.options)) return item;
-  const originalOptions = item.options;
-  const options = originalOptions.map((option) => option.trim()).filter(Boolean);
-  const selectedOption =
-    item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
-      ? originalOptions[item.correctOptionIdx]?.trim()
-      : undefined;
-  return {
-    ...item,
-    options,
-    correctOptionIdx: selectedOption ? options.indexOf(selectedOption) : null,
-  };
-}
-
 /** GET /api/v1/teacher/custom-papers/:id — poll while processing. */
 teacherRouter.get(
   '/custom-papers/:id',
@@ -603,7 +754,7 @@ teacherRouter.get(
         error: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -619,6 +770,61 @@ teacherRouter.get(
   }),
 );
 
+/**
+ * GET /api/v1/teacher/custom-papers/:id/original — a short-lived link to the
+ * PDF this paper was read from.
+ *
+ * Presigned, never proxied (AGENTS.md rule 7): the API decides whether the
+ * caller may have the file and hands back a URL that expires in five minutes.
+ * The paper is re-loaded WITH the tenant; then its author, a whole-school
+ * reader, or the class teacher of the class it was set for may have it — the
+ * people who answer for that class's papers. Any other id answers 404. Works
+ * in a previous year too: getting last year's paper back is what it is for.
+ */
+teacherRouter.get(
+  '/custom-papers/:id/original',
+  rateLimit({ windowMs: 60_000, max: 30, label: 'paper-original', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const tenantId = req.tenant!.id;
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId },
+      select: {
+        id: true,
+        teacherId: true,
+        fileName: true,
+        s3Key: true,
+        classroom: { select: { classTeacherMembershipId: true } },
+      },
+    });
+    const allowed =
+      paper &&
+      (paper.teacherId === req.user!.id ||
+        readsWholeTenant(req) ||
+        paper.classroom?.classTeacherMembershipId === req.membership!.id);
+    if (!paper || !allowed) return fail(res, 404, 'Paper not found.');
+    if (!paper.s3Key) return fail(res, 404, 'This paper was not uploaded as a file.');
+    // The key was chosen by the server at upload, under the author's prefix.
+    // Re-checked anyway: the prefix IS the ownership check (rule 7).
+    if (!isKeyOwnedBy(paper.s3Key, tenantId, paper.teacherId, 'papers')) {
+      return fail(res, 404, 'Paper not found.');
+    }
+
+    const expiresInSeconds = 300;
+    try {
+      const url = await presignGet(paper.s3Key, expiresInSeconds, {
+        downloadName: paper.fileName || 'paper.pdf',
+      });
+      ok(res, { url, fileName: paper.fileName, expiresInSeconds });
+    } catch (err) {
+      logger.warn('Original paper presign failed', {
+        customPaperId: paper.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      fail(res, 503, 'The original file cannot be fetched right now. Please try again shortly.');
+    }
+  }),
+);
+
 /** PATCH /api/v1/teacher/custom-papers/:id — save a manual or extracted draft. */
 teacherRouter.patch(
   '/custom-papers/:id',
@@ -629,6 +835,9 @@ teacherRouter.patch(
       where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
     });
     if (!paper) return fail(res, 404, 'Paper not found.');
+    if (await inPreviousYear(paper.tenantId, paper.classroomId)) {
+      return fail(res, 409, ARCHIVED_CLASS);
+    }
     if (!isReviewable(paper.status)) {
       return fail(
         res,
@@ -667,7 +876,7 @@ teacherRouter.patch(
         error: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -686,18 +895,6 @@ teacherRouter.patch(
     );
   }),
 );
-
-/** A draft's stored rows, in the editor's shape. Old extractions stored one `hint`. */
-function editorItems(raw: unknown): CustomPaperItem[] {
-  const stored = Array.isArray(raw)
-    ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
-    : [];
-  return stored.map(({ hint, ...item }) => ({
-    ...item,
-    lightHint: item.lightHint || hint || '',
-    strongHint: item.strongHint || '',
-  }));
-}
 
 /**
  * POST /api/v1/teacher/custom-papers/:id/generate-content — draft TEAM for one
@@ -719,6 +916,9 @@ teacherRouter.post(
       where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
     });
     if (!paper) return fail(res, 404, 'Paper not found.');
+    if (await inPreviousYear(paper.tenantId, paper.classroomId)) {
+      return fail(res, 409, ARCHIVED_CLASS);
+    }
     if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
 
     const items = editorItems(paper.items);
@@ -764,7 +964,7 @@ teacherRouter.post(
         error: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -811,7 +1011,7 @@ teacherRouter.post(
         error: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -819,6 +1019,7 @@ teacherRouter.post(
       },
     });
     if (!paper) return fail(res, 404, 'Paper not found.');
+    if (paper.classroom?.archivedAt) return fail(res, 409, ARCHIVED_CLASS);
     if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
 
     const items = editorItems(paper.items);
@@ -869,6 +1070,7 @@ teacherRouter.post(
     });
     if (!cp || cp.teacherId !== req.user!.id) return fail(res, 404, 'Paper not found.');
     if (cp.publishedPaperId) return fail(res, 409, 'This paper is already published.');
+    if (await inPreviousYear(cp.tenantId, cp.classroomId)) return fail(res, 409, ARCHIVED_CLASS);
     if (!isReviewable(cp.status)) {
       return fail(res, 409, 'This paper is not ready to publish yet.');
     }
@@ -882,47 +1084,10 @@ teacherRouter.post(
       return fail(res, 400, 'This upload has no class. Upload it again to choose one.');
     }
 
-    const items = editorItems(cp.items)
-      .map(normalizeMcqItem)
-      // An MCQ's answer IS its marked option; a teacher who ticked the option
-      // and left the Answer box blank has still said what the answer is.
-      .map((item) =>
-        item.type === 'MCQ' && !item.answer?.trim() && item.correctOptionIdx != null
-          ? { ...item, answer: item.options?.[item.correctOptionIdx] ?? '' }
-          : item,
-      )
-      .sort((a, b) => a.index - b.index);
-    if (items.length === 0) return fail(res, 400, 'This paper has no questions to publish.');
-    const bad = items
-      .filter((item) => !item.question?.trim() || !item.answer?.trim())
-      .map((item) => item.index);
-    if (bad.length) {
-      return fail(
-        res,
-        400,
-        `Questions ${bad.join(', ')} are missing text or an answer — fix them before publishing.`,
-      );
-    }
-    const badMcq = items
-      .filter((item) => {
-        if (item.type !== 'MCQ') return false;
-        const options = Array.isArray(item.options)
-          ? item.options.filter((option) => option.trim().length > 0)
-          : [];
-        return (
-          options.length < 2 ||
-          item.correctOptionIdx === null ||
-          item.correctOptionIdx === undefined
-        );
-      })
-      .map((item) => item.index);
-    if (badMcq.length) {
-      return fail(
-        res,
-        400,
-        `Questions ${badMcq.join(', ')} need at least two options and a correct choice.`,
-      );
-    }
+    // The one publish rule, shared with the platform's past papers.
+    const prepared = publishableItems(cp.items);
+    if (!prepared.ok) return fail(res, 400, prepared.error);
+    const { items } = prepared;
 
     // A row tagged with a REAL sub-topic of this subject is published under
     // it, so its results land in the syllabus the class report reads. The id
@@ -1008,8 +1173,8 @@ teacherRouter.post(
         questionIds.push(question.id);
         totalMarks += fields.maxMarks;
       }
-      // The clock a student counts down from: each question's time plus its
-      // reading window — the same figure the editor showed as "about N min".
+      // The clock a student counts down from: the sum of the questions' own
+      // times — the same figure the editor showed as "about N min".
       const totalSeconds = paperSeconds(
         items.map((item) => ({ ...item, type: questionTypeFor(item) })),
       );
@@ -1071,19 +1236,28 @@ teacherRouter.post(
 
 // ────────────────────────── Papers and roster ──────────────────────────
 
-/** GET /api/v1/teacher/papers?board=&grade= — one row per draft or published paper. */
+/**
+ * GET /api/v1/teacher/papers?board=&grade=&year= — one row per draft or
+ * published paper, for one academic year (the school's current one by
+ * default). An UPLOAD row says which file it was and when, and whether the
+ * original can still be downloaded.
+ */
 teacherRouter.get(
   '/papers',
   asyncHandler(async (req, res) => {
     const parsed = z
       .object({ board: zBoard.optional(), grade: zGrade.optional() })
+      .extend(teacherYearQuery.shape)
       .safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'Invalid board or grade filter.');
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
 
     const customPapers = await prisma.customPaper.findMany({
       where: {
         tenantId: req.tenant!.id,
         teacherId: req.user!.id,
+        ...papersOfYear(year),
         ...(parsed.data.board ? { board: parsed.data.board } : {}),
         ...(parsed.data.grade ? { grade: parsed.data.grade } : {}),
       },
@@ -1091,13 +1265,14 @@ teacherRouter.get(
       select: {
         id: true,
         title: true,
+        fileName: true,
         s3Key: true,
         board: true,
         grade: true,
         status: true,
         items: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subjectId: true,
         publishedPaperId: true,
         createdAt: true,
@@ -1117,17 +1292,18 @@ teacherRouter.get(
     const publishedById = new Map(published.map((paper) => [paper.id, paper]));
     const subjectNames = await subjectNameMap(customPapers.map((paper) => paper.subjectId));
 
-    const rows = customPapers.map((paper) => {
+    const rows = customPapers.map((paper): TeacherPaperListItem => {
       const live = paper.publishedPaperId ? publishedById.get(paper.publishedPaperId) : null;
       const items = Array.isArray(paper.items) ? paper.items : [];
+      const upload = Boolean(paper.s3Key);
       return {
         id: paper.id,
         paperId: paper.publishedPaperId,
         title: paper.title,
         board: paper.board,
         grade: paper.grade,
-        source: paper.s3Key ? ('UPLOAD' as const) : ('MANUAL' as const),
-        status: paper.status,
+        source: upload ? 'UPLOAD' : 'MANUAL',
+        status: paper.status as TeacherPaperListItem['status'],
         classroomId: paper.classroomId,
         classroomName: paper.classroom?.name ?? null,
         subjectId: paper.subjectId,
@@ -1136,6 +1312,12 @@ teacherRouter.get(
         totalMarks: live?.totalMarks ?? marksForItems(items),
         createdAt: paper.createdAt.toISOString(),
         updatedAt: paper.updatedAt.toISOString(),
+        // The draft is created the moment the PDF is registered, so its
+        // creation IS the upload.
+        fileName: upload ? paper.fileName : null,
+        uploadedAt: upload ? paper.createdAt.toISOString() : null,
+        hasOriginal: upload,
+        readOnly: Boolean(paper.classroom?.archivedAt),
       };
     });
 
@@ -1146,6 +1328,7 @@ teacherRouter.get(
         createdBy: req.user!.id,
         visibility: 'TENANT',
         ownerTenantId: req.tenant!.id,
+        ...papersOfYear(year),
         ...(represented.size ? { id: { notIn: [...represented] } } : {}),
         ...(parsed.data.board ? { board: parsed.data.board } : {}),
         ...(parsed.data.grade ? { grade: parsed.data.grade } : {}),
@@ -1160,7 +1343,7 @@ teacherRouter.get(
         questionIds: true,
         subjectId: true,
         classroomId: true,
-        classroom: { select: { id: true, name: true } },
+        classroom: { select: { id: true, name: true, archivedAt: true } },
         subject: { select: { name: true } },
         createdAt: true,
         updatedAt: true,
@@ -1171,14 +1354,14 @@ teacherRouter.get(
       res,
       [
         ...rows,
-        ...legacy.map((paper) => ({
+        ...legacy.map((paper): TeacherPaperListItem => ({
           id: paper.id,
           paperId: paper.id,
           title: paper.title,
           board: paper.board,
           grade: paper.grade,
-          source: 'MANUAL' as const,
-          status: 'published' as const,
+          source: 'MANUAL',
+          status: 'published',
           classroomId: paper.classroomId,
           classroomName: paper.classroom?.name ?? null,
           subjectId: paper.subjectId,
@@ -1187,6 +1370,10 @@ teacherRouter.get(
           totalMarks: paper.totalMarks,
           createdAt: paper.createdAt.toISOString(),
           updatedAt: paper.updatedAt.toISOString(),
+          fileName: null,
+          uploadedAt: null,
+          hasOriginal: false,
+          readOnly: Boolean(paper.classroom?.archivedAt),
         })),
       ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     );
@@ -1211,16 +1398,24 @@ const emptyBinCounts = (): Record<BinColor, number> => ({
 teacherRouter.get(
   '/roster',
   asyncHandler(async (req, res) => {
-    const parsed = z.object({ board: zBoard, grade: zGrade }).safeParse(req.query);
+    const parsed = z
+      .object({ board: zBoard, grade: zGrade })
+      .extend(teacherYearQuery.shape)
+      .safeParse(req.query);
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
     const { board, grade } = parsed.data;
+    const year = await teacherYear(req, parsed.data);
+    if (!year) return fail(res, 404, 'No such academic year.');
 
     // A school admin sees every sitting in their OWN tenant; a teacher sees
     // only sittings of papers they created. Both are bounded by tenantId, which
     // the previous `role === 'ADMIN' ? {} : …` was not.
     const paperFilter = req.membership!.role === 'SCHOOL_ADMIN' ? {} : { createdBy: req.user!.id };
     const sessions = await prisma.studentPaper.findMany({
-      where: { tenantId: req.tenant!.id, paper: { board, grade, ...paperFilter } },
+      where: {
+        tenantId: req.tenant!.id,
+        paper: { board, grade, ...paperFilter, ...papersOfYear(year) },
+      },
       select: { studentId: true },
       distinct: ['studentId'],
     });
@@ -1403,12 +1598,22 @@ teacherRouter.post(
     }
     const source = await prisma.paper.findUnique({ where: { id: parsed.data.paperId } });
     if (!source) return fail(res, 404, 'Source paper not found.');
+    // A new paper is a write, and a previous year is read-only.
+    if (await inPreviousYear(req.tenant!.id, source.classroomId)) {
+      return fail(res, 409, ARCHIVED_CLASS);
+    }
 
+    // The ids come off a report (each question's own, possibly last year's,
+    // sub-topic) or a picker (this year's): either way the questions are the
+    // concepts', and only ones this workspace may see.
+    const subtopics = await subtopicConcepts(prisma, parsed.data.subtopicIds);
     const questions = await prisma.question.findMany({
       where: {
-        subtopicId: { in: parsed.data.subtopicIds },
+        ...questionsUnderWhere(subtopics),
+        ...visibleTo(req.tenant!.id),
         board: source.board,
         grade: source.grade,
+        type: { in: [...ENABLED_QUESTION_TYPES] },
       },
       orderBy: { frequencyCount: 'desc' },
       take: parsed.data.questionCount,

@@ -90,7 +90,7 @@ Pick the walkthrough that matches. Do not skip to the end.
 
 1. `GET /api/v1/papers?board=CBSE&grade=TEN` lists papers.
 2. `GET /api/v1/papers/paper_cbse10_mock1` — **check the payload for leaked
-   fields.** No `correctOptionIdx`, no `correctAnswer`, none of the seven assist
+   fields.** No `correctOptionIdx`, no `correctAnswer`, none of the eight assist
    fields. `options` and `text` should be present.
 3. `POST /student-papers` twice with the same paper — the second must **resume**
    the same session, not fork a new one.

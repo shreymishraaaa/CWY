@@ -13,19 +13,16 @@
  */
 
 import { z } from 'zod';
+import { zBoard, zGrade } from './api';
+import { ROLL_NUMBER_MAX, ROLL_NUMBER_RE } from '../studentLoginId';
 import {
-  BOARDS,
-  GRADES,
-  MEMBERSHIP_ROLES,
+  LEVEL_CODE_RE,
   PASSWORD_MIN_LENGTH,
   SIGNUP_POLICIES,
   isValidTenantSlug,
   isWellFormedTenantSlug,
   normalizeLoginIdentifier,
 } from '../constants';
-
-const zBoard = z.enum(BOARDS);
-const zGrade = z.enum(GRADES);
 
 /**
  * A tenant slug, validated with the same predicate the resolver uses.
@@ -84,10 +81,25 @@ export const tenantResolveQuery = z.object({
 
 // ── Platform: tenant management ─────────────────────────────────────────────
 
+/**
+ * The boards a school teaches — at creation, and when CWY edits them later. One
+ * definition, so the create form and the edit panel refuse the same lists.
+ */
+const zSchoolBoards = z
+  .array(zBoard, { error: 'Choose at least one board.' })
+  .min(1, 'Choose at least one board.')
+  .max(20)
+  .transform((boards) => [...new Set(boards)]);
+
 export const createTenantBody = z.object({
   name: z.string().trim().min(2).max(120),
   slug: zNewTenantSlug,
   signupPolicy: z.enum(SIGNUP_POLICIES).default('CLOSED'),
+
+  // The boards this school teaches. It is given each board's whole Grade 10
+  // and Grade 12 curriculum at once, and follows it: topics CWY adds later
+  // arrive on their own. The school admin can still untick what they skip.
+  boards: zSchoolBoards,
 
   // The first school admin, created in the same transaction as the tenant. A
   // school with no admin is a tenant nobody can administer without a platform
@@ -113,6 +125,19 @@ export const updateTenantBody = z.object({
     .optional(),
 });
 export type UpdateTenantBody = z.infer<typeof updateTenantBody>;
+
+/**
+ * `PATCH /platform/tenants/:id` — the school's settings, plus its boards.
+ *
+ * A separate schema rather than `boards` on `updateTenantBody`, because the
+ * school's own settings route parses that one: boards are CWY's to set
+ * (`setTenantBoards`), and a principal's settings form must not be able to
+ * name one even by accident.
+ */
+export const platformUpdateTenantBody = updateTenantBody.extend({
+  boards: zSchoolBoards.optional(),
+});
+export type PlatformUpdateTenantBody = z.infer<typeof platformUpdateTenantBody>;
 
 export const tenantStatusBody = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED', 'ARCHIVED']),
@@ -177,20 +202,79 @@ export type PlatformStaffStatusBody = z.infer<typeof platformStaffStatusBody>;
 
 // ── Tenant: staff ───────────────────────────────────────────────────────────
 
-export const createStaffBody = z.object({
-  email: z.string().trim().email().max(255),
-  name: z.string().trim().min(1).max(120),
-  // STUDENT is excluded: a student is created through the roster endpoint,
-  // which also builds their profile, identifier and scope period. Allowing it
-  // here would produce a student membership with no academic identity.
-  // COUNSELLOR is excluded for the reason given at PLATFORM_STAFF_ROLES: the role
-  // has no console of its own yet. The enum value survives for existing rows.
-  role: z.enum(['SCHOOL_ADMIN', 'TEACHER']),
+/**
+ * The roles a school console can give someone — on creation, and on a change.
+ *
+ * One list for both, because they are one question. STUDENT is excluded: a
+ * student is created through the roster endpoint, which also builds their
+ * profile, identifier and scope period, so a membership re-roled into STUDENT
+ * would have no academic identity. COUNSELLOR is excluded for the reason given
+ * at PLATFORM_STAFF_ROLES: the role has no console of its own yet. The enum
+ * value survives for existing rows, which still display and still reset.
+ *
+ * The change route once took any MEMBERSHIP_ROLE, which is how a school admin
+ * could still mint a counsellor by re-roling a teacher after creation had
+ * stopped offering one.
+ */
+export const TENANT_STAFF_ROLES = ['SCHOOL_ADMIN', 'TEACHER'] as const;
+export type TenantStaffRole = (typeof TENANT_STAFF_ROLES)[number];
+
+const zTenantStaffRole = z.enum(TENANT_STAFF_ROLES, {
+  error: 'A staff member can be a school admin or a teacher.',
 });
+
+/**
+ * One classroom · subject a teacher takes, and which of its units.
+ *
+ * `unitIds: null` is the whole subject — one null-unit scope row, which keeps
+ * meaning "all of it" when next year's syllabus adds a unit (AGENTS.md rule 5).
+ * A list is that many unit rows. An EMPTY list would be a subject taught in no
+ * part, which is not a thing a form should be able to send.
+ */
+export const teacherAssignment = z.object({
+  classroomId: z.string().min(1),
+  subjectId: z.string().min(1),
+  unitIds: z
+    .array(z.string().min(1))
+    .min(1, 'Choose at least one unit, or all units.')
+    .max(50)
+    .nullable(),
+});
+export type TeacherAssignment = z.infer<typeof teacherAssignment>;
+
+/**
+ * What a teacher takes across the school, and the one class they look after.
+ *
+ * The per-teacher view of `ClassroomTeacherScope` — the same rows the classroom
+ * card edits, read from the other side. It is not a second record of anything:
+ * the server writes it into the scope table through the same normalization.
+ */
+export const teacherClassesBody = z.object({
+  assignments: z.array(teacherAssignment).max(100).default([]),
+  /** The classroom this teacher is class teacher of, or null for none. */
+  classTeacherOf: z.string().min(1).nullable().default(null),
+});
+export type TeacherClassesBody = z.infer<typeof teacherClassesBody>;
+
+export const createStaffBody = z
+  .object({
+    email: z.string().trim().email().max(255),
+    name: z.string().trim().min(1).max(120),
+    role: zTenantStaffRole,
+    // Optional, and only for a teacher. What they take is still decided per
+    // classroom and stored only in ClassroomTeacherScope — the form just lets
+    // the person adding a teacher say it in the same breath.
+    assignments: z.array(teacherAssignment).max(100).optional(),
+    classTeacherOf: z.string().min(1).nullable().optional(),
+  })
+  .refine(
+    (body) => body.role === 'TEACHER' || (!body.assignments?.length && !body.classTeacherOf),
+    { error: 'Only a teacher is given classes.', path: ['assignments'] },
+  );
 export type CreateStaffBody = z.infer<typeof createStaffBody>;
 
 export const updateMembershipBody = z.object({
-  role: z.enum(MEMBERSHIP_ROLES).optional(),
+  role: zTenantStaffRole.optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED', 'LEFT']).optional(),
 });
 export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
@@ -198,23 +282,40 @@ export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
 // ── Tenant: students ────────────────────────────────────────────────────────
 
 /**
+ * A roll number, exactly as the school writes it — leading zeros kept, because
+ * it is printed into the student's sign-in ID (`aarav.sharma@dps-rkp_01`).
+ *
+ * Unique per CLASS, not per school: 10-A and 10-B both have a roll 01. That is
+ * why it is no longer the ID by itself.
+ */
+export const zRollNumber = z
+  .string()
+  .trim()
+  .min(1, 'Enter a roll number.')
+  .max(ROLL_NUMBER_MAX)
+  .regex(ROLL_NUMBER_RE, { error: 'A roll number is letters and digits only.' });
+
+/**
  * One rostered student.
  *
+ * No login ID: the server generates it from the name, the school and the roll
+ * number (`studentLoginId.ts`) and returns it, so no two staff members invent
+ * two conventions, and a clash is settled by a rule rather than a retry.
+ *
  * `email` is optional and that is the substantive difference from B2C signup: a
- * school student may have no address at all, and their identity is the
- * tenant-local ID below. When absent the credential adapter mints a reserved
- * `.invalid` address that is never displayed and never delivered to.
+ * school student may have no address at all. When absent the credential adapter
+ * mints a reserved `.invalid` address that is never displayed and never
+ * delivered to.
  */
 export const createStudentBody = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(255).optional(),
-  loginId: zLoginIdentifier,
   // The classroom states the cohort. Board, grade and section are read from it
   // rather than sent alongside, because two statements of the same fact in one
   // request need a rule for which wins, and nobody writes that rule down.
   classroomId: z.string().min(1),
+  rollNumber: zRollNumber,
   admissionNumber: z.string().trim().max(64).optional(),
-  rollNumber: z.string().trim().max(64).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
   // Required, exactly as in the import. The staff member issuing the account is
   // the one writing it on the slip they hand over, and a generated password
@@ -224,31 +325,29 @@ export const createStudentBody = z.object({
 export type CreateStudentBody = z.infer<typeof createStudentBody>;
 
 /**
- * Bulk roster import.
- *
- * Runs each row through the SAME domain service as single creation rather than
- * a faster bulk path — a second implementation is how the two drift until an
- * imported student differs from a created one in some field nobody compares.
- * Capped so one request cannot hold a transaction open indefinitely.
- */
-/**
  * Roster import — one line per student, four comma-separated fields:
  *
- *   Priya Sharma, cbse-grade-10_a, 1234, first-pass-2026
+ *   Aarav Sharma, cbse-grade-10_a, 01, first-pass-2026
  *
  * The classroom CODE, not an id: an admin is retyping from a spreadsheet, and a
  * cuid is not something anyone types. Board, grade and section are read from the
  * classroom the code names rather than repeated per row — a row that disagreed
  * with its own classroom would have to be resolved by a rule nobody wrote down.
  *
- * The password is the school's, not generated. It is a temporary credential in
- * the only sense that matters: `mustChangePassword` is set, and the student
- * replaces it at first sign-in.
+ * The sign-in ID is generated per row and returned in the result, exactly as a
+ * single create does it. The password is the school's, not generated: it is
+ * temporary in the only sense that matters — `mustChangePassword` is set, and
+ * the student replaces it at first sign-in.
+ *
+ * Each row runs through the SAME domain service as single creation rather than
+ * a faster bulk path — a second implementation is how the two drift until an
+ * imported student differs from a created one in some field nobody compares.
+ * Capped so one request cannot hold the server indefinitely.
  */
 export const importStudentRow = z.object({
   name: z.string().trim().min(1).max(120),
   classroomCode: z.string().trim().min(1).max(80),
-  loginId: zLoginIdentifier,
+  rollNumber: zRollNumber,
   password: zPassword,
 });
 export type ImportStudentRow = z.infer<typeof importStudentRow>;
@@ -268,6 +367,16 @@ export const updateStudentBody = z.object({
   parentEmail: z.string().trim().email().max(255).nullable().optional(),
 });
 export type UpdateStudentBody = z.infer<typeof updateStudentBody>;
+
+/**
+ * Suspend or restore one student. Its own body rather than a field on
+ * `updateStudentBody`, because losing access revokes sessions and is audited as
+ * an access change — not something to arrive alongside a corrected roll number.
+ */
+export const studentStatusBody = z.object({
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+});
+export type StudentStatusBody = z.infer<typeof studentStatusBody>;
 
 // ── Tenant: classrooms ──────────────────────────────────────────────────────
 
@@ -304,6 +413,16 @@ export const classroomTeacherScopeBody = z.object({
     .max(200),
 });
 export type ClassroomTeacherScopeBody = z.infer<typeof classroomTeacherScopeBody>;
+
+/**
+ * Who looks after this class. A relationship to ONE room, not a role: the class
+ * teacher reads every subject's work here and manages its roster, and nothing
+ * about them changes in the class next door. Null clears it.
+ */
+export const classTeacherBody = z.object({
+  membershipId: z.string().min(1).nullable(),
+});
+export type ClassTeacherBody = z.infer<typeof classTeacherBody>;
 
 export const classroomEnrollBody = z.object({
   membershipIds: z.array(z.string().min(1)).min(1).max(500),
@@ -374,6 +493,21 @@ export const auditLogQuery = z.object({
 });
 export type AuditLogQuery = z.infer<typeof auditLogQuery>;
 
+// ── Roster ──────────────────────────────────────────────────────────────────
+
+/**
+ * `GET /tenant-admin/students` — search, class filter and a cursor. Filtering
+ * is the server's, so a school past one page is still searchable as a whole.
+ * `classroomId` selects a CANDIDATE; the route re-loads it with the tenant.
+ */
+export const tenantStudentsQuery = z.object({
+  q: z.string().trim().max(120).optional(),
+  classroomId: z.string().max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(64).optional(),
+});
+export type TenantStudentsQuery = z.infer<typeof tenantStudentsQuery>;
+
 // ── Curriculum ──────────────────────────────────────────────────────────────
 //
 // Two audiences, deliberately different verbs. The platform AUTHORS the tree
@@ -391,7 +525,12 @@ export const curriculumTreeQuery = z.object({
 export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
 
 export const createAcademicYearBody = z.object({
-  label: z.string().trim().min(4).max(20),
+  // "2027-28": years are ordered by this text (a school may only start a LATER
+  // one), so it has to be a shape that sorts the way the calendar does.
+  label: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}$/, { error: 'Write the year as 2027-28.' }),
   /** Copy an existing year's whole tree into the new one. */
   cloneFromYearId: z.string().min(1).optional(),
 });
@@ -403,7 +542,7 @@ export type CreateAcademicYearBody = z.infer<typeof createAcademicYearBody>;
  * the level it claims and 404s otherwise.
  *
  * A subject's parent is the academic year, and it additionally needs a board
- * and grade; the enums are the MVP scope boundary and are not negotiable here.
+ * and grade — codes that must already exist as rows (`/curriculum/levels`).
  */
 export const CURRICULUM_LEVELS = ['SUBJECT', 'UNIT', 'CHAPTER', 'SUBTOPIC'] as const;
 export type CurriculumLevel = (typeof CURRICULUM_LEVELS)[number];
@@ -429,6 +568,43 @@ export const renameCurriculumNodeBody = z.object({
 export type RenameCurriculumNodeBody = z.infer<typeof renameCurriculumNodeBody>;
 
 /**
+ * A board or a grade — the two levels above the year-versioned tree, and the
+ * only ones that are not versioned by year: CBSE is CBSE in every year.
+ *
+ * The code is upper-cased here, so "cbse" and "CBSE" cannot become two boards,
+ * and it is permanent: every curriculum key is built from it. A numbered grade
+ * should be `G<n>` ("G9"), which keys and headings read as "9".
+ */
+export const CURRICULUM_LEVEL_KINDS = ['BOARD', 'GRADE'] as const;
+export type CurriculumLevelKind = (typeof CURRICULUM_LEVEL_KINDS)[number];
+
+export const createCurriculumLevelBody = z.object({
+  kind: z.enum(CURRICULUM_LEVEL_KINDS),
+  code: z
+    .string()
+    .trim()
+    .transform((code) => code.toUpperCase())
+    .pipe(
+      z
+        .string()
+        .regex(LEVEL_CODE_RE, {
+          error: 'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
+        }),
+    ),
+  label: z.string().trim().min(1).max(60),
+});
+export type CreateCurriculumLevelBody = z.infer<typeof createCurriculumLevelBody>;
+
+export const renameCurriculumLevelBody = z.object({
+  label: z.string().trim().min(1).max(60),
+});
+
+/** `DELETE /curriculum/nodes/:id?level=` — the level the id is claimed to be at. */
+export const curriculumNodeLevelQuery = z.object({
+  level: z.enum(CURRICULUM_LEVELS),
+});
+
+/**
  * What a school runs. Sent as the COMPLETE intended selection rather than a
  * diff: the form knows what it means, and a diff would depend on the client's
  * view of current state being fresh — which, on a page left open, it is not.
@@ -436,5 +612,27 @@ export type RenameCurriculumNodeBody = z.infer<typeof renameCurriculumNodeBody>;
 export const curriculumSelectionBody = z.object({
   grades: z.array(z.object({ board: zBoard, grade: zGrade })).max(40),
   chapterIds: z.array(z.string().min(1)).max(2000),
+  // Sub-topics skipped inside offered chapters. Optional: a caller that only
+  // knows chapters still saves, and clears no skip it never showed.
+  excludedSubtopicIds: z.array(z.string().min(1)).max(10000).optional(),
 });
 export type CurriculumSelectionBody = z.infer<typeof curriculumSelectionBody>;
+
+// ── Academic year rollover ──────────────────────────────────────────────────
+//
+// A school starts CWY's next year when it is ready. The year is chosen from
+// the list `GET /tenant-admin/academic-year` returned; the server re-checks it
+// is later than the school's own and has a syllabus for every board it runs.
+
+export const startAcademicYearBody = z.object({
+  academicYearId: z.string().min(1).max(64),
+});
+export type StartAcademicYearBody = z.infer<typeof startAcademicYearBody>;
+
+/**
+ * `?year=` on the teacher console's lists. Absent means the school's current
+ * year; a previous year is read-only, which the server enforces, not the form.
+ */
+export const teacherYearQuery = z.object({
+  year: z.string().min(1).max(64).optional(),
+});

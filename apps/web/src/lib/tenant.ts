@@ -171,6 +171,22 @@ export function currentSurface(): LoginSurface {
   return surfaceForPath(rest);
 }
 
+/** `/admin/schools/<slug>` at the start of a path — the platform console managing one school. */
+const SUPPORT_PATH = /^\/admin\/schools\/([a-z0-9][a-z0-9-]{0,61}[a-z0-9])(?=\/|$)/;
+
+/**
+ * The school the platform console is managing as support, or null.
+ *
+ * Read from the CURRENT path, not frozen at load like `tenant`: the console
+ * moves between schools by client-side navigation. Only meaningful at the root
+ * domain — inside a school's own URL the tab already has a workspace, and this
+ * must never override it.
+ */
+export function supportSchoolSlug(): string | null {
+  if (tenant.slug) return null;
+  return SUPPORT_PATH.exec(window.location.pathname)?.[1] ?? null;
+}
+
 /** Build a path in a DIFFERENT workspace, for the workspace switcher. */
 export function pathInTenant(slug: string | null, path: string): string {
   const clean = path.startsWith('/') ? path : `/${path}`;

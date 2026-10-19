@@ -4,13 +4,23 @@
  * What this screen deliberately does NOT show: any student, paper, report or
  * result. A platform operator manages tenants; that gives them no view inside
  * one. Counts are aggregates, and even those stop at "how many".
+ *
+ * The one way inside is "Manage", for a super admin: the school's own console
+ * as an audited support action, which the school sees in its activity log. See
+ * SupportSchoolLayout.
  */
 import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useClaims } from '@/hooks/useSession';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { slugifyTenantName, isValidTenantSlug, SIGNUP_POLICIES } from '@cwy/config/contracts';
-import type { SignupPolicy } from '@cwy/config/contracts';
+import {
+  slugifyTenantName,
+  isValidTenantSlug,
+  SIGNUP_POLICIES,
+} from '@cwy/config/contracts';
+import type { Board, SignupPolicy } from '@cwy/config/contracts';
 import {
   Button,
   Card,
@@ -22,6 +32,7 @@ import {
 } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { SchoolEditPanel } from '@/components/admin/SchoolEditPanel';
+import { BoardPicker } from '@/components/admin/BoardPicker';
 
 interface TenantRow {
   id: string;
@@ -30,6 +41,10 @@ interface TenantRow {
   type: 'FIRST_PARTY' | 'SCHOOL';
   status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
   signupPolicy: SignupPolicy;
+  /** The boards CWY set it up to teach (`TenantBoard`). */
+  boards: Board[];
+  /** The academic year the school is running — schools start the next one themselves. */
+  academicYear: { id: string; label: string } | null;
   createdAt: string;
   classroomCount: number;
   memberCount: number;
@@ -51,6 +66,8 @@ const POLICY_LABEL: Record<SignupPolicy, string> = {
 };
 
 export function PlatformSchoolsPage() {
+  const navigate = useNavigate();
+  const superAdmin = useClaims()?.platformRole === 'PLATFORM_SUPER_ADMIN';
   const tenants = useQuery({
     queryKey: ['platform', 'tenants'],
     queryFn: () => apiGet<TenantRow[]>('/platform/tenants'),
@@ -61,6 +78,7 @@ export function PlatformSchoolsPage() {
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [policy, setPolicy] = useState<SignupPolicy>('CLOSED');
+  const [boards, setBoards] = useState<Set<Board>>(new Set());
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [error, setError] = useState('');
@@ -74,6 +92,7 @@ export function PlatformSchoolsPage() {
         name: name.trim(),
         slug: slug.trim(),
         signupPolicy: policy,
+        boards: [...boards],
         adminName: adminName.trim(),
         adminEmail: adminEmail.trim(),
       }),
@@ -83,6 +102,7 @@ export function PlatformSchoolsPage() {
       setName('');
       setSlug('');
       setSlugTouched(false);
+      setBoards(new Set());
       setAdminName('');
       setAdminEmail('');
       void queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'] });
@@ -110,6 +130,7 @@ export function PlatformSchoolsPage() {
     name.trim().length >= 2 &&
     slugValid &&
     slug.length > 0 &&
+    boards.size > 0 &&
     adminName.trim() &&
     adminEmail.trim(),
   );
@@ -182,6 +203,14 @@ export function PlatformSchoolsPage() {
                   }}
                 />
               )}
+            </Field>
+
+            <Field
+              label="Boards"
+              hint="The school gets every grade CWY teaches under each board you tick, and new topics CWY adds later arrive on their own. The school admin can untick topics they don't teach, but cannot change the boards."
+              required
+            >
+              {() => <BoardPicker value={boards} onChange={setBoards} />}
             </Field>
 
             {/* Disabled, not removed: the field is what a school is created
@@ -271,20 +300,44 @@ export function PlatformSchoolsPage() {
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-soft">
-                  /school/{tenant.slug} · {tenant.roleCounts.STUDENT ?? 0} students ·{' '}
-                  {tenant.roleCounts.TEACHER ?? 0} teachers · {tenant.roleCounts.SCHOOL_ADMIN ?? 0}{' '}
-                  admins · {tenant.classroomCount} classes
+                  /school/{tenant.slug}
+                  {tenant.boards.length > 0 && ` · ${tenant.boards.join(' + ')}`}
+                  {tenant.academicYear && ` · ${tenant.academicYear.label}`}
+                  {/* Each count opens the matching Manage tab — the names
+                      behind it, inside the school as audited support — only
+                      where Manage itself is offered. */}
+                  <SchoolCounts
+                    tenant={tenant}
+                    manageBase={
+                      superAdmin && tenant.type === 'SCHOOL' && tenant.status === 'ACTIVE'
+                        ? `/admin/schools/${tenant.slug}`
+                        : null
+                    }
+                  />
                 </p>
               </div>
 
               {tenant.type === 'SCHOOL' && (
                 <div className="flex flex-none items-center gap-2">
+                  {/* Staff, students, classes and curriculum inside the school,
+                      as audited support. Super admin only — the server admits
+                      no one else — and only while the school is active. */}
+                  {superAdmin && tenant.status === 'ACTIVE' && (
+                    <Button onClick={() => navigate(`/admin/schools/${tenant.slug}`)}>
+                      Manage
+                    </Button>
+                  )}
+                  {/* The school as its students see it — their sign-in page, in a
+                      new tab. Not its admin console: that is Manage, above,
+                      which keeps the platform menu and a way back. */}
                   <a
-                    href={`/school/${tenant.slug}/admin`}
+                    href={`/school/${tenant.slug}/login`}
+                    target="_blank"
+                    rel="noreferrer"
                     className="text-sm font-semibold no-underline"
                     style={{ color: 'var(--text-accent)' }}
                   >
-                    Open workspace
+                    Student sign-in
                   </a>
                   <Button
                     variant="secondary"
@@ -314,6 +367,16 @@ export function PlatformSchoolsPage() {
                   </Button>
                 </div>
               )}
+
+              {/* CWY's own workspace: its classes live here, beside it, now that
+                  Classrooms is not a platform menu entry of its own. */}
+              {tenant.type === 'FIRST_PARTY' && (
+                <div className="flex flex-none items-center gap-2">
+                  <Button variant="secondary" onClick={() => navigate('/admin/classrooms')}>
+                    Classes
+                  </Button>
+                </div>
+              )}
             </div>
 
             {editing === tenant.id && (
@@ -325,5 +388,39 @@ export function PlatformSchoolsPage() {
         ))}
       </div>
     </StudentPage>
+  );
+}
+
+/**
+ * "400 students · 20 teachers · 2 admins · 12 classes", each a link into the
+ * matching Manage tab when `manageBase` is given. Aggregates on this screen;
+ * the names are behind the link, in the school's console, as audited support.
+ */
+function SchoolCounts({ tenant, manageBase }: { tenant: TenantRow; manageBase: string | null }) {
+  const counts: { n: number; noun: string; tab: string }[] = [
+    { n: tenant.roleCounts.STUDENT ?? 0, noun: 'students', tab: 'students' },
+    { n: tenant.roleCounts.TEACHER ?? 0, noun: 'teachers', tab: 'staff' },
+    { n: tenant.roleCounts.SCHOOL_ADMIN ?? 0, noun: 'admins', tab: 'staff' },
+    { n: tenant.classroomCount, noun: 'classes', tab: 'classrooms' },
+  ];
+  return (
+    <>
+      {counts.map(({ n, noun, tab }) => (
+        <span key={noun}>
+          {' · '}
+          {manageBase ? (
+            <Link
+              to={`${manageBase}/${tab}`}
+              className="font-semibold no-underline"
+              style={{ color: 'var(--text-accent)' }}
+            >
+              {n} {noun}
+            </Link>
+          ) : (
+            `${n} ${noun}`
+          )}
+        </span>
+      ))}
+    </>
   );
 }

@@ -25,7 +25,6 @@
 import {
   blankTeamParts,
   questionSeconds,
-  readingSeconds,
   schemeTotal,
   videoSearchFor,
   wordLimitFor,
@@ -357,8 +356,6 @@ export function questionFieldsFromItem(
     // The resolved limit, not null-for-default: the student's card shows what
     // the teacher saw, and a later change to the defaults must not move it.
     wordLimit: wordLimitFor({ type, wordLimit: item.wordLimit }),
-    answerUnlockSeconds:
-      readingSeconds({ type, answerUnlockSeconds: item.answerUnlockSeconds }) || null,
     prompt: item.question.trim(),
     correctAnswer: answer,
     // The board's step notation when the teacher wrote steps; otherwise the
@@ -392,7 +389,6 @@ export interface BankRow {
   commonErrors: unknown[];
   videoRef: string | null;
   wordLimit: number | null;
-  answerUnlockSeconds: number | null;
   ownerTenantId: string | null;
   subtopic: { id: string; name: string; topic: { id: string; name: string } };
 }
@@ -422,7 +418,6 @@ export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
     markingScheme: parseMarkingScheme(row.markingScheme, row.maxMarks),
     mistakes: commonErrorsToMistakes(row.commonErrors),
     wordLimit: row.wordLimit,
-    answerUnlockSeconds: row.answerUnlockSeconds,
     // A generated search is the sub-topic's default, not anybody's pick; a new
     // paper regenerates it for wherever the question lands.
     videoRef: youTubeEmbedUrl(row.videoRef) ? row.videoRef : null,

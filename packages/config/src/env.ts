@@ -56,6 +56,13 @@ const schema = z.object({
   // The Gemini provider raises a typed error when a call is actually attempted.
   GEMINI_API_KEY: z.string().optional(),
 
+  // The two student tutors (topic and Pink-card) run on OpenAI; every other AI
+  // surface stays on Gemini. Optional for the same reason as GEMINI_API_KEY —
+  // the tutor answers 503 until a key is set. The model must be a Chat
+  // Completions model that supports Structured Outputs.
+  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_TUTOR_MODEL: z.string().min(1).default('gpt-5.4-mini'),
+
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('Compete With Yourself <no-reply@example.com>'),
 
@@ -66,6 +73,9 @@ const schema = z.object({
   PARENT_DIGEST_CRON: z.string().default('0 18 * * 0'),
   WEEKLY_SHEET_CRON: z.string().default('0 6 * * 1'),
   STUDY_PLAN_CRON: z.string().default('0 3 * * *'),
+  // 01:30 IST: after the evening's practice, clear of the 03:00 study plan, and
+  // the summaries are fresh before anyone opens Practice in the morning.
+  COMMON_ERRORS_CRON: z.string().default('30 1 * * *'),
 
   // ── Bootstrap platform super admin ──
   //

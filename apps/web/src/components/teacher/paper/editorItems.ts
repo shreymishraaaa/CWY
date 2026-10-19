@@ -1,15 +1,23 @@
 // A paper row as the editor holds it, and the two crossings: from the server
 // (or the bank) into the editor, and from the editor back to the API.
+import { isEnabledQuestionType } from '@cwy/config/contracts';
 import type { BankQuestionDTO, CustomPaperItem, PaperQuestionType } from '@/types';
 
 export type { PaperQuestionType };
 
-export const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = [
-  { value: 'MCQ', label: 'Multiple choice' },
-  { value: 'SHORT_DESC', label: 'Short answer' },
-  { value: 'MEDIUM_DESC', label: 'Medium answer' },
-  { value: 'LONG_DESC', label: 'Long answer' },
-];
+export const QUESTION_TYPE_LABEL: Record<PaperQuestionType, string> = {
+  MCQ: 'Multiple choice',
+  SHORT_DESC: 'Short answer',
+  MEDIUM_DESC: 'Medium answer',
+  LONG_DESC: 'Long answer',
+};
+
+/** The types a teacher can set — `ENABLED_QUESTION_TYPES`, MCQ only for now. */
+export const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = (
+  Object.keys(QUESTION_TYPE_LABEL) as PaperQuestionType[]
+)
+  .filter((value) => isEnabledQuestionType(value))
+  .map((value) => ({ value, label: QUESTION_TYPE_LABEL[value] }));
 
 /** An old extraction may carry no type; read it off the options and marks. */
 function inferredType(item: CustomPaperItem): PaperQuestionType {
@@ -41,8 +49,10 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
     question: item.question ?? '',
     answer: item.answer ?? '',
     marks: item.marks ?? 1,
-    lightHint: item.lightHint ?? '',
-    strongHint: item.strongHint ?? '',
+    // One hint per question. A row saved with two keeps its first, or its
+    // second when that is all it has.
+    lightHint: item.lightHint || item.strongHint || '',
+    strongHint: '',
     concept: item.concept ?? '',
     options: item.options ?? null,
     correctOptionIdx: item.correctOptionIdx ?? null,
@@ -51,7 +61,6 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
     mistakes: item.mistakes ?? [],
     allocatedSeconds: item.allocatedSeconds ?? null,
     wordLimit: item.wordLimit ?? null,
-    answerUnlockSeconds: item.answerUnlockSeconds ?? null,
     videoRef: item.videoRef ?? null,
     subtopicId: item.subtopicId ?? null,
     bankId: item.bankId ?? null,
@@ -70,8 +79,20 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
 export const fromServer = (items: CustomPaperItem[]): CustomPaperItem[] =>
   items.map((item, position) => normalizeItem(item, position + 1));
 
+/** A new row starts as the first type a teacher can set — multiple choice, for now. */
 export function defaultItem(index: number): CustomPaperItem {
-  return normalizeItem({ index, type: 'SHORT_DESC', question: '', answer: '', marks: 1 }, index);
+  const type = QUESTION_TYPES[0]!.value;
+  return normalizeItem(
+    {
+      index,
+      type,
+      question: '',
+      answer: '',
+      marks: 1,
+      options: type === 'MCQ' ? ['', '', '', ''] : null,
+    },
+    index,
+  );
 }
 
 /** Trim and re-index before a draft crosses the API boundary. */
@@ -95,7 +116,7 @@ export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
       answer: item.answer.trim(),
       marks: item.marks ?? null,
       lightHint: item.lightHint?.trim() ?? '',
-      strongHint: item.strongHint?.trim() ?? '',
+      strongHint: '',
       concept: item.concept?.trim() ?? '',
       options: type === 'MCQ' && options.length > 0 ? options : null,
       correctOptionIdx: correctOptionIdx === -1 ? null : correctOptionIdx,
@@ -105,8 +126,6 @@ export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
         .filter((s) => s.step),
       mistakes: (item.mistakes ?? []).map((m) => m.trim()).filter(Boolean),
       videoRef: item.videoRef?.trim() || null,
-      // A subjective question's window only; an MCQ never carries one.
-      answerUnlockSeconds: type === 'MCQ' ? null : (item.answerUnlockSeconds ?? null),
     };
   });
 }
@@ -136,7 +155,6 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
       // until this teacher sets her own.
       allocatedSeconds: null,
       wordLimit: b.wordLimit,
-      answerUnlockSeconds: b.answerUnlockSeconds,
       videoRef: b.videoRef,
       bankId: b.id,
       aiDrafted: [],
@@ -145,17 +163,5 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
   );
 }
 
-/**
- * What to tell the teacher. A non-2xx answer reaches here as an axios error
- * whose own message is "Request failed with status code 503"; the sentence
- * written for her is in the envelope, so that is read first.
- */
-export function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const envelope = (err as { response?: { data?: { error?: unknown } } }).response?.data;
-    if (typeof envelope?.error === 'string' && envelope.error) return envelope.error;
-    const message = (err as { message?: string }).message;
-    if (message) return message;
-  }
-  return 'Something went wrong. Please try again.';
-}
+/** What to tell the teacher — the server's own sentence, read off the envelope. */
+export { apiErrorMessage as messageFor } from '@/lib/api';

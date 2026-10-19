@@ -4,7 +4,6 @@ import {
   defaultAllocatedSeconds,
   paperCodeFor,
   paperSeconds,
-  readingSeconds,
   wordCount,
   wordLimitFor,
   youTubeEmbedUrl,
@@ -18,14 +17,12 @@ describe('time and length', () => {
     expect(defaultAllocatedSeconds('SHORT_DESC', 0.5)).toBe(60);
   });
 
-  it('counts a paper as its questions plus their reading windows', () => {
+  it("counts a paper as the sum of its questions' own times, and nothing else", () => {
     const items = [
-      { type: 'MCQ' as const, marks: 1, allocatedSeconds: null, answerUnlockSeconds: 30 },
-      { type: 'SHORT_DESC' as const, marks: 2, allocatedSeconds: 120, answerUnlockSeconds: 20 },
+      { type: 'MCQ' as const, marks: 1, allocatedSeconds: null },
+      { type: 'SHORT_DESC' as const, marks: 2, allocatedSeconds: 120 },
     ];
-    // An MCQ never has a reading window, whatever the row says.
-    expect(readingSeconds(items[0]!)).toBe(0);
-    expect(paperSeconds(items)).toBe(60 + 120 + 20);
+    expect(paperSeconds(items)).toBe(60 + 120);
   });
 
   it('counts a formula as one word, however long its LaTeX', () => {
@@ -43,14 +40,18 @@ describe('TEAM', () => {
   it('says which parts are still blank', () => {
     expect(
       blankTeamParts({
-        lightHint: 'a',
-        strongHint: '',
+        lightHint: '',
+        strongHint: 'a retired second hint does not count',
         explanation: 'x',
         answer: 'y',
         markingScheme: [],
         mistakes: ['  '],
       }),
     ).toEqual(['T', 'A', 'M']);
+  });
+
+  it('counts the one hint as the whole of T', () => {
+    expect(blankTeamParts({ lightHint: 'a', strongHint: '' })).not.toContain('T');
   });
 });
 

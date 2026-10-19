@@ -4,6 +4,8 @@ import { prisma, UPLOAD_UNIT_NAME, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   BANK_PAGE,
+  ENABLED_QUESTION_TYPES,
+  isEnabledQuestionType,
   authorQuestionBody,
   conceptTagBody,
   contentIngestBody,
@@ -56,7 +58,7 @@ export const teacherAuthoringRouter: Router = Router();
 async function loadSubject(req: Request, subjectId: string) {
   return prisma.subject.findFirst({
     where: { id: subjectId, ...visibleTo(req.tenant!.id) },
-    select: { id: true, name: true, board: true, grade: true },
+    select: { id: true, name: true, board: true, grade: true, conceptKey: true },
   });
 }
 
@@ -166,12 +168,29 @@ teacherAuthoringRouter.get(
 
     const tenantId = req.tenant!.id;
     const needle = q?.trim();
+    // By concept, not by row: the bank stays filed under the year each
+    // question was written in, and this subject (and chapter) may be a later
+    // year's copy of the one it was written against.
+    const chapter = chapterId
+      ? await prisma.topic.findFirst({
+          where: { id: chapterId, subjectId: subject.id },
+          select: { conceptKey: true },
+        })
+      : null;
     const where: Prisma.QuestionWhereInput = {
       ...visibleTo(tenantId),
       board: subject.board,
       grade: subject.grade,
-      type: type ?? { not: 'AUDIO' },
-      subtopic: { topic: { subjectId: subject.id, ...(chapterId ? { id: chapterId } : {}) } },
+      // Only what a paper may carry: a written question picked from the bank
+      // would arrive in a paper that cannot be published.
+      type: { in: ENABLED_QUESTION_TYPES.filter((t) => !type || t === type) },
+      subtopic: {
+        topic: {
+          subject: { conceptKey: subject.conceptKey },
+          // A chapter id that is not this subject's finds nothing, as before.
+          ...(chapterId ? { conceptKey: chapter?.conceptKey ?? { in: [] } } : {}),
+        },
+      },
       ...(needle
         ? {
             AND: [
@@ -213,7 +232,6 @@ teacherAuthoringRouter.get(
           commonErrors: true,
           videoRef: true,
           wordLimit: true,
-          answerUnlockSeconds: true,
           ownerTenantId: true,
           subtopic: {
             select: { id: true, name: true, topic: { select: { id: true, name: true } } },
@@ -344,6 +362,9 @@ teacherAuthoringRouter.post(
     }
 
     const type = questionTypeFor(item);
+    if (!isEnabledQuestionType(type)) {
+      return fail(res, 400, 'Questions are multiple choice only for now.');
+    }
     const fields = questionFieldsFromItem(
       item,
       type,

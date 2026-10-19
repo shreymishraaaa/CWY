@@ -160,9 +160,11 @@ describe('authoring into the bank', () => {
     });
     const st = conceptsFor(maths.id).find((c) => /HCF/.test(c.name))!;
     const { id } = call<{ id: string }>('POST', '/admin/questions', {
-      type: 'SHORT_DESC',
-      question: 'Find the HCF of 96 and 404 by prime factorisation.',
-      answer: 'HCF = 4.',
+      type: 'MCQ',
+      question: 'By prime factorisation, the HCF of 96 and 404 is',
+      answer: '4',
+      options: ['2', '4', '8', '12'],
+      correctOptionIdx: 1,
       marks: 2,
       lightHint: 'Factorise both.',
       strongHint: 'Take the common primes at their lowest powers.',

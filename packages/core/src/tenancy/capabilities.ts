@@ -52,6 +52,11 @@ export type Capability =
   | 'update:student'
   | 'reset:student-credential'
   | 'reset:staff-credential'
+  // A class teacher looking after their own class's roster: adding students to
+  // it and resetting their passwords, whatever the school's teacher toggles
+  // say. The relationship — class teacher of THIS room — is checked by the
+  // route; the capability only says a teacher may hold that job at all.
+  | 'manage:class-roster'
   // Content
   // CWY's shared bank (GLOBAL), first-party only.
   | 'author:content'
@@ -110,6 +115,10 @@ const MEMBERSHIP_CAPABILITIES: Record<MembershipRole, Partial<Record<Capability,
     'create:student': 'policy',
     'update:student': 'policy',
     'reset:student-credential': 'policy',
+    // Direct, not policy: the school made them class teacher of a room, and
+    // looking after its roster is what that appointment is. Worthless without
+    // the class-teacher relationship, which every route using it checks.
+    'manage:class-roster': 'direct',
     'create:paper': 'direct',
     'publish:paper': 'direct',
     'author:content': 'direct',

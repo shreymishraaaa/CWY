@@ -35,6 +35,7 @@ import { ChallengePage } from '@/pages/ChallengePage';
 import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
 import { DoubtPage } from '@/pages/DoubtPage';
+import { BooksPage } from '@/pages/BooksPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -46,8 +47,12 @@ import { SchoolStaffPage } from '@/pages/admin/SchoolStaffPage';
 import { SchoolClassroomsPage } from '@/pages/admin/SchoolClassroomsPage';
 import { PlatformClassroomsPage } from '@/pages/admin/PlatformClassroomsPage';
 import { CurriculumPage } from '@/pages/admin/CurriculumPage';
+import { PlatformPapersPage } from '@/pages/admin/PlatformPapersPage';
+import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
+import { SchoolAcademicYearPage } from '@/pages/admin/SchoolAcademicYearPage';
+import { SupportSchoolLayout } from '@/components/admin/SupportSchool';
 
 function LegacyRedirect({ to }: { to: string }) {
   const { search } = useLocation();
@@ -184,6 +189,7 @@ export default function App() {
               <Route path="/learn/basics" element={<ScaffoldModePage />} />
               <Route path="/learn/basics/:subtopicId" element={<ScaffoldPage />} />
               <Route path="/learn/doubt" element={<DoubtPage />} />
+              <Route path="/learn/books" element={<BooksPage />} />
               <Route path="/progress" element={<ProgressDashboardPage />} />
               <Route path="/practice" element={<PracticeModePage />} />
               <Route path="/practice/weak-areas" element={<DrillsPage />} />
@@ -237,6 +243,22 @@ export default function App() {
                 path="/admin/schools"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformSchoolsPage />}
               />
+              {/* One school, managed from the platform console as support. The
+                  school console's own pages, pointed at that school — see
+                  SupportSchoolLayout. Root domain only: at a school URL the tab
+                  already has a workspace, and this must not be a second one. */}
+              <Route
+                path="/admin/schools/:slug"
+                element={tenant.slug ? <NotFoundPage /> : <SupportSchoolLayout />}
+              >
+                <Route index element={<Navigate to="curriculum" replace />} />
+                <Route path="curriculum" element={<CurriculumPage />} />
+                <Route path="staff" element={<SchoolStaffPage />} />
+                <Route path="classrooms" element={<SchoolClassroomsPage />} />
+                <Route path="students" element={<SchoolRosterPage />} />
+                <Route path="academic-year" element={<SchoolAcademicYearPage />} />
+                <Route path="audit" element={<SchoolAuditPage />} />
+              </Route>
               <Route
                 path="/admin/students"
                 element={tenant.slug ? <SchoolRosterPage /> : <NotFoundPage />}
@@ -246,6 +268,16 @@ export default function App() {
                   CurriculumPage picks which controls to draw; the server decides
                   which it will accept. */}
               <Route path="/admin/curriculum" element={<CurriculumPage />} />
+              {/* Past papers for every school. Platform only: at a school URL the
+                  console has no business authoring CWY's own papers. */}
+              <Route
+                path="/admin/papers"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformPapersPage />}
+              />
+              <Route
+                path="/admin/papers/:id"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformPaperEditorPage />}
+              />
               <Route
                 path="/admin/staff"
                 element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
@@ -268,6 +300,12 @@ export default function App() {
               <Route
                 path="/admin/audit"
                 element={tenant.slug ? <SchoolAuditPage /> : <NotFoundPage />}
+              />
+              {/* School-only too: the platform opens years under Curriculum;
+                  a school starts one here, when it is ready. */}
+              <Route
+                path="/admin/academic-year"
+                element={tenant.slug ? <SchoolAcademicYearPage /> : <NotFoundPage />}
               />
             </Route>
           </Route>

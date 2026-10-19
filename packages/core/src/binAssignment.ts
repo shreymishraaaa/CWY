@@ -53,7 +53,9 @@ export type SupportTier = 'HINTS' | 'CONTENT';
  */
 export const SUPPORT_FIELDS: Record<SupportTier, readonly string[]> = {
   HINTS: ['tipsText'],
-  CONTENT: ['strongHintText', 'videoRef', 'theoryRef', 'workedExamples'],
+  // `tipsText` again: a question carries one hint now, and it stays on screen
+  // for the last try. Nothing new is revealed — HINTS already sent it.
+  CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'theoryRef', 'workedExamples'],
 };
 
 export interface SupportUnlock {
