@@ -22,6 +22,8 @@ RUN pnpm install --frozen-lockfile --filter @cwy/prototype... --filter @cwy/web.
 
 COPY tsconfig.base.json ./
 COPY packages/config packages/config
+# The prototype aliases this dependency-free shared module directly.
+COPY packages/core/src/redaction.ts packages/core/src/redaction.ts
 COPY apps/web apps/web
 COPY apps/prototype apps/prototype
 
