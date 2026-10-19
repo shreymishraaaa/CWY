@@ -22,7 +22,6 @@ import { gradeLabel, PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
 import type {
   ClassroomDTO,
   CreatedStudentDTO,
-  ImportStudentRow,
   RosterImportResultDTO,
   TenantStudentDTO,
   TenantStudentPageDTO,
@@ -39,6 +38,7 @@ import {
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
 import { fontPx } from '@/lib/fontSize';
+import { parseRoster, ROSTER_COLUMNS } from '@/lib/rosterImport';
 
 type StudentRow = TenantStudentDTO;
 
@@ -83,12 +83,6 @@ function rosterUrl(q: string, classroomId: string, cursor: string | null): strin
 }
 
 /**
- * The import's columns, in order. The template, the parser and the hint all
- * read this, so the file a school downloads is the file the import accepts.
- */
-const ROSTER_COLUMNS = ['Name', 'Class code', 'Roll number', 'Password'] as const;
-
-/**
  * A ready-to-fill CSV: the header row plus one example line per class code the
  * school actually has, so the one column nobody can guess is already right.
  */
@@ -107,35 +101,6 @@ function downloadText(fileName: string, text: string) {
   link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
-}
-
-/**
- * Parse pasted roster rows: `Name, class code, roll number, password`.
- *
- * Comma or tab separated, so a paste straight out of a spreadsheet works without
- * anyone exporting a CSV. Blank lines and an obvious header row are skipped,
- * because both are what actually arrives when someone selects a range in Excel.
- *
- * The password is the school's own, not generated. An admin pasting 400 rows has
- * already written them on the slips they are about to hand out; asking them to
- * transcribe 400 generated ones back is the step that does not happen.
- */
-function parseRoster(text: string): ImportStudentRow[] {
-  // Quotes are stripped from each cell because a spreadsheet's "Save as CSV"
-  // wraps any cell it thinks might need them.
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.split(/[\t,]/).map((cell) => cell.trim().replace(/^"(.*)"$/, '$1')))
-    .filter((cells) => cells.length >= 4 && cells.slice(0, 4).every(Boolean))
-    .filter(([first]) => !/^(name|student|full name)$/i.test(first!))
-    .map(([name, classroomCode, loginId, password]) => ({
-      name: name!,
-      classroomCode: classroomCode!,
-      loginId: loginId!,
-      password: password!,
-    }));
 }
 
 export function SchoolRosterPage() {
@@ -171,6 +136,8 @@ export function SchoolRosterPage() {
 
   // Bulk
   const [paste, setPaste] = useState('');
+  const parsedImport = parseRoster(paste);
+  const parsedRows = parsedImport.students;
 
   const createStudent = useMutation({
     mutationFn: () =>
@@ -195,10 +162,12 @@ export function SchoolRosterPage() {
   });
 
   const importStudents = useMutation({
-    mutationFn: () =>
-      apiPost<RosterImportResultDTO>('/tenant-admin/students/import', {
-        students: parseRoster(paste),
-      }),
+    mutationFn: () => {
+      if (parsedImport.errors.length) throw new Error('Fix the invalid rows before importing.');
+      return apiPost<RosterImportResultDTO>('/tenant-admin/students/import', {
+        students: parsedRows,
+      });
+    },
     onSuccess: (result) => {
       setImportResult(result);
       setMode('none');
@@ -226,8 +195,6 @@ export function SchoolRosterPage() {
     },
     onError: (err: Error) => setError(err.message),
   });
-
-  const parsedRows = parseRoster(paste);
 
   const passwordValid = password.length >= PASSWORD_MIN_LENGTH;
 
@@ -262,7 +229,9 @@ export function SchoolRosterPage() {
       )}
 
       {importResult && (
-        <Card title={`Imported ${importResult.created.length} students`}>
+        <Card
+          title={`Imported ${importResult.created.length} student${importResult.created.length === 1 ? '' : 's'}`}
+        >
           {importResult.failed.length > 0 && (
             <div className="mb-3">
               <p className="text-sm font-semibold text-danger">
@@ -278,14 +247,13 @@ export function SchoolRosterPage() {
             </div>
           )}
 
-          {/* Printed once, as a table. There is no way back to these passwords,
-              which is why the whole set is shown together rather than one at a
-              time — an admin needs to print the lot in one go. */}
+          {/* The result distinguishes new credentials from accounts whose password was retained. */}
           {importResult.created.length > 0 && (
             <>
               <p className="mb-2 text-sm text-ink-soft">
-                These students can sign in now with the ID below and the password you set. Each is
-                asked to choose their own password the first time they use it.
+                New students use the password in your import and change it at first sign-in.
+                Returning students keep their existing password and history; the imported password
+                is ignored.
               </p>
               <div style={{ overflowX: 'auto' }}>
                 <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
@@ -294,6 +262,7 @@ export function SchoolRosterPage() {
                       <th className="py-1.5 text-left font-semibold">Name</th>
                       <th className="py-1.5 text-left font-semibold">Sign-in ID</th>
                       <th className="py-1.5 text-left font-semibold">Class</th>
+                      <th className="py-1.5 text-left font-semibold">Account</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -305,6 +274,9 @@ export function SchoolRosterPage() {
                         </td>
                         <td className="py-1.5" data-numeric="">
                           {row.classroomCode}
+                        </td>
+                        <td className="py-1.5">
+                          {row.existing ? 'Existing · password unchanged' : 'New'}
                         </td>
                       </tr>
                     ))}
@@ -341,10 +313,10 @@ export function SchoolRosterPage() {
                 )}
               </Field>
               <Field
-                label="Roll or admission number"
+                label="Permanent student ID"
                 className="min-w-[160px] flex-1"
                 required
-                hint="What the student types to sign in. Unique within your school only."
+                hint="Their school sign-in ID, such as an admission number. Keep it the same each year and never reuse it for another student."
               >
                 {({ id }) => (
                   <Input
@@ -402,12 +374,14 @@ export function SchoolRosterPage() {
             <div>
               <Button
                 type="submit"
-                disabled={!passwordValid || !loginId.trim() || !classroomId || createStudent.isPending}
+                disabled={
+                  !passwordValid || !loginId.trim() || !classroomId || createStudent.isPending
+                }
               >
                 {createStudent.isPending ? 'Adding…' : 'Add student'}
               </Button>
               <p className="mt-2 text-xs text-ink-soft">
-                Their sign-in ID is made for you and shown once they are added.
+                Their sign-in ID is the permanent student ID you entered.
               </p>
             </div>
           </form>
@@ -416,6 +390,12 @@ export function SchoolRosterPage() {
 
       {mode === 'many' && (
         <Card title="Import a list of students">
+          <p className="mb-4 text-sm text-ink-soft">
+            Use a permanent ID unique to each student in this school. After starting a new year, a
+            school admin can import returning students with the same ID and name into their new
+            class. Their login, password and history stay the same. Do not reuse an ID for another
+            student.
+          </p>
           <div className="flex flex-col gap-4">
             {/* The file is read here, in the browser, into the same box a paste
                 fills — so a CSV and a paste go through one parser, and the admin
@@ -459,7 +439,7 @@ export function SchoolRosterPage() {
 
             <Field
               label="Or paste one student per line"
-              hint="Name, class code, roll number, password — one student per line, separated by commas or tabs. The roll number is what the student types to sign in. The password is the one you hand out; the student is asked to change it at first sign-in."
+              hint="Name, class code, student ID, password — one student per line, separated by commas or tabs. Keep the student ID the same each year. For new students, hand out the password; they change it at first sign-in. Existing passwords are unchanged."
             >
               {({ id }) => (
                 <textarea
@@ -509,9 +489,23 @@ export function SchoolRosterPage() {
               </div>
             )}
 
+            {parsedImport.errors.length > 0 && (
+              <div role="alert" className="text-sm text-danger">
+                <p>Fix these rows before importing. No rows have been submitted.</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {parsedImport.errors.map((message, index) => (
+                    <li key={index}>{message}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <Button
-                disabled={parsedRows.length === 0 || importStudents.isPending}
+                disabled={
+                  parsedRows.length === 0 ||
+                  parsedImport.errors.length > 0 ||
+                  importStudents.isPending
+                }
                 onClick={() => {
                   setError('');
                   importStudents.mutate();
@@ -523,7 +517,7 @@ export function SchoolRosterPage() {
               </Button>
               {paste.trim() && parsedRows.length === 0 && (
                 <span className="text-sm text-danger">
-                  Could not read any rows. Each line needs a name, a class code, a roll number and a
+                  Could not read any rows. Each line needs a name, a class code, a student ID and a
                   password.
                 </span>
               )}

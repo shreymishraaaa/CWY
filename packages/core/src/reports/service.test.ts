@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const db = vi.hoisted(() => ({
+  paper: { findMany: vi.fn() },
+  classroom: { findMany: vi.fn() },
+  tenantMembership: { findFirst: vi.fn(), findMany: vi.fn() },
+  studentPaper: { findMany: vi.fn() },
+  question: { findMany: vi.fn() },
+  questionResult: { findMany: vi.fn() },
+  attempt: { groupBy: vi.fn() },
+}));
+vi.mock('@cwy/db', () => ({ prisma: db, resourcePicksOf: vi.fn() }));
+vi.mock('../students', () => ({
+  resolveStudentNames: async () => new Map([['student', 'Aarav Sharma']]),
+}));
+import { loadPaperSittings } from './service';
+const start = new Date('2025-04-01');
+const end = new Date('2026-04-01');
+const room = (archived: boolean) => ({
+  id: archived ? 'old' : 'current',
+  name: 'Grade 10 A',
+  section: 'A',
+  grade: 'TEN',
+  archivedAt: archived ? end : null,
+  teacherScope: [],
+  enrollments: [
+    {
+      enrolledAt: archived ? start : end,
+      leftAt: archived ? end : null,
+      membership: { userId: 'student' },
+    },
+  ],
+});
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.paper.findMany.mockResolvedValue([
+    {
+      id: 'paper',
+      title: 'Mathematics',
+      board: 'CBSE',
+      grade: 'TEN',
+      mode: 'MOCK',
+      createdAt: start,
+      totalMarks: 0,
+      questionIds: [],
+      subjectId: 'math',
+      subject: { name: 'Maths' },
+    },
+  ]);
+  db.classroom.findMany.mockResolvedValue([room(true), room(false)]);
+  db.tenantMembership.findFirst.mockResolvedValue(null);
+  db.tenantMembership.findMany.mockResolvedValue([
+    { userId: 'student', studentProfile: { rollNumber: '01' } },
+  ]);
+  db.studentPaper.findMany.mockResolvedValue([
+    {
+      id: 'new-attempt',
+      studentId: 'student',
+      paperId: 'paper',
+      status: 'submitted',
+      startedAt: new Date('2026-05-01'),
+    },
+    {
+      id: 'old-attempt',
+      studentId: 'student',
+      paperId: 'paper',
+      status: 'submitted',
+      startedAt: new Date('2026-03-01'),
+    },
+    {
+      id: 'before-enrollment',
+      studentId: 'student',
+      paperId: 'paper',
+      status: 'submitted',
+      startedAt: new Date('2025-03-01'),
+    },
+  ]);
+  db.question.findMany.mockResolvedValue([]);
+  db.questionResult.findMany.mockResolvedValue([]);
+  db.attempt.groupBy.mockResolvedValue([]);
+});
+describe('historical class reports', () => {
+  it('loads closed enrolments even if the membership is no longer active', async () => {
+    await loadPaperSittings('school', [{ paperId: 'paper', classroomId: 'old' }]);
+    expect(db.classroom.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['old'] }, tenantId: 'school' },
+        select: expect.objectContaining({
+          enrollments: expect.objectContaining({
+            where: {
+              tenantId: 'school',
+              membership: { tenantId: 'school', role: 'STUDENT' },
+              OR: [
+                { classroom: { archivedAt: { not: null } } },
+                { leftAt: null, membership: { status: 'ACTIVE' } },
+              ],
+            },
+          }),
+        }),
+      }),
+    );
+  });
+  it('retains the old sitting after the same student retakes the paper next year', async () => {
+    const reports = await loadPaperSittings('school', [
+      { paperId: 'paper', classroomId: 'old' },
+      { paperId: 'paper', classroomId: 'current' },
+    ]);
+    expect(reports.get('paper:old')?.roster).toHaveLength(1);
+    expect(reports.get('paper:old')?.sittings.get('student')?.studentPaperId).toBe('old-attempt');
+    expect(reports.get('paper:current')?.sittings.get('student')?.studentPaperId).toBe(
+      'new-attempt',
+    );
+    expect(db.questionResult.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { studentPaperId: { in: ['old-attempt', 'new-attempt'] } },
+      }),
+    );
+  });
+  it('does not borrow an attempt from before the historical enrolment', async () => {
+    db.studentPaper.findMany.mockResolvedValue([
+      {
+        id: 'too-early',
+        studentId: 'student',
+        paperId: 'paper',
+        status: 'submitted',
+        startedAt: new Date('2025-03-01'),
+      },
+    ]);
+    const reports = await loadPaperSittings('school', [{ paperId: 'paper', classroomId: 'old' }]);
+    expect(reports.get('paper:old')?.sittings.size).toBe(0);
+  });
+  it('does not treat a missing or foreign classroom as a workspace-wide report', async () => {
+    db.classroom.findMany.mockResolvedValue([]);
+    const reports = await loadPaperSittings('school', [
+      { paperId: 'paper', classroomId: 'foreign' },
+    ]);
+    expect(reports.size).toBe(0);
+  });
+  it('keeps the latest sitting for workspace-wide reports', async () => {
+    const reports = await loadPaperSittings('school', [{ paperId: 'paper', classroomId: null }]);
+    expect(reports.get('paper:')?.sittings.get('student')?.studentPaperId).toBe('new-attempt');
+  });
+});

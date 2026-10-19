@@ -89,9 +89,7 @@ async function resolveSecondsTaken(
   return Math.min(Math.max(0, serverSeconds), cap);
 }
 
-// Exam delivery is a student surface and is always tenant-scoped: a sitting
-// belongs to a workspace, and so do the task cards and results it produces.
-examRouter.use(requireAuth, requireTenantContext);
+// Matched routes carry these guards; the router shares the bare /api/v1 prefix.
 
 // ───────────────────────── Start / read session ─────────────────────────
 
@@ -101,6 +99,7 @@ const startSchema = z.object({ paperId: z.string().min(1) });
 examRouter.post(
   '/student-papers',
   requireAuth,
+  requireTenantContext,
   requireVerified,
   asyncHandler(async (req, res) => {
     const parsed = startSchema.safeParse(req.body);
@@ -186,6 +185,7 @@ examRouter.post(
 examRouter.get(
   '/student-papers/:spId',
   requireAuth,
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
@@ -212,6 +212,7 @@ examRouter.get(
 examRouter.get(
   '/student-papers/:spId/support/:questionId',
   requireAuth,
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
@@ -263,6 +264,7 @@ examRouter.get(
 examRouter.get(
   '/student-papers/:spId/theory/:questionId',
   requireAuth,
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
@@ -306,6 +308,7 @@ examRouter.get(
 examRouter.get(
   '/student-papers/:spId/video-hint/:questionId',
   requireAuth,
+  requireTenantContext,
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 20, label: 'video-hint', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
@@ -372,7 +375,9 @@ examRouter.get(
         }),
       );
       ok(res, {
-        video: hint ? { url: videoSearchFor(hint.query), query: hint.query, focus: hint.focus } : null,
+        video: hint
+          ? { url: videoSearchFor(hint.query), query: hint.query, focus: hint.focus }
+          : null,
       });
     } catch (err) {
       // Any failure falls back to the sub-topic search the student already has.
@@ -399,6 +404,7 @@ examRouter.get(
 examRouter.get(
   '/student-papers/:spId/theory-hint/:questionId',
   requireAuth,
+  requireTenantContext,
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 20, label: 'theory-hint', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
@@ -480,6 +486,7 @@ examRouter.get(
 examRouter.post(
   '/student-papers/:spId/questions/:questionId/start',
   requireAuth,
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
     if (!session) return fail(res, 404, 'Session not found.');
@@ -523,6 +530,7 @@ const integritySchema = z.object({
 examRouter.post(
   '/student-papers/:spId/integrity',
   requireAuth,
+  requireTenantContext,
   rateLimit({ windowMs: 60_000, max: 120, label: 'integrity', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = integritySchema.safeParse(req.body);
@@ -560,6 +568,7 @@ const timeSchema = z
 examRouter.patch(
   '/student-papers/:spId/time',
   requireAuth,
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const parsed = timeSchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid effort metrics payload.');
@@ -587,6 +596,7 @@ examRouter.patch(
 examRouter.post(
   '/student-papers/:spId/submit',
   requireAuth,
+  requireTenantContext,
   rateLimit({ windowMs: 60_000, max: 20, label: 'submit', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
@@ -658,6 +668,7 @@ examRouter.post(
 examRouter.post(
   '/student-papers/:spId/attempts',
   requireAuth,
+  requireTenantContext,
   requireVerified,
   rateLimit({ windowMs: 60_000, max: 120, label: 'attempts', keyBy: 'user' }),
   asyncHandler(async (req, res) => {

@@ -1033,7 +1033,10 @@ export interface CreatedStudentDTO {
 
 /** `POST /tenant-admin/students/import` — per-row outcome. */
 export interface RosterImportResultDTO {
+  /** Successfully imported rows, including returning students. */
   created: {
+    /** Existing account retained; the supplied password was not applied. */
+    existing?: boolean;
     row: number;
     name: string;
     loginId: string;

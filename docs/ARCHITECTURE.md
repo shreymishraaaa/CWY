@@ -201,14 +201,14 @@ polling.
 Registered by `scheduleRepeatableJobs()` in `packages/utilities/src/queue`, run by
 `apps/worker`, all in `Asia/Kolkata`. Each schedule is overridable from env.
 
-| Job | Queue | Default (IST) | Env |
-| --- | --- | --- | --- |
-| Practice-topic common errors | `common-errors` | 01:30 daily | `COMMON_ERRORS_CRON` |
-| Daily study plans | `study-plan` | 03:00 daily | `STUDY_PLAN_CRON` |
-| Weekly revision sheet | `notifications` | 06:00 Monday | `WEEKLY_SHEET_CRON` |
-| Due task cards | `notifications` | 18:00 daily | `NOTIF_CRON` |
-| Parent digest | `notifications` | 18:00 Sunday | `PARENT_DIGEST_CRON` |
-| Formula brush-up | `notifications` | every 90 days | — |
+| Job                          | Queue           | Default (IST) | Env                  |
+| ---------------------------- | --------------- | ------------- | -------------------- |
+| Practice-topic common errors | `common-errors` | 01:30 daily   | `COMMON_ERRORS_CRON` |
+| Daily study plans            | `study-plan`    | 03:00 daily   | `STUDY_PLAN_CRON`    |
+| Weekly revision sheet        | `notifications` | 06:00 Monday  | `WEEKLY_SHEET_CRON`  |
+| Due task cards               | `notifications` | 18:00 daily   | `NOTIF_CRON`         |
+| Parent digest                | `notifications` | 18:00 Sunday  | `PARENT_DIGEST_CRON` |
+| Formula brush-up             | `notifications` | every 90 days | —                    |
 
 **Common errors** is the briefing a student reads before Practice → Practice by
 topic: what students _at their school_ most often get wrong in that topic. It is
@@ -246,7 +246,7 @@ pnpm dev
 
 The seed creates no accounts. On first boot the API reconciles the first-party
 workspace and the `PLATFORM_SUPER_ADMIN_EMAIL` account, and that admin is the
-only way in: sign in at `/admin`, create a school, and build its staff, classrooms
+only way in: sign in at `/staff`, create a school, and build its staff, classrooms
 and roster through the console the way an operator would.
 
 `pnpm dev` runs web on `:3000`, the API on `:4000` and the worker headless. Vite

@@ -14,9 +14,8 @@ packages/
   core/       domain logic + src/ai
   utilities/  queue + storage adapters
 docs/
-  ARCHITECTURE.md  SETUP.md  MIGRATION.md  plan.md
+  ARCHITECTURE.md  MIGRATION.md
 AGENTS.md      conventions and load-bearing rules
-PROGRESS.md    migration status
 ```
 
 ## Quick start
@@ -24,14 +23,18 @@ PROGRESS.md    migration status
 ```bash
 brew install postgresql@16 redis && brew services start postgresql@16 && brew services start redis
 createdb cwy
-cp .env.example .env     # fill in the keys — see docs/SETUP.md
+cp .env.example .env     # fill in the keys — include the platform super-admin pair
 pnpm install
-pnpm db:deploy && pnpm seed
+pnpm db:generate
+pnpm db:deploy
+pnpm db:seed
 pnpm dev
 ```
 
-Web on `:3000`, API on `:4000`, worker headless. Dev accounts and everything else
-you need are in [docs/SETUP.md](docs/SETUP.md).
+Web on `:3000`, API on `:4000`, worker headless. There are no seeded accounts.
+Sign in at `/staff` with the configured platform super admin, then create the school,
+classrooms, staff and student roster. On a fresh database, rerun `pnpm db:seed`
+after the first API boot to populate the first-party workspace’s curriculum selection.
 
 ## Checks
 

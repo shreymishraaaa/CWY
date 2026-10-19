@@ -15,6 +15,8 @@ import { requireAuth, requireTenantContext, requireCapability } from '../middlew
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
+import { visibleTo } from '../lib/paperAuthoring';
+import { questionInOpenSitting } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -30,24 +32,8 @@ import { fail, ok } from '../lib/envelope';
  */
 export const questionsRouter: Router = Router();
 
-// Every route below is tenant-scoped: even global curriculum is filtered by the
-// caller's cohort, and TENANT-owned content must never cross a workspace. Gated
-// once here rather than per route, so a new route cannot be added without it.
-questionsRouter.use(requireAuth, requireTenantContext);
-
-/**
- * A `where` clause matching content this tenant may see: everything GLOBAL,
- * plus anything this workspace owns.
- *
- * Defined once and reused. Written out per route, the union is easy to get
- * subtly wrong in the direction that leaks — omitting the visibility clause
- * entirely still returns results, so the mistake looks like working code.
- */
-function visibleToTenant(tenantId: string) {
-  return {
-    OR: [{ visibility: 'GLOBAL' as const }, { ownerTenantId: tenantId }],
-  };
-}
+// This router shares /api/v1: guards belong on matched routes so unknown URLs return 404.
+const questionGuards = [requireAuth, requireTenantContext] as const;
 
 /**
  * A `where` fragment for "papers this student is actually an audience for".
@@ -72,6 +58,7 @@ function audienceOf(membershipId: string) {
 /** GET /api/v1/subjects?board=&grade= */
 questionsRouter.get(
   '/subjects',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.safeParse(req.query);
     if (!parsed.success) {
@@ -96,6 +83,7 @@ questionsRouter.get(
 /** GET /api/v1/topics?subjectId=&board=&grade= */
 questionsRouter.get(
   '/topics',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ subjectId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
@@ -117,6 +105,7 @@ questionsRouter.get(
 /** GET /api/v1/subtopics?topicId=&board=&grade= */
 questionsRouter.get(
   '/subtopics',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ topicId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
@@ -151,9 +140,10 @@ questionsRouter.get(
 /** GET /api/v1/questions/:id */
 questionsRouter.get(
   '/questions/:id',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const question = await prisma.question.findFirst({
-      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
     });
     if (!question) return fail(res, 404, 'Question not found.');
     ok(res, stripQuestionForExam(question as unknown as Record<string, unknown>));
@@ -171,9 +161,10 @@ questionsRouter.get(
  */
 questionsRouter.get(
   '/questions/:id/parent',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const companion = await prisma.question.findFirst({
-      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
       select: { id: true, tags: true, board: true, grade: true },
     });
     if (!companion) return fail(res, 404, 'Question not found.');
@@ -183,18 +174,29 @@ questionsRouter.get(
 
     const studentId = req.user!.id;
     const [practiced, attempted] = await Promise.all([
-      prisma.practiceResult.count({ where: { studentId, questionId: companion.id } }),
+      prisma.practiceResult.count({
+        where: { tenantId: req.tenant!.id, studentId, questionId: companion.id },
+      }),
       prisma.attempt.count({
-        where: { questionId: companion.id, studentPaper: { studentId } },
+        where: { questionId: companion.id, studentPaper: { tenantId: req.tenant!.id, studentId } },
       }),
     ]);
     if (practiced === 0 && attempted === 0) {
       return fail(res, 403, 'Attempt this question first to unlock the full worked solution.');
     }
 
+    if (await questionInOpenSitting(req.tenant!.id, studentId, companion.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+
     const sqTag = `sq:${seedTag.slice('seed:'.length)}`;
     const parent = await prisma.question.findFirst({
-      where: { tags: { has: sqTag }, board: companion.board, grade: companion.grade },
+      where: {
+        tags: { has: sqTag },
+        board: companion.board,
+        grade: companion.grade,
+        ...visibleTo(req.tenant!.id),
+      },
       select: {
         id: true,
         prompt: true,
@@ -227,13 +229,14 @@ const reportBody = z.object({
 
 questionsRouter.post(
   '/questions/:id/report',
+  ...questionGuards,
   rateLimit({ windowMs: 60_000, max: 10, label: 'report', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = reportBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'A valid reason is required.');
 
-    const question = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
       select: { id: true, board: true, grade: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
@@ -270,12 +273,17 @@ questionsRouter.post(
  */
 questionsRouter.get(
   '/questions/:id/examples',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const question = await prisma.question.findFirst({
-      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
       select: { subtopicId: true, conceptKey: true, workedExamples: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
+
+    if (await questionInOpenSitting(req.tenant!.id, req.user!.id, param(req, 'id'))) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
 
     const examples: unknown[] = [...((question.workedExamples as unknown[]) ?? [])];
     if (examples.length < 3) {
@@ -283,7 +291,7 @@ questionsRouter.get(
       // this question happens to be filed under.
       const [siblings, scaffoldRows] = await Promise.all([
         prisma.question.findMany({
-          where: { conceptKey: question.conceptKey },
+          where: { conceptKey: question.conceptKey, ...visibleTo(req.tenant!.id) },
           select: { workedExamples: true },
         }),
         prisma.scaffoldLevel.findMany({
@@ -320,6 +328,7 @@ const createPaperSchema = z.object({
 /** POST /api/v1/papers — compose a reusable platform paper from authored questions. */
 questionsRouter.post(
   '/papers',
+  ...questionGuards,
   requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = createPaperSchema.safeParse(req.body);
@@ -366,7 +375,11 @@ questionsRouter.post(
     }
     const notOffered = questions.find((q) => !isEnabledQuestionType(q.type));
     if (notOffered) {
-      return fail(res, 400, `Question ${notOffered.id} is not multiple choice; papers are MCQ only.`);
+      return fail(
+        res,
+        400,
+        `Question ${notOffered.id} is not multiple choice; papers are MCQ only.`,
+      );
     }
 
     const paper = await prisma.paper.create({
@@ -397,6 +410,7 @@ questionsRouter.post(
  */
 questionsRouter.get(
   '/papers',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery
       .extend({
@@ -475,7 +489,7 @@ questionsRouter.get(
         // CWY's shared papers, or this school's own — and of those, only one set
         // for the caller's class. Without both, another school's papers (and
         // another class's) were listed here by title.
-        AND: [visibleToTenant(req.tenant!.id), audienceOf(req.membership!.id)],
+        AND: [visibleTo(req.tenant!.id), audienceOf(req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'
@@ -509,11 +523,12 @@ questionsRouter.get(
 /** GET /api/v1/papers/:id — the paper plus its ordered questions. */
 questionsRouter.get(
   '/papers/:id',
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     // 404 rather than 403 for another tenant's paper: acknowledging that it
     // exists would confirm which paper ids belong to which school.
     const paper = await prisma.paper.findFirst({
-      where: { id: param(req, 'id'), ...visibleToTenant(req.tenant!.id) },
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
     });
     if (!paper) return fail(res, 404, 'Paper not found.');
 
