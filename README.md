@@ -14,7 +14,7 @@ packages/
   core/       domain logic + src/ai
   utilities/  queue + storage adapters
 docs/
-  ARCHITECTURE.md  DEPLOYMENT.md  MIGRATION.md
+  ARCHITECTURE.md  MIGRATION.md
 AGENTS.md      conventions and load-bearing rules
 ```
 
@@ -35,8 +35,6 @@ Web on `:3000`, API on `:4000`, worker headless. There are no seeded accounts.
 Sign in at `/staff` with the configured platform super admin, then create the school,
 classrooms, staff and student roster. On a fresh database, rerun `pnpm db:seed`
 after the first API boot to populate the first-party workspace’s curriculum selection.
-
-Deployment, database migration and reset guidance: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Checks
 

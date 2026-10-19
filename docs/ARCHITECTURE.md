@@ -265,6 +265,3 @@ The worker image needs no Chromium layer — the headless PDF renderer was retir
 
 Only web and API are public. Production uses custom deployment configuration with
 secret injection; there is no Terraform or ECS tooling in this repository.
-
-For the release sequence, environment checklist and database reset decision, see
-[DEPLOYMENT.md](DEPLOYMENT.md).
