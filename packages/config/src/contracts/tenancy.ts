@@ -541,18 +541,6 @@ export const curriculumTreeQuery = z.object({
 });
 export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
 
-export const createAcademicYearBody = z.object({
-  // "2027-28": years are ordered by this text (a school may only start a LATER
-  // one), so it has to be a shape that sorts the way the calendar does.
-  label: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}$/, { error: 'Write the year as 2027-28.' }),
-  /** Copy an existing year's whole tree into the new one. */
-  cloneFromYearId: z.string().min(1).optional(),
-});
-export type CreateAcademicYearBody = z.infer<typeof createAcademicYearBody>;
-
 /**
  * Create a node. `parentId` is read against `level`, so a chapter cannot be
  * hung off a subject by passing the wrong id — the server loads the parent at
@@ -634,17 +622,6 @@ export const curriculumSelectionBody = z.object({
   excludedSubtopicIds: z.array(z.string().min(1)).max(10000).optional(),
 });
 export type CurriculumSelectionBody = z.infer<typeof curriculumSelectionBody>;
-
-// ── Academic year rollover ──────────────────────────────────────────────────
-//
-// A school starts CWY's next year when it is ready. The year is chosen from
-// the list `GET /tenant-admin/academic-year` returned; the server re-checks it
-// is later than the school's own and has a syllabus for every board it runs.
-
-export const startAcademicYearBody = z.object({
-  academicYearId: z.string().min(1).max(64),
-});
-export type StartAcademicYearBody = z.infer<typeof startAcademicYearBody>;
 
 /**
  * `?year=` on the teacher console's lists. Absent means the school's current

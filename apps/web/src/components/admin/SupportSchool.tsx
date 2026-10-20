@@ -46,7 +46,6 @@ const SECTIONS = [
   { to: 'classrooms', label: 'Classes' },
   { to: 'students', label: 'Students' },
   { to: 'books', label: 'Books' },
-  { to: 'academic-year', label: 'Academic year' },
   { to: 'audit', label: 'Activity log' },
 ] as const;
 

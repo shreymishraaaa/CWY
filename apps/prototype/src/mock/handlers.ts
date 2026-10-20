@@ -20,7 +20,6 @@ import type {
   Board,
   BinColor,
   ClassroomDTO,
-  AcademicYearStatusDTO,
   CurriculumSelectionDTO,
   CurriculumTreeDTO,
   CustomPaperDetail,
@@ -49,7 +48,6 @@ import type {
   TeacherOverview,
   TeacherPaperListItem,
   TeacherYearsDTO,
-  StartAcademicYearResultDTO,
   TeacherPaperSummaryDTO,
   TeacherRosterResponse,
   TenantPublicDTO,
@@ -385,12 +383,6 @@ route('GET', /^\/subtopics$/, ({ query }): SubTopicWithWeightage[] => {
 });
 
 route('GET', /^\/curriculum\/years$/, () => ACADEMIC_YEARS);
-route('POST', /^\/curriculum\/years$/, ({ body }) => ({
-  id: `ay_${Date.now()}`,
-  label: String(body.label ?? '2027-28'),
-  slug: String(body.label ?? '2027-28'),
-  isActive: false,
-}));
 
 /**
  * Boards and grades are rows in the product (`/curriculum/levels`). Here they
@@ -1905,10 +1897,10 @@ function teacherPapers(): TeacherPaperListItem[] {
 
 // ── Academic years, in memory ──
 //
-// A school runs its own year until its principal starts the next one (the
-// product's `startAcademicYear`). The mock keeps that per school slug; the
-// teacher console reads it to know which year is current and which are
-// read-only history.
+// A school stays on the year it was created in: no console can move it. The
+// mock keeps a year per school slug (none is ever set, so every school is on
+// the default year); the teacher console reads it to know which year is
+// current and which are read-only history.
 const SCHOOL_YEAR = new Map<string, string>();
 const yearOfSchool = () =>
   ACADEMIC_YEARS.find((y) => y.id === SCHOOL_YEAR.get(school().slug)) ?? ACADEMIC_YEAR;
@@ -3783,74 +3775,6 @@ route('PUT', /^\/tenant-admin\/curriculum$/, ({ body }) => {
     );
   }
   return { ok: true, ...body };
-});
-
-// ── Academic year rollover (the product's startAcademicYear, in memory) ──
-
-function rolloverCounts() {
-  const rooms = school().classrooms;
-  return {
-    classes: rooms.length,
-    classTeachers: rooms.filter((r) => school().classTeacherOf[r.id]).length,
-    teacherAssignments: rooms.reduce((n, r) => n + r.scope.length, 0),
-    droppedAssignments: [],
-    studentsToReimport: rooms.reduce((n, r) => n + r.studentCount, 0),
-  };
-}
-
-function nextYearOfSchool() {
-  const current = yearOfSchool();
-  return (
-    [...ACADEMIC_YEARS]
-      .sort((a, b) => a.slug.localeCompare(b.slug))
-      .find((y) => y.slug.localeCompare(current.slug) > 0) ?? null
-  );
-}
-
-route('GET', /^\/tenant-admin\/academic-year$/, (): AcademicYearStatusDTO => {
-  const current = yearOfSchool();
-  const next = nextYearOfSchool();
-  return {
-    current: { id: current.id, label: current.label },
-    available: next ? [{ id: next.id, label: next.label, ready: true, missingBoards: [] }] : [],
-    next: next ? { id: next.id, label: next.label } : null,
-    preview: next ? { ...rolloverCounts(), missingCohorts: [] } : null,
-  };
-});
-
-route('POST', /^\/tenant-admin\/academic-year\/start$/, ({ body }): StartAcademicYearResultDTO => {
-  const from = yearOfSchool();
-  const to = ACADEMIC_YEARS.find((y) => y.id === body.academicYearId);
-  if (!to) throw new Error('That academic year does not exist.');
-  if (to.id === from.id) {
-    return {
-      classes: 0,
-      classTeachers: 0,
-      teacherAssignments: 0,
-      droppedAssignments: [],
-      studentsToReimport: 0,
-      academicYear: { id: to.id, label: to.label },
-      previousYear: { id: from.id, label: from.label },
-      alreadyStarted: true,
-    };
-  }
-  if (to.slug.localeCompare(from.slug) < 0) {
-    throw new Error(`Your school is already in ${from.label}. Choose a later year than that.`);
-  }
-  const counts = rolloverCounts();
-  // Same classes, same codes, same teachers — next year's rows. The rosters
-  // are what does not carry: every class starts empty until the import.
-  for (const room of school().classrooms) {
-    room.academicYear = { id: to.id, label: to.label };
-    room.studentCount = 0;
-  }
-  SCHOOL_YEAR.set(school().slug, to.id);
-  return {
-    ...counts,
-    academicYear: { id: to.id, label: to.label },
-    previousYear: { id: from.id, label: from.label },
-    alreadyStarted: false,
-  };
 });
 
 route('GET', /^\/tenant-admin\/settings$/, () => ({

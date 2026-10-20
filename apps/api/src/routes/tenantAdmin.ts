@@ -13,7 +13,6 @@ import {
   createStaffBody,
   createStudentBody,
   resetStudentCredentialBody,
-  startAcademicYearBody,
   studentStatusBody,
   teacherClassesBody,
   tenantStudentsQuery,
@@ -32,8 +31,6 @@ import type {
 import {
   ARCHIVED_CLASS,
   ClassroomError,
-  RolloverError,
-  academicYearStatus,
   assertTeachable,
   boardsOfSchool,
   can,
@@ -45,7 +42,6 @@ import {
   replaceClassroomTeacherScope,
   resolveTeacherClasses,
   setClassTeacher,
-  startAcademicYear,
   staffTeachesStudent,
   writeAudit,
   writeTeacherClasses,
@@ -1618,52 +1614,6 @@ tenantAdminRouter.get(
       );
 
     ok(res, students);
-  }),
-);
-
-// ── Academic year ───────────────────────────────────────────────────────────
-//
-// A school moves onto CWY's next year when its principal starts it — see
-// `startAcademicYear` in @cwy/core for what is copied and what is closed.
-// `manage:classrooms` because that is what it rewrites: the school admin holds
-// it, and CWY support reaches it through the audited support flow.
-
-/** GET /api/v1/tenant-admin/academic-year — the current year, what is next, and a dry run. */
-tenantAdminRouter.get(
-  '/academic-year',
-  requireCapability('manage:classrooms'),
-  asyncHandler(async (req, res) => {
-    ok(res, await academicYearStatus(prisma, req.tenant!.id));
-  }),
-);
-
-/** POST /api/v1/tenant-admin/academic-year/start — move the school onto a later year. */
-tenantAdminRouter.post(
-  '/academic-year/start',
-  requireCapability('manage:classrooms'),
-  rateLimit({ windowMs: 60 * 60_000, max: 10, label: 'start-academic-year', keyBy: 'user' }),
-  asyncHandler(async (req, res) => {
-    const parsed = startAcademicYearBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Choose the academic year to start.');
-    try {
-      const result = await startAcademicYear({
-        tenantId: req.tenant!.id,
-        academicYearId: parsed.data.academicYearId,
-        actor: actorOf(req),
-      });
-      if (!result.alreadyStarted) {
-        logger.info('Academic year started', {
-          tenantId: req.tenant!.id,
-          from: result.previousYear.label,
-          to: result.academicYear.label,
-          classes: result.classes,
-        });
-      }
-      ok(res, result);
-    } catch (err) {
-      if (err instanceof RolloverError) return fail(res, err.status, err.message);
-      throw err;
-    }
   }),
 );
 

@@ -3,10 +3,9 @@
  *
  * At the root domain a platform operator AUTHORS it: add a subject, a unit, a
  * chapter, a subtopic; rename any of them; upload the theory note a student
- * reads on a topic or sub-topic; remove an empty node; open next academic year
- * by cloning this one, and make a year the one NEW schools start on. Opening a
- * year moves no school: each school starts it from its own console when it is
- * ready. At a school URL — or managing a school as support from
+ * reads on a topic or sub-topic; remove an empty node. Years already in the
+ * database can be browsed, but neither this screen nor a school's console opens,
+ * activates or moves anyone onto another one. At a school URL — or managing a school as support from
  * the platform console — an admin SELECTS from it: tick the boards, grades,
  * topics and sub-topics the school actually runs. Those are different verbs guarded by
  * different capabilities, and the server enforces the difference — this file
@@ -17,7 +16,7 @@
  */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { gradeLabel } from '@cwy/config/contracts';
 import type {
@@ -32,7 +31,7 @@ import type {
   SubTopicDTO,
   UnitDTO,
 } from '@cwy/config/contracts';
-import { Button, Card, Input, StudentPage, StudentPageHeader } from '@/components/ds';
+import { Button, Input, StudentPage, StudentPageHeader } from '@/components/ds';
 import { FinderColumn, type FinderItem } from '@/components/admin/FinderColumn';
 import { AdminBlock, AdminHero } from '@/components/admin/AdminBlocks';
 import { QueryState } from '@/components/admin/QueryState';
@@ -47,14 +46,6 @@ import {
 import { isFirstParty } from '@/lib/tenant';
 
 const cohortKey = (board: Board, grade: Grade) => `${board}:${grade}`;
-
-/** "2026-27" → "2027-28": the label the Open next year dialog suggests. */
-function followingYear(label: string | undefined): string {
-  const match = label?.match(/^(\d{4})-\d{2}$/);
-  if (!match) return '';
-  const start = Number(match[1]) + 1;
-  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
-}
 
 export function CurriculumPage() {
   const claims = useClaims();
@@ -218,28 +209,6 @@ export function CurriculumPage() {
       void queryClient.invalidateQueries({ queryKey: ['curriculum'] });
     },
     onError: (err: Error) => setError(err.message),
-  });
-
-  const [opening, setOpening] = useState<{ label: string; fromYearId: string } | null>(null);
-  const openNextYear = useMutation({
-    mutationFn: (input: { label: string; cloneFromYearId?: string }) =>
-      apiPost<AcademicYearDTO>('/curriculum/years', input),
-    onSuccess: (year) => {
-      setOpening(null);
-      setError('');
-      setYearId(year.id);
-      void queryClient.invalidateQueries({ queryKey: ['curriculum'] });
-    },
-    onError: (err: unknown) => setError(apiErrorMessage(err)),
-  });
-
-  const makeCurrent = useMutation({
-    mutationFn: (id: string) => apiPost(`/curriculum/years/${id}/activate`),
-    onSuccess: () => {
-      setError('');
-      void queryClient.invalidateQueries({ queryKey: ['curriculum'] });
-    },
-    onError: (err: unknown) => setError(apiErrorMessage(err)),
   });
 
   const toggleCohort = (key: string) =>
@@ -452,7 +421,6 @@ export function CurriculumPage() {
           : undefined,
     }));
   const shownYear = (years.data ?? []).find((year) => year.id === activeYearId) ?? null;
-  const latestYear = (years.data ?? [])[0];
 
   const gradeItems: FinderItem[] = (tree.data?.grades ?? []).map((value) => ({
     id: value,
@@ -523,20 +491,6 @@ export function CurriculumPage() {
           eyebrow="CWY · Curriculum studio"
           title="Great learning starts here."
           description="Build a clear path from the first subject to the smallest concept. Every school starts with the foundation you create."
-          action={
-            <Button
-              disabled={opening !== null || !latestYear}
-              onClick={() => {
-                setError('');
-                setOpening({
-                  label: followingYear(latestYear?.label),
-                  fromYearId: latestYear?.id ?? '',
-                });
-              }}
-            >
-              Open next year <span aria-hidden="true">↗</span>
-            </Button>
-          }
         >
           <div className="rounded-card border border-line bg-bin-green-bg p-5 text-bin-green-text">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -552,7 +506,7 @@ export function CurriculumPage() {
             <p className="mt-3 text-4xl font-bold tracking-tight">{shownYear?.label ?? '—'}</p>
             <p className="mt-2 text-xs leading-relaxed">
               {shownYear
-                ? `${shownYear.schoolCount} school${shownYear.schoolCount === 1 ? '' : 's'} running this year. Schools move forward when they are ready.`
+                ? `${shownYear.schoolCount} school${shownYear.schoolCount === 1 ? '' : 's'} running this year.`
                 : 'Choose a year to explore its syllabus.'}
             </p>
           </div>
@@ -575,91 +529,6 @@ export function CurriculumPage() {
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
-
-      {authoring && opening && (
-        <Card title="Open next academic year">
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              openNextYear.mutate({
-                label: opening.label.trim(),
-                // Cloning is the normal path: the new year starts as a copy,
-                // and every question already written is tagged by concept, so
-                // the copy keeps meaning the same topics.
-                cloneFromYearId: opening.fromYearId || undefined,
-              });
-            }}
-          >
-            <div className="flex flex-wrap gap-3">
-              <label className="flex min-w-[160px] flex-col gap-1 text-xs font-semibold text-ink-soft">
-                Year
-                <Input
-                  value={opening.label}
-                  placeholder="2027-28"
-                  onChange={(event) => setOpening({ ...opening, label: event.target.value })}
-                />
-              </label>
-              <label className="flex min-w-[200px] flex-col gap-1 text-xs font-semibold text-ink-soft">
-                Copy the syllabus of
-                <select
-                  value={opening.fromYearId}
-                  onChange={(event) => setOpening({ ...opening, fromYearId: event.target.value })}
-                  className="rounded-lg border border-line bg-card px-2.5 py-2 text-sm text-ink"
-                >
-                  {(years.data ?? []).map((year) => (
-                    <option key={year.id} value={year.id}>
-                      {year.label}
-                    </option>
-                  ))}
-                  <option value="">Nothing — start empty</option>
-                </select>
-              </label>
-            </div>
-            <p className="text-xs text-ink-soft">
-              The new year is available to schools as soon as it has a syllabus, and no school moves
-              until its own admin starts it. Making it current only changes the year new schools
-              start on.
-            </p>
-            <div className="flex gap-2">
-              <Button type="submit" disabled={openNextYear.isPending || !opening.label.trim()}>
-                {openNextYear.isPending ? 'Opening…' : `Open ${opening.label.trim() || 'year'}`}
-              </Button>
-              <Button variant="secondary" onClick={() => setOpening(null)}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      {authoring && shownYear && !shownYear.isActive && (
-        <Card padding="12px 16px">
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="mr-auto text-sm text-ink-soft">
-              {shownYear.label} is open to schools
-              {shownYear.schoolCount ? ` and ${shownYear.schoolCount} have started it` : ''}. New
-              schools still start on the current year until you make this one current.
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={makeCurrent.isPending || shownYear.subjectCount === 0}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Make ${shownYear.label} the year new schools start on? Existing schools are not moved — each starts it from its own console.`,
-                  )
-                ) {
-                  makeCurrent.mutate(shownYear.id);
-                }
-              }}
-            >
-              Make current for new schools
-            </Button>
-          </div>
-        </Card>
-      )}
 
       <QueryState isPending={tree.isPending || years.isPending} error={tree.error ?? years.error}>
         {authoring && (

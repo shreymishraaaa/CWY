@@ -57,7 +57,7 @@ student and a clear teaching decision for the teacher.
 | [5 · From results to recovery](#5--from-results-to-recovery)                   | The mastery sheet and the improvement loop              |
 | [6 · The teacher journey](#6--the-teacher-journey)                             | Paper creation, class analysis and individual attention |
 | [7 · Homework and parent conversations](#7--homework-and-parent-conversations) | How an action plan reaches the child and family         |
-| [8 · Moving into a new academic year](#8--moving-into-a-new-academic-year)     | What carries forward and what the school does next      |
+| [8 · The academic year](#8--the-academic-year)                                 | Why a school stays on its year                          |
 | [9 · A guided prototype demo](#9--a-guided-prototype-demo)                     | A practical sequence to present the platform            |
 | [10 · Prototype and live product](#10--prototype-and-live-product)             | What is simulated, stored locally or connected          |
 
@@ -381,24 +381,13 @@ The report can be printed for the conversation. Its subject coverage follows the
 teacher's scope. Parents participate through this teacher-led report; the prototype
 persona menu does not offer a parent console.
 
-## 8 · Moving into a new academic year
+## 8 · The academic year
 
-```mermaid
-flowchart LR
-    CWY["CWY opens the next curriculum year"]
-    WAIT["School remains in its current year"]
-    ADMIN["School admin chooses<br/>Academic year → Start next year"]
-    COPY["Carry curriculum selection forward<br/>Copy classrooms, class teachers and teaching scope"]
-    ARCHIVE["Archive old classes<br/>End old enrolments; retain accounts and history"]
-    IMPORT["Import students into their new classes"]
-    READY["New year ready<br/>Previous year available for reading"]
-    CWY --> WAIT --> ADMIN --> COPY --> ARCHIVE --> IMPORT --> READY
-```
-
-Opening a year at the platform does not automatically move schools. Each school
-starts it when ready. Old classroom records become read-only, while students keep
-their accounts and assessment history. These are the live product's rollover rules;
-the prototype uses mock handlers to represent administrative operations.
+A school runs the academic year it was created in. Neither the platform console nor
+the school console can open a new year, make one current or move a school onto
+it: those controls were taken out. The curriculum console can still show any year
+already in the database, and teachers can still read an earlier year's classes,
+papers and reports where one exists.
 
 ## 9 · A guided prototype demo
 

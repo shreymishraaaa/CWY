@@ -1,7 +1,5 @@
 import { Router } from 'express';
 import {
-  cloneCurriculumYear,
-  ensureAcademicYear,
   getActiveAcademicYear,
   offerChapterToFollowers,
   prisma,
@@ -13,7 +11,6 @@ import {
 import { gradeLabel, logger } from '@cwy/config';
 import {
   THEORY_NOTE_MAX_BYTES,
-  createAcademicYearBody,
   createCurriculumLevelBody,
   createCurriculumNodeBody,
   renameCurriculumLevelBody,
@@ -252,93 +249,6 @@ curriculumRouter.get(
         schoolCount: _count.tenants,
       })) satisfies AcademicYearDTO[],
     );
-  }),
-);
-
-/**
- * POST /api/v1/curriculum/years — open next year, optionally by cloning this one.
- *
- * Cloning is the normal path. It copies the tree with fresh `key`s and unchanged
- * `conceptKey`s, so every question already written for a chapter is carried into
- * the new year by the tag it already has — a chapter that is genuinely new
- * starts empty, which is the only case that should.
- */
-curriculumRouter.post(
-  '/years',
-  requireCapability('manage:curriculum'),
-  rateLimit({ windowMs: 60 * 60_000, max: 10, label: 'create-academic-year', keyBy: 'user' }),
-  asyncHandler(async (req, res) => {
-    const parsed = createAcademicYearBody.safeParse(req.body);
-    if (!parsed.success) {
-      return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid academic year.');
-    }
-
-    const year = await ensureAcademicYear(prisma, parsed.data.label);
-    let cloned = null;
-    if (parsed.data.cloneFromYearId) {
-      const source = await prisma.academicYear.findUnique({
-        where: { id: parsed.data.cloneFromYearId },
-        select: { id: true },
-      });
-      if (!source) return fail(res, 404, 'Not found');
-      if (source.id === year.id) return fail(res, 400, 'Choose a different year to copy from.');
-      cloned = await cloneCurriculumYear(prisma, source.id, year.id);
-    }
-
-    logger.info('Academic year created', { label: year.label, cloned: Boolean(cloned) });
-    ok(res, { ...year, cloned }, 201);
-  }),
-);
-
-/**
- * POST /api/v1/curriculum/years/:yearId/activate
- *
- * Makes this the year NEW schools start on and the one CWY's own workspace
- * runs. It does NOT move an existing school: each school starts a later year
- * itself, when it is ready (`POST /tenant-admin/academic-year/start`), because
- * that also copies its classes and teachers and clears its rosters — not a
- * thing to do to four hundred schools at once from one button. A year is
- * available to schools as soon as it exists and has a syllabus; activation is
- * not what publishes it.
- *
- * Exactly one year is active, so this clears the previous one in the same
- * transaction — a partial unique index rejects two, and doing it in two
- * statements would leave a window where a classroom create finds none.
- */
-curriculumRouter.post(
-  '/years/:yearId/activate',
-  requireCapability('manage:curriculum'),
-  asyncHandler(async (req, res) => {
-    const yearId = param(req, 'yearId');
-    const year = await prisma.academicYear.findUnique({
-      where: { id: yearId },
-      select: { id: true, label: true },
-    });
-    if (!year) return fail(res, 404, 'Not found');
-
-    const subjects = await prisma.subject.count({
-      where: { academicYearId: year.id, visibility: 'GLOBAL' },
-    });
-    if (subjects === 0) {
-      return fail(res, 409, `${year.label} has no syllabus yet. Copy or add one before making it current.`);
-    }
-
-    await prisma.$transaction(async (tx) => {
-      await tx.academicYear.updateMany({
-        where: { isActive: true, id: { not: year.id } },
-        data: { isActive: false },
-      });
-      await tx.academicYear.update({ where: { id: year.id }, data: { isActive: true } });
-      // CWY's own workspace follows the active year (`ownYearIdOf`); its column
-      // is kept in step so a read of the row never contradicts what it runs.
-      await tx.tenant.updateMany({
-        where: { type: { not: 'SCHOOL' } },
-        data: { currentAcademicYearId: year.id },
-      });
-    });
-
-    logger.info('Academic year activated', { label: year.label, by: req.user!.id });
-    ok(res, { id: year.id, label: year.label, isActive: true });
   }),
 );
 
