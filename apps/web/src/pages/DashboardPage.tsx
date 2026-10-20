@@ -12,6 +12,7 @@ import { Card, Button, StudentPage, StudentPageHeader } from '@/components/ds';
 import { TodayHero, MasterySackGrid, Ring, WeekStrip, Icon } from '@/components/garden';
 import { StickyQuote } from '@/components/StickyQuote';
 import { HomeworkBanner } from '@/components/dashboard/HomeworkFromTeacher';
+import { AssignedPapersBanner } from '@/components/dashboard/AssignedPapersBanner';
 
 const REFERENCE_PAPER_ID = 'paper_cbse10_mock1';
 
@@ -91,6 +92,9 @@ export function DashboardPage() {
           </span>
         }
       />
+
+      {/* A paper a teacher set that is not started yet. Nothing until one is. */}
+      <AssignedPapersBanner />
 
       {/* Homework a teacher sent. Renders nothing until one has. */}
       <HomeworkBanner />

@@ -114,20 +114,15 @@ curriculum selection, classroom creation, roster import, the student pickers
 (`offered*Where()` scope to the tenant's year without a query) and the teacher
 console.
 
-The platform opens a year by cloning the tree (`POST /curriculum/years`, new
-`key`s, same `conceptKey`s). That moves no school. A school's admin starts it
-from **Academic year** in the school console (`POST
-/tenant-admin/academic-year/start` → `startAcademicYear()` in
-`packages/core/src/tenancy/rollover.ts`): one transaction that carries its
-offerings forward (`carryOfferingsForward`, for that tenant only), copies every
-live classroom with its class teacher, re-points each teacher scope at the new
-year's subject/unit by conceptKey (a unit the new syllabus dropped is reported,
-never widened to the whole subject), ends every old enrolment, archives the old
-classrooms and moves the school's year. Students keep their accounts and history
-and are imported again per grade. Re-running it is a no-op.
+Neither console can change a year. Opening the next year (cloning the tree),
+making a year current and a school's own "Start next year" rollover were taken
+out, with their routes and the core logic behind them. A school stays on the
+year it was created in. The years in the database can still be browsed in the
+platform's curriculum console.
 
-A previous year is read-only, enforced by the server: every paper write against
-an archived classroom answers 409. Teachers read it through `?year=` on the
+A school that moved years before that removal keeps its earlier classes
+archived, and they are read-only, enforced by the server: every paper write
+against an archived classroom answers 409. Teachers read it through `?year=` on the
 teacher lists (`teacherYear()` in `apps/api/src/lib/teacherScope.ts`).
 
 Content is not cloned with the tree: a question stays filed under the sub-topic
@@ -139,8 +134,8 @@ in `packages/db/src/content.ts` (`questionsUnderWhere`, `frequencyByConcept`,
 joining on a row id. A route addressed by a sub-topic id accepts any year's
 (a report or task card hands out the question's own). Confidence bands are
 written under the workspace's year's topic and read by concept
-(`confidenceBandsFor` in `@cwy/core`), so a band computed before a rollover
-still answers after it.
+(`confidenceBandsFor` in `@cwy/core`), so a band computed in one year still
+answers in another.
 
 ## Storage
 

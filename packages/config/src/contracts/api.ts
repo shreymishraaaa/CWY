@@ -16,6 +16,15 @@ export const zBoard = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown b
 export const zGrade = z.string().trim().regex(LEVEL_CODE_RE, { error: 'Unknown grade.' });
 
 /** Required board+grade filter. Every content query is scoped by board. */
+/**
+ * `GET /videos/search` — what the student's video library looks for. Bounded,
+ * because each miss spends YouTube quota; the same query is cached for a week.
+ */
+export const videoSearchQuery = z.object({
+  q: z.string().trim().min(3).max(160),
+});
+export type VideoSearchQuery = z.infer<typeof videoSearchQuery>;
+
 export const boardGradeQuery = z.object({
   board: zBoard,
   grade: zGrade,

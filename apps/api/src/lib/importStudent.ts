@@ -24,7 +24,8 @@ export async function importStudent(input: CreateStudentInput, canReenroll: bool
   if (!identifier.active) throw new ProvisioningError('That student ID is inactive.', 409);
 
   return prisma.$transaction(async (tx) => {
-    // Share the rollover lock so a class cannot become historical halfway through an import.
+    // Lock the school row: re-enrolments into one school run one at a time, and the
+    // class read below cannot change year halfway through one.
     await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
     const year = await academicYearOfTenant(tx, tenantId);
     const classroom = await tx.classroom.findFirst({

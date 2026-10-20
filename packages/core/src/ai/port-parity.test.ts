@@ -146,6 +146,14 @@ describe('prompts that guardrails fingerprint', () => {
     expect(prompt).toContain('use the teacher-provided correct option index');
   });
 
+  // The solve writes each row's explanation in the TEAM editor's own shape —
+  // a theory line, then numbered steps — so an upload needs no second pass.
+  it('paper prompt asks for an explanation per row', () => {
+    const prompt = paperSystemPrompt('CBSE', 'TEN');
+    expect(prompt).toContain('"explanation": the explanation a student reads after answering');
+    expect(prompt).toContain('"explanation": string');
+  });
+
   it('paper prompt reads the original PDF as multimodal input', () => {
     const prompt = paperSystemPrompt('CBSE', 'TEN');
     expect(prompt).toContain('Read the attached PDF directly');

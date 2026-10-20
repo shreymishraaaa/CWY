@@ -4,32 +4,25 @@
 // and the mastery sacks all behave exactly like any other paper.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { apiGet, apiPost } from '@/lib/api';
-import { decodeClaims } from '@/lib/auth';
+import { useMutation } from '@tanstack/react-query';
+import { apiPost } from '@/lib/api';
+import { useAssignedPapers } from '@/hooks/useAssignedPapers';
 import { Card, Button } from '@/components/ds';
 import { Icon } from '@/components/garden';
 import type { TeacherPaperSummaryDTO } from '@/types';
 
 export function TeacherPapersCard() {
-  const claims = useMemo(() => decodeClaims(), []);
   const navigate = useNavigate();
   const [startingId, setStartingId] = useState<string | null>(null);
 
-  const papersQuery = useQuery({
-    queryKey: ['papers', 'teacher', claims?.board, claims?.grade],
-    enabled: Boolean(claims?.board && claims?.grade),
-    queryFn: () =>
-      apiGet<TeacherPaperSummaryDTO[]>(`/papers?board=${claims!.board}&grade=${claims!.grade}&source=teacher`),
-  });
+  // The shared read: reactive claims, so it runs on a fresh load too.
+  const { papers } = useAssignedPapers();
 
   const startExam = useMutation({
     mutationFn: (paperId: string) => apiPost<{ id: string }>('/student-papers', { paperId }),
     onSuccess: (sp) => navigate(`/exam/${sp.id}`),
     onSettled: () => setStartingId(null),
   });
-
-  const papers = useMemo(() => papersQuery.data ?? [], [papersQuery.data]);
 
   // Group by subject so a student sees "Physics — from your teacher" etc.
   // Newest first, inside a subject and across them: the paper a teacher has

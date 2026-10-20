@@ -295,12 +295,17 @@ STEP 3 — OUTPUT. For EVERY distinct question in the paper, in order, produce:
 4. "answer": the correct, exam-appropriate model answer from your worked
    solution at the ${board} Grade ${grade} level. Concise but complete (show key
    steps for numericals; give the precise answer for short/MCQ questions).
-5. "concept": a 2–4 word syllabus concept label for the question (e.g.
+5. "explanation": the explanation a student reads after answering — one line
+   naming the idea the question tests, then the worked solution as short
+   numbered steps, one per line (e.g. "1. Divide — 18 = 12 × 1 + 6"). At most
+   four steps and 70 words in all. For a multiple-choice question, say why the
+   correct option is right.
+6. "concept": a 2–4 word syllabus concept label for the question (e.g.
    "Quadratic Formula", "Ohm's Law", "Photosynthesis"). Reuse the exact same
    label for questions that test the same concept.
-6. "marks": the marks value if shown for the question (e.g. "[3]" or
+7. "marks": the marks value if shown for the question (e.g. "[3]" or
    "(2 marks)"), else null.
-7. If and ONLY if the question is multiple-choice: "options" — the choice texts
+8. If and ONLY if the question is multiple-choice: "options" — the choice texts
    in their printed order WITHOUT any "A)"/"(b)"/"iii." prefixes — and
    "correctOptionIdx" — the 0-based index of the correct choice. Omit both keys
    for non-MCQ questions.
@@ -311,7 +316,7 @@ ${HINT_LADDER_RULES}
 - Return ONLY a valid JSON object — no preamble, no markdown.
 Output schema:
 { "items": [ { "index": number, "question": string, "lightHint": string, "strongHint": string, "answer": string,
-"marks": number | null, "concept": string, "options": [string, ...] | omitted,
+"explanation": string, "marks": number | null, "concept": string, "options": [string, ...] | omitted,
 "correctOptionIdx": number | omitted } ] }
 `;
 
@@ -484,9 +489,7 @@ export function commonErrorsHumanPrompt(args: {
     const wrong = q.wrongChoices
       .map((w) => `option ${w.option + 1} chosen ${w.attempts} times by ${w.students} students`)
       .join('; ');
-    const authored = q.authoredErrors.length
-      ? `\nKnown slips: ${q.authoredErrors.join('; ')}`
-      : '';
+    const authored = q.authoredErrors.length ? `\nKnown slips: ${q.authoredErrors.join('; ')}` : '';
     return `${q.ref}: ${q.text}\nOptions:\n${options}\nWrong choices: ${wrong}${authored}`;
   });
   return `<practice_data>\nTopic: ${args.topic}\n\n${blocks.join('\n\n')}\n</practice_data>`;

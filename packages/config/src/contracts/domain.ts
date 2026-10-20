@@ -395,6 +395,21 @@ export interface TeacherPaperSummaryDTO {
   attempt: { studentPaperId: string; status: 'in_progress' | 'submitted' } | null;
 }
 
+/** One YouTube video the in-app player can show — `GET /videos/search`. */
+export interface VideoDTO {
+  /** The 11-character YouTube id; the player builds its embed URL from it. */
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string | null;
+}
+
+/** `GET /videos/search`. `configured` is false when no YouTube key is set. */
+export interface VideoSearchResultDTO {
+  videos: VideoDTO[];
+  configured: boolean;
+}
+
 // ─────────────────────────── Teacher ───────────────────────────
 
 export interface TeacherRosterStudent {
@@ -1045,6 +1060,30 @@ export interface RosterImportResultDTO {
   failed: { row: number; name: string; loginId: string; error: string }[];
 }
 
+/**
+ * `POST /tenant-admin/staff/import`. One entry per PERSON, not per row: a
+ * teacher named on three rows is added once, and `rows` says which lines of
+ * the file they came from.
+ */
+export interface StaffImportResultDTO {
+  created: {
+    rows: number[];
+    name: string;
+    email: string;
+    role: MembershipRole;
+    /**
+     * Generated, and shown once — staff do not get a school-chosen password the
+     * way students do. Null when the email already had a CWY account: that
+     * person keeps the password they have.
+     */
+    temporaryPassword: string | null;
+    /** Classroom · subject rows they now hold, and the class they look after. */
+    scopeCount: number;
+    classTeacherOf: string | null;
+  }[];
+  failed: { rows: number[]; name: string; email: string; error: string }[];
+}
+
 /** `GET /tenant-admin/students` — one row of the school roster. */
 export interface TenantStudentDTO {
   membershipId: string;
@@ -1133,48 +1172,4 @@ export interface TeacherYearsDTO {
   years: { id: string; label: string; current: boolean }[];
   /** "Class teacher · 10-A" — the rooms the caller looks after this year. */
   classTeacherOf: { id: string; name: string }[];
-}
-
-// ─────────────────────────── Academic year rollover ───────────────────────────
-
-/** A teacher assignment that could not be carried into the new year, and why. */
-export interface DroppedAssignmentDTO {
-  classroomName: string;
-  teacherName: string;
-  subjectName: string;
-  /** Null for a whole-subject assignment. */
-  unitName: string | null;
-  reason: 'subject' | 'unit' | 'staff';
-}
-
-/** What starting a year will do (`preview`) or did (the POST's answer). */
-export interface AcademicYearRolloverCountsDTO {
-  /** Classes copied forward (same code, name, board, grade, section). */
-  classes: number;
-  /** Of those, how many keep their class teacher. */
-  classTeachers: number;
-  /** Teacher assignments copied, matched by concept into the new syllabus. */
-  teacherAssignments: number;
-  droppedAssignments: DroppedAssignmentDTO[];
-  /** Students enrolled this year — they have no class next year until imported again. */
-  studentsToReimport: number;
-}
-
-/** `GET /tenant-admin/academic-year`. */
-export interface AcademicYearStatusDTO {
-  current: { id: string; label: string };
-  /** Later years CWY has published; `ready` once each of the school's boards has a syllabus in it. */
-  available: { id: string; label: string; ready: boolean; missingBoards: Board[] }[];
-  /** The year "Start" would open — the earliest ready one — or null. */
-  next: { id: string; label: string } | null;
-  /** A dry run against `next`. Null when there is nothing to start. */
-  preview: (AcademicYearRolloverCountsDTO & { missingCohorts: string[] }) | null;
-}
-
-/** `POST /tenant-admin/academic-year/start`. */
-export interface StartAcademicYearResultDTO extends AcademicYearRolloverCountsDTO {
-  academicYear: { id: string; label: string };
-  previousYear: { id: string; label: string };
-  /** The school was already on this year: nothing was written. */
-  alreadyStarted: boolean;
 }

@@ -3,6 +3,7 @@ import { academicYearOfTenant, prisma, type Prisma } from '@cwy/db';
 import { logger, normalizeClassroomCode } from '@cwy/config';
 import {
   auditLogQuery,
+  bulkImportStaffBody,
   bulkImportStudentsBody,
   classTeacherBody,
   classroomEnrollBody,
@@ -12,7 +13,6 @@ import {
   createStaffBody,
   createStudentBody,
   resetStudentCredentialBody,
-  startAcademicYearBody,
   studentStatusBody,
   teacherClassesBody,
   tenantStudentsQuery,
@@ -25,13 +25,12 @@ import type {
   CreatedStudentDTO,
   CurriculumSelectionDTO,
   RosterImportResultDTO,
+  StaffImportResultDTO,
   TenantStaffMemberDTO,
 } from '@cwy/config/contracts';
 import {
   ARCHIVED_CLASS,
   ClassroomError,
-  RolloverError,
-  academicYearStatus,
   assertTeachable,
   boardsOfSchool,
   can,
@@ -43,7 +42,6 @@ import {
   replaceClassroomTeacherScope,
   resolveTeacherClasses,
   setClassTeacher,
-  startAcademicYear,
   staffTeachesStudent,
   writeAudit,
   writeTeacherClasses,
@@ -326,6 +324,170 @@ tenantAdminRouter.post(
       if (err instanceof ProvisioningError) return fail(res, err.status, err.message);
       throw err;
     }
+  }),
+);
+
+/** A subject name as typed in a spreadsheet: case and spacing are not meaning. */
+const subjectNameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * POST /api/v1/tenant-admin/staff/import — add many staff from a CSV.
+ *
+ * Every person goes through the same `createStaff` as the single form, so an
+ * import is held to every rule that form is: an existing CWY account is
+ * attached rather than duplicated, a CWY-added account cannot be changed from
+ * inside, and a teacher's classes are checked by `resolveTeacherClasses`.
+ * Re-running the same file is safe — the people are already there, nobody's
+ * password changes, and classes merge rather than duplicate.
+ *
+ * Rows are grouped by email first, so a teacher who takes three classes is
+ * three rows and one person. A class code resolves in THIS school's current
+ * year, and a subject name in that class's own board, grade and year — a code
+ * or subject copied from another school's sheet resolves to nothing.
+ *
+ * A failing person never fails the file: the result lists who was added and
+ * why anyone was not, so the admin fixes those rows and imports again.
+ */
+tenantAdminRouter.post(
+  '/staff/import',
+  requireCapability('create:staff'),
+  rateLimit({ windowMs: 60 * 60_000, max: 10, label: 'import-staff', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = bulkImportStaffBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues[0]?.message ?? 'Invalid import.');
+    }
+    const tenantId = req.tenant!.id;
+    const year = await academicYearOfTenant(prisma, tenantId);
+
+    const codes = [
+      ...new Set(
+        parsed.data.staff.flatMap((row) =>
+          row.classroomCode ? [normalizeClassroomCode(row.classroomCode)] : [],
+        ),
+      ),
+    ];
+    const classrooms = await prisma.classroom.findMany({
+      where: { tenantId, academicYearId: year.id, code: { in: codes }, archivedAt: null },
+      select: { id: true, code: true, name: true, board: true, grade: true, academicYearId: true },
+    });
+    const byCode = new Map(classrooms.map((room) => [room.code, room]));
+    const cohorts = [...new Map(classrooms.map((r) => [`${r.board}:${r.grade}`, r])).values()];
+    const subjects = cohorts.length
+      ? await prisma.subject.findMany({
+          where: {
+            academicYearId: year.id,
+            OR: cohorts.map((room) => ({ board: room.board, grade: room.grade })),
+            AND: [{ OR: [{ ownerTenantId: null }, { ownerTenantId: tenantId }] }],
+          },
+          select: { id: true, name: true, board: true, grade: true },
+        })
+      : [];
+    const subjectIn = new Map(
+      subjects.map((subject) => [
+        `${subject.board}:${subject.grade}:${subjectNameKey(subject.name)}`,
+        subject.id,
+      ]),
+    );
+
+    // One person per email, in the order they first appear.
+    const people = new Map<string, { rows: number[]; lines: typeof parsed.data.staff }>();
+    for (const [index, row] of parsed.data.staff.entries()) {
+      const key = row.email.trim().toLowerCase();
+      const person = people.get(key) ?? { rows: [], lines: [] };
+      person.rows.push(index + 1);
+      person.lines.push(row);
+      people.set(key, person);
+    }
+
+    const created: StaffImportResultDTO['created'] = [];
+    const failed: StaffImportResultDTO['failed'] = [];
+
+    for (const [email, { rows, lines }] of people) {
+      const first = lines[0]!;
+      const who = { rows, name: first.name, email };
+      const refuse = (error: string) => failed.push({ ...who, error });
+
+      if (new Set(lines.map((line) => line.role)).size > 1) {
+        refuse('These rows give the same person two different roles.');
+        continue;
+      }
+
+      const assignments = new Map<string, { classroomId: string; subjectId: string }>();
+      const classTeacherRooms = new Set<string>();
+      let problem: string | null = null;
+      for (const line of lines) {
+        if (!line.classroomCode) continue;
+        const room = byCode.get(normalizeClassroomCode(line.classroomCode));
+        if (!room) {
+          problem = `No class with the code “${line.classroomCode}”.`;
+          break;
+        }
+        for (const name of line.subjects) {
+          const subjectId = subjectIn.get(`${room.board}:${room.grade}:${subjectNameKey(name)}`);
+          if (!subjectId) {
+            problem = `“${name}” is not a subject taught in ${room.name}.`;
+            break;
+          }
+          assignments.set(`${room.id}:${subjectId}`, { classroomId: room.id, subjectId });
+        }
+        if (problem) break;
+        if (line.classTeacher) classTeacherRooms.add(room.id);
+      }
+      if (problem) {
+        refuse(problem);
+        continue;
+      }
+      if (classTeacherRooms.size > 1) {
+        refuse('A teacher can be class teacher of one class only.');
+        continue;
+      }
+      const classTeacherOf = [...classTeacherRooms][0] ?? null;
+
+      try {
+        const result = await createStaff({
+          tenantId,
+          actor: actorOf(req),
+          name: first.name,
+          email,
+          role: first.role,
+          // As on the single form: only CWY support makes an account the
+          // school cannot remove.
+          provisionedByPlatform: req.supportAccess === true,
+          classes:
+            assignments.size || classTeacherOf
+              ? {
+                  assignments: [...assignments.values()].map((a) => ({ ...a, unitIds: null })),
+                  // Undefined, not null: a re-import must not take away a class
+                  // teacher role this file simply does not mention.
+                  classTeacherOf: classTeacherOf ?? undefined,
+                }
+              : undefined,
+        });
+        created.push({
+          ...who,
+          role: first.role,
+          temporaryPassword: result.temporaryPassword,
+          scopeCount: assignments.size,
+          classTeacherOf: classTeacherOf
+            ? (classrooms.find((room) => room.id === classTeacherOf)?.name ?? null)
+            : null,
+        });
+      } catch (err) {
+        refuse(err instanceof ProvisioningError ? err.message : 'Could not add this person.');
+      }
+    }
+
+    logger.info('Staff import complete', {
+      tenantId,
+      rows: parsed.data.staff.length,
+      created: created.length,
+      failed: failed.length,
+    });
+    // Unlike the student import, passwords come back: a staff password is
+    // generated, not chosen by the school, so this response is the only place
+    // the admin can learn it — exactly as the single form shows one once.
+    ok(res, { created, failed } satisfies StaffImportResultDTO, 201);
   }),
 );
 
@@ -1452,52 +1614,6 @@ tenantAdminRouter.get(
       );
 
     ok(res, students);
-  }),
-);
-
-// ── Academic year ───────────────────────────────────────────────────────────
-//
-// A school moves onto CWY's next year when its principal starts it — see
-// `startAcademicYear` in @cwy/core for what is copied and what is closed.
-// `manage:classrooms` because that is what it rewrites: the school admin holds
-// it, and CWY support reaches it through the audited support flow.
-
-/** GET /api/v1/tenant-admin/academic-year — the current year, what is next, and a dry run. */
-tenantAdminRouter.get(
-  '/academic-year',
-  requireCapability('manage:classrooms'),
-  asyncHandler(async (req, res) => {
-    ok(res, await academicYearStatus(prisma, req.tenant!.id));
-  }),
-);
-
-/** POST /api/v1/tenant-admin/academic-year/start — move the school onto a later year. */
-tenantAdminRouter.post(
-  '/academic-year/start',
-  requireCapability('manage:classrooms'),
-  rateLimit({ windowMs: 60 * 60_000, max: 10, label: 'start-academic-year', keyBy: 'user' }),
-  asyncHandler(async (req, res) => {
-    const parsed = startAcademicYearBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Choose the academic year to start.');
-    try {
-      const result = await startAcademicYear({
-        tenantId: req.tenant!.id,
-        academicYearId: parsed.data.academicYearId,
-        actor: actorOf(req),
-      });
-      if (!result.alreadyStarted) {
-        logger.info('Academic year started', {
-          tenantId: req.tenant!.id,
-          from: result.previousYear.label,
-          to: result.academicYear.label,
-          classes: result.classes,
-        });
-      }
-      ok(res, result);
-    } catch (err) {
-      if (err instanceof RolloverError) return fail(res, err.status, err.message);
-      throw err;
-    }
   }),
 );
 

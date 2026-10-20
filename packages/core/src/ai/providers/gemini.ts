@@ -37,8 +37,12 @@ export const GEMINI_MODEL = 'gemini-3.6-flash';
 
 /** Default output cap. An unbounded response is a runaway bill and a slow one. */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
-/** A full solved paper needs far more room; see the paper chain. */
-export const PAPER_MAX_OUTPUT_TOKENS = 16_384;
+/**
+ * A full solved paper needs far more room; see the paper chain. Doubled from
+ * 16k when every row gained a worked explanation: a cap is a ceiling, not a
+ * charge, and a 60-question paper cut off mid-JSON fails the whole upload.
+ */
+export const PAPER_MAX_OUTPUT_TOKENS = 32_768;
 
 const MAX_ATTEMPTS = 4;
 /**
@@ -103,7 +107,11 @@ function statusCode(error: unknown): number | null {
  */
 export function isQuotaExhausted(error: unknown): boolean {
   const text = String(
-    error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error),
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : JSON.stringify(error),
   );
   return (
     text.includes('PerDay') ||

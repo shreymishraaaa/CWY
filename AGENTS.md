@@ -28,8 +28,8 @@ Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each schoo
 Every node carries two dotted keys, and which one you want is the whole design:
 `key` includes the year and is what an upsert targets, so seeding or re-running
 an authoring step converges instead of duplicating; `conceptKey` omits it and is
-what content is tagged with, so cloning a year carries the question bank forward
-untouched. Both are built by `curriculumKey()`/`conceptKey()` in
+what content is tagged with, so a second year's tree built from the same concepts
+reads the same question bank. Both are built by `curriculumKey()`/`conceptKey()` in
 `@cwy/config`, and written by `syncCurriculum()` in `@cwy/db`. Nowhere else.
 
 **The UI vocabulary and the code vocabulary differ on purpose at the bottom two
@@ -320,22 +320,21 @@ each defined once.
 A school is created with its **boards** (`TenantBoard`, set by CWY only — a
 school cannot choose or change one), and gets every grade CWY teaches under each
 board at once. It then _follows_ CWY's tree: a topic the
-platform adds later reaches every school on that board, and when the school
-starts a new academic year its selection carries across by `conceptKey`. All
-three moments live in `packages/db/src/offerings.ts` and nowhere else.
+platform adds later reaches every school on that board. Both moments live in
+`packages/db/src/offerings.ts` and nowhere else.
 
-**A school rolls over to CWY's year; CWY does not roll schools.** The platform
-opens a year by cloning the tree (Curriculum → Open next year); that moves
-nobody, and "making a year current" only changes the year NEW schools start on.
-A school's year is `Tenant.currentAcademicYearId`, read through
-`academicYearOfTenant()` in `@cwy/db` — never `getActiveAcademicYear()` in a
-tenant-scoped read. Its admin starts the next year from **Academic year** in
-the school console (`startAcademicYear()` in `packages/core/src/tenancy/rollover.ts`):
-curriculum selection, classes (same codes), class teachers and teacher scopes
-copy forward by conceptKey; old enrolments end and old classes are archived;
-students keep their accounts and are imported again per grade. Idempotent.
-A previous year is read-only — every write against an archived classroom
-answers 409 — and teachers read it with the console's year switcher (`?year=`).
+**The academic year cannot be changed from either console.** The platform's
+Curriculum → Open next year / Make current and the school's Academic year →
+Start next year were taken out, with their routes (`POST /curriculum/years`,
+`POST /curriculum/years/:id/activate`, `/tenant-admin/academic-year`) and the
+rollover behind them. Do not bring them back without a decision to. A school's
+year is still `Tenant.currentAcademicYearId`, set when the school is created
+and read through `academicYearOfTenant()` in `@cwy/db` — never
+`getActiveAcademicYear()` in a tenant-scoped read. The column stays because
+every "this year" read depends on it. A school that moved years before the
+removal keeps its earlier classes archived and read-only (every write against
+an archived classroom answers 409), and teachers still read them with the
+console's year switcher (`?year=`).
 
 The school console is ordered the way a school is actually set up, because each
 step reads the one above it: **Curriculum** (untick what you skip) → **Staff** (add
@@ -419,7 +418,9 @@ tutor (`POST /tutor/topic`) and the Pink-card tutor (`POST /tutor/session`) —
 run on OpenAI through `providers/openai.ts`. Everything else — grading, OCR,
 doubt solving, paper extraction, TEAM and content drafting, and any new AI
 surface unless decided otherwise — runs on Gemini. The old GPT-4o photo-doubt
-path and Google Cloud Vision stay gone.
+path and Google Cloud Vision stay gone. The tutors fall back to Gemini — same
+prompts, same guardrails — only when OpenAI cannot be asked at all (no key, or
+its credit spent); any other OpenAI failure is not retried on Gemini.
 
 ## Working with the old repository
 

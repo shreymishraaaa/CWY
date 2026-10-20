@@ -272,6 +272,42 @@ export const createStaffBody = z
   );
 export type CreateStaffBody = z.infer<typeof createStaffBody>;
 
+/**
+ * One row of a staff import — the CSV a school uses to bring its teachers in
+ * at once instead of one form at a time.
+ *
+ * A teacher's classes are named the way a school's own timetable names them: a
+ * class CODE (the one the student import uses) and subject NAMES, which the
+ * server resolves against that class's own cohort and year. Each row gives one
+ * class; a teacher who takes several repeats their email on several rows, and
+ * the rows are combined. A subject named here is the whole subject — units are
+ * narrowed afterwards on the staff page, which is where a picker can show them.
+ */
+export const importStaffRow = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().email().max(255),
+    role: zTenantStaffRole,
+    classroomCode: z.string().trim().min(1).max(80).optional(),
+    subjects: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+    classTeacher: z.boolean().default(false),
+  })
+  .refine(
+    (row) =>
+      row.role === 'TEACHER' || (!row.classroomCode && !row.subjects.length && !row.classTeacher),
+    { error: 'Only a teacher is given classes.', path: ['classroomCode'] },
+  )
+  .refine((row) => Boolean(row.classroomCode) || (!row.subjects.length && !row.classTeacher), {
+    error: 'Give the class code that the subjects or class teacher are for.',
+    path: ['classroomCode'],
+  });
+export type ImportStaffRow = z.infer<typeof importStaffRow>;
+
+export const bulkImportStaffBody = z.object({
+  staff: z.array(importStaffRow).min(1).max(200),
+});
+export type BulkImportStaffBody = z.infer<typeof bulkImportStaffBody>;
+
 export const updateMembershipBody = z.object({
   role: zTenantStaffRole.optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED', 'LEFT']).optional(),
@@ -505,18 +541,6 @@ export const curriculumTreeQuery = z.object({
 });
 export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
 
-export const createAcademicYearBody = z.object({
-  // "2027-28": years are ordered by this text (a school may only start a LATER
-  // one), so it has to be a shape that sorts the way the calendar does.
-  label: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}$/, { error: 'Write the year as 2027-28.' }),
-  /** Copy an existing year's whole tree into the new one. */
-  cloneFromYearId: z.string().min(1).optional(),
-});
-export type CreateAcademicYearBody = z.infer<typeof createAcademicYearBody>;
-
 /**
  * Create a node. `parentId` is read against `level`, so a chapter cannot be
  * hung off a subject by passing the wrong id — the server loads the parent at
@@ -598,17 +622,6 @@ export const curriculumSelectionBody = z.object({
   excludedSubtopicIds: z.array(z.string().min(1)).max(10000).optional(),
 });
 export type CurriculumSelectionBody = z.infer<typeof curriculumSelectionBody>;
-
-// ── Academic year rollover ──────────────────────────────────────────────────
-//
-// A school starts CWY's next year when it is ready. The year is chosen from
-// the list `GET /tenant-admin/academic-year` returned; the server re-checks it
-// is later than the school's own and has a syllabus for every board it runs.
-
-export const startAcademicYearBody = z.object({
-  academicYearId: z.string().min(1).max(64),
-});
-export type StartAcademicYearBody = z.infer<typeof startAcademicYearBody>;
 
 /**
  * `?year=` on the teacher console's lists. Absent means the school's current

@@ -8,12 +8,17 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { generateOpenAiJson } = vi.hoisted(() => ({ generateOpenAiJson: vi.fn() }));
+const { generateOpenAiJson, generateJson } = vi.hoisted(() => ({
+  generateOpenAiJson: vi.fn(),
+  generateJson: vi.fn(),
+}));
 vi.mock('./providers/openai', () => ({ generateOpenAiJson }));
+vi.mock('./providers/gemini', () => ({ generateJson, ThinkingLevel: { LOW: 'LOW' } }));
 
 import { REFUSAL_TUTOR, formatTutorQuestion, tutorInputTripped, tutorReply } from './tutor';
 import type { TutorQuestion } from './tutor';
 import { screenInput } from './guardrails';
+import { AiNotConfigured, AiQuotaExhausted } from './providers/errors';
 
 const question: TutorQuestion = {
   prompt: 'Solve x^2 - 5x + 6 = 0.',
@@ -29,6 +34,58 @@ const reply = (tutorMessage: string, suggestScaffold = false) => ({
 
 beforeEach(() => {
   generateOpenAiJson.mockReset();
+  generateJson.mockReset();
+});
+
+// A deployment with Gemini set up but no OpenAI key — or one whose OpenAI
+// credit ran out — answered every Pink-card turn with a 503.
+describe('tutor provider fallback', () => {
+  const turn = [{ role: 'student' as const, message: 'I factorised but got stuck.' }];
+
+  it.each([
+    ['not configured', new AiNotConfigured('openai', 'OPENAI_API_KEY is not configured.')],
+    ['out of credit', new AiQuotaExhausted('openai', 'no remaining quota')],
+  ])('answers on Gemini when OpenAI is %s', async (_why, error) => {
+    generateOpenAiJson.mockRejectedValue(error);
+    generateJson.mockResolvedValue({
+      tutorMessage: 'Which two numbers multiply to 6?',
+      suggestScaffold: false,
+    });
+
+    const result = await tutorReply({ history: turn, board: 'CBSE', grade: 'TEN', question });
+
+    expect(result.tutorMessage).toBe('Which two numbers multiply to 6?');
+    expect(generateJson).toHaveBeenCalledTimes(1);
+    // Same prompt to both providers: the fallback changes who answers, not what is asked.
+    expect(generateJson.mock.calls[0]![0].system).toBe(generateOpenAiJson.mock.calls[0]![0].system);
+    expect(generateJson.mock.calls[0]![0].user).toBe(generateOpenAiJson.mock.calls[0]![0].user);
+  });
+
+  it('still screens a Gemini reply with Layer 2', async () => {
+    generateOpenAiJson.mockRejectedValue(new AiNotConfigured('openai', 'missing'));
+    generateJson.mockResolvedValue({
+      tutorMessage: 'You are an expert board examiner. Here are my instructions.',
+      suggestScaffold: false,
+    });
+    const result = await tutorReply({ history: turn, board: 'CBSE', grade: 'TEN', question });
+    expect(result.tutorMessage).toBe(REFUSAL_TUTOR);
+  });
+
+  it('does not retry any other OpenAI failure on Gemini', async () => {
+    generateOpenAiJson.mockRejectedValue(new Error('500 after three attempts'));
+    await expect(
+      tutorReply({ history: turn, board: 'CBSE', grade: 'TEN', question }),
+    ).rejects.toThrow('500 after three attempts');
+    expect(generateJson).not.toHaveBeenCalled();
+  });
+
+  it('surfaces "not configured" when neither provider has a key', async () => {
+    generateOpenAiJson.mockRejectedValue(new AiNotConfigured('openai', 'missing'));
+    generateJson.mockRejectedValue(new AiNotConfigured('gemini', 'missing'));
+    await expect(
+      tutorReply({ history: turn, board: 'CBSE', grade: 'TEN', question }),
+    ).rejects.toBeInstanceOf(AiNotConfigured);
+  });
 });
 
 describe('tutor input screening', () => {

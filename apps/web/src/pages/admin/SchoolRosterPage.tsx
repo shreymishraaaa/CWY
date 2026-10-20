@@ -38,7 +38,8 @@ import {
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
 import { fontPx } from '@/lib/fontSize';
-import { parseRoster, ROSTER_COLUMNS } from '@/lib/rosterImport';
+import { parseRoster, ROSTER_COLUMN_GUIDE, studentSample } from '@/lib/rosterImport';
+import { ImportFormatGuide } from '@/components/admin/ImportFormatGuide';
 
 type StudentRow = TenantStudentDTO;
 
@@ -80,27 +81,6 @@ function rosterUrl(q: string, classroomId: string, cursor: string | null): strin
   if (classroomId) params.set('classroomId', classroomId);
   if (cursor) params.set('cursor', cursor);
   return `/tenant-admin/students?${params.toString()}`;
-}
-
-/**
- * A ready-to-fill CSV: the header row plus one example line per class code the
- * school actually has, so the one column nobody can guess is already right.
- */
-function rosterTemplate(classCodes: string[]): string {
-  const codes = classCodes.length > 0 ? classCodes : ['cbse-grade-10_a'];
-  const rows = codes
-    .slice(0, 3)
-    .map((code, index) => `Student name ${index + 1},${code},0${index + 1},first-term-2026`);
-  return [ROSTER_COLUMNS.join(','), ...rows].join('\n') + '\n';
-}
-
-function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 export function SchoolRosterPage() {
@@ -397,6 +377,14 @@ export function SchoolRosterPage() {
             student.
           </p>
           <div className="flex flex-col gap-4">
+            <ImportFormatGuide
+              columns={ROSTER_COLUMN_GUIDE}
+              sampleFileName="student-import-sample.csv"
+              sample={() =>
+                studentSample(classrooms.data?.map((classroom) => classroom.code) ?? [])
+              }
+              rowNoun="student"
+            />
             {/* The file is read here, in the browser, into the same box a paste
                 fills — so a CSV and a paste go through one parser, and the admin
                 sees exactly the rows that will be sent before sending them. */}
@@ -421,19 +409,8 @@ export function SchoolRosterPage() {
                   }}
                 />
               </label>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  downloadText(
-                    'student-import-template.csv',
-                    rosterTemplate(classrooms.data?.map((classroom) => classroom.code) ?? []),
-                  )
-                }
-              >
-                Download template
-              </Button>
               <span className="text-xs text-ink-soft">
-                Columns: {ROSTER_COLUMNS.join(', ')}. The header row is optional.
+                The header row is optional. Nothing is sent until you press Import.
               </span>
             </div>
 

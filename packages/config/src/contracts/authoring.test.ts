@@ -6,7 +6,9 @@ import {
   paperSeconds,
   wordCount,
   wordLimitFor,
+  videoSearchFor,
   youTubeEmbedUrl,
+  youTubeSearchQuery,
 } from './authoring';
 
 describe('time and length', () => {
@@ -61,6 +63,17 @@ describe('video', () => {
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
     );
     expect(youTubeEmbedUrl('https://www.youtube.com/results?search_query=hcf')).toBeNull();
+  });
+
+  it('reads back the query of a search link, and nothing else', () => {
+    const ref = videoSearchFor('CBSE', 'Class 10', 'Mathematics', 'Real Numbers', "Euclid's lemma");
+    expect(youTubeSearchQuery(ref)).toBe("CBSE Class 10 Mathematics Real Numbers Euclid's lemma");
+    expect(youTubeSearchQuery('https://youtu.be/dQw4w9WgXcQ')).toBeNull();
+    expect(youTubeSearchQuery('https://evil.example/results?search_query=x')).toBeNull();
+    expect(youTubeSearchQuery('https://notyoutube.com/results?search_query=x')).toBeNull();
+    expect(youTubeSearchQuery('https://m.youtube.com/results?search_query=hcf')).toBe('hcf');
+    expect(youTubeSearchQuery('not a url')).toBeNull();
+    expect(youTubeSearchQuery('https://www.youtube.com/results?search_query=%20')).toBeNull();
   });
 });
 

@@ -14,6 +14,7 @@ import type { PracticeTopic, SubjectDTO, SubTopicWithWeightage } from '@/types';
 import { Button, StudentPage, StudentPageHeader } from '@/components/ds';
 import { AITutorTopicPanel } from '@/components/home/AITutorTopicPanel';
 import { FrequencyBadge } from '@/components/practice/FrequencyBadge';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
 import { frequencyTiers } from '@/lib/frequency';
 
 type Sort = 'weightage' | 'name';
@@ -219,16 +220,20 @@ export function HomePage() {
                             {t}
                           </p>
                         ))}
+                        {/* Played in the in-app library — a raw URL was what
+                            showed here, and it left the product. */}
                         {resources?.videoRefs.map((v, i) => (
-                          <a
+                          <WatchVideosButton
                             key={`video-${i}`}
-                            href={v}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-lg bg-paper-sunk px-3 py-2 text-forest underline"
+                            source={{ videoRef: v }}
+                            title={selectedSubtopic?.name ?? 'Videos'}
+                            className="rounded-lg bg-paper-sunk px-3 py-2 text-left font-semibold text-forest hover:bg-paper-dim"
                           >
-                            {v}
-                          </a>
+                            ▶{' '}
+                            {resources.videoRefs.length > 1
+                              ? `Watch videos (${i + 1})`
+                              : `Watch videos on ${selectedSubtopic?.name ?? 'this sub-topic'}`}
+                          </WatchVideosButton>
                         ))}
                       </div>
                     )}

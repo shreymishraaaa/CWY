@@ -2,7 +2,7 @@
  * Platform console → one school, managed as support.
  *
  * `/admin/schools/:slug/*` renders the SCHOOL console's own pages — curriculum,
- * staff, classes, students, activity — for a school the super admin does not
+ * staff, classes, students, books, activity — for a school the super admin does not
  * belong to. Nothing here re-implements them: the API client sends this school's
  * slug on `/tenant-admin` calls made from under this path (see
  * `supportSchoolSlug`), and the server admits a super admin there as an audited
@@ -45,7 +45,7 @@ const SECTIONS = [
   { to: 'staff', label: 'Staff' },
   { to: 'classrooms', label: 'Classes' },
   { to: 'students', label: 'Students' },
-  { to: 'academic-year', label: 'Academic year' },
+  { to: 'books', label: 'Books' },
   { to: 'audit', label: 'Activity log' },
 ] as const;
 

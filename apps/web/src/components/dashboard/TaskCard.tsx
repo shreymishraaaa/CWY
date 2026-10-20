@@ -21,6 +21,7 @@ import type { BinColor, TaskCardDTO } from '@/types';
 import { BIN_FILL, BIN_LABEL, BIN_ORDER } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
 import { AITutorPanel } from '@/components/exam/AITutorPanel';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
 /** Lower index = better bin (BIN_ORDER is GREEN..PINK, best to worst). */
 function isBetterBin(target: BinColor, current: BinColor): boolean {
@@ -73,15 +74,29 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
-  const [tab, setTab] = useState<Tab>('practice');
+  const [chosenTab, setTab] = useState<Tab>('practice');
   const [expanded, setExpanded] = useState(false);
+  const [backExpanded, setBackExpanded] = useState(false);
   const [reattempting, setReattempting] = useState(false);
   const [reattemptResult, setReattemptResult] = useState<'correct' | 'incorrect' | 'error' | null>(null);
   const [upwardMoveHint, setUpwardMoveHint] = useState(false);
   const controls = useAnimationControls();
   const isGreen = card.currentBin === 'GREEN';
   const canReattempt = card.questionType === 'MCQ' && Array.isArray(card.options) && card.options.length > 0;
+  // An MCQ attempt is stored as the chosen option's index; a student reads the
+  // option, not "1".
+  const chosenOption =
+    canReattempt && card.submittedAnswer != null && /^\d+$/.test(card.submittedAnswer)
+      ? card.options![Number(card.submittedAnswer)]
+      : undefined;
+  const yourAnswer =
+    chosenOption !== undefined
+      ? `${String.fromCharCode(65 + Number(card.submittedAnswer))}. ${chosenOption}`
+      : card.submittedAnswer;
   const tabs = card.currentBin === 'PINK' ? [...BASE_TABS, { key: 'tutor' as const, label: 'AI Tutor' }] : BASE_TABS;
+  // A card that leaves Pink loses its AI Tutor tab; one left open on it would
+  // render an empty panel, so the card falls back to Practice.
+  const tab: Tab = tabs.some((t) => t.key === chosenTab) ? chosenTab : 'practice';
 
   // Tap anywhere outside the card flips it back to the front, same "return
   // to the original screen" pattern the /cards board's expanded card uses.
@@ -165,16 +180,17 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       );
     }
     if (t === 'video') {
+      // Played in the in-app library, never a new tab: a search reference
+      // becomes three to five videos the student picks from.
       return card.videoRef ? (
-        <a
-          href={card.videoRef}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center justify-between rounded-lg bg-slate-50 p-2.5 text-sm hover:bg-slate-100"
+        <WatchVideosButton
+          source={{ videoRef: card.videoRef }}
+          title={card.subtopicName}
+          className="flex w-full items-center justify-between rounded-lg bg-slate-50 p-2.5 text-left text-sm hover:bg-slate-100"
         >
           <span className="font-medium text-slate-700">{card.subtopicName}</span>
           <span className="text-xs font-semibold text-slate-500">Watch ▸</span>
-        </a>
+        </WatchVideosButton>
       ) : (
         <p className="text-xs text-slate-400">No video linked for this one yet.</p>
       );
@@ -355,6 +371,23 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
               </motion.button>
             </div>
 
+            {/* The question stays on the opened card, above every tab: the
+                answer, the options and the hints mean nothing without it. */}
+            <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Question</p>
+              <div className={`text-sm text-ink ${backExpanded ? '' : 'line-clamp-4'}`}>
+                <MathText>{card.questionText || 'Question'}</MathText>
+              </div>
+              {card.questionText.length > 160 && (
+                <button
+                  onClick={() => setBackExpanded((v) => !v)}
+                  className="mt-0.5 text-xs font-medium text-slate-500 hover:text-ink"
+                >
+                  {backExpanded ? 'Show less' : 'Read more'}
+                </button>
+              )}
+            </div>
+
             <AnimatePresence mode="wait">
               <motion.div
                 key={tab}
@@ -382,7 +415,9 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                       </div>
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Your answer</p>
-                        <p className="text-slate-600">{card.submittedAnswer ?? '—'}</p>
+                        <div className="text-slate-600">
+                          <MathText>{yourAnswer ?? '—'}</MathText>
+                        </div>
                       </div>
                       {card.tipsText && (
                         <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">
