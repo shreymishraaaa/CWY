@@ -1045,6 +1045,30 @@ export interface RosterImportResultDTO {
   failed: { row: number; name: string; loginId: string; error: string }[];
 }
 
+/**
+ * `POST /tenant-admin/staff/import`. One entry per PERSON, not per row: a
+ * teacher named on three rows is added once, and `rows` says which lines of
+ * the file they came from.
+ */
+export interface StaffImportResultDTO {
+  created: {
+    rows: number[];
+    name: string;
+    email: string;
+    role: MembershipRole;
+    /**
+     * Generated, and shown once — staff do not get a school-chosen password the
+     * way students do. Null when the email already had a CWY account: that
+     * person keeps the password they have.
+     */
+    temporaryPassword: string | null;
+    /** Classroom · subject rows they now hold, and the class they look after. */
+    scopeCount: number;
+    classTeacherOf: string | null;
+  }[];
+  failed: { rows: number[]; name: string; email: string; error: string }[];
+}
+
 /** `GET /tenant-admin/students` — one row of the school roster. */
 export interface TenantStudentDTO {
   membershipId: string;

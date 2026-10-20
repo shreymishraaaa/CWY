@@ -24,6 +24,7 @@ import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type {
   ClassroomDTO,
   CurriculumSelectionDTO,
+  StaffImportResultDTO,
   TeacherAssignment,
   TenantStaffMemberDTO,
 } from '@cwy/config/contracts';
@@ -38,6 +39,7 @@ import {
 } from '@/components/ds';
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
+import { StaffImportCard, StaffImportResult } from '@/components/admin/StaffImport';
 import {
   SubjectUnitsPicker,
   isCompleteSubjectUnits,
@@ -111,6 +113,8 @@ export function SchoolStaffPage() {
   const rooms = classrooms.data ?? [];
 
   const [showForm, setShowForm] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [imported, setImported] = useState<StaffImportResultDTO | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<(typeof STAFF_ROLES)[number]>('TEACHER');
@@ -178,11 +182,40 @@ export function SchoolStaffPage() {
         title="Staff"
         subtitle="Teachers and admins at your school, and the classes each teacher takes."
         action={
-          <Button onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Cancel' : 'Add a staff member'}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowForm(false);
+                setShowImport((v) => !v);
+              }}
+            >
+              {showImport ? 'Cancel import' : 'Import a CSV'}
+            </Button>
+            <Button
+              onClick={() => {
+                setShowImport(false);
+                setShowForm((v) => !v);
+              }}
+            >
+              {showForm ? 'Cancel' : 'Add a staff member'}
+            </Button>
+          </div>
         }
       />
+
+      {imported && <StaffImportResult result={imported} onDone={() => setImported(null)} />}
+
+      {showImport && (
+        <StaffImportCard
+          rooms={rooms}
+          onImported={(result) => {
+            setImported(result);
+            setShowImport(false);
+            invalidate();
+          }}
+        />
+      )}
 
       {reset && (
         <SecretReveal

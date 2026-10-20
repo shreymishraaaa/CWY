@@ -272,6 +272,42 @@ export const createStaffBody = z
   );
 export type CreateStaffBody = z.infer<typeof createStaffBody>;
 
+/**
+ * One row of a staff import — the CSV a school uses to bring its teachers in
+ * at once instead of one form at a time.
+ *
+ * A teacher's classes are named the way a school's own timetable names them: a
+ * class CODE (the one the student import uses) and subject NAMES, which the
+ * server resolves against that class's own cohort and year. Each row gives one
+ * class; a teacher who takes several repeats their email on several rows, and
+ * the rows are combined. A subject named here is the whole subject — units are
+ * narrowed afterwards on the staff page, which is where a picker can show them.
+ */
+export const importStaffRow = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().email().max(255),
+    role: zTenantStaffRole,
+    classroomCode: z.string().trim().min(1).max(80).optional(),
+    subjects: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+    classTeacher: z.boolean().default(false),
+  })
+  .refine(
+    (row) =>
+      row.role === 'TEACHER' || (!row.classroomCode && !row.subjects.length && !row.classTeacher),
+    { error: 'Only a teacher is given classes.', path: ['classroomCode'] },
+  )
+  .refine((row) => Boolean(row.classroomCode) || (!row.subjects.length && !row.classTeacher), {
+    error: 'Give the class code that the subjects or class teacher are for.',
+    path: ['classroomCode'],
+  });
+export type ImportStaffRow = z.infer<typeof importStaffRow>;
+
+export const bulkImportStaffBody = z.object({
+  staff: z.array(importStaffRow).min(1).max(200),
+});
+export type BulkImportStaffBody = z.infer<typeof bulkImportStaffBody>;
+
 export const updateMembershipBody = z.object({
   role: zTenantStaffRole.optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED', 'LEFT']).optional(),
@@ -566,11 +602,10 @@ export const createCurriculumLevelBody = z.object({
     .trim()
     .transform((code) => code.toUpperCase())
     .pipe(
-      z
-        .string()
-        .regex(LEVEL_CODE_RE, {
-          error: 'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
-        }),
+      z.string().regex(LEVEL_CODE_RE, {
+        error:
+          'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
+      }),
     ),
   label: z.string().trim().min(1).max(60),
 });

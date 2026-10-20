@@ -38,7 +38,7 @@ import {
 import { SecretReveal } from '@/components/admin/SecretReveal';
 import { QueryState } from '@/components/admin/QueryState';
 import { fontPx } from '@/lib/fontSize';
-import { parseRoster, ROSTER_COLUMNS } from '@/lib/rosterImport';
+import { downloadCsv, parseRoster, ROSTER_COLUMNS } from '@/lib/rosterImport';
 
 type StudentRow = TenantStudentDTO;
 
@@ -86,21 +86,12 @@ function rosterUrl(q: string, classroomId: string, cursor: string | null): strin
  * A ready-to-fill CSV: the header row plus one example line per class code the
  * school actually has, so the one column nobody can guess is already right.
  */
-function rosterTemplate(classCodes: string[]): string {
+function rosterTemplate(classCodes: string[]): string[][] {
   const codes = classCodes.length > 0 ? classCodes : ['cbse-grade-10_a'];
   const rows = codes
     .slice(0, 3)
-    .map((code, index) => `Student name ${index + 1},${code},0${index + 1},first-term-2026`);
-  return [ROSTER_COLUMNS.join(','), ...rows].join('\n') + '\n';
-}
-
-function downloadText(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
+    .map((code, index) => [`Student name ${index + 1}`, code, `0${index + 1}`, 'first-term-2026']);
+  return [[...ROSTER_COLUMNS], ...rows];
 }
 
 export function SchoolRosterPage() {
@@ -424,7 +415,7 @@ export function SchoolRosterPage() {
               <Button
                 variant="secondary"
                 onClick={() =>
-                  downloadText(
+                  downloadCsv(
                     'student-import-template.csv',
                     rosterTemplate(classrooms.data?.map((classroom) => classroom.code) ?? []),
                   )
