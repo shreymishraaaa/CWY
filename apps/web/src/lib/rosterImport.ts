@@ -1,6 +1,7 @@
 import {
   importStaffRow,
   importStudentRow,
+  PASSWORD_MIN_LENGTH,
   type ImportStaffRow,
   type ImportStudentRow,
 } from '@cwy/config/contracts';
@@ -15,6 +16,120 @@ export const STAFF_COLUMNS = [
   'Subjects',
   'Class teacher',
 ] as const;
+
+/**
+ * What goes in one column, for the guide shown beside each import. Keyed by
+ * the column list itself, so a column cannot be added to an import without
+ * being explained — the guide and the parser read the same names.
+ */
+export interface ImportColumnGuide {
+  required: boolean;
+  example: string;
+  help: string;
+}
+
+export const ROSTER_COLUMN_GUIDE: Record<(typeof ROSTER_COLUMNS)[number], ImportColumnGuide> = {
+  Name: {
+    required: true,
+    example: 'Aarav Sharma',
+    help: 'The student’s full name, as it should appear on reports.',
+  },
+  'Class code': {
+    required: true,
+    example: 'cbse-grade-10_a',
+    help: 'The class they join. Every class’s code is listed below the paste box, and on Classrooms.',
+  },
+  'Student ID': {
+    required: true,
+    example: '2026001',
+    help: 'Their sign-in ID — a roll or admission number, unique in your school. Keep it the same every year.',
+  },
+  Password: {
+    required: true,
+    example: 'first-term-2026',
+    help: `At least ${PASSWORD_MIN_LENGTH} characters. New students change it at first sign-in; a returning student keeps their own.`,
+  },
+};
+
+export const STAFF_COLUMN_GUIDE: Record<(typeof STAFF_COLUMNS)[number], ImportColumnGuide> = {
+  Name: { required: true, example: 'Priya Sharma', help: 'Their full name.' },
+  Email: {
+    required: true,
+    example: 'priya.sharma@yourschool.in',
+    help: 'Their work email. They sign in with it at /staff.',
+  },
+  Role: {
+    required: false,
+    example: 'Teacher',
+    help: 'Teacher or Admin. Left empty, they are a teacher.',
+  },
+  'Class code': {
+    required: false,
+    example: 'cbse-grade-10_a',
+    help: 'A class they take. One class per row — for each further class, add another row with the same email.',
+  },
+  Subjects: {
+    required: false,
+    example: 'Mathematics; Science',
+    help: 'What they teach in that class, named as in your curriculum. Separate several with semicolons. Needs a class code.',
+  },
+  'Class teacher': {
+    required: false,
+    example: 'Yes',
+    help: 'Yes if they look after that class. A teacher is class teacher of one class at most.',
+  },
+};
+
+const SAMPLE_CODES = ['cbse-grade-10_a', 'cbse-grade-10_b'];
+
+/**
+ * A sample student file: the header and a few made-up students, in the
+ * school's own class codes when it has any, so the one column nobody can guess
+ * is already right. It parses cleanly as it stands (a test holds it to that).
+ */
+export function studentSample(classCodes: readonly string[]): string[][] {
+  const codes = classCodes.length > 0 ? classCodes : SAMPLE_CODES;
+  const names = ['Aarav Sharma', 'Diya Nair', 'Kabir Singh', 'Ananya Iyer'];
+  return [
+    [...ROSTER_COLUMNS],
+    ...names.map((name, index) => [
+      name,
+      codes[index % Math.min(codes.length, 2)]!,
+      `202600${index + 1}`,
+      'first-term-2026',
+    ]),
+  ];
+}
+
+/**
+ * A sample staff file showing each shape a row can take: a teacher across two
+ * classes (two rows, one email), a teacher with one subject, one with no
+ * classes yet, and an admin. Real class codes and subject names when the
+ * school has them.
+ */
+export function staffSample(
+  classCodes: readonly string[],
+  subjectNames: readonly string[],
+): string[][] {
+  const [first, second = first] = classCodes.length > 0 ? classCodes : SAMPLE_CODES;
+  const [subjectA, subjectB = subjectA, subjectC = subjectB] =
+    subjectNames.length > 0 ? subjectNames : ['Mathematics', 'Science', 'English'];
+  return [
+    [...STAFF_COLUMNS],
+    [
+      'Priya Sharma',
+      'priya.sharma@yourschool.in',
+      'Teacher',
+      first!,
+      `${subjectA}; ${subjectB}`,
+      'Yes',
+    ],
+    ['Priya Sharma', 'priya.sharma@yourschool.in', 'Teacher', second!, subjectA!, 'No'],
+    ['Rahul Verma', 'rahul.verma@yourschool.in', 'Teacher', first!, subjectC!, 'No'],
+    ['Neha Kapoor', 'neha.kapoor@yourschool.in', 'Teacher', '', '', ''],
+    ['Rohan Mehta', 'rohan.mehta@yourschool.in', 'Admin', '', '', ''],
+  ];
+}
 
 /** One non-empty line of a CSV or spreadsheet paste, with the line it began on. */
 interface DelimitedRecord {

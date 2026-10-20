@@ -209,6 +209,7 @@ export function SchoolStaffPage() {
       {showImport && (
         <StaffImportCard
           rooms={rooms}
+          offered={offered}
           onImported={(result) => {
             setImported(result);
             setShowImport(false);
