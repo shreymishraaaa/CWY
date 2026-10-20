@@ -4,7 +4,7 @@
 // no bucket to gate on here, just auth + rate limiting (see routes/tutor.ts).
 // Stateless: nothing is persisted server-side, a page refresh clears it.
 import { useState } from 'react';
-import { apiPost } from '@/lib/api';
+import { apiErrorMessage, apiPost } from '@/lib/api';
 
 interface TutorTurn {
   role: 'student' | 'tutor';
@@ -17,14 +17,6 @@ interface TutorReplyResult {
 }
 
 const MAX_HISTORY = 8;
-
-function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const e = err as { message?: string };
-    if (e.message) return e.message;
-  }
-  return 'The tutor is unavailable right now.';
-}
 
 export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: string; topicLabel: string }) {
   const [history, setHistory] = useState<TutorTurn[]>([]);
@@ -44,7 +36,7 @@ export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: stri
       const result = await apiPost<TutorReplyResult>('/tutor/topic', { subtopicId, studentHistory: nextHistory });
       setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
     } catch (err: unknown) {
-      setError(messageFor(err));
+      setError(apiErrorMessage(err));
     } finally {
       setSending(false);
     }

@@ -419,7 +419,9 @@ tutor (`POST /tutor/topic`) and the Pink-card tutor (`POST /tutor/session`) —
 run on OpenAI through `providers/openai.ts`. Everything else — grading, OCR,
 doubt solving, paper extraction, TEAM and content drafting, and any new AI
 surface unless decided otherwise — runs on Gemini. The old GPT-4o photo-doubt
-path and Google Cloud Vision stay gone.
+path and Google Cloud Vision stay gone. The tutors fall back to Gemini — same
+prompts, same guardrails — only when OpenAI cannot be asked at all (no key, or
+its credit spent); any other OpenAI failure is not retried on Gemini.
 
 ## Working with the old repository
 

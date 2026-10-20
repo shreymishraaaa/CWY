@@ -7,7 +7,7 @@
 // conversation.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiPost } from '@/lib/api';
+import { apiErrorMessage, apiPost } from '@/lib/api';
 
 interface TutorTurn {
   role: 'student' | 'tutor';
@@ -23,15 +23,6 @@ interface TutorReplyResult {
 // keeping the client's own history trimmed to the same bound avoids a
 // surprise 400 on the turn that would have pushed it over.
 const MAX_HISTORY = 8;
-
-/** Human-friendly message from an API error. */
-function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const e = err as { message?: string };
-    if (e.message) return e.message;
-  }
-  return 'The tutor is unavailable right now.';
-}
 
 export function AITutorPanel({
   questionId,
@@ -65,7 +56,7 @@ export function AITutorPanel({
       setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
       setSuggestScaffold(result.suggestScaffold);
     } catch (err: unknown) {
-      setError(messageFor(err));
+      setError(apiErrorMessage(err));
     } finally {
       setSending(false);
     }
