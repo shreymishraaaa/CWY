@@ -9,16 +9,16 @@
  * same server-side rules.
  *
  * Accounts CWY added — the school's first admin, or one CWY put in later — are
- * marked "Added by CWY" and offer no suspend or reset: only CWY can change
- * them. The server decides that per row (`manageable`), so this page never
+ * marked "Added by CWY" and offer no suspend, remove or reset: only CWY can
+ * change them. The server decides that per row (`manageable`), so this page never
  * offers a button the API would refuse.
  *
  * Staff credentials are self-managed. A school admin may issue a teacher a new
  * temporary password (and is audited doing it), never a fellow admin.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type {
@@ -148,6 +148,16 @@ export function SchoolStaffPage() {
     mutationFn: ({ membershipId, status }: { membershipId: string; status: string }) =>
       apiPatch(`/tenant-admin/staff/${membershipId}`, { status }),
     onSuccess: invalidate,
+    onError: (err: Error) => setError(err.message),
+  });
+
+  const removeMember = useMutation({
+    mutationFn: (member: TenantStaffMemberDTO) =>
+      apiDelete(`/tenant-admin/staff/${member.membershipId}`),
+    onSuccess: (_result, member) => {
+      if (editing === member.membershipId) setEditing(null);
+      invalidate();
+    },
     onError: (err: Error) => setError(err.message),
   });
 
@@ -423,6 +433,26 @@ export function SchoolStaffPage() {
                         }}
                       >
                         {member.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                      </Button>
+                    )}
+                    {/* Suspend is "away for now"; Remove is "has left". The
+                        server re-checks both rules this button is drawn from. */}
+                    {member.manageable && (
+                      <Button
+                        variant="secondary"
+                        style={{ '--btn-fg': 'var(--danger)' } as CSSProperties}
+                        disabled={removeMember.isPending}
+                        onClick={() => {
+                          const message = `Remove ${member.name} from your school?
+
+They are signed out at once, taken off every class they teach or look after, and no longer listed here. Papers they set and past results are kept. To bring them back, add their email again.`;
+                          if (window.confirm(message)) {
+                            setError('');
+                            removeMember.mutate(member);
+                          }
+                        }}
+                      >
+                        Remove
                       </Button>
                     )}
                   </div>

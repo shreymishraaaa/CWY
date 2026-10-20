@@ -18,6 +18,7 @@ import {
   generateTemporaryPassword,
   listClassrooms,
   listOfferedCohorts,
+  removeStaffMember,
   replaceClassroomTeacherScope,
   writeAudit,
 } from '@cwy/core';
@@ -533,7 +534,12 @@ async function readPlatformStaff() {
     }),
     firstParty
       ? prisma.tenantMembership.findMany({
-          where: { tenantId: firstParty.id, role: { in: ['TEACHER', 'COUNSELLOR'] } },
+          where: {
+            tenantId: firstParty.id,
+            role: { in: ['TEACHER', 'COUNSELLOR'] },
+            // Removed teachers drop off the list, as on a school's.
+            status: { not: 'LEFT' },
+          },
           orderBy: { createdAt: 'asc' },
           select: {
             id: true,
@@ -761,6 +767,63 @@ platformRouter.patch(
     });
 
     ok(res, { enabled });
+  }),
+);
+
+/**
+ * DELETE /api/v1/platform/staff/:userId — remove one of CWY's own teachers.
+ *
+ * Teaching staff only: their membership in the first-party workspace ends
+ * through the same `removeStaffMember` a school's console uses, so they give up
+ * their classes and leave the list, while their account — which may also
+ * belong to a school — is untouched. An operator holds no membership to end;
+ * Disable is what takes one out of the console.
+ */
+platformRouter.delete(
+  '/staff/:userId',
+  requirePlatformRole('PLATFORM_SUPER_ADMIN'),
+  asyncHandler(async (req, res) => {
+    const userId = param(req, 'userId');
+    if (userId === req.user!.id) return fail(res, 400, 'You cannot remove yourself.');
+
+    const firstParty = await findFirstPartyTenant();
+    if (!firstParty) return fail(res, 404, 'Not found');
+
+    // Re-loaded WITH the tenant, so a user id from anywhere else is not found.
+    const membership = await prisma.tenantMembership.findUnique({
+      where: { tenantId_userId: { tenantId: firstParty.id, userId } },
+      select: { id: true, role: true, status: true },
+    });
+    if (
+      !membership ||
+      membership.status === 'LEFT' ||
+      !['TEACHER', 'COUNSELLOR'].includes(membership.role)
+    ) {
+      return fail(res, 404, 'Not found');
+    }
+
+    const { releasedScopeRows } = await prisma.$transaction((tx) =>
+      removeStaffMember(tx, { tenantId: firstParty.id, membershipId: membership.id }),
+    );
+    await prisma.session.deleteMany({ where: { userId } });
+
+    await writeAudit({
+      action: 'MEMBERSHIP_STATUS_CHANGED',
+      tenantId: firstParty.id,
+      actorUserId: req.user!.id,
+      targetUserId: userId,
+      targetMembershipId: membership.id,
+      metadata: {
+        event: 'STAFF_REMOVED',
+        scope: 'first-party-tenant',
+        role: membership.role,
+        from: membership.status,
+        status: 'LEFT',
+        releasedScopeRows,
+      },
+    });
+
+    ok(res, { removed: true });
   }),
 );
 
