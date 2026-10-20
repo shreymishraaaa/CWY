@@ -602,10 +602,11 @@ export const createCurriculumLevelBody = z.object({
     .trim()
     .transform((code) => code.toUpperCase())
     .pipe(
-      z.string().regex(LEVEL_CODE_RE, {
-        error:
-          'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
-      }),
+      z
+        .string()
+        .regex(LEVEL_CODE_RE, {
+          error: 'Use capital letters, digits and underscores, starting with a letter — e.g. IB or G9.',
+        }),
     ),
   label: z.string().trim().min(1).max(60),
 });
