@@ -20,7 +20,7 @@
  * every API startup, so disabling it from a UI would be undone by the next restart
  * — and could lock out the only account able to undo it in the meantime.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   MEMBERSHIP_ROLE_LABEL,
@@ -29,7 +29,7 @@ import {
   type PlatformRole,
   type PlatformStaffRole,
 } from '@cwy/config/contracts';
-import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import {
   Button,
@@ -112,6 +112,12 @@ export function PlatformStaffPage() {
   const setEnabled = useMutation({
     mutationFn: ({ userId, enabled }: { userId: string; enabled: boolean }) =>
       apiPatch(`/platform/staff/${userId}/status`, { enabled }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: STAFF_KEY }),
+    onError: (err: Error) => setError(err.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: (userId: string) => apiDelete(`/platform/staff/${userId}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: STAFF_KEY }),
     onError: (err: Error) => setError(err.message),
   });
@@ -256,22 +262,44 @@ export function PlatformStaffPage() {
                     Rotate this password in the environment
                   </span>
                 ) : (
-                  <Button
-                    variant="secondary"
-                    disabled={setEnabled.isPending}
-                    onClick={() => {
-                      const next = !row.enabled;
-                      const message = next
-                        ? `Re-enable ${row.name}?`
-                        : `Disable ${row.name}? They are signed out immediately.`;
-                      if (window.confirm(message)) {
-                        setError('');
-                        setEnabled.mutate({ userId: row.userId, enabled: next });
-                      }
-                    }}
-                  >
-                    {row.enabled ? 'Disable' : 'Re-enable'}
-                  </Button>
+                  <div className="flex flex-none items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={setEnabled.isPending}
+                      onClick={() => {
+                        const next = !row.enabled;
+                        const message = next
+                          ? `Re-enable ${row.name}?`
+                          : `Disable ${row.name}? They are signed out immediately.`;
+                        if (window.confirm(message)) {
+                          setError('');
+                          setEnabled.mutate({ userId: row.userId, enabled: next });
+                        }
+                      }}
+                    >
+                      {row.enabled ? 'Disable' : 'Re-enable'}
+                    </Button>
+                    {/* A teacher's membership in CWY's workspace can end; an
+                      operator has none, so Disable is all there is for one. */}
+                    {row.kind === 'TENANT' && (
+                      <Button
+                        variant="secondary"
+                        style={{ '--btn-fg': 'var(--danger)' } as CSSProperties}
+                        disabled={remove.isPending}
+                        onClick={() => {
+                          const message = `Remove ${row.name} from CWY's teaching staff?
+
+They are signed out at once, taken off every class they teach, and no longer listed here. Papers they set are kept. To bring them back, add their email again.`;
+                          if (window.confirm(message)) {
+                            setError('');
+                            remove.mutate(row.userId);
+                          }
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             </Card>
