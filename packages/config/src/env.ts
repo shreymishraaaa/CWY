@@ -61,6 +61,12 @@ const schema = z.object({
   // the tutor answers 503 until a key is set. The model must be a Chat
   // Completions model that supports Structured Outputs.
   OPENAI_API_KEY: z.string().optional(),
+
+  // YouTube Data API v3, for the students' in-app video library. Optional:
+  // without it the library says videos are unavailable, and nothing else
+  // changes. A search costs 100 of the default 10,000 daily quota units, so
+  // results are cached per query for a week.
+  YOUTUBE_API_KEY: z.string().optional(),
   OPENAI_TUTOR_MODEL: z.string().min(1).default('gpt-5.4-mini'),
 
   RESEND_API_KEY: z.string().optional(),

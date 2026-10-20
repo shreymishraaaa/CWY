@@ -160,15 +160,40 @@ export function wordCount(text: string): number {
 // ─────────────────────────── video ───────────────────────────
 
 /**
- * The embed URL for a link that names ONE video — a watch, share or embed link,
- * or a bare id — and null for anything else, a search included. The exam plays
- * the first kind in place and offers the second as a link to open.
+ * The id of the ONE video a link names — a watch, share or embed link, or a
+ * bare id — and null for anything else, a search included.
  */
-export function youTubeEmbedUrl(ref: string | null | undefined): string | null {
+export function youTubeVideoId(ref: string | null | undefined): string | null {
   if (!ref) return null;
   const match = /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(ref);
-  const id = match ? match[1] : /^[\w-]{11}$/.test(ref) ? ref : null;
+  return match ? match[1]! : /^[\w-]{11}$/.test(ref) ? ref : null;
+}
+
+/**
+ * The embed URL for a link that names one video, and null for anything else.
+ * The exam plays the first kind in place; a search goes to the video library.
+ */
+export function youTubeEmbedUrl(ref: string | null | undefined): string | null {
+  const id = youTubeVideoId(ref);
   return id ? `https://www.youtube.com/embed/${id}` : null;
+}
+
+/**
+ * What a video link SEARCHES for — the `search_query` of a YouTube results
+ * link, as `videoSearchFor` writes them — or null for anything else. A search
+ * page cannot be framed, so the student's video library runs this query
+ * through `GET /videos/search` and plays the videos it finds in place.
+ */
+export function youTubeSearchQuery(ref: string | null | undefined): string | null {
+  if (!ref) return null;
+  try {
+    const url = new URL(ref);
+    if (!/(^|\.)youtube\.com$/.test(url.hostname) || url.pathname !== '/results') return null;
+    const query = url.searchParams.get('search_query')?.trim();
+    return query ? query : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

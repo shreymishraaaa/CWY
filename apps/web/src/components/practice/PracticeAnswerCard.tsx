@@ -9,6 +9,7 @@ import type { BinColor, Question, WorkedExample } from '@/types';
 import { BIN_LABEL } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
 import { MCQInput } from '@/components/exam/MCQInput';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
 type SubmitResult = {
   isCorrect: boolean;
@@ -122,9 +123,9 @@ export function PracticeAnswerCard({
               {result.support?.tipsText && <p style={{ color: 'var(--text-body)' }}>💡 {result.support.tipsText}</p>}
               {result.support?.theoryRef && <p style={{ color: 'var(--ink-2)' }}>📖 Theory: {result.support.theoryRef}</p>}
               {result.support?.videoRef && (
-                <a href={result.support.videoRef} target="_blank" rel="noreferrer" className="underline" style={{ color: 'var(--info)' }}>
-                  📹 Watch concept video
-                </a>
+                <WatchVideosButton source={{ videoRef: result.support.videoRef }} title="Concept videos" className="text-left underline">
+                  <span style={{ color: 'var(--info)' }}>📹 Watch concept videos</span>
+                </WatchVideosButton>
               )}
               {!result.support?.tipsText && !result.support?.theoryRef && !result.support?.videoRef && (
                 <p style={{ color: 'var(--ink-3)' }}>No extra helplines for this question.</p>
