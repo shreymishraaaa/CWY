@@ -13,12 +13,16 @@
  * answer in either mode — it only asks guiding questions.
  *
  * Both modes run on OpenAI (`providers/openai.ts`) — the one AI surface that
- * does not use Gemini. The prompts, the guardrail sandwich and the refusal
- * string are provider-independent and unchanged by that.
+ * does not use Gemini — and fall back to Gemini only when OpenAI cannot be
+ * asked at all: no key, or its credit spent. The prompts, the guardrail
+ * sandwich and the refusal string are provider-independent and unchanged by
+ * either.
  */
 
-import type { Board, Grade } from '@cwy/config';
-import { generateOpenAiJson } from './providers/openai';
+import { logger, type Board, type Grade } from '@cwy/config';
+import { generateOpenAiJson, type OpenAiJsonResult } from './providers/openai';
+import { ThinkingLevel, generateJson } from './providers/gemini';
+import { AiNotConfigured, AiQuotaExhausted } from './providers/errors';
 import { tutorHumanPrompt, tutorSystemPrompt } from './prompts';
 import { tutorResponseJsonSchema, tutorResponseSchema } from './schemas';
 import type { TutorResponse, TutorTurn } from './schemas';
@@ -91,9 +95,7 @@ export function studentSeemsLost(history: TutorTurn[]): boolean {
 }
 
 export function formatHistory(history: TutorTurn[]): string {
-  return (
-    history.map((t) => `${t.role}: ${t.message}`).join('\n') || '(no prior messages)'
-  );
+  return history.map((t) => `${t.role}: ${t.message}`).join('\n') || '(no prior messages)';
 }
 
 /**
@@ -109,6 +111,53 @@ export function formatHistory(history: TutorTurn[]): string {
 export function tutorInputTripped(turns: TutorTurn[], topic?: string | null): boolean {
   const text = turns.map((t) => t.message).join(' ');
   return screenInput(`${text} ${topic ?? ''}`, { surface: 'tutor' }).tripped;
+}
+
+/** Gemini takes the tutor's schema without the key only OpenAI's strict mode needs. */
+const { additionalProperties: _strictOnly, ...tutorGeminiJsonSchema } = tutorResponseJsonSchema;
+
+/** A student is waiting on the turn; past this, "try again" serves them better. */
+const GEMINI_TUTOR_TIMEOUT_MS = 30_000;
+
+/**
+ * One tutor turn from OpenAI, or from Gemini when OpenAI cannot be asked.
+ *
+ * Only "not configured" and "credit spent" fall back. Both are permanent for
+ * the request and say nothing about the turn itself, and without the fallback
+ * a deployment that set up Gemini for every other surface had no tutor at all
+ * — every Pink-card question answered 503. A failure after OpenAI's own retry
+ * ladder is NOT retried on a second provider: that would double the wait a
+ * student already sat through.
+ */
+async function generateTutorJson(
+  system: string,
+  user: string,
+): Promise<OpenAiJsonResult<TutorResponse>> {
+  try {
+    return await generateOpenAiJson({
+      system,
+      user,
+      schema: tutorResponseSchema,
+      jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
+      surface: 'tutor',
+    });
+  } catch (err) {
+    const openAiUnavailable =
+      (err instanceof AiNotConfigured || err instanceof AiQuotaExhausted) &&
+      err.provider === 'openai';
+    if (!openAiUnavailable) throw err;
+    logger.warn('Tutor: OpenAI unavailable, answering on Gemini', { reason: err.name });
+    const value = await generateJson({
+      system,
+      user,
+      schema: tutorResponseSchema,
+      responseJsonSchema: tutorGeminiJsonSchema,
+      thinkingLevel: ThinkingLevel.LOW,
+      timeoutMs: GEMINI_TUTOR_TIMEOUT_MS,
+      surface: 'tutor',
+    });
+    return { refused: false, value };
+  }
 }
 
 export async function tutorReply({
@@ -140,13 +189,10 @@ export async function tutorReply({
     return { tutorMessage: REFUSAL_TUTOR, suggestScaffold: false };
   }
 
-  const result = await generateOpenAiJson({
-    system: tutorSystemPrompt(board, grade, clampedTopic, Boolean(question)),
-    user: tutorHumanPrompt(formatHistory(turns), question ? formatTutorQuestion(question) : null),
-    schema: tutorResponseSchema,
-    jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
-    surface: 'tutor',
-  });
+  const result = await generateTutorJson(
+    tutorSystemPrompt(board, grade, clampedTopic, Boolean(question)),
+    tutorHumanPrompt(formatHistory(turns), question ? formatTutorQuestion(question) : null),
+  );
 
   // A model refusal reads to the student exactly like a guardrail trip.
   if (result.refused) {

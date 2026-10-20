@@ -6,7 +6,8 @@ description: Change anything in packages/core/src/ai — prompts, guardrails, th
 # Work on the AI surface
 
 Two providers, split by surface: the two student tutors (`tutor.ts` — topic
-and Pink-card) run on OpenAI via `providers/openai.ts`; everything else —
+and Pink-card) run on OpenAI via `providers/openai.ts`, falling back to Gemini
+only when OpenAI is unconfigured or out of credit; everything else —
 grading, OCR, doubt, paper solve, TEAM/content drafting, common errors and the
 video hint (`videoHint.ts`) — runs on Gemini via `providers/gemini.ts`. A new
 surface goes on Gemini unless that is decided deliberately. Every AI feature runs through

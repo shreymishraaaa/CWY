@@ -39,7 +39,8 @@ const TUTOR_TURNS_PER_DAY = 300;
  * The prototype has no API server, so this dev-server endpoint stands in for
  * `POST /tutor/session` in `apps/api`. It runs the product's own
  * `tutorReply()` from `packages/core/src/ai/tutor.ts` — the same Socratic
- * prompt, the same two guardrail layers, the same OpenAI call — loaded through
+ * prompt, the same two guardrail layers, the same OpenAI call (and the same
+ * Gemini fallback when OpenAI has no key or credit) — loaded through
  * Vite so its TypeScript runs as-is. The browser never sees the key: it lives
  * in the repo-root `.env` as `OPENAI_API_KEY`, which `@cwy/config` reads here,
  * on the server.
@@ -140,15 +141,17 @@ function pinkTutor(): Plugin {
           const name = err instanceof Error ? err.name : '';
           const message = err instanceof Error ? err.message : String(err);
           server.config.logger.error(`[pink-tutor] ${name}: ${message}`);
-          if (name === 'OpenAiNotConfigured') {
+          // The tutor falls back to Gemini when OpenAI has no key or no credit,
+          // so these surface only when NEITHER provider can answer.
+          if (name === 'OpenAiNotConfigured' || name === 'GeminiNotConfigured') {
             return reply(503, {
               error:
-                'The AI Tutor is not set up: add OPENAI_API_KEY to the .env at the repo root, then restart the prototype.',
+                'The AI Tutor is not set up: add OPENAI_API_KEY (or GEMINI_API_KEY) to the .env at the repo root, then restart the prototype.',
             });
           }
-          if (name === 'OpenAiQuotaExhausted') {
+          if (name === 'OpenAiQuotaExhausted' || name === 'GeminiQuotaExhausted') {
             return reply(503, {
-              error: 'The AI Tutor is unavailable: the OpenAI account has no credit left.',
+              error: 'The AI Tutor is unavailable: the AI account has no credit left.',
             });
           }
           if (message.startsWith('Invalid environment configuration')) {
