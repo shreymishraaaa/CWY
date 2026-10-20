@@ -20,16 +20,31 @@ import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
 import type { ClassroomDTO, StaffImportResultDTO } from '@cwy/config/contracts';
 import { apiPost } from '@/lib/api';
 import { fontPx } from '@/lib/fontSize';
-import { downloadCsv, parseStaffRoster, STAFF_COLUMNS } from '@/lib/rosterImport';
+import { downloadCsv, parseStaffRoster, STAFF_COLUMN_GUIDE, staffSample } from '@/lib/rosterImport';
 import { Button, Card, Field } from '@/components/ds';
+import { ImportFormatGuide } from '@/components/admin/ImportFormatGuide';
+import { useOfferedSubjects } from '@/components/admin/ClassroomsManager';
 
 export function StaffImportCard({
   rooms,
+  offered,
   onImported,
 }: {
   rooms: ClassroomDTO[];
+  /** The school's curriculum selection, so the sample names subjects it runs. */
+  offered: ReadonlySet<string>;
   onImported: (result: StaffImportResultDTO) => void;
 }) {
+  // The first class's subjects — the ones a sample row and the hint can name
+  // knowing the server will find them there.
+  const firstRoom = rooms[0] ?? null;
+  const { subjects } = useOfferedSubjects(
+    firstRoom?.board ?? null,
+    firstRoom?.grade ?? null,
+    offered,
+    firstRoom?.academicYear?.id ?? null,
+  );
+  const subjectNames = subjects.map((subject) => subject.name);
   const [paste, setPaste] = useState('');
   const [error, setError] = useState('');
   const parsed = parseStaffRoster(paste);
@@ -55,6 +70,17 @@ export function StaffImportCard({
         more than one class goes on one row per class, with the same email.
       </p>
       <div className="flex flex-col gap-4">
+        <ImportFormatGuide
+          columns={STAFF_COLUMN_GUIDE}
+          sampleFileName="staff-import-sample.csv"
+          sample={() =>
+            staffSample(
+              rooms.map((room) => room.code),
+              subjectNames,
+            )
+          }
+          rowNoun="teacher and class"
+        />
         <div className="flex flex-wrap items-center gap-2">
           <label className="cursor-pointer">
             <span className="inline-flex rounded-[var(--control-radius)] border border-line px-3 py-1.5 text-sm font-semibold text-ink">
@@ -77,7 +103,7 @@ export function StaffImportCard({
             />
           </label>
           <span className="text-xs text-ink-soft">
-            Columns: {STAFF_COLUMNS.join(', ')}. The header row is optional.
+            The header row is optional. Nothing is sent until you press Import.
           </span>
         </div>
 
@@ -127,6 +153,14 @@ export function StaffImportCard({
                 </code>
               ))}
             </div>
+            {firstRoom && subjectNames.length > 0 && (
+              <>
+                <p className="mb-1.5 mt-2.5 text-xs font-semibold text-ink">
+                  Subjects in {firstRoom.name}
+                </p>
+                <p className="text-xs text-ink-soft">{subjectNames.join(' · ')}</p>
+              </>
+            )}
           </div>
         )}
 

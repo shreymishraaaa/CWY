@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoster, parseStaffRoster } from './rosterImport';
+import {
+  parseRoster,
+  parseStaffRoster,
+  ROSTER_COLUMN_GUIDE,
+  ROSTER_COLUMNS,
+  STAFF_COLUMN_GUIDE,
+  STAFF_COLUMNS,
+  staffSample,
+  studentSample,
+  toCsv,
+} from './rosterImport';
 const row = 'Aarav Sharma,cbse-grade-10_a,001,FirstTerm123!';
 describe('roster CSV import', () => {
   it('accepts a BOM, header, CRLF, blank lines and leading zeros in IDs', () => {
@@ -99,5 +109,27 @@ describe('staff CSV import', () => {
   it('refuses a row with only a name, or too many columns', () => {
     expect(parseStaffRoster('Just a name').errors[0]).toContain('expected a name and an email');
     expect(parseStaffRoster('A,a@school.test,Teacher,x,y,No,extra').errors).toHaveLength(1);
+  });
+});
+
+describe('sample import files', () => {
+  it('the student sample parses cleanly, in the school’s own codes', () => {
+    const parsed = parseRoster(toCsv(studentSample(['cbse-grade-9_a'])));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.students).toHaveLength(4);
+    expect(new Set(parsed.students.map((row) => row.classroomCode))).toEqual(
+      new Set(['cbse-grade-9_a']),
+    );
+  });
+  it('the staff sample parses cleanly, with or without the school’s classes', () => {
+    for (const sample of [staffSample([], []), staffSample(['x_a', 'x_b'], ['Physics'])]) {
+      const parsed = parseStaffRoster(toCsv(sample));
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.staff).toHaveLength(5);
+    }
+  });
+  it('documents every column the parsers read, in order', () => {
+    expect(Object.keys(ROSTER_COLUMN_GUIDE)).toEqual([...ROSTER_COLUMNS]);
+    expect(Object.keys(STAFF_COLUMN_GUIDE)).toEqual([...STAFF_COLUMNS]);
   });
 });
