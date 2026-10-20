@@ -395,6 +395,21 @@ export interface TeacherPaperSummaryDTO {
   attempt: { studentPaperId: string; status: 'in_progress' | 'submitted' } | null;
 }
 
+/** One YouTube video the in-app player can show — `GET /videos/search`. */
+export interface VideoDTO {
+  /** The 11-character YouTube id; the player builds its embed URL from it. */
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string | null;
+}
+
+/** `GET /videos/search`. `configured` is false when no YouTube key is set. */
+export interface VideoSearchResultDTO {
+  videos: VideoDTO[];
+  configured: boolean;
+}
+
 // ─────────────────────────── Teacher ───────────────────────────
 
 export interface TeacherRosterStudent {
@@ -1043,21 +1058,6 @@ export interface RosterImportResultDTO {
     classroomCode: string;
   }[];
   failed: { row: number; name: string; loginId: string; error: string }[];
-}
-
-/** One YouTube video the in-app player can show — `GET /videos/search`. */
-export interface VideoDTO {
-  /** The 11-character YouTube id; the player builds its embed URL from it. */
-  id: string;
-  title: string;
-  channel: string;
-  thumbnailUrl: string | null;
-}
-
-/** `GET /videos/search`. `configured` is false when no YouTube key is set. */
-export interface VideoSearchResultDTO {
-  videos: VideoDTO[];
-  configured: boolean;
 }
 
 /** `GET /tenant-admin/students` — one row of the school roster. */
