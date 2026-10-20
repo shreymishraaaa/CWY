@@ -112,7 +112,16 @@ function CardTile({
 
 export function TaskCardsPage() {
   const navigate = useNavigate();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // The open card, and the column it was opened from. While it is open its
+  // tile stays in that column even if the card changes sack underneath it — a
+  // correct reattempt moves a Pink card to Green with the overlay still up.
+  // Moving the tile then would mount a SECOND element with the overlay's
+  // layoutId in another column, and framer-motion would hand the shared layout
+  // to the new tile: the open card was projected into the column behind a
+  // backdrop that still swallowed every click, which read as a frozen screen.
+  // So the move waits until the card is closed, then animates as one.
+  const [expanded, setExpanded] = useState<{ id: string; bin: BinColor } | null>(null);
+  const expandedId = expanded?.id ?? null;
   const [dragging, setDragging] = useState(false);
   const { data: cards, isLoading, moveToGreen, review, moveToBin, reattempt } = useTaskCards();
 
@@ -124,9 +133,11 @@ export function TaskCardsPage() {
       ORANGE: [],
       PINK: [],
     };
-    for (const c of cards ?? []) map[c.currentBin].push(c);
+    for (const c of cards ?? []) {
+      map[c.id === expanded?.id ? expanded.bin : c.currentBin].push(c);
+    }
     return map;
-  }, [cards]);
+  }, [cards, expanded]);
 
   const expandedCard = (cards ?? []).find((c) => c.id === expandedId) ?? null;
 
@@ -202,7 +213,7 @@ export function TaskCardsPage() {
                         key={card.id}
                         card={card}
                         hidden={card.id === expandedId}
-                        onOpen={() => setExpandedId(card.id)}
+                        onOpen={() => setExpanded({ id: card.id, bin: card.currentBin })}
                         onMoveToGreen={moveToGreenFn}
                         onMoveToBin={moveToBinFn}
                         onDragActive={setDragging}
@@ -227,7 +238,7 @@ export function TaskCardsPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setExpandedId(null)}
+              onClick={() => setExpanded(null)}
             />
             <div
               className="fixed inset-0 z-50 flex items-center justify-center p-6"
