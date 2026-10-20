@@ -33,7 +33,8 @@ type Db = typeof prisma | Prisma.TransactionClient;
  * An archived class is a previous year's: the record of who taught it and who
  * sat in it. Its assignments are history, so nothing rewrites them.
  */
-export const ARCHIVED_CLASS = 'That class is from a previous academic year, so it is read-only.';
+export const ARCHIVED_CLASS =
+  'That class is from a previous academic year, so it is read-only.';
 
 /** A refusal a caller can render. Mirrors `ProvisioningError` in apps/api. */
 export class ClassroomError extends Error {
@@ -487,39 +488,6 @@ export async function writeTeacherClasses(
   }
 
   return { scopeCount: rows.length, classTeacherOf };
-}
-
-/**
- * Take one staff member out of a workspace, inside the caller's transaction.
- *
- * They give up every live class they take or look after — through
- * `writeTeacherClasses` with an empty answer, so a class card stops listing a
- * teacher who has gone — and the membership ends as `LEFT`. Nothing is
- * deleted: the papers they set, the archived classes they taught and the audit
- * trail all still name them, and re-adding the same email restores the
- * membership rather than failing on it (see `createStaff`).
- *
- * The caller has already loaded the membership WITH the tenant and decided the
- * caller may remove it; this only performs the removal.
- */
-export async function removeStaffMember(
-  db: Db,
-  { tenantId, membershipId }: { tenantId: string; membershipId: string },
-): Promise<{ releasedScopeRows: number }> {
-  const released = await db.classroomTeacherScope.count({
-    where: { tenantId, membershipId, classroom: { archivedAt: null } },
-  });
-  await writeTeacherClasses(db, {
-    tenantId,
-    membershipId,
-    resolved: { assignments: [], classTeacherOf: null },
-    mode: 'replace',
-  });
-  await db.tenantMembership.updateMany({
-    where: { id: membershipId, tenantId },
-    data: { status: 'LEFT', leftAt: new Date() },
-  });
-  return { releasedScopeRows: released };
 }
 
 /**

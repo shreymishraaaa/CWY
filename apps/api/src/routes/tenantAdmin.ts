@@ -42,7 +42,6 @@ import {
   isClassTeacherOfStudent,
   listClassrooms,
   mayTenantResetCredential,
-  removeStaffMember,
   replaceClassroomTeacherScope,
   resolveTeacherClasses,
   setClassTeacher,
@@ -234,9 +233,6 @@ tenantAdminRouter.get(
       where: {
         tenantId: req.tenant!.id,
         role: { in: ['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR'] },
-        // Removed staff are gone from the list. Their row is kept for the
-        // history that names them, and adding the email again restores it.
-        status: { not: 'LEFT' },
       },
       orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
       select: {
@@ -559,81 +555,6 @@ tenantAdminRouter.patch(
     });
 
     ok(res, updated);
-  }),
-);
-
-/**
- * DELETE /api/v1/tenant-admin/staff/:membershipId — remove someone from the school.
- *
- * Suspending keeps a teacher on their classes, waiting to be restored; removing
- * is for someone who has left. They give up every live class they take or look
- * after, lose access at once, and drop off the staff list — see
- * `removeStaffMember` for what is kept and why. Held to the same rules as the
- * status change above: never yourself, never a CWY-added account from inside,
- * and never the school's last active admin, which would leave it with nobody
- * who can run the console.
- */
-tenantAdminRouter.delete(
-  '/staff/:membershipId',
-  requireCapability('manage:memberships'),
-  asyncHandler(async (req, res) => {
-    const tenantId = req.tenant!.id;
-    const membershipId = param(req, 'membershipId');
-    // WITH the tenant: an id from another school is not found at all.
-    const target = await prisma.tenantMembership.findFirst({
-      where: {
-        id: membershipId,
-        tenantId,
-        role: { in: ['SCHOOL_ADMIN', 'TEACHER', 'COUNSELLOR'] },
-        status: { not: 'LEFT' },
-      },
-      select: {
-        id: true,
-        role: true,
-        status: true,
-        userId: true,
-        provisionedByPlatform: true,
-        user: { select: { name: true } },
-      },
-    });
-    if (!target) return fail(res, 404, 'Not found');
-
-    if (target.userId === req.user!.id) {
-      return fail(res, 400, 'You cannot remove yourself from the school.');
-    }
-    if (protectedFromCaller(req, target)) return fail(res, 403, PROTECTED_BY_CWY);
-    if (target.role === 'SCHOOL_ADMIN') {
-      const otherAdmins = await prisma.tenantMembership.count({
-        where: { tenantId, role: 'SCHOOL_ADMIN', status: 'ACTIVE', id: { not: target.id } },
-      });
-      if (otherAdmins === 0) {
-        return fail(res, 409, 'A school needs at least one active admin. Add another one first.');
-      }
-    }
-
-    const { releasedScopeRows } = await prisma.$transaction((tx) =>
-      removeStaffMember(tx, { tenantId, membershipId: target.id }),
-    );
-    // Losing access has to take effect now, not at session expiry.
-    await prisma.session.deleteMany({ where: { userId: target.userId } });
-
-    await writeAudit({
-      action: 'MEMBERSHIP_STATUS_CHANGED',
-      tenantId,
-      actorUserId: req.user!.id,
-      actorMembershipId: req.membership?.id ?? null,
-      targetUserId: target.userId,
-      targetMembershipId: target.id,
-      metadata: {
-        event: 'STAFF_REMOVED',
-        role: target.role,
-        from: target.status,
-        status: 'LEFT',
-        releasedScopeRows,
-      },
-    });
-
-    ok(res, { removed: true });
   }),
 );
 

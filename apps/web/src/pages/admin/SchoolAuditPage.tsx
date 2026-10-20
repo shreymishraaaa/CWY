@@ -51,7 +51,6 @@ const EVENT_LABEL: Record<string, (meta: Record<string, unknown>) => string> = {
   CLASS_BOOK_ADDED: (meta) =>
     `added the book “${String(meta.title ?? '')}”${meta.classroom ? ` to ${String(meta.classroom)}` : ''}`,
   CLASS_BOOK_REMOVED: (meta) => `removed the book “${String(meta.title ?? '')}”`,
-  STAFF_REMOVED: () => 'removed a staff member from the school',
 };
 
 function describe(entry: AuditEntry): string {
