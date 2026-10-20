@@ -73,7 +73,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
-  const [tab, setTab] = useState<Tab>('practice');
+  const [chosenTab, setTab] = useState<Tab>('practice');
   const [expanded, setExpanded] = useState(false);
   const [reattempting, setReattempting] = useState(false);
   const [reattemptResult, setReattemptResult] = useState<'correct' | 'incorrect' | 'error' | null>(null);
@@ -82,6 +82,9 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
   const isGreen = card.currentBin === 'GREEN';
   const canReattempt = card.questionType === 'MCQ' && Array.isArray(card.options) && card.options.length > 0;
   const tabs = card.currentBin === 'PINK' ? [...BASE_TABS, { key: 'tutor' as const, label: 'AI Tutor' }] : BASE_TABS;
+  // A card that leaves Pink loses its AI Tutor tab; one left open on it would
+  // render an empty panel, so the card falls back to Practice.
+  const tab: Tab = tabs.some((t) => t.key === chosenTab) ? chosenTab : 'practice';
 
   // Tap anywhere outside the card flips it back to the front, same "return
   // to the original screen" pattern the /cards board's expanded card uses.
