@@ -85,33 +85,33 @@ export function SchoolAuditPage() {
         isEmpty={audit.data?.entries.length === 0}
         empty={<p className="text-sm text-ink-soft">Nothing recorded yet.</p>}
       >
-        <div className="flex flex-col gap-1.5">
-          {audit.data?.entries.map((entry) => {
-            // Credential and bypass events are the ones a school should notice.
-            const notable =
-              entry.action === 'PASSWORD_RESET_ISSUED' ||
-              entry.action === 'DEVELOPMENT_BYPASS_LOGIN' ||
-              entry.action === 'SUPPORT_ACCESS';
-            return (
-              <Card key={entry.id} padding="10px 14px">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span
-                    className="text-sm"
-                    style={{ color: notable ? 'var(--bin-orange-deep)' : 'var(--text-body)' }}
-                  >
-                    {describe(entry)}
-                  </span>
-                  <span className="text-xs text-ink-faint">
-                    {new Date(entry.createdAt).toLocaleString('en-IN', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </span>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+      <div className="flex flex-col gap-1.5">
+        {audit.data?.entries.map((entry) => {
+          // Credential and bypass events are the ones a school should notice.
+          const notable =
+            entry.action === 'PASSWORD_RESET_ISSUED' ||
+            entry.action === 'DEVELOPMENT_BYPASS_LOGIN' ||
+            entry.action === 'SUPPORT_ACCESS';
+          return (
+            <Card key={entry.id} padding="10px 14px">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span
+                  className="text-sm"
+                  style={{ color: notable ? 'var(--bin-orange-deep)' : 'var(--text-body)' }}
+                >
+                  {describe(entry)}
+                </span>
+                <span className="text-xs text-ink-faint">
+                  {new Date(entry.createdAt).toLocaleString('en-IN', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </span>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
       </QueryState>
     </StudentPage>
   );
