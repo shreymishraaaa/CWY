@@ -86,6 +86,7 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
     marks,
     lightHint: String(record.lightHint ?? record.hint ?? '').trim(),
     strongHint: String(record.strongHint ?? '').trim(),
+    explanation: String(record.explanation ?? '').trim(),
     concept: String(record.concept ?? '').trim(),
     options,
     correctOptionIdx,
@@ -120,13 +121,15 @@ export async function solvePaper({
 
     // Layer 2, per item.
     if (
-      screenOutput(`${item.question} ${item.answer} ${item.lightHint} ${item.strongHint}`, {
-        surface: 'paper',
-      }).tripped
+      screenOutput(
+        `${item.question} ${item.answer} ${item.lightHint} ${item.strongHint} ${item.explanation}`,
+        { surface: 'paper' },
+      ).tripped
     ) {
       item.answer = REFUSAL_PAPER_ITEM;
       item.lightHint = '';
       item.strongHint = '';
+      item.explanation = '';
     }
 
     items.push(item);

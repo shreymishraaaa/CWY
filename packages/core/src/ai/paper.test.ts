@@ -46,6 +46,20 @@ describe('normalizePaperItem', () => {
     });
   });
 
+  // An upload arrives in the editor with its explanation already written; a
+  // row the model left without one stays blank rather than failing the paper.
+  it('carries the worked explanation, trimmed, and defaults it to blank', () => {
+    const explanation = [
+      'Factorising a quadratic.',
+      '1. Split — x^2 - 2x - 3x + 6',
+      '2. Factor — (x - 2)(x - 3)',
+    ].join('\n');
+    expect(normalizePaperItem({ ...base, explanation: `  ${explanation}  ` }, 1)?.explanation).toBe(
+      explanation,
+    );
+    expect(normalizePaperItem(base, 1)?.explanation).toBe('');
+  });
+
   it('falls back to the positional index when index is missing or invalid', () => {
     expect(normalizePaperItem({ ...base, index: undefined }, 7)?.index).toBe(7);
     expect(normalizePaperItem({ ...base, index: 'four' }, 7)?.index).toBe(7);
@@ -81,7 +95,9 @@ describe('normalizePaperItem', () => {
     });
 
     it('degrades to descriptive when there are too few or too many options', () => {
-      expect(normalizePaperItem({ ...base, options: ['a'], correctOptionIdx: 0 }, 1)?.options).toBeNull();
+      expect(
+        normalizePaperItem({ ...base, options: ['a'], correctOptionIdx: 0 }, 1)?.options,
+      ).toBeNull();
       expect(
         normalizePaperItem(
           { ...base, options: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], correctOptionIdx: 0 },

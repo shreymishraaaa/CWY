@@ -178,7 +178,18 @@ export async function processCustomPaperExtract(
       orderBy: { createdAt: 'desc' },
       select: { id: true, items: true, status: true },
     });
-    if (alreadySolved) {
+    // A solve from before rows carried an explanation would copy every row in
+    // blank; that paper is solved again, once, and the new solve is reused.
+    const reusable =
+      alreadySolved &&
+      Array.isArray(alreadySolved.items) &&
+      alreadySolved.items.every(
+        (row) =>
+          typeof row === 'object' &&
+          row !== null &&
+          String((row as { explanation?: unknown }).explanation ?? '').trim().length > 0,
+      );
+    if (alreadySolved && reusable) {
       logger.info('custom-paper-extract: identical paper already solved, copying result', {
         customPaperId,
         sourceId: alreadySolved.id,
