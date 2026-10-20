@@ -52,6 +52,7 @@ import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
 import { SchoolAcademicYearPage } from '@/pages/admin/SchoolAcademicYearPage';
+import { SchoolBooksPage } from '@/pages/admin/SchoolBooksPage';
 import { SupportSchoolLayout } from '@/components/admin/SupportSchool';
 
 function LegacyRedirect({ to }: { to: string }) {
@@ -256,6 +257,7 @@ export default function App() {
                 <Route path="staff" element={<SchoolStaffPage />} />
                 <Route path="classrooms" element={<SchoolClassroomsPage />} />
                 <Route path="students" element={<SchoolRosterPage />} />
+                <Route path="books" element={<SchoolBooksPage />} />
                 <Route path="academic-year" element={<SchoolAcademicYearPage />} />
                 <Route path="audit" element={<SchoolAuditPage />} />
               </Route>
@@ -293,6 +295,10 @@ export default function App() {
                   membership in any workspace, so these would 403 on every query
                   rather than render — "not found" is the honest answer, and it
                   matches what /admin/students already says. */}
+              <Route
+                path="/admin/books"
+                element={tenant.slug ? <SchoolBooksPage /> : <NotFoundPage />}
+              />
               <Route
                 path="/admin/settings"
                 element={tenant.slug ? <SchoolSettingsPage /> : <NotFoundPage />}
