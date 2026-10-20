@@ -30,6 +30,7 @@ import { diagnosticRouter } from './routes/diagnostic';
 import { challengeRouter } from './routes/challenge';
 import { doubtRouter } from './routes/doubt';
 import { tutorRouter } from './routes/tutor';
+import { videosRouter } from './routes/videos';
 import { reportsRouter, studentReportsRouter } from './routes/reports';
 
 /**
@@ -133,6 +134,7 @@ export function createApp(): Express {
   app.use('/api/v1/challenge', challengeRouter);
   app.use('/api/v1/doubt', doubtRouter);
   app.use('/api/v1/tutor', tutorRouter);
+  app.use('/api/v1/videos', videosRouter);
   app.use('/api/v1/reports', reportsRouter);
   app.use('/api/v1/students', studentReportsRouter);
   // Mounted last among the /api/v1 routers: these own several top-level paths

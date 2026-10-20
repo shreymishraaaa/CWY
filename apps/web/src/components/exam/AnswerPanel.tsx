@@ -20,6 +20,7 @@ import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
 import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 import { MathText } from '@/components/exam/MathText';
 import { MotivationBanner } from '@/components/MotivationBanner';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
 type AttemptResponse =
   | {
@@ -88,6 +89,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const [scanMode, setScanMode] = useState<'typed' | 'scan'>('typed');
   const [theoryOpen, setTheoryOpen] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
+  // The video library is open — watching there is video effort too.
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
   // Support unlocked for THIS question, captured from the wrong-attempt response.
   const [support, setSupport] = useState<SupportPayload | null>(null);
@@ -104,6 +107,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     startRef.current = Date.now();
     setScanMode('typed');
     setShowVideo(false);
+    setLibraryOpen(false);
     setSupport(null);
     setGradeNote(null);
     setTypedDraft('');
@@ -255,7 +259,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   });
 
   useEffortTimer('hint', !result && (attemptIndex ?? 1) >= 2);
-  useEffortTimer('video', showVideo && !result);
+  useEffortTimer('video', (showVideo || libraryOpen) && !result);
   useEffortTimer('theory', theoryOpen);
 
   if (!question || !activeId || !spId) return null;
@@ -450,14 +454,14 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                     instead of it. */}
                 {mistakeVideo && (
                   <div>
-                    <a
-                      href={mistakeVideo.url}
-                      target="_blank"
-                      rel="noreferrer"
+                    <WatchVideosButton
+                      source={{ query: mistakeVideo.query }}
+                      title={mistakeVideo.focus || 'Videos on your mistake'}
+                      onOpenChange={setLibraryOpen}
                       className="block w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       ▶ Watch videos on your mistake
-                    </a>
+                    </WatchVideosButton>
                     {mistakeVideo.focus && (
                       <p className="mt-1.5 text-xs text-slate-600">
                         Watch for: {mistakeVideo.focus}
@@ -467,17 +471,18 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                 )}
                 {/* A ref that names no single video — a search on the
                     sub-topic, which is what publish sets when the teacher
-                    chose none — cannot play in place, so it opens instead.
-                    Without this the lifeline silently vanished. */}
-                {!embed && !mistakeVideo && videoRef && /^https?:\/\//.test(videoRef) && (
-                  <a
-                    href={videoRef}
-                    target="_blank"
-                    rel="noreferrer"
+                    chose none — opens the video library, which finds the
+                    videos and plays them here. Without it the lifeline
+                    silently vanished. */}
+                {!embed && !mistakeVideo && videoRef && (
+                  <WatchVideosButton
+                    source={{ videoRef }}
+                    title="Videos on this sub-topic"
+                    onOpenChange={setLibraryOpen}
                     className="block w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     ▶ Watch videos on this sub-topic
-                  </a>
+                  </WatchVideosButton>
                 )}
                 <div className="flex gap-2">
                   <button

@@ -21,6 +21,7 @@ import type { BinColor, TaskCardDTO } from '@/types';
 import { BIN_FILL, BIN_LABEL, BIN_ORDER } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
 import { AITutorPanel } from '@/components/exam/AITutorPanel';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
 /** Lower index = better bin (BIN_ORDER is GREEN..PINK, best to worst). */
 function isBetterBin(target: BinColor, current: BinColor): boolean {
@@ -165,16 +166,17 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       );
     }
     if (t === 'video') {
+      // Played in the in-app library, never a new tab: a search reference
+      // becomes three to five videos the student picks from.
       return card.videoRef ? (
-        <a
-          href={card.videoRef}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center justify-between rounded-lg bg-slate-50 p-2.5 text-sm hover:bg-slate-100"
+        <WatchVideosButton
+          source={{ videoRef: card.videoRef }}
+          title={card.subtopicName}
+          className="flex w-full items-center justify-between rounded-lg bg-slate-50 p-2.5 text-left text-sm hover:bg-slate-100"
         >
           <span className="font-medium text-slate-700">{card.subtopicName}</span>
           <span className="text-xs font-semibold text-slate-500">Watch ▸</span>
-        </a>
+        </WatchVideosButton>
       ) : (
         <p className="text-xs text-slate-400">No video linked for this one yet.</p>
       );
