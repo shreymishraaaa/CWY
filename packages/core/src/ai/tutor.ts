@@ -12,17 +12,13 @@
  * nothing is persisted. Unlike the doubt solver, the tutor must NEVER reveal the
  * answer in either mode — it only asks guiding questions.
  *
- * Both modes run on OpenAI (`providers/openai.ts`) — the one AI surface that
- * does not use Gemini — and fall back to Gemini only when OpenAI cannot be
- * asked at all: no key, or its credit spent. The prompts, the guardrail
- * sandwich and the refusal string are provider-independent and unchanged by
- * either.
+ * Both modes use the configured tutor model through OpenRouter. The gateway
+ * handles provider routing; this chain never falls back to a direct API key.
  */
 
-import { logger, type Board, type Grade } from '@cwy/config';
-import { generateOpenAiJson, type OpenAiJsonResult } from './providers/openai';
-import { ThinkingLevel, generateJson } from './providers/gemini';
-import { AiNotConfigured, AiQuotaExhausted } from './providers/errors';
+import { env, type Board, type Grade } from '@cwy/config';
+import { TUTOR_AI_LIMITS } from '@cwy/config/contracts';
+import { generateOpenRouterJson, type OpenRouterJsonResult } from './providers/openrouter';
 import { tutorHumanPrompt, tutorSystemPrompt } from './prompts';
 import { tutorResponseJsonSchema, tutorResponseSchema } from './schemas';
 import type { TutorResponse, TutorTurn } from './schemas';
@@ -113,51 +109,22 @@ export function tutorInputTripped(turns: TutorTurn[], topic?: string | null): bo
   return screenInput(`${text} ${topic ?? ''}`, { surface: 'tutor' }).tripped;
 }
 
-/** Gemini takes the tutor's schema without the key only OpenAI's strict mode needs. */
-const { additionalProperties: _strictOnly, ...tutorGeminiJsonSchema } = tutorResponseJsonSchema;
-
-/** A student is waiting on the turn; past this, "try again" serves them better. */
-const GEMINI_TUTOR_TIMEOUT_MS = 30_000;
-
-/**
- * One tutor turn from OpenAI, or from Gemini when OpenAI cannot be asked.
- *
- * Only "not configured" and "credit spent" fall back. Both are permanent for
- * the request and say nothing about the turn itself, and without the fallback
- * a deployment that set up Gemini for every other surface had no tutor at all
- * — every Pink-card question answered 503. A failure after OpenAI's own retry
- * ladder is NOT retried on a second provider: that would double the wait a
- * student already sat through.
- */
+/** Tutor calls keep their shorter timeout and strict response schema. */
 async function generateTutorJson(
   system: string,
   user: string,
-): Promise<OpenAiJsonResult<TutorResponse>> {
-  try {
-    return await generateOpenAiJson({
-      system,
-      user,
-      schema: tutorResponseSchema,
-      jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
-      surface: 'tutor',
-    });
-  } catch (err) {
-    const openAiUnavailable =
-      (err instanceof AiNotConfigured || err instanceof AiQuotaExhausted) &&
-      err.provider === 'openai';
-    if (!openAiUnavailable) throw err;
-    logger.warn('Tutor: OpenAI unavailable, answering on Gemini', { reason: err.name });
-    const value = await generateJson({
-      system,
-      user,
-      schema: tutorResponseSchema,
-      responseJsonSchema: tutorGeminiJsonSchema,
-      thinkingLevel: ThinkingLevel.LOW,
-      timeoutMs: GEMINI_TUTOR_TIMEOUT_MS,
-      surface: 'tutor',
-    });
-    return { refused: false, value };
-  }
+): Promise<OpenRouterJsonResult<TutorResponse>> {
+  return generateOpenRouterJson({
+    system,
+    user,
+    schema: tutorResponseSchema,
+    jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
+    model: env.OPENROUTER_TUTOR_MODEL,
+    reasoningEffort: 'medium',
+    maxOutputTokens: TUTOR_AI_LIMITS.maxOutputTokens,
+    interactive: true,
+    surface: 'tutor',
+  });
 }
 
 export async function tutorReply({

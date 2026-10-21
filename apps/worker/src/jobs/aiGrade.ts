@@ -2,11 +2,7 @@ import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import type { AiGradeJobData } from '@cwy/config/contracts';
-import {
-  gradeAnswer,
-  mimeForKey,
-  type GeminiImage,
-} from '@cwy/core/ai';
+import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
 import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
 import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
 
@@ -163,11 +159,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
 
   // ── Resolve the answer text ──
   //
-  // A scan goes directly to Gemini's multimodal grader. There is deliberately no
+  // A scan goes to the multimodal grader through OpenRouter. There is deliberately no
   // OCR/transcription hop: the vision model evaluates the handwriting, diagrams
   // and mathematical layout together with the marking scheme.
   let answerText = submittedAnswer ?? '';
-  let gradingImages: GeminiImage[] | undefined;
+  let gradingImages: AiMedia[] | undefined;
 
   if (answerMethod === 'SCAN') {
     if (!s3Key) throw new Error('SCAN attempt has no s3Key');

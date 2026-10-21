@@ -3,8 +3,8 @@ import { Router } from 'express';
 import { logger, type Board, type Grade } from '@cwy/config';
 import { doubtBody } from '@cwy/config/contracts';
 import {
-  GeminiNotConfigured,
-  GeminiQuotaExhausted,
+  OpenRouterNotConfigured,
+  OpenRouterQuotaExhausted,
   mimeForKey,
   solvePhotoDoubt,
   solveTypedDoubt,
@@ -128,13 +128,13 @@ doubtRouter.post(
       // Release the claim so the student's retry is not 409-blocked.
       await releaseInFlight(`${key}:lock`);
 
-      if (err instanceof GeminiNotConfigured) {
-        logger.error('Doubt requested but GEMINI_API_KEY is not configured');
+      if (err instanceof OpenRouterNotConfigured) {
+        logger.error('Doubt requested but OPENROUTER_API_KEY is not configured');
         return fail(res, 503, 'Doubt solving is temporarily unavailable.');
       }
-      if (err instanceof GeminiQuotaExhausted) {
-        logger.error('Doubt solve hit the daily quota');
-        return fail(res, 503, err.message);
+      if (err instanceof OpenRouterQuotaExhausted) {
+        logger.error('Doubt solve hit the OpenRouter credit or quota limit');
+        return fail(res, 503, 'Doubt solving is temporarily unavailable.');
       }
 
       logger.error('Doubt solve failed', { err: (err as Error).message });

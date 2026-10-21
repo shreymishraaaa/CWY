@@ -3,7 +3,7 @@
  * service's Pydantic models.
  *
  * Each response schema is paired with a hand-written JSON Schema handed to
- * Gemini as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
+ * OpenRouter as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
  * Schema constrains what the model emits, the Zod schema is what actually
  * validates it, and a mismatch between them would let malformed output through.
  */
@@ -238,11 +238,13 @@ export const paperSolveResponseSchema = z.object({
 
 export const paperSolveResponseJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     items: {
       type: 'array',
       items: {
         type: 'object',
+        additionalProperties: false,
         properties: {
           index: { type: 'number' },
           question: { type: 'string' },
@@ -252,8 +254,10 @@ export const paperSolveResponseJsonSchema = {
           explanation: { type: 'string' },
           marks: { type: ['number', 'null'] },
           concept: { type: 'string' },
-          options: { type: 'array', items: { type: 'string' } },
-          correctOptionIdx: { type: 'number' },
+          // OpenRouter's Gemini schema path dropped optional MCQ fields in live
+          // PDF tests. Require every field, using null for non-MCQ questions.
+          options: { type: ['array', 'null'], items: { type: 'string' } },
+          correctOptionIdx: { type: ['integer', 'null'] },
         },
         required: [
           'index',
@@ -262,7 +266,10 @@ export const paperSolveResponseJsonSchema = {
           'strongHint',
           'answer',
           'explanation',
+          'marks',
           'concept',
+          'options',
+          'correctOptionIdx',
         ],
       },
     },

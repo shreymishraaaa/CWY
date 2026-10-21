@@ -28,11 +28,10 @@ import type { Board, Grade } from '@cwy/config';
 import type { ConceptOption } from '@cwy/config/contracts';
 import { tagConcept } from '../paperAuthoring';
 import {
-  GeminiNotConfigured,
-  ThinkingLevel,
+  OpenRouterNotConfigured,
   generateJson,
-  isGeminiConfigured,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+} from './providers/openrouter';
 import {
   conceptTagHumanPrompt,
   conceptTagSystemPrompt,
@@ -177,7 +176,7 @@ export function readConceptTags(
  * sure enough about. Rows it was not, and rows Layer 1 screened out, are simply
  * absent from the map.
  *
- * Throws `GeminiNotConfigured` without a key and the provider's errors once its
+ * Throws `OpenRouterNotConfigured` without a key and the provider's errors once its
  * retries are spent; callers fall back to `applyConceptTags(…, null)`.
  */
 export async function tagQuestionsWithAi(args: {
@@ -187,7 +186,7 @@ export async function tagQuestionsWithAi(args: {
   concepts: readonly ConceptOption[];
   items: readonly ConceptTagInput[];
 }): Promise<Map<number, ConceptTag>> {
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
   if (args.items.length === 0 || args.concepts.length === 0) return new Map();
 
   const plan = planConceptTagging(args.items, args.concepts);
@@ -208,7 +207,7 @@ export async function tagQuestionsWithAi(args: {
     schema: conceptTagResponseSchema,
     responseJsonSchema: conceptTagJsonSchema,
     maxOutputTokens: CONCEPT_TAG_MAX_OUTPUT_TOKENS,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'concept_tag',
   });
 

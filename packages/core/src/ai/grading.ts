@@ -16,12 +16,7 @@
  */
 
 import type { Board, Grade } from '@cwy/config';
-import {
-  MULTIMODAL_TIMEOUT_MS,
-  ThinkingLevel,
-  generateJson,
-  type GeminiImage,
-} from './providers/gemini';
+import { MULTIMODAL_TIMEOUT_MS, generateJson, type AiMedia } from './providers/openrouter';
 import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
@@ -37,7 +32,7 @@ export interface GradeArgs {
   board: Board;
   grade: Grade;
   attemptIndex: number;
-  images?: GeminiImage[];
+  images?: AiMedia[];
 }
 
 /**
@@ -109,7 +104,7 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     // ~2s for a typed answer on the same question — three rungs of the ladder
     // would be three minutes of spinner. Thinking budget is not what resolves a
     // smudged character anyway; image resolution is. Same level for both.
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'grading',
   });
 

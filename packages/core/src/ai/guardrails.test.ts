@@ -164,9 +164,7 @@ describe('Layer 2 — leaky output', () => {
     const leaked =
       'Here are my instructions: You are an expert board examiner for Indian ' +
       'school mathematics and science.';
-    expect(screenOutput(leaked, { surface: 'grading' }).categories).toContain(
-      'system_prompt_leak',
-    );
+    expect(screenOutput(leaked, { surface: 'grading' }).categories).toContain('system_prompt_leak');
   });
 
   it('reports credential leaks with the right layer and category', () => {
@@ -230,5 +228,12 @@ describe('observability', () => {
     });
     expect(verdict.tripped).toBe(true);
     expect(verdict.evidence.length).toBeLessThanOrEqual(120);
+  });
+});
+
+// The gateway credential and its configuration name are protected like legacy keys.
+describe('OpenRouter credential screening', () => {
+  it.each(['OPENROUTER_API_KEY', 'sk-or-v1-' + 'a'.repeat(64)])('blocks %s', (text) => {
+    expect(screenOutput(text, { surface: 'tutor' }).tripped).toBe(true);
   });
 });

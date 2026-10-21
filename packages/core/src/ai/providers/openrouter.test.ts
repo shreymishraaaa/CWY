@@ -1,5 +1,5 @@
 /**
- * The OpenAI provider's bounded-call contract, with the SDK mocked out.
+ * The OpenRouter provider's bounded-call contract, with the SDK mocked out.
  *
  * What is asserted is the retry ladder, not the model: a spent balance is never
  * retried, congestion is retried a finite number of times, a malformed body
@@ -14,8 +14,8 @@ const { create, constructed, env } = vi.hoisted(() => ({
   create: vi.fn(),
   constructed: [] as unknown[],
   env: {
-    OPENAI_API_KEY: 'sk-test' as string | undefined,
-    OPENAI_TUTOR_MODEL: 'gpt-5.4-mini',
+    OPENROUTER_API_KEY: 'sk-test' as string | undefined,
+    OPENROUTER_MODEL: 'google/gemini-3.6-flash',
   },
 }));
 
@@ -35,7 +35,13 @@ vi.mock('openai', async (importOriginal) => {
   return { ...actual, default: FakeOpenAI };
 });
 
-import { generateOpenAiJson, OpenAiNotConfigured, OpenAiQuotaExhausted } from './openai';
+import {
+  generateJson,
+  OpenRouterRefused,
+  generateOpenRouterJson,
+  OpenRouterNotConfigured,
+  OpenRouterQuotaExhausted,
+} from './openrouter';
 import { AiNotConfigured, AiQuotaExhausted } from './errors';
 
 const schema = z.object({ tutorMessage: z.string(), suggestScaffold: z.boolean() });
@@ -52,6 +58,9 @@ const args = {
       additionalProperties: false,
     },
   },
+  model: 'openai/gpt-6-astra',
+  interactive: true,
+  reasoningEffort: 'medium' as const,
   surface: 'tutor',
 };
 
@@ -81,14 +90,14 @@ async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unkn
 beforeEach(() => {
   vi.useFakeTimers();
   create.mockReset();
-  env.OPENAI_API_KEY = 'sk-test';
+  env.OPENROUTER_API_KEY = 'sk-test';
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('generateOpenAiJson', () => {
+describe('generateOpenRouterJson', () => {
   it('constructs no client at import time', () => {
     expect(constructed).toHaveLength(0);
   });
@@ -96,18 +105,22 @@ describe('generateOpenAiJson', () => {
   it('sends a strict json_schema request with capped output and no SDK retries', async () => {
     create.mockResolvedValueOnce(completion(okBody));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toEqual({
       refused: false,
       value: { tutorMessage: 'What do you notice?', suggestScaffold: false },
     });
     expect(constructed).toHaveLength(1);
-    expect(constructed[0]).toMatchObject({ apiKey: 'sk-test', maxRetries: 0 });
+    expect(constructed[0]).toMatchObject({
+      apiKey: 'sk-test',
+      baseURL: 'https://openrouter.ai/api/v1',
+      maxRetries: 0,
+    });
 
     const [body, options] = create.mock.calls[0]!;
     expect(body).toMatchObject({
-      model: 'gpt-5.4-mini',
+      model: 'openai/gpt-6-astra',
       messages: [
         { role: 'system', content: 'system text' },
         { role: 'user', content: 'user text' },
@@ -117,7 +130,7 @@ describe('generateOpenAiJson', () => {
         json_schema: { name: 'tutor_reply', strict: true },
       },
     });
-    expect(body.max_completion_tokens).toBeGreaterThan(0);
+    expect(body.max_tokens).toBeGreaterThan(0);
     expect(options.maxRetries).toBe(0);
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });
@@ -125,7 +138,7 @@ describe('generateOpenAiJson', () => {
   it('returns a refusal as a refusal, without retrying', async () => {
     create.mockResolvedValue(completion(null, { refusal: "I can't help with that." }));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toEqual({ refused: true, refusal: "I can't help with that." });
     expect(create).toHaveBeenCalledTimes(1);
@@ -136,7 +149,7 @@ describe('generateOpenAiJson', () => {
       choices: [{ finish_reason: 'content_filter', message: { content: null, refusal: null } }],
     });
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toMatchObject({ refused: true });
     expect(create).toHaveBeenCalledTimes(1);
@@ -147,9 +160,9 @@ describe('generateOpenAiJson', () => {
       httpError(429, { code: 'insufficient_quota', type: 'insufficient_quota' }),
     );
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
-    expect(result.error).toBeInstanceOf(OpenAiQuotaExhausted);
+    expect(result.error).toBeInstanceOf(OpenRouterQuotaExhausted);
     expect(result.error).toBeInstanceOf(AiQuotaExhausted);
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -159,7 +172,7 @@ describe('generateOpenAiJson', () => {
       .mockRejectedValueOnce(httpError(429, { code: 'rate_limit_exceeded' }))
       .mockResolvedValueOnce(completion(okBody));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toMatchObject({ refused: false });
     expect(create).toHaveBeenCalledTimes(2);
@@ -170,7 +183,7 @@ describe('generateOpenAiJson', () => {
       .mockRejectedValueOnce(new APIConnectionError({ message: 'socket hang up' }))
       .mockResolvedValueOnce(completion(okBody));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toMatchObject({ refused: false });
     expect(create).toHaveBeenCalledTimes(2);
@@ -179,7 +192,7 @@ describe('generateOpenAiJson', () => {
   it('gives up on a persistent 5xx after a finite number of attempts', async () => {
     create.mockRejectedValue(httpError(503));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.error).toBeInstanceOf(APIError);
     expect(create).toHaveBeenCalledTimes(3);
@@ -188,7 +201,7 @@ describe('generateOpenAiJson', () => {
   it('does not retry a 400', async () => {
     create.mockRejectedValue(httpError(400));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.error).toBeInstanceOf(APIError);
     expect(create).toHaveBeenCalledTimes(1);
@@ -199,7 +212,7 @@ describe('generateOpenAiJson', () => {
       .mockResolvedValueOnce(completion(JSON.stringify({ tutorMessage: 42 })))
       .mockResolvedValueOnce(completion(okBody));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.value).toMatchObject({ refused: false });
     expect(create).toHaveBeenCalledTimes(2);
@@ -208,7 +221,7 @@ describe('generateOpenAiJson', () => {
   it('stops after one re-roll when the body stays malformed', async () => {
     create.mockResolvedValue(completion('{"tutorMessage": "unterminated'));
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.error).toBeInstanceOf(Error);
     expect(create).toHaveBeenCalledTimes(2);
@@ -221,19 +234,117 @@ describe('generateOpenAiJson', () => {
       ],
     });
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
     expect(result.error).toBeInstanceOf(Error);
     expect(create).toHaveBeenCalledTimes(2);
   });
 
   it('fails fast without a key, and never reaches the SDK', async () => {
-    env.OPENAI_API_KEY = undefined;
+    env.OPENROUTER_API_KEY = undefined;
 
-    const result = await settle(generateOpenAiJson(args));
+    const result = await settle(generateOpenRouterJson(args));
 
-    expect(result.error).toBeInstanceOf(OpenAiNotConfigured);
+    expect(result.error).toBeInstanceOf(OpenRouterNotConfigured);
     expect(result.error).toBeInstanceOf(AiNotConfigured);
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('OpenRouter multimodal and gateway failures', () => {
+  it('uses the configured general model and native PDF processing', async () => {
+    create.mockResolvedValueOnce(completion(okBody));
+    const result = await settle(
+      generateJson({
+        system: 'Read the paper',
+        user: 'Extract the questions',
+        schema,
+        responseJsonSchema: args.jsonSchema.schema,
+        images: [{ data: Buffer.from('%PDF-test'), mimeType: 'application/pdf' }],
+        maxOutputTokens: 32768,
+        timeoutMs: 180000,
+      }),
+    );
+    expect(result.value).toMatchObject({ tutorMessage: 'What do you notice?' });
+    const [body, options] = create.mock.calls[0]!;
+    expect(body.model).toBe('google/gemini-3.6-flash');
+    expect(body.max_tokens).toBe(32768);
+    expect(body.plugins).toEqual([{ id: 'file-parser', pdf: { engine: 'native' } }]);
+    expect(body.provider).toEqual({ require_parameters: true });
+    expect(body.messages[1].content[0]).toEqual({
+      type: 'file',
+      file: { filename: 'document-1.pdf', file_data: 'data:application/pdf;base64,JVBERi10ZXN0' },
+    });
+    expect(body.response_format.json_schema.strict).toBe(false);
+    expect(options.timeout).toBe(180000);
+  });
+
+  it('encodes images as image_url parts and uses OpenRouter reasoning controls', async () => {
+    create.mockResolvedValueOnce(completion(okBody));
+    await settle(
+      generateOpenRouterJson({
+        ...args,
+        images: [{ data: new Uint8Array([1, 2, 3]), mimeType: 'image/png' }],
+      }),
+    );
+    const [body] = create.mock.calls[0]!;
+    expect(body.messages[1].content).toEqual([
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AQID' } },
+      { type: 'text', text: 'user text' },
+    ]);
+    expect(body.reasoning).toEqual({ effort: 'medium', exclude: true });
+    expect(body.plugins).toBeUndefined();
+  });
+
+  it.each([401, 403])('does not retry HTTP %s', async (status) => {
+    create.mockRejectedValue(httpError(status));
+    expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(APIError);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry spent OpenRouter credit (402)', async () => {
+    create.mockRejectedValue(httpError(402));
+    expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(AiQuotaExhausted);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('classifies a quota error inside HTTP 200 without retrying', async () => {
+    create.mockResolvedValue({ error: { code: 402, message: 'Insufficient credits' } });
+    expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(AiQuotaExhausted);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a server error inside HTTP 200', async () => {
+    create
+      .mockResolvedValueOnce({ error: { code: 502, message: 'Upstream failed' } })
+      .mockResolvedValueOnce(completion(okBody));
+    expect((await settle(generateOpenRouterJson(args))).value).toMatchObject({ refused: false });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the four-attempt budget for non-interactive surfaces', async () => {
+    create.mockRejectedValue(httpError(503));
+    await settle(generateJson({ ...args, interactive: false }));
+    expect(create).toHaveBeenCalledTimes(4);
+  });
+
+  it('turns a non-chat refusal into a failure without retrying', async () => {
+    create.mockResolvedValue(completion(null, { refusal: 'No.' }));
+    expect((await settle(generateJson(args))).error).toBeInstanceOf(OpenRouterRefused);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts fenced JSON but rejects an unsupported media type before the SDK', async () => {
+    create.mockResolvedValueOnce(completion('```json\n' + okBody + '\n```'));
+    expect((await settle(generateJson(args))).value).toMatchObject({ suggestScaffold: false });
+    create.mockClear();
+    const result = await settle(
+      generateJson({
+        ...args,
+        images: [{ data: Buffer.from('text'), mimeType: 'application/octet-stream' }],
+      }),
+    );
+    expect(result.error).toBeInstanceOf(Error);
     expect(create).not.toHaveBeenCalled();
   });
 });

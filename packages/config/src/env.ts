@@ -52,22 +52,16 @@ const schema = z.object({
   S3_ENV: z.enum(['local', 'development', 'test', 'staging', 'production']),
   S3_PRESIGN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
 
-  // Optional so the stack boots and every non-AI surface works without a key.
-  // The Gemini provider raises a typed error when a call is actually attempted.
-  GEMINI_API_KEY: z.string().optional(),
-
-  // The two student tutors (topic and Pink-card) run on OpenAI; every other AI
-  // surface stays on Gemini. Optional for the same reason as GEMINI_API_KEY —
-  // the tutor answers 503 until a key is set. The model must be a Chat
-  // Completions model that supports Structured Outputs.
-  OPENAI_API_KEY: z.string().optional(),
+  // One gateway for all AI calls; importing or booting the app needs no key.
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.6-flash'),
+  OPENROUTER_TUTOR_MODEL: z.string().min(1).default('openai/gpt-6-astra'),
 
   // YouTube Data API v3, for the students' in-app video library. Optional:
   // without it the library says videos are unavailable, and nothing else
   // changes. A search costs 100 of the default 10,000 daily quota units, so
   // results are cached per query for a week.
   YOUTUBE_API_KEY: z.string().optional(),
-  OPENAI_TUTOR_MODEL: z.string().min(1).default('gpt-5.4-mini'),
 
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('Compete With Yourself <no-reply@example.com>'),

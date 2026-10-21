@@ -330,6 +330,17 @@ export const tutorTurnSchema = z.object({
   message: z.string().max(1_000),
 });
 
+/** Reasoning shares the output cap; leave room for the tutor's visible reply. */
+export const TUTOR_AI_LIMITS = {
+  maxOutputTokens: 16_384,
+  maxAttempts: 3,
+  attemptTimeoutMs: 30_000,
+} as const;
+
+/** Cover every server attempt, with headroom for backoff and HTTP transit. */
+export const TUTOR_REQUEST_TIMEOUT_MS =
+  TUTOR_AI_LIMITS.maxAttempts * TUTOR_AI_LIMITS.attemptTimeoutMs + 10_000;
+
 export const tutorSessionBody = z.object({
   questionId: z.string().min(1),
   studentHistory: z.array(tutorTurnSchema).max(8),

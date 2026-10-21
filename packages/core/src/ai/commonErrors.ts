@@ -14,14 +14,12 @@
  */
 
 import { z } from 'zod';
-import type { Board, Grade } from '@cwy/config';
+import { env, type Board, type Grade } from '@cwy/config';
 import {
-  GEMINI_MODEL,
-  GeminiNotConfigured,
-  ThinkingLevel,
+  OpenRouterNotConfigured,
   generateJson,
-  isGeminiConfigured,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+} from './providers/openrouter';
 import {
   commonErrorsHumanPrompt,
   commonErrorsSystemPrompt,
@@ -94,8 +92,8 @@ export type CommonErrorsAiOutcome =
 /**
  * Ask the model for the misconceptions behind a topic's wrong choices.
  *
- * Throws `GeminiNotConfigured` without a key, `GeminiQuotaExhausted` when the
- * daily quota is spent, and the provider's last error once its retries are
+ * Throws `OpenRouterNotConfigured` without a key, `OpenRouterQuotaExhausted` when the
+ * gateway credit or quota is spent, and the provider's last error once its retries are
  * exhausted — the job decides which of those are worth a BullMQ retry.
  */
 export async function summariseCommonErrors(args: {
@@ -104,7 +102,7 @@ export async function summariseCommonErrors(args: {
   topic: string;
   questions: CommonErrorsPromptQuestion[];
 }): Promise<CommonErrorsAiOutcome> {
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
 
   // Layer 1, per question.
   const questions = args.questions.filter(
@@ -120,7 +118,7 @@ export async function summariseCommonErrors(args: {
     schema: commonErrorsResponseSchema,
     responseJsonSchema: commonErrorsJsonSchema,
     maxOutputTokens: COMMON_ERRORS_MAX_OUTPUT_TOKENS,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'common_errors',
   });
 
@@ -135,7 +133,7 @@ export async function summariseCommonErrors(args: {
   return {
     status: 'ok',
     errors: result.errors,
-    model: GEMINI_MODEL,
+    model: env.OPENROUTER_MODEL,
     sent: questions.map((q) => q.ref),
   };
 }

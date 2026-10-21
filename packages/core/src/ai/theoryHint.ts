@@ -20,11 +20,10 @@
 import { z } from 'zod';
 import type { Board, Grade } from '@cwy/config';
 import {
-  GeminiNotConfigured,
-  ThinkingLevel,
+  OpenRouterNotConfigured,
   generateJson,
-  isGeminiConfigured,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+} from './providers/openrouter';
 import { theoryHintHumanPrompt, theoryHintSystemPrompt } from './prompts';
 import { screenInput, screenOutput } from './guardrails';
 import { quotesAnOption } from './videoHint';
@@ -93,7 +92,7 @@ export function withoutOptionQuotes(
  * A short note on the idea the question tests, or null when the drawer should
  * keep to the stored note: a guardrail tripped, or nothing usable survived.
  *
- * Throws `GeminiNotConfigured` without a key and the provider's errors once its
+ * Throws `OpenRouterNotConfigured` without a key and the provider's errors once its
  * retries are spent; the route treats every throw as "fall back".
  */
 export async function theoryHintFor(args: {
@@ -105,7 +104,7 @@ export async function theoryHintFor(args: {
   question: string;
   options: string[];
 }): Promise<TheoryHint | null> {
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
 
   const input = {
     subject: clamp(args.subject, LABEL_CHARS),
@@ -133,7 +132,7 @@ export async function theoryHintFor(args: {
     schema: theoryHintResponseSchema,
     responseJsonSchema: theoryHintJsonSchema,
     maxOutputTokens: THEORY_HINT_MAX_OUTPUT_TOKENS,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     timeoutMs: THEORY_HINT_TIMEOUT_MS,
     surface: 'theory_hint',
   });

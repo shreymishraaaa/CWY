@@ -9,7 +9,7 @@ import {
   AiNotConfigured,
   AiQuotaExhausted,
   applyConceptTags,
-  isGeminiConfigured,
+  isOpenRouterConfigured,
   solvePaper,
   tagQuestionsWithAi,
   type PaperSolveItem,
@@ -22,7 +22,7 @@ import { getObjectBytes } from '@cwy/utilities';
  * differ only in whose sub-topics a row may be filed under.
  *
  * The uploader presigns and PUTs a PDF straight to S3; this worker fetches it,
- * sends the original bytes directly to Gemini, files each extracted question
+ * sends the original bytes through OpenRouter, files each extracted question
  * under one of the subject's real sub-topics in a second, much smaller call,
  * and persists the rows for review. Nothing is published from here.
  *
@@ -135,8 +135,8 @@ export async function processCustomPaperExtract(
   // No key is not a transient fault: say so now, in words the uploader can act
   // on, rather than fetching the file and burning BullMQ's retries on a call
   // that cannot succeed. The draft stays, and can be filled in by hand.
-  if (!isGeminiConfigured()) {
-    logger.warn('custom-paper-extract: GEMINI_API_KEY is not configured', { customPaperId });
+  if (!isOpenRouterConfigured()) {
+    logger.warn('custom-paper-extract: OPENROUTER_API_KEY is not configured', { customPaperId });
     await failPaper(paper.id, NOT_CONFIGURED_MESSAGE);
     return;
   }

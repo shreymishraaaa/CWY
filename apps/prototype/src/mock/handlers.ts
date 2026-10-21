@@ -1713,7 +1713,7 @@ route('POST', /^\/tutor\/topic$/, ({ body }) => {
  * the CALLER's Pink bucket, checked on every turn because cards move. Then only
  * the question's display text — never its answer key — goes to
  * `/__prototype-ai/tutor` (`vite.config.ts`), which runs the product's own
- * `tutorReply()` on OpenAI with the key held server-side.
+ * `tutorReply()` through OpenRouter with the key held server-side.
  */
 route('POST', /^\/tutor\/session$/, async ({ body }) => {
   const persona = me();

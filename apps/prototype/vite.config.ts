@@ -34,15 +34,14 @@ const MAX_TURN_CHARS = 1_000;
 const TUTOR_TURNS_PER_DAY = 300;
 
 /**
- * The Pink-card AI Tutor — the real one, on OpenAI.
+ * The Pink-card AI Tutor — the real one, through OpenRouter.
  *
  * The prototype has no API server, so this dev-server endpoint stands in for
  * `POST /tutor/session` in `apps/api`. It runs the product's own
  * `tutorReply()` from `packages/core/src/ai/tutor.ts` — the same Socratic
- * prompt, the same two guardrail layers, the same OpenAI call (and the same
- * Gemini fallback when OpenAI has no key or credit) — loaded through
+ * prompt, the same two guardrail layers, and the same OpenRouter call — loaded through
  * Vite so its TypeScript runs as-is. The browser never sees the key: it lives
- * in the repo-root `.env` as `OPENAI_API_KEY`, which `@cwy/config` reads here,
+ * in the repo-root `.env` as `OPENROUTER_API_KEY`, which `@cwy/config` reads here,
  * on the server.
  *
  * The mock route (`mock/handlers.ts`, `POST /tutor/session`) does the gating —
@@ -141,15 +140,13 @@ function pinkTutor(): Plugin {
           const name = err instanceof Error ? err.name : '';
           const message = err instanceof Error ? err.message : String(err);
           server.config.logger.error(`[pink-tutor] ${name}: ${message}`);
-          // The tutor falls back to Gemini when OpenAI has no key or no credit,
-          // so these surface only when NEITHER provider can answer.
-          if (name === 'OpenAiNotConfigured' || name === 'GeminiNotConfigured') {
+          if (name === 'OpenRouterNotConfigured') {
             return reply(503, {
               error:
-                'The AI Tutor is not set up: add OPENAI_API_KEY (or GEMINI_API_KEY) to the .env at the repo root, then restart the prototype.',
+                'The AI Tutor is not set up: add OPENROUTER_API_KEY to the .env at the repo root, then restart the prototype.',
             });
           }
-          if (name === 'OpenAiQuotaExhausted' || name === 'GeminiQuotaExhausted') {
+          if (name === 'OpenRouterQuotaExhausted') {
             return reply(503, {
               error: 'The AI Tutor is unavailable: the AI account has no credit left.',
             });

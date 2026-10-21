@@ -92,7 +92,7 @@ future mobile          ─┤
 | `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
 | `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |
 | `packages/db`        | Prisma schema, migrations, shared client.                                                                                                     |
-| `packages/core`      | Framework-independent domain logic. `src/ai` holds the Gemini and OpenAI (tutors only) providers, prompts, guardrails, grading.                |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the OpenRouter gateway, prompts, guardrails, grading.                |
 | `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                  |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
@@ -413,14 +413,15 @@ the `whisper-grade` queue and audio stub, `prom-client` and `/metrics`, WhatsApp
 and FCM delivery, Puppeteer PDF rendering, `multer`, Terraform/ECS, and
 `INTERNAL_API_TOKEN`.
 
-**Two AI providers, split by surface.** The two student tutors — the topic
-tutor (`POST /tutor/topic`) and the Pink-card tutor (`POST /tutor/session`) —
-run on OpenAI through `providers/openai.ts`. Everything else — grading, OCR,
-doubt solving, paper extraction, TEAM and content drafting, and any new AI
-surface unless decided otherwise — runs on Gemini. The old GPT-4o photo-doubt
-path and Google Cloud Vision stay gone. The tutors fall back to Gemini — same
-prompts, same guardrails — only when OpenAI cannot be asked at all (no key, or
-its credit spent); any other OpenAI failure is not retried on Gemini.
+**One AI gateway: OpenRouter.** Every AI surface uses `OPENROUTER_API_KEY`
+through `packages/core/src/ai/providers/openrouter.ts`. `OPENROUTER_MODEL`
+defaults to `google/gemini-3.6-flash` for grading, multimodal paper parsing,
+doubt solving and content drafting. The two student tutors use
+`OPENROUTER_TUTOR_MODEL` (default `openai/gpt-6-astra`) with `medium` reasoning
+through the same gateway. Tutor token and timing limits live in `TUTOR_AI_LIMITS`;
+the browser's request timeout covers the server's full retry budget.
+Do not add direct provider clients or fall back to legacy Gemini/OpenAI keys.
+The OpenAI SDK is the compatible HTTP client; all requests go to OpenRouter.
 
 ## Working with the old repository
 

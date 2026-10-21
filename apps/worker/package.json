@@ -17,7 +17,6 @@
     "@cwy/core": "workspace:*",
     "@cwy/db": "workspace:*",
     "@cwy/utilities": "workspace:*",
-    "@google/genai": "^2.17.1",
     "@prisma/client": "6.19.3",
     "bullmq": "^5.81.3",
     "dotenv": "^17.4.2",

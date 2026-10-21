@@ -27,7 +27,7 @@ import {
 } from '@cwy/config/contracts';
 import type { Prisma, PrismaClient } from '@cwy/db';
 import type { CommonErrorsPromptQuestion } from './ai/prompts';
-import { GeminiNotConfigured, GeminiQuotaExhausted } from './ai/providers/gemini';
+import { OpenRouterNotConfigured, OpenRouterQuotaExhausted } from './ai/providers/openrouter';
 import {
   summariseCommonErrors,
   type CommonErrorsAiOutcome,
@@ -506,7 +506,7 @@ export async function refreshTopicCommonErrors(
   } catch (err) {
     // Neither gets better with a BullMQ retry tonight. Leaving `checkedAt`
     // alone means tomorrow's sweep tries again.
-    if (err instanceof GeminiNotConfigured || err instanceof GeminiQuotaExhausted) {
+    if (err instanceof OpenRouterNotConfigured || err instanceof OpenRouterQuotaExhausted) {
       return { status: 'ai_unavailable' };
     }
     throw err;

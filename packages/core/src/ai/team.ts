@@ -16,10 +16,9 @@ import type { Board, Grade } from '@cwy/config';
 import type { TeamPart } from '@cwy/config/contracts';
 import {
   generateJson,
-  isGeminiConfigured,
-  GeminiNotConfigured,
-  ThinkingLevel,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+  OpenRouterNotConfigured,
+} from './providers/openrouter';
 import { teamDraftHumanPrompt, teamDraftSystemPrompt } from './prompts';
 import { teamDraftJsonSchema, teamDraftSchema } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
@@ -55,7 +54,7 @@ export async function draftTeamParts(args: {
 }): Promise<TeamDraft> {
   // Fail fast. Without a key the provider would throw on every attempt, and
   // each throw looks transient to the retry ladder.
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
 
   const question = clamp(args.question.trim(), QUESTION_LIMIT, { surface: 'team' });
   const options = (args.options ?? []).map((o) => o.trim()).filter(Boolean);
@@ -83,7 +82,7 @@ export async function draftTeamParts(args: {
     }),
     schema: teamDraftSchema,
     responseJsonSchema: teamDraftJsonSchema,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'team',
   });
 

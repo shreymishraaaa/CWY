@@ -16,7 +16,7 @@ import {
   type CommonErrorsSourceQuestion,
   type WrongAttemptRow,
 } from './commonErrors';
-import { GeminiNotConfigured } from './ai/providers/gemini';
+import { OpenRouterNotConfigured } from './ai/providers/openrouter';
 import { TRUNCATION_MARKER } from './ai/textguard';
 
 const NOW = new Date('2026-10-07T20:00:00.000Z');
@@ -407,7 +407,7 @@ describe('refreshTopicCommonErrors', () => {
   it('writes nothing when the model is unavailable, so tomorrow retries', async () => {
     const { db, upsert } = fakeDb({ wrong: ENOUGH });
     const summarise = vi.fn(async () => {
-      throw new GeminiNotConfigured();
+      throw new OpenRouterNotConfigured();
     });
     const result = await refreshTopicCommonErrors(PAIR, { db, now: NOW, summarise });
     expect(result).toEqual({ status: 'ai_unavailable' });

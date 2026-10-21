@@ -40,8 +40,8 @@ import { visibleTo } from '../lib/paperAuthoring';
  * indefinitely. A turn the model failed to answer is refunded: the student got
  * nothing for it.
  *
- * Both tutors run on OpenAI; every other AI surface is Gemini. The error mapping
- * below matches the provider-neutral bases, so it does not care which.
+ * Both tutors use the configured tutor model through OpenRouter. The error
+ * mapping below distinguishes missing configuration and spent credit.
  */
 export const tutorRouter: Router = Router();
 tutorRouter.use(requireAuth, requireTenantContext);
