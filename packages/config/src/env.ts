@@ -55,6 +55,7 @@ const schema = z.object({
   // One gateway for all AI calls; importing or booting the app needs no key.
   OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.6-flash'),
+  OPENROUTER_SCAN_MODEL: z.string().min(1).default('google/gemini-3.8-flash'),
   OPENROUTER_TUTOR_MODEL: z.string().min(1).default('openai/gpt-6-astra'),
 
   // YouTube Data API v3, for the students' in-app video library. Optional:

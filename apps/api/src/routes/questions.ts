@@ -378,7 +378,7 @@ questionsRouter.post(
       return fail(
         res,
         400,
-        `Question ${notOffered.id} is not multiple choice; papers are MCQ only.`,
+        `Question ${notOffered.id} uses a question type that is not supported in papers.`,
       );
     }
 

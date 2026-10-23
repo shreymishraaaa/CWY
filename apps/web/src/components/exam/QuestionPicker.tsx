@@ -21,6 +21,7 @@ function fmtAlloc(seconds: number): string {
 
 export function QuestionPicker({ questions, results, onPick }: QuestionPickerProps) {
   const completionOrder = useExamStore((s) => s.completionOrder);
+  const attempts = useExamStore((s) => s.attempts);
   const [tooltipId, setTooltipId] = useState<string | null>(null);
 
   // Serial number derives from the paper's declared order.
@@ -75,6 +76,9 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
               <span className="flex items-center gap-1 text-xs text-slate-500">
                 <ClockIcon className="h-3.5 w-3.5" /> {fmtAlloc(q.allocatedSeconds)}
               </span>
+              {attempts[q.id]?.some((attempt) => attempt.reviewReason) && (
+                <span className="text-xs font-semibold text-ink-soft">Flagged for teacher</span>
+              )}
 
               {tooltipId === q.id && (q.topicName || q.subtopicName) && (
                 <div

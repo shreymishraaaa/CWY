@@ -51,9 +51,9 @@ uploadsRouter.post(
 
     // The session must exist, belong to the caller, and still be open. Signing a
     // URL for a submitted paper would let a student attach work after the fact.
-    const session = await prisma.studentPaper.findUnique({
-      where: { id: studentPaperId },
-      select: { studentId: true, status: true },
+    const session = await prisma.studentPaper.findFirst({
+      where: { id: studentPaperId, tenantId: req.tenant!.id },
+      select: { studentId: true, status: true, paper: { select: { questionIds: true } } },
     });
     if (!session || session.studentId !== req.user!.id) {
       return fail(res, 404, 'Session not found.');
@@ -61,6 +61,14 @@ uploadsRouter.post(
     if (session.status !== 'in_progress') {
       return fail(res, 409, 'This paper has already been submitted.');
     }
+    if (!session.paper.questionIds.includes(questionId)) {
+      return fail(res, 404, 'Question not found in this paper.');
+    }
+    const review = await prisma.attempt.findFirst({
+      where: { studentPaperId, questionId, reviewReason: { not: null } },
+      select: { id: true },
+    });
+    if (review) return fail(res, 409, 'This answer is flagged for your teacher.');
 
     const s3Key = scanKey({
       tenantId: req.tenant!.id,

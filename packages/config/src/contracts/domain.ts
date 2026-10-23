@@ -74,6 +74,8 @@ export interface Attempt {
   secondsTaken: number;
   partialMarks?: number | null;
   aiHint?: string | null;
+  reviewReason?: string | null;
+  scanConfidence?: number | null;
 }
 
 export interface QuestionResult {
@@ -142,6 +144,8 @@ export type AiGradeJobResult =
       attemptIndex: number;
       isCorrect: null;
       confidence: number;
+      scanConfidence: number | null;
+      reviewReason: string;
       errorFlags: string[];
     }
   | {
@@ -167,7 +171,7 @@ export interface JobStatus {
 }
 
 /** Server-sent event names on `GET /events/student-papers/:spId`. */
-export type ExamEventName = 'question-graded' | 'report-ready';
+export type ExamEventName = import('./jobs').SseMessage['event'];
 
 /**
  * A graded attempt, pushed to any live listener.

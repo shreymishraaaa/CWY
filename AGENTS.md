@@ -10,14 +10,16 @@ a board or grade list in code: read the tables. A code is permanent once used,
 because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 `10` and `G9` into `9`, and must keep doing exactly that for existing codes).
 
-**Papers are multiple choice only, for now.** `ENABLED_QUESTION_TYPES` in
-`packages/config/src/contracts/authoring.ts` is the one switch. It is enforced
-where `Paper.questionIds` is WRITTEN — the seed, teacher publish, the admin paper
-route, practice, drills, the diagnostic, mini tests — and in the authoring
-forms and bank pickers, never per reader: a paper that only holds MCQs makes the
-exam, reports and cards correct without knowing the rule. Written questions stay
-in the bank, and written-answer grading stays in the code, unreachable from a
-paper; widening the list is the whole of turning it back on. An exam has exactly
+**Papers support MCQs and short, medium and long descriptive answers.**
+`ENABLED_QUESTION_TYPES` in `packages/config/src/contracts/authoring.ts` is the
+single allowlist for publishing, seed content and authoring pickers. Written
+answers can be typed or uploaded as a scan. Scans use `OPENROUTER_SCAN_MODEL`
+(default `google/gemini-3.8-flash`) through OpenRouter. The model returns a
+separate reading-confidence score from 0 to 1; below `MIN_SCAN_CONFIDENCE` (0.5),
+or when that score is missing, the attempt is flagged for teacher review.
+A flagged answer has no grade, hint or mastery bucket, and is excluded from
+marks and averages. `Attempt.reviewReason` persists the flag; the teacher's
+review queue is scoped to their papers, classrooms and students. An exam has exactly
 two clocks — the paper's, and each question's Green/Purple clock. The written
 reading window that once ran before the latter is retired; its column
 (`Question.answerUnlockSeconds`) awaits a contract migration and must not be

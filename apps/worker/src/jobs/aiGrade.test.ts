@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Job } from 'bullmq';
+import type { AiGradeJobData } from '@cwy/config/contracts';
+
+const mocks = vi.hoisted(() => ({
+  db: {
+    studentPaper: { findUnique: vi.fn() },
+    question: { findUnique: vi.fn() },
+    attempt: { findUnique: vi.fn(), update: vi.fn() },
+    questionResult: { findUnique: vi.fn() },
+  },
+  grade: vi.fn(),
+  finalize: vi.fn(),
+  publish: vi.fn(),
+  read: vi.fn(),
+}));
+vi.mock('@cwy/db', () => ({ prisma: mocks.db }));
+vi.mock('@cwy/config', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
+vi.mock('@cwy/core/ai', () => ({ gradeAnswer: mocks.grade, mimeForKey: () => 'image/png' }));
+vi.mock('@cwy/core', () => ({
+  finalizeAttempt: mocks.finalize,
+  revealSupportContent: vi.fn(),
+  supportAfterWrongAttempt: vi.fn(),
+}));
+vi.mock('@cwy/utilities', () => ({ getObjectBytes: mocks.read, publishExamEvent: mocks.publish }));
+import { processAiGrade } from './aiGrade';
+
+const job = {
+  id: 'grade-1',
+  data: {
+    tenantId: 'school-a',
+    studentPaperId: 'sitting',
+    questionId: 'question',
+    attemptIndex: 1,
+    answerMethod: 'SCAN',
+    submittedAnswer: null,
+    s3Key: 'scan.png',
+  },
+} as Job<AiGradeJobData>;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.db.studentPaper.findUnique.mockResolvedValue({
+    id: 'sitting',
+    tenantId: 'school-a',
+    studentId: 'student',
+  });
+  mocks.db.question.findUnique.mockResolvedValue({
+    id: 'question',
+    board: 'CBSE',
+    grade: 'TEN',
+    allocatedSeconds: 60,
+    maxMarks: 2,
+  });
+  mocks.db.attempt.findUnique.mockResolvedValue({
+    id: 'attempt',
+    isCorrect: null,
+    reviewReason: null,
+    secondsTaken: 10,
+    answerMethod: 'SCAN',
+  });
+  mocks.db.attempt.update.mockImplementation(async ({ data }) => ({
+    id: 'attempt',
+    answerMethod: 'SCAN',
+    secondsTaken: 10,
+    ...data,
+  }));
+  mocks.read.mockResolvedValue(Buffer.from('scan'));
+  mocks.grade.mockResolvedValue({
+    isCorrect: null,
+    manualReview: true,
+    confidence: 0.9,
+    scanConfidence: 0.3,
+    errorFlags: ['low_scan_confidence'],
+    hint: '',
+    partialMarks: 0,
+  });
+});
+
+describe('answers flagged for teacher review', () => {
+  it('persists the original attempt as ungraded and publishes the review without creating a bucket', async () => {
+    expect(await processAiGrade(job)).toMatchObject({
+      manualReview: true,
+      isCorrect: null,
+      scanConfidence: 0.3,
+      reviewReason: 'low_scan_confidence',
+    });
+    expect(mocks.db.attempt.update).toHaveBeenCalledWith({
+      where: { id: 'attempt' },
+      data: {
+        reviewReason: 'low_scan_confidence',
+        scanConfidence: 0.3,
+        isCorrect: null,
+        partialMarks: null,
+        aiHint: null,
+      },
+    });
+    expect(mocks.finalize).not.toHaveBeenCalled();
+    expect(mocks.publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'answer-review',
+        payload: expect.objectContaining({ reviewReason: 'low_scan_confidence', isCorrect: null }),
+      }),
+    );
+  });
+
+  it('replays a persisted review without another model call or grade', async () => {
+    mocks.db.attempt.findUnique.mockResolvedValue({
+      reviewReason: 'low_scan_confidence',
+      scanConfidence: 0.3,
+      isCorrect: null,
+    });
+    expect(await processAiGrade(job)).toMatchObject({ manualReview: true, scanConfidence: 0.3 });
+    expect(mocks.grade).not.toHaveBeenCalled();
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+
+  it('rejects a cross-tenant job before reading the image or invoking AI', async () => {
+    await expect(
+      processAiGrade({ ...job, data: { ...job.data, tenantId: 'school-b' } } as typeof job),
+    ).rejects.toThrow('Tenant mismatch');
+    expect(mocks.read).not.toHaveBeenCalled();
+    expect(mocks.grade).not.toHaveBeenCalled();
+  });
+});

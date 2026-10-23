@@ -71,6 +71,7 @@ import {
 } from '../lib/teacherScope';
 import { teacherReportsRouter } from './teacherReports';
 import { teacherAuthoringRouter } from './teacherAuthoring';
+import { answerReviewsRouter } from './answerReviews';
 
 /**
  * Teacher surfaces: custom-paper upload and publish, class overview, roster,
@@ -105,6 +106,7 @@ teacherRouter.use(teacherReportsRouter);
 // Concepts, tagging, TEAM drafts, the question bank, content → questions, and
 // authoring into the bank.
 teacherRouter.use(teacherAuthoringRouter);
+teacherRouter.use(answerReviewsRouter);
 
 /** Drafts and extracted papers that are safe for a teacher to edit or publish. */
 const REVIEWABLE = ['draft', 'review', 'done'] as const;

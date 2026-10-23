@@ -13,6 +13,7 @@ import {
 } from '@cwy/core';
 import { theoryHintFor, videoHintFor } from '@cwy/core/ai';
 import {
+  aiGradeJobId,
   enqueueAiGrade,
   getOrSetTheoryHint,
   getOrSetVideoHint,
@@ -704,6 +705,19 @@ examRouter.post(
       return fail(res, 409, 'Question already finalized; no further attempts allowed.');
     }
 
+    // This question is awaiting a teacher. Neither a retry nor "unanswered"
+    // may overwrite the scan or turn the withheld grade into a Pink bucket.
+    const review = await prisma.attempt.findFirst({
+      where: {
+        studentPaperId: session.id,
+        questionId: body.questionId,
+        reviewReason: { not: null },
+      },
+      select: { id: true },
+    });
+    if (review)
+      return fail(res, 409, 'This answer is flagged for your teacher and has not been graded.');
+
     // Ladder integrity: attempt N>1 requires attempt N-1 to exist and be wrong.
     if (body.attemptIndex > 1) {
       const previous = await prisma.attempt.findUnique({
@@ -740,10 +754,34 @@ examRouter.post(
           attemptIndex: body.attemptIndex,
         },
       },
-      select: { isCorrect: true },
+      select: { isCorrect: true, answerMethod: true, submittedAnswer: true, s3Key: true },
     });
     if (sameRung && sameRung.isCorrect !== null) {
       return fail(res, 409, `Attempt ${body.attemptIndex} has already been answered.`);
+    }
+    if (
+      sameRung &&
+      (body.answerMethod !== sameRung.answerMethod ||
+        (body.answer ?? null) !== sameRung.submittedAnswer ||
+        (body.s3Key ?? null) !== sameRung.s3Key)
+    ) {
+      // Keep the submitted scan stable while a worker may still be reading it.
+      // A terminal service failure permits a new upload at this same rung.
+      const failedJob = await prisma.job.findFirst({
+        where: {
+          id: aiGradeJobId({ studentPaperId: session.id, ...body }),
+          tenantId: session.tenantId,
+          state: 'failed',
+        },
+        select: { id: true },
+      });
+      if (!failedJob || (body.answerMethod !== 'SCAN' && body.answerMethod !== 'TYPED')) {
+        return fail(
+          res,
+          409,
+          'This answer is still being graded. You can continue with other questions.',
+        );
+      }
     }
 
     // Loaded WITH the answer-key fields — server-side only, never serialized.

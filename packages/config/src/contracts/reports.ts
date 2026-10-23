@@ -145,6 +145,8 @@ export function bandShare(counts: BinCounts, bin: BinColor): number {
 
 /** One question on a student's own sheet. */
 export interface MasterySheetRow {
+  /** Pending answers have no mark or bucket; 'grading' means the worker is still running. */
+  reviewReason?: string | null;
   questionId: string;
   /** Position in the paper — Q1 is the first question, not the first row. */
   qNumber: number;
@@ -346,6 +348,7 @@ export interface ClassActionPlanReport {
 }
 
 export interface StudentQuestionRow extends QuestionBase {
+  awaitingReview?: boolean;
   marksObtained: number;
   bin: BinColor | null;
   action: string;

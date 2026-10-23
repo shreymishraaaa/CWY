@@ -123,6 +123,8 @@ export function MasterySheet({
   const { data, isLoading, isError } = useQuery({
     queryKey: ['report', spId, 'mastery-sheet'],
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
+    refetchInterval: (query) =>
+      query.state.data?.rows.some((row) => row.reviewReason === 'grading') ? 5_000 : false,
   });
 
   /**
@@ -134,15 +136,54 @@ export function MasterySheet({
    */
   const bands = useMemo(() => {
     const rows = data?.rows ?? [];
-    const unreached = rows.filter((r) => r.bin === null);
+    const unreached = rows.filter((r) => r.bin === null && !r.reviewReason);
+    const reviewing = rows.filter((r) => r.reviewReason && r.reviewReason !== 'grading');
+    const grading = rows.filter((r) => r.reviewReason === 'grading');
     return [
-      ...BIN_ORDER.map((bin): { bin: BinColor | null; rows: MasterySheetRow[] } => ({
-        bin,
-        rows: rows.filter((r) => r.bin === bin),
-      })),
+      ...BIN_ORDER.map(
+        (
+          bin,
+        ): {
+          key: string;
+          label: string;
+          note: string;
+          bin: BinColor | null;
+          rows: MasterySheetRow[];
+        } => ({
+          key: bin,
+          label: BIN_LABEL[bin],
+          note: BIN_NOTE[bin],
+          bin,
+          rows: rows.filter((r) => r.bin === bin),
+        }),
+      ),
       // Only when there is one: an empty "not reached" group on every finished
       // paper would read as a sixth band, and there is not one.
-      ...(unreached.length ? [{ bin: null, rows: unreached }] : []),
+      ...(reviewing.length
+        ? [
+            {
+              key: 'review',
+              label: 'Teacher review',
+              note: 'not graded',
+              bin: null,
+              rows: reviewing,
+            },
+          ]
+        : []),
+      ...(grading.length
+        ? [{ key: 'grading', label: 'Grading', note: 'awaiting result', bin: null, rows: grading }]
+        : []),
+      ...(unreached.length
+        ? [
+            {
+              key: 'unreached',
+              label: 'Not reached',
+              note: 'still to try',
+              bin: null,
+              rows: unreached,
+            },
+          ]
+        : []),
     ];
   }, [data]);
 
@@ -160,6 +201,15 @@ export function MasterySheet({
 
   return (
     <>
+      {rows.some((row) => row.reviewReason) && (
+        <p
+          role="status"
+          className="mb-3 rounded-card border border-line bg-paper p-3 text-sm text-ink-soft"
+        >
+          Answers awaiting grading or teacher review have no grade or bucket and are excluded from
+          the marks and average shown here.
+        </p>
+      )}
       {/* The sheet: name strip, ruled grid, totals — one bordered block. */}
       <section
         id="cwy-mastery-sheet"
@@ -253,11 +303,11 @@ export function MasterySheet({
               </tr>
             </thead>
 
-            {bands.map(({ bin, rows: bandRows }) => {
+            {bands.map(({ key, label, note, bin, rows: bandRows }) => {
               const ramp = rampFor(bin);
               const span = Math.max(bandRows.length, 1);
               return (
-                <tbody key={bin ?? 'unreached'}>
+                <tbody key={key}>
                   {(bandRows.length ? bandRows : [null]).map((row, idx) => {
                     const cell = {
                       background: ramp.bg,
@@ -288,12 +338,10 @@ export function MasterySheet({
                                   title={null}
                                 />
                               )}
-                              <span className="text-fs-13 font-extrabold">
-                                {bin ? BIN_LABEL[bin] : 'Not reached'}
-                              </span>
+                              <span className="text-fs-13 font-extrabold">{label}</span>
                             </span>
                             <span className="mt-0.5 block text-fs-10 font-semibold opacity-80">
-                              {bin ? BIN_NOTE[bin] : 'still to try'}
+                              {note}
                             </span>
                             <span
                               data-numeric=""
@@ -348,7 +396,7 @@ export function MasterySheet({
                               className="px-2 py-2 text-center font-extrabold"
                               style={{ ...cell, color: ramp.text }}
                             >
-                              {row.marksObtained}
+                              {row.reviewReason ? '—' : row.marksObtained}
                             </td>
                             <td className="px-2 py-2" style={cell}>
                               <span
@@ -358,7 +406,7 @@ export function MasterySheet({
                                   color: row.overTime ? 'var(--danger)' : 'var(--text-body)',
                                 }}
                               >
-                                {fmt(row.secondsTaken)}
+                                {row.reviewReason ? '—' : fmt(row.secondsTaken)}
                               </span>
                               <span
                                 data-numeric=""
@@ -407,7 +455,9 @@ export function MasterySheet({
                               className="px-2 py-2 text-fs-11.5"
                               style={{ ...cell, color: 'var(--ink-2)' }}
                             >
-                              {row.commonError ? (
+                              {row.reviewReason ? (
+                                'Awaiting review'
+                              ) : row.commonError ? (
                                 row.commonError
                               ) : (
                                 <span style={{ color: 'var(--ink-3)' }}>
@@ -455,13 +505,10 @@ export function MasterySheet({
 
         {/* ── The grid (phone): the same five bands, one card per question ── */}
         <div className="sm:hidden">
-          {bands.map(({ bin, rows: bandRows }) => {
+          {bands.map(({ key, label, note, bin, rows: bandRows }) => {
             const ramp = rampFor(bin);
             return (
-              <div
-                key={bin ?? 'unreached'}
-                style={{ borderBottom: '1.5px solid var(--border-strong)' }}
-              >
+              <div key={key} style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
                 <div
                   className="flex items-center justify-between px-3 py-1.5"
                   style={{ background: ramp.fill, color: ramp.deep }}
@@ -470,10 +517,8 @@ export function MasterySheet({
                     {bin && (
                       <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />
                     )}
-                    {bin ? BIN_LABEL[bin] : 'Not reached'}
-                    <span className="font-semibold opacity-80">
-                      · {bin ? BIN_NOTE[bin] : 'still to try'}
-                    </span>
+                    {label}
+                    <span className="font-semibold opacity-80">· {note}</span>
                   </span>
                   <span data-numeric="" className="text-xs font-bold">
                     {bandRows.length} Q
@@ -513,7 +558,7 @@ export function MasterySheet({
                         className="text-sm font-extrabold"
                         style={{ color: ramp.text }}
                       >
-                        {row.marksObtained}
+                        {row.reviewReason ? '—' : row.marksObtained}
                         <span style={{ color: 'var(--ink-3)' }}>/{row.maxMarks}</span>
                       </span>
                     </div>
@@ -536,7 +581,8 @@ export function MasterySheet({
                         data-numeric=""
                         style={{ color: row.overTime ? 'var(--danger)' : 'var(--ink-3)' }}
                       >
-                        {fmt(row.secondsTaken)} / {fmt(row.allocatedSeconds)}
+                        {row.reviewReason ? '—' : fmt(row.secondsTaken)} /{' '}
+                        {fmt(row.allocatedSeconds)}
                       </span>
                       <span className="flex items-center gap-1">
                         Papers <Tally value={row.practisePapers} tone={ramp.border} />
@@ -638,7 +684,9 @@ export function MasterySheet({
               </BinPill>
             ) : (
               <p className="text-xs font-bold" style={{ color: 'var(--ink-3)' }}>
-                Not reached in this sitting
+                {openRow.reviewReason
+                  ? 'Awaiting grading or teacher review'
+                  : 'Not reached in this sitting'}
               </p>
             )}
 
@@ -647,10 +695,21 @@ export function MasterySheet({
             <dl className="space-y-1.5">
               <Detail label="Sub-topic" value={openRow.subtopicName} />
               <Detail label="Descriptor" value={openRow.descriptor} />
-              <Detail label="Marks" value={`${openRow.marksObtained} of ${openRow.maxMarks}`} />
+              <Detail
+                label="Marks"
+                value={
+                  openRow.reviewReason
+                    ? 'Not graded'
+                    : `${openRow.marksObtained} of ${openRow.maxMarks}`
+                }
+              />
               <Detail
                 label="Time"
-                value={`${fmt(openRow.secondsTaken)} of ${fmt(openRow.allocatedSeconds)}${openRow.overTime ? ' (over)' : ''}`}
+                value={
+                  openRow.reviewReason
+                    ? 'Awaiting grading or teacher review'
+                    : `${fmt(openRow.secondsTaken)} of ${fmt(openRow.allocatedSeconds)}${openRow.overTime ? ' (over)' : ''}`
+                }
               />
               <Detail
                 label="Support used"

@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({
   studentPaper: { findMany: vi.fn() },
   question: { findMany: vi.fn() },
   questionResult: { findMany: vi.fn() },
-  attempt: { groupBy: vi.fn() },
+  attempt: { groupBy: vi.fn(), findMany: vi.fn() },
 }));
 vi.mock('@cwy/db', () => ({ prisma: db, resourcePicksOf: vi.fn() }));
 vi.mock('../students', () => ({
@@ -77,6 +77,7 @@ beforeEach(() => {
   db.question.findMany.mockResolvedValue([]);
   db.questionResult.findMany.mockResolvedValue([]);
   db.attempt.groupBy.mockResolvedValue([]);
+  db.attempt.findMany.mockResolvedValue([]);
 });
 describe('historical class reports', () => {
   it('loads closed enrolments even if the membership is no longer active', async () => {
@@ -113,6 +114,32 @@ describe('historical class reports', () => {
       expect.objectContaining({
         where: { studentPaperId: { in: ['old-attempt', 'new-attempt'] } },
       }),
+    );
+  });
+  it('keeps pending reviews in their own sitting and gives final grades precedence', async () => {
+    db.attempt.findMany.mockResolvedValue([
+      { studentPaperId: 'old-attempt', questionId: 'old-review' },
+      { studentPaperId: 'new-attempt', questionId: 'new-review' },
+      { studentPaperId: 'new-attempt', questionId: 'just-graded' },
+    ]);
+    db.questionResult.findMany.mockResolvedValue([
+      {
+        studentPaperId: 'new-attempt',
+        questionId: 'just-graded',
+        finalBin: 'GREEN',
+        earnedMarks: 2,
+        overTime: false,
+      },
+    ]);
+    const reports = await loadPaperSittings('school', [
+      { paperId: 'paper', classroomId: 'old' },
+      { paperId: 'paper', classroomId: 'current' },
+    ]);
+    expect(reports.get('paper:old')?.sittings.get('student')?.pendingQuestionIds).toEqual(
+      new Set(['old-review']),
+    );
+    expect(reports.get('paper:current')?.sittings.get('student')?.pendingQuestionIds).toEqual(
+      new Set(['new-review']),
     );
   });
   it('does not borrow an attempt from before the historical enrolment', async () => {

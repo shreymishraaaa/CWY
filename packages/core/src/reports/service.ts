@@ -274,7 +274,7 @@ export async function loadPaperSittings(
     ),
   ];
 
-  const [questions, results, seconds, people] = await Promise.all([
+  const [questions, results, seconds, people, pending] = await Promise.all([
     loadQuestions(papers.flatMap((p) => p.questionIds)),
     spIds.length
       ? prisma.questionResult.findMany({
@@ -290,6 +290,10 @@ export async function loadPaperSittings(
       : Promise.resolve([]),
     secondsBySessionQuestion(spIds),
     rosterEntries(tenantId, allStudentIds),
+    prisma.attempt.findMany({
+      where: { studentPaperId: { in: spIds }, isCorrect: null },
+      select: { studentPaperId: true, questionId: true },
+    }),
   ]);
 
   const resultsBySp = new Map<string, Map<string, SittingResult>>();
@@ -302,6 +306,15 @@ export async function loadPaperSittings(
       secondsTaken: seconds.get(`${r.studentPaperId}:${r.questionId}`) ?? 0,
     });
     resultsBySp.set(r.studentPaperId, map);
+  }
+
+  const pendingBySp = new Map<string, Set<string>>();
+  for (const attempt of pending) {
+    // A grade may finish between the parallel reads; its final result wins.
+    if (resultsBySp.get(attempt.studentPaperId)?.has(attempt.questionId)) continue;
+    const pendingQuestions = pendingBySp.get(attempt.studentPaperId) ?? new Set<string>();
+    pendingQuestions.add(attempt.questionId);
+    pendingBySp.set(attempt.studentPaperId, pendingQuestions);
   }
 
   for (const target of targets) {
@@ -324,6 +337,7 @@ export async function loadPaperSittings(
         studentPaperId: sp.id,
         submitted: sp.status === 'submitted',
         results: resultsBySp.get(sp.id) ?? new Map(),
+        pendingQuestionIds: pendingBySp.get(sp.id) ?? new Set(),
       });
     }
 
@@ -403,7 +417,7 @@ export async function loadMasterySheetInput(
   });
   if (!sp) return null;
 
-  const [questions, results, seconds, cards, names, membership] = await Promise.all([
+  const [questions, results, seconds, cards, names, membership, pending] = await Promise.all([
     loadQuestions(sp.paper.questionIds),
     prisma.questionResult.findMany({
       where: { studentPaperId: sp.id },
@@ -431,6 +445,10 @@ export async function loadMasterySheetInput(
           take: 1,
         },
       },
+    }),
+    prisma.attempt.findMany({
+      where: { studentPaperId: sp.id, isCorrect: null },
+      select: { questionId: true, reviewReason: true },
     }),
   ]);
 
@@ -474,6 +492,7 @@ export async function loadMasterySheetInput(
     mode: sp.paper.mode as PaperMode,
     submittedAt: sp.submittedAt?.toISOString() ?? null,
     questions: sheetQuestions,
+    pendingReviews: new Map(pending.map((a) => [a.questionId, a.reviewReason ?? 'grading'])),
     results: new Map(
       results.map((r) => [
         r.questionId,
@@ -528,7 +547,7 @@ export async function loadStudentSheetInputs(
 
   const inputs = await Promise.all(kept.map((sp) => loadMasterySheetInput(tenantId, sp.id)));
   return inputs.flatMap((input, i) =>
-    input && input.results.size > 0
+    input && (input.results.size > 0 || input.pendingReviews?.size)
       ? [{ ...input, paperId: kept[i]!.paperId, date: kept[i]!.startedAt.toISOString() }]
       : [],
   );

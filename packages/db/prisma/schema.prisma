@@ -1377,6 +1377,9 @@ model Attempt {
   partialMarks    Float?
   // Subjective hints are generated from this specific attempt and must survive reloads.
   aiHint          String?
+  // A review flag leaves correctness, marks and the mastery bucket undecided.
+  reviewReason    String?
+  scanConfidence  Float?
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
 

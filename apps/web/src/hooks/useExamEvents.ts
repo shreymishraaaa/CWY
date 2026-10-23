@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { QuestionGradedEvent } from '@cwy/config/contracts';
+import type { Attempt, QuestionGradedEvent } from '@cwy/config/contracts';
 import { useExamStore } from '@/store/examStore';
 
 /** Consecutive failures after which we consider the stream unusable. */
@@ -87,6 +87,11 @@ export function useExamEvents(spId: string | null): ExamEventsState {
 
     source.addEventListener('report-ready', () => {
       navigate(`/reports/${spId}`);
+    });
+
+    source.addEventListener('answer-review', (event) => {
+      const attempt = JSON.parse((event as MessageEvent<string>).data) as Attempt;
+      recordAttempt(attempt);
     });
 
     return () => {

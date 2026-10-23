@@ -113,7 +113,7 @@ export const SSE_CHANNEL = 'cwy:sse:student-paper';
 
 export const sseMessageSchema = z.object({
   studentPaperId: z.string().min(1),
-  event: z.enum(['question-graded', 'report-ready']),
+  event: z.enum(['question-graded', 'answer-review', 'report-ready']),
   payload: z.record(z.string(), z.unknown()),
 });
 export type SseMessage = z.infer<typeof sseMessageSchema>;

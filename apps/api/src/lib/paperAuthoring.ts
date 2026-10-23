@@ -195,7 +195,7 @@ export function publishableItems(
   if (notOffered.length) {
     return {
       ok: false,
-      error: `Questions ${notOffered.join(', ')} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+      error: `Questions ${notOffered.join(', ')} use unsupported question types. Change their type or remove them.`,
     };
   }
   return { ok: true, items };

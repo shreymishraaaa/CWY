@@ -2875,7 +2875,7 @@ route('POST', /^\/teacher\/custom-papers\/([^/]+)\/publish$/, ({ params }) => {
     .map((item) => item.index);
   if (notOffered.length) {
     throw new Error(
-      `Questions ${notOffered.join(', ')} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+      `Questions ${notOffered.join(', ')} use unsupported question types. Change their type or remove them.`,
     );
   }
   if (!detail.classroomId || !detail.subjectId) throw new Error('Choose a classroom and subject.');
@@ -2959,7 +2959,7 @@ route('POST', /^\/admin\/questions$/, ({ body }) => {
   if (!subtopicById.get(subtopicId)) throw new Error('Tag the question with a sub-topic first.');
   const payload = body as unknown as TeamItem & { board: Board; grade: Grade; tags?: string[] };
   if (!isEnabledQuestionType(payload.type ?? 'SHORT_DESC')) {
-    throw new Error('Questions are multiple choice only for now.');
+    throw new Error('This question type is not supported in papers.');
   }
   const id = `q_authored_${Date.now()}`;
   AUTHORED.unshift({
@@ -4151,7 +4151,7 @@ route('POST', /^\/platform\/papers\/drafts\/([^/]+)\/publish$/, ({ params }) => 
   const notMcq = d.items.filter((i) => !isEnabledQuestionType(i.type ?? 'SHORT_DESC'));
   if (notMcq.length) {
     throw new Error(
-      `Questions ${list(notMcq)} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+      `Questions ${list(notMcq)} use unsupported question types. Change their type or remove them.`,
     );
   }
   const incomplete = d.items.filter(

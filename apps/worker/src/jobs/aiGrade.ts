@@ -1,10 +1,20 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import type { AiGradeJobData } from '@cwy/config/contracts';
+import type { AiGradeJobData, AiGradeJobResult, SupportPayload } from '@cwy/config/contracts';
 import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
 import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
 import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
+
+function supportContent(
+  question: Record<string, unknown>,
+  tier: 'HINTS' | 'CONTENT',
+  fields: readonly string[],
+  aiHint?: string | null,
+): SupportPayload['content'] {
+  if (aiHint) return tier === 'HINTS' ? { tipsText: aiHint } : { strongHintText: aiHint };
+  return revealSupportContent(question, fields);
+}
 
 /**
  * AI grading.
@@ -21,48 +31,16 @@ import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
  * it mirrors the synchronous attempt-response shape — the client applies both the
  * same way.
  */
-export type AiGradeResult =
-  | {
-      finalized: true;
-      attemptIndex: number;
-      isCorrect: boolean;
-      finalBin: string;
-      earnedMarks: number;
-      attemptsUsed: number;
-      overTime: boolean;
-      scaffoldActive: boolean;
-    }
-  | {
-      finalized: false;
-      manualReview: true;
-      attemptIndex: number;
-      isCorrect: null;
-      confidence: number;
-      errorFlags: string[];
-    }
-  | {
-      finalized: false;
-      manualReview: false;
-      attemptIndex: number;
-      isCorrect: false;
-      nextState: string;
-      nextAttemptIndex: number;
-      support: { tier: string; content: Record<string, unknown> } | null;
-    };
-
-function supportContent(
-  question: Record<string, unknown>,
-  tier: 'HINTS' | 'CONTENT',
-  fields: readonly string[],
-  aiHint?: string | null,
-): Record<string, unknown> {
-  if (aiHint) return tier === 'HINTS' ? { tipsText: aiHint } : { strongHintText: aiHint };
-  return revealSupportContent(question, fields);
-}
-
-export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeResult> {
-  const { tenantId, studentPaperId, questionId, attemptIndex, submittedAnswer, answerMethod, s3Key } =
-    job.data;
+export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJobResult> {
+  const {
+    tenantId,
+    studentPaperId,
+    questionId,
+    attemptIndex,
+    submittedAnswer,
+    answerMethod,
+    s3Key,
+  } = job.data;
 
   const [session, question, attempt] = await Promise.all([
     prisma.studentPaper.findUnique({ where: { id: studentPaperId } }),
@@ -99,6 +77,65 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     throw new Error('Tenant mismatch between grade job payload and StudentPaper');
   }
 
+  if (!attempt) throw new Error('Pending attempt not found for grade job');
+  // A review is a completed AI decision, not a failed job to grade again.
+  if (attempt.reviewReason) {
+    return {
+      finalized: false,
+      manualReview: true,
+      attemptIndex,
+      isCorrect: null,
+      confidence: 0,
+      scanConfidence: attempt.scanConfidence,
+      reviewReason: attempt.reviewReason,
+      errorFlags: [attempt.reviewReason],
+    };
+  }
+
+  const flagForReview = async (
+    reason: string,
+    confidence: number,
+    scanConfidence: number | null,
+    errorFlags: string[],
+  ): Promise<AiGradeJobResult> => {
+    const flagged = await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: {
+        reviewReason: reason,
+        scanConfidence,
+        isCorrect: null,
+        partialMarks: null,
+        aiHint: null,
+      },
+    });
+    await publishExamEvent({
+      studentPaperId,
+      event: 'answer-review',
+      payload: {
+        id: flagged.id,
+        studentPaperId,
+        questionId,
+        attemptIndex,
+        answerMethod: flagged.answerMethod,
+        submittedAnswer: flagged.submittedAnswer,
+        isCorrect: null,
+        secondsTaken: flagged.secondsTaken,
+        reviewReason: reason,
+        scanConfidence,
+      },
+    });
+    return {
+      finalized: false,
+      manualReview: true,
+      attemptIndex,
+      isCorrect: null,
+      confidence,
+      scanConfidence,
+      reviewReason: reason,
+      errorFlags,
+    };
+  };
+
   /**
    * Already graded? A job re-delivered after a crash, or a duplicate enqueue.
    *
@@ -107,7 +144,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
    * `finalizeAttempt`, which would reset the task card's SM-2 schedule and quietly
    * corrupt the student's review queue.
    */
-  if (attempt && attempt.isCorrect !== null) {
+  if (attempt.isCorrect !== null) {
     logger.info('ai-grade: attempt already graded, replaying', {
       jobId: job.id,
       studentPaperId,
@@ -169,14 +206,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     if (!s3Key) throw new Error('SCAN attempt has no s3Key');
     const mimeType = mimeForKey(s3Key);
     if (!mimeType) {
-      return {
-        finalized: false,
-        manualReview: true,
-        attemptIndex,
-        isCorrect: null,
-        confidence: 0,
-        errorFlags: ['unsupported_image_type'],
-      };
+      return flagForReview('unsupported_image_type', 0, null, ['unsupported_image_type']);
     }
 
     const data = await getObjectBytes(s3Key);
@@ -204,6 +234,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     isCorrect: grade.isCorrect,
     manualReview: grade.manualReview,
     confidence: grade.confidence,
+    scanConfidence: grade.scanConfidence,
     // The spinner the student watches is almost entirely this number. Without it
     // the Job row shows total elapsed and no way to tell a slow model call from a
     // slow S3 fetch, a retry, or queue wait.
@@ -215,19 +246,22 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
   // Inconclusive — a guardrail trip, an unsupported language, or the model
   // abstaining. The attempt stays pending (`isCorrect` null) for a human.
   if (grade.manualReview || grade.isCorrect === null) {
-    return {
-      finalized: false,
-      manualReview: true,
-      attemptIndex,
-      isCorrect: null,
-      confidence: grade.confidence,
-      errorFlags: grade.errorFlags,
-    };
+    return flagForReview(
+      grade.errorFlags.includes('low_scan_confidence') ? 'low_scan_confidence' : 'ai_review',
+      grade.confidence,
+      grade.scanConfidence,
+      grade.errorFlags,
+    );
   }
+
+  await prisma.attempt.update({
+    where: { id: attempt.id },
+    data: { scanConfidence: answerMethod === 'SCAN' ? grade.scanConfidence : null },
+  });
 
   // `secondsTaken` was captured on the pending attempt at submit time. It only
   // affects the GREEN/PURPLE boundary on a first-attempt-correct.
-  const secondsTaken = attempt?.secondsTaken ?? question.allocatedSeconds;
+  const secondsTaken = attempt.secondsTaken;
 
   const outcome = await finalizeAttempt({
     tenantId: session.tenantId,

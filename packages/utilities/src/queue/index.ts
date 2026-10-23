@@ -72,9 +72,15 @@ export async function closeQueues(): Promise<void> {
  * tenant travels in the PAYLOAD instead, where the consumer checks it against
  * the loaded row.
  */
+export function aiGradeJobId(
+  data: Pick<AiGradeJobData, 'studentPaperId' | 'questionId' | 'attemptIndex'>,
+): string {
+  return `${data.studentPaperId}:${data.questionId}:${data.attemptIndex}`;
+}
+
 export async function enqueueAiGrade(data: AiGradeJobData): Promise<string> {
   const payload = aiGradeJobSchema.parse(data);
-  const jobId = `${payload.studentPaperId}:${payload.questionId}:${payload.attemptIndex}`;
+  const jobId = aiGradeJobId(payload);
   const queue = getQueue(QUEUE_NAMES.AI_GRADE);
 
   const existing = await queue.getJob(jobId);
@@ -112,9 +118,7 @@ export async function enqueueReportGeneration(data: ReportJobData): Promise<stri
 }
 
 /** Enqueue PDF extraction and AI solving for an uploaded teacher paper. */
-export async function enqueueCustomPaperExtract(
-  data: CustomPaperExtractJobData,
-): Promise<string> {
+export async function enqueueCustomPaperExtract(data: CustomPaperExtractJobData): Promise<string> {
   const payload = customPaperExtractJobSchema.parse(data);
   await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add('extract-questions', payload, {
     jobId: payload.customPaperId,

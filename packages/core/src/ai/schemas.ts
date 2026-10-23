@@ -30,6 +30,8 @@ export const gradingResultSchema = z.object({
   matchedKeywords: z.array(z.string()).default([]),
   errorFlags: z.array(z.string()).default([]),
   confidence: z.number().default(0),
+  /** Null for typed answers or a missing/unusable scan-confidence response. */
+  scanConfidence: z.number().min(0).max(1).nullable().catch(null).default(null),
   manualReview: z.boolean().default(false),
   /** Empty for correct answers; otherwise the attempt-appropriate next-step hint. */
   hint: z.string().default(''),
@@ -40,14 +42,16 @@ export type GradingResult = z.infer<typeof gradingResultSchema>;
 export const gradingResponseJsonSchema = {
   type: 'object',
   properties: {
-    isCorrect: { type: 'boolean' },
+    isCorrect: { type: ['boolean', 'null'] },
     partialMarks: { type: 'number' },
     matchedKeywords: { type: 'array', items: { type: 'string' } },
     errorFlags: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'number' },
+    scanConfidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
+    manualReview: { type: 'boolean' },
     hint: { type: 'string' },
   },
-  required: ['isCorrect', 'partialMarks', 'confidence', 'hint'],
+  required: ['isCorrect', 'partialMarks', 'confidence', 'scanConfidence', 'manualReview', 'hint'],
 } as const;
 
 // ─────────────────────────── Teacher TEAM drafting ───────────────────────────

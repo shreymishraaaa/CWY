@@ -112,9 +112,7 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
-          {/* A row read out of a PDF can arrive as a written question. Show it
-              as what it is rather than a blank select — it cannot be published
-              until it is changed to multiple choice or removed. */}
+          {/* Keep an unsupported imported type visible until the teacher changes it. */}
           {!isEnabledQuestionType(type) && (
             <option value={type} disabled>
               {QUESTION_TYPE_LABEL[type]} — not offered

@@ -3,7 +3,7 @@
  *
  * What students at ONE tenant most often get wrong in ONE Practice topic, built
  * only from that tenant's Practice → Practice by topic attempts and refreshed by
- * the nightly `common-errors` job. The product is MCQ-only, so the raw signal is
+ * the nightly `common-errors` job. This summary uses MCQ attempts: its raw signal is
  * which wrong option was chosen, on which question, by how many students; each
  * question's authored `commonErrors` rides along as context.
  *
