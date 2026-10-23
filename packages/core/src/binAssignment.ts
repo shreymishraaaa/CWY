@@ -1,4 +1,5 @@
 import type { BinColor } from '@cwy/config';
+import { marksForBin } from '@cwy/config/contracts';
 
 /**
  * Attempt Ladder — pure, server-only bin assignment.
@@ -26,15 +27,6 @@ export const DUE_OFFSET_MS: Record<BinColor, number> = {
   BLUE: 72 * HOUR_MS,
   PURPLE: 14 * DAY_MS,
   GREEN: 14 * DAY_MS,
-};
-
-/** Marks multiplier per terminal bin (× maxMarks). */
-const MARKS_MULTIPLIER: Record<BinColor, number> = {
-  GREEN: 1,
-  PURPLE: 1,
-  BLUE: 0.5,
-  ORANGE: 0.25,
-  PINK: 0,
 };
 
 export type LadderState = 'finalized' | 'unlock_attempt_2' | 'unlock_attempt_3';
@@ -122,10 +114,14 @@ export interface BinDecision {
   support: SupportUnlock | null;
 }
 
-function finalize(bin: BinColor, maxMarks: number, overTime: boolean): BinDecision {
+export function decisionForBin(
+  bin: BinColor,
+  maxMarks: number,
+  overTime = bin === 'PURPLE',
+): BinDecision {
   return {
     bin,
-    marks: round2(maxMarks * MARKS_MULTIPLIER[bin]),
+    marks: marksForBin(bin, maxMarks),
     overTime,
     activateScaffold: bin === 'PINK',
     nextState: 'finalized',
@@ -147,10 +143,6 @@ function unlock(nextState: 'unlock_attempt_2' | 'unlock_attempt_3'): BinDecision
   };
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
-
 /**
  * Map an attempt to its ladder outcome.
  *
@@ -170,10 +162,12 @@ export function assignBin(
   const { attemptIndex, isCorrect, secondsTaken, skipped } = attempt;
 
   if (!Number.isInteger(attemptIndex) || attemptIndex < 1 || attemptIndex > MAX_ATTEMPTS) {
-    throw new RangeError(`attemptIndex must be an integer in 1..${MAX_ATTEMPTS}, got ${attemptIndex}`);
+    throw new RangeError(
+      `attemptIndex must be an integer in 1..${MAX_ATTEMPTS}, got ${attemptIndex}`,
+    );
   }
 
-  if (skipped) return finalize('PINK', question.maxMarks, false);
+  if (skipped) return decisionForBin('PINK', question.maxMarks, false);
 
   switch (attemptIndex) {
     case 1: {
@@ -181,22 +175,22 @@ export function assignBin(
         return unlock('unlock_attempt_2');
       }
       const overTime = secondsTaken > question.allocatedSeconds;
-      return finalize(overTime ? 'PURPLE' : 'GREEN', question.maxMarks, overTime);
+      return decisionForBin(overTime ? 'PURPLE' : 'GREEN', question.maxMarks, overTime);
     }
 
     case 2: {
       if (!isCorrect) {
         return unlock('unlock_attempt_3');
       }
-      return finalize('BLUE', question.maxMarks, false);
+      return decisionForBin('BLUE', question.maxMarks, false);
     }
 
     case 3:
     default: {
       // Attempt 3 is terminal regardless of correctness.
       return isCorrect
-        ? finalize('ORANGE', question.maxMarks, false)
-        : finalize('PINK', question.maxMarks, false);
+        ? decisionForBin('ORANGE', question.maxMarks, false)
+        : decisionForBin('PINK', question.maxMarks, false);
     }
   }
 }

@@ -124,7 +124,7 @@ export function MasterySheet({
     queryKey: ['report', spId, 'mastery-sheet'],
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
     refetchInterval: (query) =>
-      query.state.data?.rows.some((row) => row.reviewReason === 'grading') ? 5_000 : false,
+      query.state.data?.rows.some((row) => row.reviewReason) ? 5_000 : false,
   });
 
   /**

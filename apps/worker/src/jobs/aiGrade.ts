@@ -79,7 +79,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
 
   if (!attempt) throw new Error('Pending attempt not found for grade job');
   // A review is a completed AI decision, not a failed job to grade again.
-  if (attempt.reviewReason) {
+  if (attempt.reviewReason && attempt.isCorrect === null) {
     return {
       finalized: false,
       manualReview: true,

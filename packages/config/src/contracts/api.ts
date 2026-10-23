@@ -4,7 +4,10 @@
  */
 
 import { z } from 'zod';
-import { LEVEL_CODE_RE } from '../constants';
+import { BIN_COLORS, LEVEL_CODE_RE } from '../constants';
+
+export const resolveAnswerReviewBody = z.object({ bin: z.enum(BIN_COLORS) });
+export type ResolveAnswerReviewBody = z.infer<typeof resolveAnswerReviewBody>;
 
 /**
  * A board or grade code, by shape. Whether it EXISTS is the database's answer —

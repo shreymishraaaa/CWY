@@ -301,6 +301,7 @@ enum ReportStatus {
 
 enum JobType {
   AI_GRADE
+  ANSWER_REVIEW
   REPORT_GENERATION
   CUSTOM_PAPER_EXTRACT
 }
@@ -389,6 +390,7 @@ model User {
   // Student-owned data. These relations are the foreign keys the old schema
   // could not have.
   studentPapers     StudentPaper[]
+  reviewedAttempts  Attempt[]        @relation("AttemptReviewer")
   taskCards         TaskCard[]
   confidenceBands   ConfidenceBand[]
   gardenStates      GardenState[]
@@ -1380,6 +1382,11 @@ model Attempt {
   // A review flag leaves correctness, marks and the mastery bucket undecided.
   reviewReason    String?
   scanConfidence  Float?
+  // The first teacher decision wins; the worker stamps completion atomically with the result.
+  teacherBin      BinColor?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewedBy      User?        @relation("AttemptReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
 

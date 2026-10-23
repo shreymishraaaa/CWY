@@ -18,10 +18,9 @@ import { fail, ok } from '../lib/envelope';
 /**
  * Post-exam reports.
  *
- * All four per-paper reports are Redis-cached for an hour: they are derived
- * entirely from immutable submitted data, so recomputing them on every view is
- * pure waste. The report worker warms these caches on submission, which is why a
- * student usually sees them instantly.
+ * All four per-paper reports are Redis-cached for an hour. The report worker
+ * warms them on submission; a later teacher decision invalidates them so a
+ * student sees the updated marks on their next read.
  */
 export const reportsRouter: Router = Router();
 reportsRouter.use(requireAuth, requireTenantContext);

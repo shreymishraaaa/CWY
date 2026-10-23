@@ -1,12 +1,17 @@
-// Teacher/admin moderation queue for student-reported questions. Review the
-// flagged question (answer key shown — role-gated), optionally fix the key
-// inline, then resolve or dismiss. Additive page under the teacher shell.
+// Teacher moderation: assign buckets to flagged answers and resolve reported
+// question issues. Answer keys stay within the role-gated question review.
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPatch } from '@/lib/api';
+import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { Button, Card } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
-import type { AnswerReviewDTO } from '@cwy/config/contracts';
+import {
+  marksForBin,
+  type AnswerReviewDTO,
+  type BinColor,
+  type ResolveAnswerReviewResponse,
+} from '@cwy/config/contracts';
+import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
 
 interface ReportQuestion {
   id: string;
@@ -45,7 +50,8 @@ export function ReviewQueuePage() {
   const answers = useQuery({
     queryKey: ['teacher', 'answer-reviews'],
     queryFn: () => apiGet<AnswerReviewDTO[]>('/teacher/answer-reviews'),
-    refetchInterval: 30_000,
+    refetchInterval: (query) =>
+      query.state.data?.some((answer) => answer.teacherBin) ? 2_000 : 30_000,
   });
 
   const fixKey = useMutation({
@@ -96,7 +102,18 @@ export function ReviewQueuePage() {
 }
 
 function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
+  const qc = useQueryClient();
   const [scanUrl, setScanUrl] = useState<string | null>(null);
+  const [bin, setBin] = useState<BinColor | null>(null);
+  const selectedBin = answer.teacherBin ?? bin;
+  const applying = answer.resolutionState === 'waiting' || answer.resolutionState === 'active';
+  const resolve = useMutation({
+    mutationFn: () =>
+      apiPost<ResolveAnswerReviewResponse>(`/teacher/answer-reviews/${answer.id}/resolve`, {
+        bin: selectedBin,
+      }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['teacher', 'answer-reviews'] }),
+  });
   const scan = useMutation({
     mutationFn: () => apiGet<{ url: string }>(`/teacher/answer-reviews/${answer.id}/scan`),
     onSuccess: ({ url }) => setScanUrl(url),
@@ -139,6 +156,51 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
             alt={`Answer scan from ${answer.studentName}`}
             className="max-h-[36rem] w-full rounded-card border border-line object-contain"
           />
+        )}
+        <fieldset disabled={resolve.isPending || Boolean(answer.teacherBin)}>
+          <legend className="mb-2 text-sm font-semibold">Assign a mastery bucket</legend>
+          <div className="flex flex-wrap gap-2">
+            {BIN_ORDER.map((choice) => {
+              const ramp = binRamp(choice);
+              return (
+                <label
+                  key={choice}
+                  className="flex cursor-pointer items-center gap-2 rounded-card border px-3 py-2 text-sm"
+                  style={{ background: ramp.bg, borderColor: ramp.border, color: ramp.text }}
+                >
+                  <input
+                    type="radio"
+                    name={`bucket-${answer.id}`}
+                    value={choice}
+                    checked={selectedBin === choice}
+                    onChange={() => setBin(choice)}
+                  />
+                  {BIN_LABEL[choice]} · {marksForBin(choice, answer.maxMarks)}/{answer.maxMarks}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <p className="text-sm text-ink-soft">
+          Saving closes this review and updates the student's marks, mastery bucket and review card.
+        </p>
+        {applying ? (
+          <p role="status" className="text-sm text-ink-soft">
+            Applying {BIN_LABEL[answer.teacherBin!]}… You can leave this page while it finishes.
+          </p>
+        ) : (
+          <Button disabled={!selectedBin || resolve.isPending} onClick={() => resolve.mutate()}>
+            {resolve.isPending
+              ? 'Saving…'
+              : answer.teacherBin
+                ? 'Retry saving bucket'
+                : 'Save bucket'}
+          </Button>
+        )}
+        {(resolve.isError || answer.resolutionState === 'failed') && (
+          <p role="alert" className="text-sm text-danger">
+            {resolve.error?.message ?? 'The bucket could not be applied. Retry saving it.'}
+          </p>
         )}
       </div>
     </Card>

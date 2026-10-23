@@ -13,11 +13,7 @@ const REPORT_TTL_SECONDS = 60 * 60;
 const TEACHER_OVERVIEW_TTL_SECONDS = 5 * 60;
 
 export type ReportType =
-  | 'marks-breakdown'
-  | 'question-wise'
-  | 'topic-wise'
-  | 'time-analysis'
-  | 'progress-dashboard';
+  'marks-breakdown' | 'question-wise' | 'topic-wise' | 'time-analysis' | 'progress-dashboard';
 
 /**
  * `scopeId` must already identify the tenant.
@@ -49,16 +45,22 @@ export function teacherOverviewKey(tenantId: string, paperId: string): string {
 /** Generic get-or-compute with a TTL. */
 async function getOrSet<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
   const redis = getRedis();
+  let cacheKey: string;
   try {
-    const cached = await redis.get(key);
+    // A computation that began before a grade changed may finish afterwards.
+    // Versioned keys keep that stale result out of the new reader's cache.
+    const revision = (await redis.get(`${key}:revision`)) ?? '0';
+    cacheKey = `${key}:v${revision}`;
+    const cached = await redis.get(cacheKey);
     if (cached) return JSON.parse(cached) as T;
   } catch (err) {
     logger.warn('Cache read failed; recomputing', { key, err: (err as Error).message });
+    return compute();
   }
 
   const fresh = await compute();
   try {
-    await redis.set(key, JSON.stringify(fresh), 'EX', ttlSeconds);
+    await redis.set(cacheKey, JSON.stringify(fresh), 'EX', ttlSeconds);
   } catch (err) {
     logger.warn('Cache write failed', { key, err: (err as Error).message });
   }
@@ -85,7 +87,7 @@ export async function getOrSetTeacherOverview<T>(
 /** Invalidate the teacher overview — call when a new student submits the paper. */
 export async function invalidateTeacherOverview(tenantId: string, paperId: string): Promise<void> {
   try {
-    await getRedis().del(teacherOverviewKey(tenantId, paperId));
+    await invalidateCacheKeys([teacherOverviewKey(tenantId, paperId)]);
   } catch (err) {
     logger.warn('Teacher overview invalidation failed', {
       tenantId,
@@ -93,6 +95,35 @@ export async function invalidateTeacherOverview(tenantId: string, paperId: strin
       err: (err as Error).message,
     });
   }
+}
+
+async function invalidateCacheKeys(keys: string[]): Promise<void> {
+  const transaction = getRedis().multi();
+  for (const key of keys) {
+    transaction.incr(`${key}:revision`).expire(`${key}:revision`, REPORT_TTL_SECONDS * 2);
+  }
+  const replies = await transaction.exec();
+  if (!replies || replies.some(([err]) => err)) throw new Error('Report cache invalidation failed');
+}
+
+/** A teacher can resolve an answer after submission, when these caches already exist. */
+export async function invalidateAssessmentReports(input: {
+  tenantId: string;
+  studentId: string;
+  studentPaperId: string;
+  paperId: string;
+  board: string;
+  grade: string;
+}): Promise<void> {
+  const { tenantId, studentId, studentPaperId, paperId, board, grade } = input;
+  // Throw on failure so the worker retries invalidation even if grading committed.
+  await invalidateCacheKeys([
+    ...(['marks-breakdown', 'question-wise', 'topic-wise', 'time-analysis'] as const).map((type) =>
+      reportKey(studentPaperId, type),
+    ),
+    reportKey(`${tenantId}:${studentId}:${board}:${grade}`, 'progress-dashboard'),
+    teacherOverviewKey(tenantId, paperId),
+  ]);
 }
 
 // ─────────────────────── Single-flight dedupe ───────────────────────

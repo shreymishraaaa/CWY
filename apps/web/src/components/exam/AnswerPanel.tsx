@@ -77,7 +77,9 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const setOpenLadderGrade = useExamStore((s) => s.setOpenLadderGrade);
   const attemptsByQuestion = useExamStore((s) => s.attempts);
   const questionAttempts = activeId ? (attemptsByQuestion[activeId] ?? NO_ATTEMPTS) : NO_ATTEMPTS;
-  const reviewAttempt = questionAttempts.find((attempt) => attempt.reviewReason);
+  const reviewAttempt = questionAttempts.find(
+    (attempt) => attempt.reviewReason && attempt.isCorrect === null,
+  );
 
   const question = useMemo<Question | undefined>(
     () => questions.find((q) => q.id === activeId),

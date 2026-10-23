@@ -122,4 +122,22 @@ describe('answers flagged for teacher review', () => {
     expect(mocks.read).not.toHaveBeenCalled();
     expect(mocks.grade).not.toHaveBeenCalled();
   });
+
+  it('replays a human-resolved flag as a result instead of flagging it again', async () => {
+    mocks.db.attempt.findUnique.mockResolvedValue({
+      reviewReason: 'low_scan_confidence',
+      isCorrect: false,
+      gradedBy: 'human',
+    });
+    mocks.db.questionResult.findUnique.mockResolvedValue({
+      finalBin: 'PINK',
+      earnedMarks: 0,
+      attemptsUsed: 1,
+      overTime: false,
+      scaffoldActive: true,
+    });
+    expect(await processAiGrade(job)).toMatchObject({ finalized: true, finalBin: 'PINK' });
+    expect(mocks.grade).not.toHaveBeenCalled();
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
 });

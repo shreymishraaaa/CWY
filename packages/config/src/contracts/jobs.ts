@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 export const QUEUE_NAMES = {
   AI_GRADE: 'ai-grade',
+  ANSWER_REVIEW: 'answer-review',
   REPORT_GENERATION: 'report-generation',
   CUSTOM_PAPER_EXTRACT: 'custom-paper-extract',
   NOTIFICATIONS: 'notifications',
@@ -47,6 +48,13 @@ export const JOB_RETENTION = {
  * workspace it does not belong to.
  */
 const tenantScoped = { tenantId: z.string().min(1) };
+
+// The chosen bin and reviewer are read from PostgreSQL, never trusted from Redis.
+export const answerReviewJobSchema = z.object({
+  ...tenantScoped,
+  attemptId: z.string().min(1),
+});
+export type AnswerReviewJobData = z.infer<typeof answerReviewJobSchema>;
 
 export const aiGradeJobSchema = z.object({
   ...tenantScoped,

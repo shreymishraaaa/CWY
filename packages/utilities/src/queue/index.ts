@@ -24,6 +24,8 @@ import {
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
+  answerReviewJobSchema,
+  type AnswerReviewJobData,
   customPaperExtractJobSchema,
   reportJobSchema,
   topicCommonErrorsJobSchema,
@@ -35,6 +37,34 @@ import {
 } from '@cwy/config/contracts';
 import { env, istDayKey, logger } from '@cwy/config';
 import { redisConnectionOptions } from '../redis';
+import { markJobFailed, recordJobQueued } from '../jobs';
+
+export const answerReviewJobId = (attemptId: string): string => `answer-review__${attemptId}`;
+
+export async function enqueueAnswerReview(data: AnswerReviewJobData): Promise<string> {
+  const payload = answerReviewJobSchema.parse(data);
+  const jobId = answerReviewJobId(payload.attemptId);
+  const queue = getQueue(QUEUE_NAMES.ANSWER_REVIEW);
+  const existing = await queue.getJob(jobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (state !== 'failed' && state !== 'completed') return jobId;
+    await existing.remove();
+  }
+  await recordJobQueued({ id: jobId, type: 'ANSWER_REVIEW', tenantId: payload.tenantId });
+  try {
+    await queue.add('resolve-answer-review', payload, {
+      jobId,
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1000 },
+    });
+  } catch (err) {
+    // A saved choice without a queued job must remain retryable in the UI.
+    await markJobFailed(jobId, 'Could not queue the teacher decision. Please retry.');
+    throw err;
+  }
+  return jobId;
+}
 
 const queues = new Map<QueueName, Queue>();
 
