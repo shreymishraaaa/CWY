@@ -2,7 +2,7 @@
  * Teacher custom-paper solver.
  *
  * A teacher uploads a question paper (PDF); the worker sends the original bytes
- * directly to Gemini's multimodal input. This does two jobs in one model pass:
+ * to the multimodal model through OpenRouter. This does two jobs in one model pass:
  *
  *   1. Extract every distinct question from the paper.
  *   2. Produce a correct, concise model answer for each, at the right syllabus
@@ -26,8 +26,8 @@ import {
   PAPER_MAX_OUTPUT_TOKENS,
   PDF_TIMEOUT_MS,
   generateJson,
-  type GeminiImage,
-} from './providers/gemini';
+  type AiMedia,
+} from './providers/openrouter';
 import { paperHumanPrompt, paperSystemPrompt } from './prompts';
 import { paperSolveResponseJsonSchema, paperSolveResponseSchema } from './schemas';
 import type { PaperSolveItem } from './schemas';
@@ -98,7 +98,7 @@ export async function solvePaper({
   board,
   grade,
 }: {
-  pdf: GeminiImage;
+  pdf: AiMedia;
   board: Board;
   grade: Grade;
 }): Promise<{ items: PaperSolveItem[] }> {
@@ -106,8 +106,7 @@ export async function solvePaper({
     system: paperSystemPrompt(board, grade),
     user: paperHumanPrompt(),
     schema: paperSolveResponseSchema,
-    responseJsonSchema: paperSolveResponseJsonSchema,
-    temperature: 0,
+    jsonSchema: { name: 'paper_solve', schema: paperSolveResponseJsonSchema },
     maxOutputTokens: PAPER_MAX_OUTPUT_TOKENS,
     images: [pdf],
     timeoutMs: PDF_TIMEOUT_MS,

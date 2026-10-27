@@ -20,8 +20,8 @@ import {
 } from '@cwy/core';
 import {
   AiContentRefused,
-  GeminiNotConfigured,
-  GeminiQuotaExhausted,
+  OpenRouterNotConfigured,
+  OpenRouterQuotaExhausted,
   draftTeamParts,
 } from '@cwy/core/ai';
 import { fail } from './envelope';
@@ -195,7 +195,7 @@ export function publishableItems(
   if (notOffered.length) {
     return {
       ok: false,
-      error: `Questions ${notOffered.join(', ')} are written-answer questions. Papers are multiple choice only for now — change them to multiple choice or remove them.`,
+      error: `Questions ${notOffered.join(', ')} use unsupported question types. Change their type or remove them.`,
     };
   }
   return { ok: true, items };
@@ -225,13 +225,13 @@ export function placeOf(
  * teacher can do instead.
  */
 export function aiFailure(req: Request, res: Response, err: unknown, surface: string): void {
-  if (err instanceof GeminiNotConfigured) {
-    logger.warn('AI requested but GEMINI_API_KEY is not configured', { surface });
+  if (err instanceof OpenRouterNotConfigured) {
+    logger.warn('AI requested but OPENROUTER_API_KEY is not configured', { surface });
     fail(res, 503, 'AI drafting is not available right now. You can write this part yourself.');
     return;
   }
-  if (err instanceof GeminiQuotaExhausted) {
-    fail(res, 503, 'AI drafting has hit its daily limit. You can write this part yourself.');
+  if (err instanceof OpenRouterQuotaExhausted) {
+    fail(res, 503, 'AI drafting is temporarily unavailable. You can write this part yourself.');
     return;
   }
   if (err instanceof AiContentRefused) {

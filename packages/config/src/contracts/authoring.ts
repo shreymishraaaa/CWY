@@ -14,16 +14,18 @@ import type { CustomPaperItem, QuestionType } from './domain';
 export type PaperQuestionType = Exclude<QuestionType, 'AUDIO'>;
 
 /**
- * The question types a paper may carry today — MCQ only, for now.
+ * The question types a paper may carry: options and written answers.
  *
  * Restricted at the WRITERS of `Paper.questionIds` (seed, publish, practice,
  * drills, diagnostic) and at the authoring forms, not at each reader: a paper
- * that only ever holds MCQs makes the exam, the report and the cards correct
- * without any of them knowing about the restriction. Written-answer grading
- * stays in the code, unreachable from a paper, so widening this list is the
- * whole of turning it back on.
+ * that holds supported types can use the same exam, reports and cards.
  */
-export const ENABLED_QUESTION_TYPES: readonly PaperQuestionType[] = ['MCQ'];
+export const ENABLED_QUESTION_TYPES: readonly PaperQuestionType[] = [
+  'MCQ',
+  'SHORT_DESC',
+  'MEDIUM_DESC',
+  'LONG_DESC',
+];
 
 export const isEnabledQuestionType = (type: QuestionType | null | undefined): boolean =>
   !!type && (ENABLED_QUESTION_TYPES as readonly string[]).includes(type);

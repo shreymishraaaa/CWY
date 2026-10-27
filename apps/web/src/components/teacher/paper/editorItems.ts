@@ -12,7 +12,7 @@ export const QUESTION_TYPE_LABEL: Record<PaperQuestionType, string> = {
   LONG_DESC: 'Long answer',
 };
 
-/** The types a teacher can set — `ENABLED_QUESTION_TYPES`, MCQ only for now. */
+/** The types a teacher can set — `ENABLED_QUESTION_TYPES`. */
 export const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = (
   Object.keys(QUESTION_TYPE_LABEL) as PaperQuestionType[]
 )

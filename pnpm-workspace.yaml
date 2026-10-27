@@ -10,5 +10,3 @@ onlyBuiltDependencies:
   - prisma
   - esbuild
   - msgpackr-extract
-  - protobufjs
-  - '@google/genai'

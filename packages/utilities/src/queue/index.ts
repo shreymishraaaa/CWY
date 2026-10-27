@@ -24,6 +24,8 @@ import {
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
+  answerReviewJobSchema,
+  type AnswerReviewJobData,
   customPaperExtractJobSchema,
   reportJobSchema,
   topicCommonErrorsJobSchema,
@@ -35,6 +37,34 @@ import {
 } from '@cwy/config/contracts';
 import { env, istDayKey, logger } from '@cwy/config';
 import { redisConnectionOptions } from '../redis';
+import { markJobFailed, recordJobQueued } from '../jobs';
+
+export const answerReviewJobId = (attemptId: string): string => `answer-review__${attemptId}`;
+
+export async function enqueueAnswerReview(data: AnswerReviewJobData): Promise<string> {
+  const payload = answerReviewJobSchema.parse(data);
+  const jobId = answerReviewJobId(payload.attemptId);
+  const queue = getQueue(QUEUE_NAMES.ANSWER_REVIEW);
+  const existing = await queue.getJob(jobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (state !== 'failed' && state !== 'completed') return jobId;
+    await existing.remove();
+  }
+  await recordJobQueued({ id: jobId, type: 'ANSWER_REVIEW', tenantId: payload.tenantId });
+  try {
+    await queue.add('resolve-answer-review', payload, {
+      jobId,
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1000 },
+    });
+  } catch (err) {
+    // A saved choice without a queued job must remain retryable in the UI.
+    await markJobFailed(jobId, 'Could not queue the teacher decision. Please retry.');
+    throw err;
+  }
+  return jobId;
+}
 
 const queues = new Map<QueueName, Queue>();
 
@@ -72,9 +102,15 @@ export async function closeQueues(): Promise<void> {
  * tenant travels in the PAYLOAD instead, where the consumer checks it against
  * the loaded row.
  */
+export function aiGradeJobId(
+  data: Pick<AiGradeJobData, 'studentPaperId' | 'questionId' | 'attemptIndex'>,
+): string {
+  return `${data.studentPaperId}:${data.questionId}:${data.attemptIndex}`;
+}
+
 export async function enqueueAiGrade(data: AiGradeJobData): Promise<string> {
   const payload = aiGradeJobSchema.parse(data);
-  const jobId = `${payload.studentPaperId}:${payload.questionId}:${payload.attemptIndex}`;
+  const jobId = aiGradeJobId(payload);
   const queue = getQueue(QUEUE_NAMES.AI_GRADE);
 
   const existing = await queue.getJob(jobId);
@@ -112,9 +148,7 @@ export async function enqueueReportGeneration(data: ReportJobData): Promise<stri
 }
 
 /** Enqueue PDF extraction and AI solving for an uploaded teacher paper. */
-export async function enqueueCustomPaperExtract(
-  data: CustomPaperExtractJobData,
-): Promise<string> {
+export async function enqueueCustomPaperExtract(data: CustomPaperExtractJobData): Promise<string> {
   const payload = customPaperExtractJobSchema.parse(data);
   await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add('extract-questions', payload, {
     jobId: payload.customPaperId,

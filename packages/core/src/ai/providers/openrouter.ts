@@ -1,0 +1,246 @@
+/**
+ * The single AI gateway. Model families vary by surface, but credentials,
+ * multimodal encoding, validation and the bounded retry ladder live here.
+ * The OpenAI SDK is only an HTTP client for OpenRouter's compatible API.
+ */
+import OpenAI, { APIError } from 'openai';
+import type {
+  ChatCompletionContentPart,
+  ChatCompletionCreateParamsNonStreaming,
+} from 'openai/resources/chat/completions';
+import { z } from 'zod';
+import { env, logger } from '@cwy/config';
+import { TUTOR_AI_LIMITS } from '@cwy/config/contracts';
+import { AiNotConfigured, AiQuotaExhausted } from './errors';
+
+export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
+export const PAPER_MAX_OUTPUT_TOKENS = 32_768;
+export const MULTIMODAL_TIMEOUT_MS = 120_000;
+export const PDF_TIMEOUT_MS = 180_000;
+const ATTEMPT_TIMEOUT_MS = 60_000;
+const MAX_SCHEMA_RETRIES = 1;
+
+export class OpenRouterNotConfigured extends AiNotConfigured {
+  constructor() {
+    super('openrouter', 'OPENROUTER_API_KEY is not configured.');
+    this.name = 'OpenRouterNotConfigured';
+  }
+}
+
+export class OpenRouterQuotaExhausted extends AiQuotaExhausted {
+  constructor() {
+    super('openrouter', 'OpenRouter credit or key budget is exhausted. Check OpenRouter billing.');
+    this.name = 'OpenRouterQuotaExhausted';
+  }
+}
+
+/** Refusals must not spend the retry budget or become a fabricated answer. */
+export class OpenRouterRefused extends Error {
+  constructor() {
+    super('The model refused this request.');
+    this.name = 'OpenRouterRefused';
+  }
+}
+
+let client: OpenAI | null = null;
+
+function getClient(): OpenAI {
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
+  client ??= new OpenAI({
+    apiKey: env.OPENROUTER_API_KEY,
+    baseURL: 'https://openrouter.ai/api/v1',
+    maxRetries: 0,
+    timeout: ATTEMPT_TIMEOUT_MS,
+  });
+  return client;
+}
+
+export function isOpenRouterConfigured(): boolean {
+  return Boolean(env.OPENROUTER_API_KEY);
+}
+
+export interface AiMedia {
+  data: Buffer | Uint8Array;
+  mimeType: string;
+}
+
+export interface GenerateJsonArgs<T> {
+  system: string;
+  user: string;
+  schema: z.ZodType<T>;
+  /** General schemas preserve the optional properties used by Gemini surfaces. */
+  responseJsonSchema?: Record<string, unknown>;
+  /** Strict schemas list every property in required and disallow additional ones. */
+  jsonSchema?: { name: string; schema: Record<string, unknown> };
+  model?: string;
+  maxOutputTokens?: number;
+  reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+  timeoutMs?: number;
+  images?: AiMedia[];
+  /** Tutors keep their existing three-attempt, 30s-per-attempt budget. */
+  interactive?: boolean;
+  surface?: string;
+}
+
+export type OpenRouterJsonResult<T> =
+  { refused: false; value: T } | { refused: true; refusal: string };
+
+class MalformedOutput extends Error {}
+class UnsupportedMedia extends Error {}
+
+function isQuotaError(error: unknown): boolean {
+  if (error instanceof APIError) {
+    if (error.status === 402) return true;
+    if (error.code === 'insufficient_quota' || error.type === 'insufficient_quota') return true;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return /insufficient_quota|insufficient_credits|PerDay|free_tier_requests/.test(message);
+}
+
+function isRetryable(error: unknown): boolean {
+  if (error instanceof AiNotConfigured || error instanceof UnsupportedMedia) return false;
+  if (isQuotaError(error)) return false;
+  if (!(error instanceof APIError) || error.status === undefined) return true;
+  return error.status === 429 || (error.status >= 500 && error.status < 600);
+}
+
+function userContent<T>(args: GenerateJsonArgs<T>): string | ChatCompletionContentPart[] {
+  if (!args.images?.length) return args.user;
+  const parts: ChatCompletionContentPart[] = args.images.map((media, index) => {
+    const url = `data:${media.mimeType};base64,${Buffer.from(media.data).toString('base64')}`;
+    if (media.mimeType === 'application/pdf') {
+      return { type: 'file', file: { filename: `document-${index + 1}.pdf`, file_data: url } };
+    }
+    if (media.mimeType.startsWith('image/')) {
+      return { type: 'image_url', image_url: { url } };
+    }
+    throw new UnsupportedMedia(`Unsupported AI input type: ${media.mimeType}`);
+  });
+  return [...parts, { type: 'text', text: args.user }];
+}
+
+type OpenRouterRequest = ChatCompletionCreateParamsNonStreaming & {
+  provider: { require_parameters: true };
+  reasoning?: { effort: NonNullable<GenerateJsonArgs<unknown>['reasoningEffort']>; exclude: true };
+  plugins?: Array<{ id: 'file-parser'; pdf: { engine: 'native' } }>;
+};
+
+async function attempt<T>(args: GenerateJsonArgs<T>): Promise<OpenRouterJsonResult<T>> {
+  const sdk = getClient();
+  const timeoutMs =
+    args.timeoutMs ?? (args.interactive ? TUTOR_AI_LIMITS.attemptTimeoutMs : ATTEMPT_TIMEOUT_MS);
+  const jsonSchema = args.jsonSchema?.schema ?? args.responseJsonSchema;
+  const body: OpenRouterRequest = {
+    model: args.model ?? env.OPENROUTER_MODEL,
+    messages: [
+      { role: 'system', content: args.system },
+      { role: 'user', content: userContent(args) },
+    ],
+    max_tokens: args.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+    provider: { require_parameters: true },
+    ...(args.reasoningEffort ? { reasoning: { effort: args.reasoningEffort, exclude: true } } : {}),
+    // Preserve the model's native view of page layout and diagrams. Do not
+    // silently switch a scanned paper to a separate text-only OCR service.
+    ...(args.images?.some((media) => media.mimeType === 'application/pdf')
+      ? { plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }] }
+      : {}),
+    response_format: jsonSchema
+      ? {
+          type: 'json_schema',
+          json_schema: {
+            name: args.jsonSchema?.name ?? 'response',
+            schema: jsonSchema,
+            strict: Boolean(args.jsonSchema),
+          },
+        }
+      : { type: 'json_object' },
+  };
+  const completion = await sdk.chat.completions.create(body, {
+    signal: AbortSignal.timeout(timeoutMs),
+    timeout: timeoutMs,
+    maxRetries: 0,
+  });
+
+  // OpenRouter can report an upstream failure in a successful HTTP response.
+  // Classify that error exactly like an HTTP failure instead of parsing it as JSON.
+  const envelope = completion as unknown as {
+    error?: { code?: number; message?: string; metadata?: unknown };
+  };
+  if (envelope.error) {
+    throw APIError.generate(
+      envelope.error.code,
+      { error: envelope.error },
+      envelope.error.message,
+      new Headers(),
+    );
+  }
+  const choice = completion.choices?.[0];
+  const message = choice?.message;
+  if (message?.refusal) return { refused: true, refusal: message.refusal };
+  if (choice?.finish_reason === 'content_filter')
+    return { refused: true, refusal: 'content_filter' };
+  if (choice?.finish_reason === 'length') {
+    throw new MalformedOutput('OpenRouter response hit the output-token cap.');
+  }
+  if (!message?.content) throw new MalformedOutput('OpenRouter returned an empty response.');
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripJsonFence(message.content));
+  } catch {
+    throw new MalformedOutput('OpenRouter returned unparseable JSON.');
+  }
+  return { refused: false, value: args.schema.parse(parsed) };
+}
+
+/** No SDK retries: this is the only retry ladder, including schema re-rolls. */
+export async function generateOpenRouterJson<T>(
+  args: GenerateJsonArgs<T>,
+): Promise<OpenRouterJsonResult<T>> {
+  let lastError: unknown;
+  let schemaRetries = 0;
+  const maxAttempts = args.interactive ? TUTOR_AI_LIMITS.maxAttempts : 4;
+  for (let tryNo = 1; tryNo <= maxAttempts; tryNo += 1) {
+    try {
+      return await attempt(args);
+    } catch (error) {
+      lastError = error;
+      if (isQuotaError(error)) {
+        logger.error('OpenRouter credit or quota exhausted', { surface: args.surface });
+        throw new OpenRouterQuotaExhausted();
+      }
+      const schemaFailure = error instanceof z.ZodError || error instanceof MalformedOutput;
+      if (schemaFailure) schemaRetries += 1;
+      const retryable = schemaFailure ? schemaRetries <= MAX_SCHEMA_RETRIES : isRetryable(error);
+      if (!retryable || tryNo === maxAttempts) break;
+      const delay = schemaFailure ? 0 : Math.min(8_000, 1_000 * 2 ** (tryNo - 1));
+      logger.warn('OpenRouter call failed; retrying', {
+        surface: args.surface,
+        attempt: tryNo,
+        delay,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  logger.error('OpenRouter call failed', {
+    surface: args.surface,
+    error: lastError instanceof Error ? lastError.message : String(lastError),
+  });
+  throw lastError;
+}
+
+/** Non-chat surfaces require a validated object; a refusal is a failed call. */
+export async function generateJson<T>(args: GenerateJsonArgs<T>): Promise<T> {
+  const result = await generateOpenRouterJson(args);
+  if (result.refused) throw new OpenRouterRefused();
+  return result.value;
+}
+
+export function stripJsonFence(text: string): string {
+  return text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+}

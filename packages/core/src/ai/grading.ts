@@ -15,13 +15,9 @@
  * log — so it routes to manual review rather than being marked wrong.
  */
 
-import type { Board, Grade } from '@cwy/config';
-import {
-  MULTIMODAL_TIMEOUT_MS,
-  ThinkingLevel,
-  generateJson,
-  type GeminiImage,
-} from './providers/gemini';
+import { env, type Board, type Grade } from '@cwy/config';
+import { MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
+import { MULTIMODAL_TIMEOUT_MS, generateJson, type AiMedia } from './providers/openrouter';
 import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
@@ -37,7 +33,7 @@ export interface GradeArgs {
   board: Board;
   grade: Grade;
   attemptIndex: number;
-  images?: GeminiImage[];
+  images?: AiMedia[];
 }
 
 /**
@@ -55,13 +51,18 @@ function hintStrengthForAttempt(attemptIndex: number): 'LIGHT' | 'STRONG' | 'NON
 }
 
 /** The shape every early return uses: no verdict, needs a human. */
-function toManualReview(errorFlags: string[], confidence = 0): GradingResult {
+function toManualReview(
+  errorFlags: string[],
+  confidence = 0,
+  scanConfidence: number | null = null,
+): GradingResult {
   return {
     isCorrect: null,
     partialMarks: 0,
     matchedKeywords: [],
     errorFlags,
     confidence,
+    scanConfidence,
     manualReview: true,
     hint: '',
   };
@@ -98,6 +99,7 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
     images: args.images,
+    model: hasImage ? env.OPENROUTER_SCAN_MODEL : undefined,
     timeoutMs: hasImage ? MULTIMODAL_TIMEOUT_MS : undefined,
     // A student is watching a spinner for this call, and the task is closed-book:
     // compare an answer against a marking scheme that is already in the prompt.
@@ -109,15 +111,21 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     // ~2s for a typed answer on the same question — three rungs of the ladder
     // would be three minutes of spinner. Thinking budget is not what resolves a
     // smudged character anyway; image resolution is. Same level for both.
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'grading',
   });
+
+  // Enforce the reading threshold here even if the model supplies a verdict.
+  // An omitted or malformed score cannot turn an unreadable scan into a grade.
+  if (hasImage && (result.scanConfidence === null || result.scanConfidence < MIN_SCAN_CONFIDENCE)) {
+    return toManualReview(['low_scan_confidence'], result.confidence, result.scanConfidence);
+  }
 
   // Layer 2. The response shape is already schema-validated, so this screens the
   // free-text fields it can still carry.
   const echoed = [...result.matchedKeywords, ...result.errorFlags, result.hint].join(' ');
   if (screenOutput(echoed, { surface: 'grading' }).tripped) {
-    return toManualReview(['guardrail_output']);
+    return toManualReview(['guardrail_output'], result.confidence, result.scanConfidence);
   }
 
   return result;

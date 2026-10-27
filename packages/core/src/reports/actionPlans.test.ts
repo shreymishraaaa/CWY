@@ -14,8 +14,23 @@ import {
   type SittingQuestion,
   type SittingResult,
 } from './actionPlans';
-import { buildMasterySheet } from './masterySheet';
+import { buildMasterySheet, sheetOption } from './masterySheet';
 import { capItems, bucketItems, homeworkFlags } from './homework';
+
+it('excludes a submitted answer awaiting review from student and class marks', () => {
+  const sitting = sittingFrom([['GREEN', null]], [question(1, 'algebra'), question(2, 'algebra')]);
+  const own = sitting.sittings.get('s1')!;
+  own.submitted = true;
+  own.pendingQuestionIds = new Set(['q2']);
+  const student = buildStudentActionPlan(sitting, 's1')!;
+  expect(student.header).toMatchObject({ totalEarned: 4, totalPossible: 4, percent: 100 });
+  expect(student.footer.notAttempted).toBe(0);
+  expect(
+    student.topics.flatMap((topic) => topic.rows).find((row) => row.questionId === 'q2'),
+  ).toMatchObject({ bin: null, awaitingReview: true });
+  expect(buildClassActionPlan(sitting).classAveragePercent).toBe(100);
+  expect(listStudentPlans(sitting)[0]?.percent).toBe(100);
+});
 
 const MARK_FRACTION: Record<BinColor, number> = {
   GREEN: 1,
@@ -205,6 +220,31 @@ describe('one denominator, everywhere', () => {
       results: new Map([[`q1`, { ...SHEET_RESULT, bin: 'GREEN' as const, earnedMarks: 2 }]]),
     });
     expect(sheet.footer.average).toBe(listStudentPlans(sitting)[0]!.percent);
+  });
+
+  it('withholds pending marks but keeps a grade that completed during the report read', () => {
+    const input = {
+      ...SHEET_BASE,
+      submittedAt: '2026-09-01T00:00:00.000Z',
+      questions: [1, 2].map(sheetQuestion),
+      results: new Map([['q1', { ...SHEET_RESULT, bin: 'GREEN' as const, earnedMarks: 2 }]]),
+      pendingReviews: new Map([
+        ['q1', 'grading'],
+        ['q2', 'low_scan_confidence'],
+      ]),
+    };
+    const sheet = buildMasterySheet(input);
+    expect(sheet.header).toMatchObject({ totalEarned: 2, totalPossible: 2 });
+    expect(sheet.footer.average).toBe(100);
+    expect(sheet.rows.find((row) => row.questionId === 'q1')).toMatchObject({
+      bin: 'GREEN',
+      reviewReason: null,
+    });
+    expect(sheet.rows.find((row) => row.questionId === 'q2')).toMatchObject({
+      bin: null,
+      reviewReason: 'low_scan_confidence',
+    });
+    expect(sheetOption({ ...input, paperId: 'paper', date: input.submittedAt }).percentage).toBe(100);
   });
 
   it('leaves a blank out while the paper is still in progress, on both', () => {

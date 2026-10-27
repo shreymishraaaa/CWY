@@ -151,3 +151,21 @@ describe('normalizePaperItem', () => {
     expect(MAX_ITEMS).toBe(60);
   });
 });
+
+describe('OpenRouter paper output contract', () => {
+  it('requires MCQ fields instead of allowing a partial extraction to omit them', async () => {
+    const { paperSolveResponseJsonSchema } = await import('./schemas');
+    const item = paperSolveResponseJsonSchema.properties.items.items;
+    expect(item.required).toEqual(expect.arrayContaining(['options', 'correctOptionIdx', 'marks']));
+    expect(item.additionalProperties).toBe(false);
+  });
+
+  it('still represents descriptive questions with explicit null MCQ fields', async () => {
+    const { paperSolveResponseJsonSchema, paperSolveItemSchema } = await import('./schemas');
+    const properties = paperSolveResponseJsonSchema.properties.items.items.properties;
+    expect(properties.options.type).toContain('null');
+    expect(properties.correctOptionIdx.type).toContain('null');
+    const parsed = paperSolveItemSchema.parse({ ...base, options: null, correctOptionIdx: null });
+    expect(normalizePaperItem(parsed, 1)).toMatchObject({ options: null, correctOptionIdx: null });
+  });
+});

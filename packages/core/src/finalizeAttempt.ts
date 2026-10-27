@@ -1,6 +1,6 @@
-import type { AnswerMethod, BinColor } from '@cwy/db';
+import type { AnswerMethod, BinColor, Prisma } from '@cwy/db';
 import { prisma } from '@cwy/db';
-import { MAX_ATTEMPTS, assignBin, type BinDecision } from './binAssignment';
+import { MAX_ATTEMPTS, assignBin, decisionForBin, type BinDecision } from './binAssignment';
 
 /**
  * Single source of truth for committing a graded attempt to the database.
@@ -39,6 +39,8 @@ export interface FinalizeAttemptInput {
   /** Hint generated from this subjective attempt, persisted for reload-safe support. */
   aiHint?: string | null;
   skipped?: boolean;
+  /** Only a persisted teacher review may override the automatic ladder. */
+  teacherBin?: BinColor;
 }
 
 export interface FinalizedResult {
@@ -64,16 +66,21 @@ export interface FinalizeAttemptOutcome {
  *   - on a finalized ladder, upsert the QuestionResult and the SM-2 TaskCard.
  * Returns the decision plus a finalized summary (or null if still open).
  */
-export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<FinalizeAttemptOutcome> {
-  const decision = assignBin(
-    {
-      attemptIndex: input.attemptIndex,
-      isCorrect: input.isCorrect,
-      secondsTaken: input.secondsTaken,
-      skipped: input.skipped,
-    },
-    { allocatedSeconds: input.allocatedSeconds, maxMarks: input.maxMarks },
-  );
+export async function finalizeAttempt(
+  input: FinalizeAttemptInput,
+  tx?: Prisma.TransactionClient,
+): Promise<FinalizeAttemptOutcome> {
+  const decision = input.teacherBin
+    ? decisionForBin(input.teacherBin, input.maxMarks)
+    : assignBin(
+        {
+          attemptIndex: input.attemptIndex,
+          isCorrect: input.isCorrect,
+          secondsTaken: input.secondsTaken,
+          skipped: input.skipped,
+        },
+        { allocatedSeconds: input.allocatedSeconds, maxMarks: input.maxMarks },
+      );
 
   const upsertWhere = {
     studentPaperId_questionId_attemptIndex: {
@@ -83,7 +90,7 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
     },
   } as const;
 
-  const persisted = await prisma.$transaction(async (tx) => {
+  const persist = async (tx: Prisma.TransactionClient) => {
     // The attempt row is upserted on every grade. For an AI attempt the pending
     // row already exists (created at submit time); update only the listed fields
     // so values like s3Key are preserved.
@@ -115,7 +122,12 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
 
     const bin = decision.bin as BinColor;
     const qr = await tx.questionResult.upsert({
-      where: { studentPaperId_questionId: { studentPaperId: input.studentPaperId, questionId: input.questionId } },
+      where: {
+        studentPaperId_questionId: {
+          studentPaperId: input.studentPaperId,
+          questionId: input.questionId,
+        },
+      },
       create: {
         studentPaperId: input.studentPaperId,
         questionId: input.questionId,
@@ -154,7 +166,8 @@ export async function finalizeAttempt(input: FinalizeAttemptInput): Promise<Fina
     });
 
     return qr;
-  });
+  };
+  const persisted = tx ? await persist(tx) : await prisma.$transaction(persist);
 
   return {
     decision,

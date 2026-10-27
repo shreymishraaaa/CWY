@@ -3,7 +3,7 @@
  * service's Pydantic models.
  *
  * Each response schema is paired with a hand-written JSON Schema handed to
- * Gemini as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
+ * OpenRouter as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
  * Schema constrains what the model emits, the Zod schema is what actually
  * validates it, and a mismatch between them would let malformed output through.
  */
@@ -30,6 +30,8 @@ export const gradingResultSchema = z.object({
   matchedKeywords: z.array(z.string()).default([]),
   errorFlags: z.array(z.string()).default([]),
   confidence: z.number().default(0),
+  /** Null for typed answers or a missing/unusable scan-confidence response. */
+  scanConfidence: z.number().min(0).max(1).nullable().catch(null).default(null),
   manualReview: z.boolean().default(false),
   /** Empty for correct answers; otherwise the attempt-appropriate next-step hint. */
   hint: z.string().default(''),
@@ -40,14 +42,16 @@ export type GradingResult = z.infer<typeof gradingResultSchema>;
 export const gradingResponseJsonSchema = {
   type: 'object',
   properties: {
-    isCorrect: { type: 'boolean' },
+    isCorrect: { type: ['boolean', 'null'] },
     partialMarks: { type: 'number' },
     matchedKeywords: { type: 'array', items: { type: 'string' } },
     errorFlags: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'number' },
+    scanConfidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
+    manualReview: { type: 'boolean' },
     hint: { type: 'string' },
   },
-  required: ['isCorrect', 'partialMarks', 'confidence', 'hint'],
+  required: ['isCorrect', 'partialMarks', 'confidence', 'scanConfidence', 'manualReview', 'hint'],
 } as const;
 
 // ─────────────────────────── Teacher TEAM drafting ───────────────────────────
@@ -238,11 +242,13 @@ export const paperSolveResponseSchema = z.object({
 
 export const paperSolveResponseJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     items: {
       type: 'array',
       items: {
         type: 'object',
+        additionalProperties: false,
         properties: {
           index: { type: 'number' },
           question: { type: 'string' },
@@ -252,8 +258,10 @@ export const paperSolveResponseJsonSchema = {
           explanation: { type: 'string' },
           marks: { type: ['number', 'null'] },
           concept: { type: 'string' },
-          options: { type: 'array', items: { type: 'string' } },
-          correctOptionIdx: { type: 'number' },
+          // OpenRouter's Gemini schema path dropped optional MCQ fields in live
+          // PDF tests. Require every field, using null for non-MCQ questions.
+          options: { type: ['array', 'null'], items: { type: 'string' } },
+          correctOptionIdx: { type: ['integer', 'null'] },
         },
         required: [
           'index',
@@ -262,7 +270,10 @@ export const paperSolveResponseJsonSchema = {
           'strongHint',
           'answer',
           'explanation',
+          'marks',
           'concept',
+          'options',
+          'correctOptionIdx',
         ],
       },
     },

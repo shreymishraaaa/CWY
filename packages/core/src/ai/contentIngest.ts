@@ -15,10 +15,9 @@ import type { Board, Grade } from '@cwy/config';
 import type { ContentIngestMode } from '@cwy/config/contracts';
 import {
   generateJson,
-  isGeminiConfigured,
-  GeminiNotConfigured,
-  ThinkingLevel,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+  OpenRouterNotConfigured,
+} from './providers/openrouter';
 import { contentIngestHumanPrompt, contentIngestSystemPrompt } from './prompts';
 import { contentIngestJsonSchema, contentIngestResponseSchema } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
@@ -38,7 +37,7 @@ export async function readContentWithAi(args: {
   syllabus: string;
   text: string;
 }): Promise<ReadQuestion[]> {
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
 
   const material = clamp(args.text.trim(), CONTENT_INPUT_LIMIT, { surface: 'content' });
   if (screenInput(material, { surface: 'paper' }).tripped) {
@@ -57,7 +56,7 @@ export async function readContentWithAi(args: {
     }),
     schema: contentIngestResponseSchema,
     responseJsonSchema: contentIngestJsonSchema,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     surface: 'content',
   });
 

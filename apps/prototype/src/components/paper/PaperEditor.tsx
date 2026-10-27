@@ -50,7 +50,7 @@ import {
   type TeamPart,
 } from '~/mock/paperAuthoring';
 import { QuestionBankPicker } from '~/components/paper/QuestionBankPicker';
-// The product's own type list — `ENABLED_QUESTION_TYPES`, MCQ only for now.
+// The product's own type list — `ENABLED_QUESTION_TYPES`.
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES } from '@/components/teacher/paper/editorItems';
 
 type Detail = Omit<CustomPaperDetail, 'items'> & { items: TeamItem[] };
@@ -791,8 +791,7 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
-          {/* A row read out of a PDF can arrive as a written question. Show it
-              as what it is; it cannot be published until it is changed. */}
+          {/* Keep an unsupported imported type visible until the teacher changes it. */}
           {!isEnabledQuestionType(type) && (
             <option value={type} disabled>
               {QUESTION_TYPE_LABEL[type]} — not offered

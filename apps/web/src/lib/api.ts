@@ -10,7 +10,11 @@
  * only sensible response is to send the user to sign in.
  */
 import axios from 'axios';
-import { TENANT_HINT_HEADER, type ApiEnvelope } from '@cwy/config/contracts';
+import {
+  TENANT_HINT_HEADER,
+  TUTOR_REQUEST_TIMEOUT_MS,
+  type ApiEnvelope,
+} from '@cwy/config/contracts';
 import { apiOrigin } from '@/lib/apiOrigin';
 import { LOGIN_PATH, supportSchoolSlug, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
 
@@ -32,6 +36,7 @@ export const api = axios.create({
  * different slug gets you a 403, not another school's data.
  */
 api.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/tutor/')) config.timeout = TUTOR_REQUEST_TIMEOUT_MS;
   // Platform support sends the managed school's slug to the school console's
   // routes and nowhere else: `/me`, the platform routes and the curriculum tree
   // keep answering for the operator's own context. The API admits it only for a

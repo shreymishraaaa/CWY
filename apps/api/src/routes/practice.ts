@@ -132,7 +132,7 @@ practiceRouter.post(
             grade: s.grade,
             // CWY's shared bank or this school's own — never another school's.
             ...visibleTo(req.tenant!.id),
-            // Only what a paper may carry (MCQ, for now).
+            // Only types supported by the exam ladder.
             type: { in: [...ENABLED_QUESTION_TYPES] },
             ...questionsUnderWhere(subtopics),
           },

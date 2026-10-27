@@ -7,7 +7,7 @@ import {
   refreshTopicCommonErrors,
   type CommonErrorsRefreshResult,
 } from '@cwy/core';
-import { isGeminiConfigured } from '@cwy/core/ai';
+import { isOpenRouterConfigured } from '@cwy/core/ai';
 import { enqueueTopicCommonErrors } from '@cwy/utilities';
 
 /**
@@ -27,8 +27,8 @@ import { enqueueTopicCommonErrors } from '@cwy/utilities';
 export async function processCommonErrorsSweep(): Promise<{ enqueued: number }> {
   // Without a key every refresh would load a topic's attempts only to stop at
   // the model. Say so once instead of once per topic.
-  if (!isGeminiConfigured()) {
-    logger.warn('Common-errors sweep skipped: GEMINI_API_KEY is not configured');
+  if (!isOpenRouterConfigured()) {
+    logger.warn('Common-errors sweep skipped: OPENROUTER_API_KEY is not configured');
     return { enqueued: 0 };
   }
 

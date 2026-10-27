@@ -4,7 +4,7 @@
 // question opens its scaffold.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
+import { answerReviewMessage, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
 import type { ExamTheoryDTO } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Attempt, BinColor, Question, SupportPayload } from '@/types';
@@ -79,6 +79,9 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const setOpenLadderGrade = useExamStore((s) => s.setOpenLadderGrade);
   const attemptsByQuestion = useExamStore((s) => s.attempts);
   const questionAttempts = activeId ? (attemptsByQuestion[activeId] ?? NO_ATTEMPTS) : NO_ATTEMPTS;
+  const reviewAttempt = questionAttempts.find(
+    (attempt) => attempt.reviewReason && attempt.isCorrect === null,
+  );
 
   const question = useMemo<Question | undefined>(
     () => questions.find((q) => q.id === activeId),
@@ -120,8 +123,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
 
   // When the real result arrives (socket or poll-complete), clear pending.
   useEffect(() => {
-    if (result && pendingJobId) setPendingJob(null);
-  }, [result, pendingJobId, setPendingJob]);
+    if ((result || reviewAttempt) && pendingJobId) setPendingJob(null);
+  }, [result, reviewAttempt, pendingJobId, setPendingJob]);
 
   // Apply an async AI grade once its job finishes. The worker runs in a separate
   // process (no socket to this client), so the poller is the delivery channel:
@@ -164,8 +167,18 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         scaffoldActive: r.scaffoldActive,
       });
     } else if (r.manualReview) {
-      // Attempt stays pending server-side; let the student know and keep them here.
-      setGradeNote('Your answer has been sent for manual review. You can continue for now.');
+      recordAttempt({
+        id: `${activeId}-${r.attemptIndex}`,
+        studentPaperId: spId,
+        questionId: activeId,
+        attemptIndex: r.attemptIndex,
+        submittedAnswer,
+        answerMethod: method,
+        isCorrect: null,
+        secondsTaken: 0,
+        reviewReason: r.reviewReason,
+        scanConfidence: r.scanConfidence,
+      });
     } else {
       // Wrong but ladder open — record the miss and reveal the unlocked support.
       recordAttempt({
@@ -324,8 +337,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         setSupport(res.support ?? null);
         startRef.current = Date.now();
       }
-    } catch {
-      // Surface via a lightweight inline message; keep the student in place.
+    } catch (err) {
+      setGradeNote(
+        err instanceof Error ? err.message : 'Could not submit your answer. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -393,6 +408,20 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               </button>
             )}
           </>
+        ) : reviewAttempt ? (
+          <div className="rounded-xl border border-line bg-paper p-4" role="status">
+            <h2 className="font-semibold text-forest">Flagged for your teacher</h2>
+            <p className="mt-2 text-sm text-ink-soft">
+              {answerReviewMessage(reviewAttempt.reviewReason!)}
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-4 rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white"
+            >
+              Continue to other questions
+            </button>
+          </div>
         ) : grading ? (
           /* GRADING */
           <GradingSpinner />

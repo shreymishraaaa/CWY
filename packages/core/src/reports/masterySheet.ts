@@ -79,6 +79,7 @@ export interface SheetInput {
   questions: SheetQuestion[];
   /** Keyed by question id; absent means the question was not reached. */
   results: Map<string, SheetResult>;
+  pendingReviews?: Map<string, string>;
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -91,6 +92,7 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
     const missed = result ? q.maxMarks - result.earnedMarks : q.maxMarks;
     return {
       questionId: q.id,
+      reviewReason: result ? null : (input.pendingReviews?.get(q.id) ?? null),
       qNumber: q.qNumber,
       questionText: q.prompt,
       type: q.type,
@@ -121,7 +123,8 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
   const submitted = input.submittedAt !== null;
   const totalEarned = round1(rows.reduce((s, r) => s + r.marksObtained, 0));
   const totalPossible = rows.reduce(
-    (s, r) => s + (countsTowardMarks(r.bin !== null, submitted) ? r.maxMarks : 0),
+    (s, r) =>
+      s + (countsTowardMarks(r.bin !== null, submitted, Boolean(r.reviewReason)) ? r.maxMarks : 0),
     0,
   );
   // What is recoverable sits only in Blue, Orange and Pink — summed directly so
@@ -131,7 +134,7 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
       .filter((r) => r.bin && !MASTERED.includes(r.bin))
       .reduce((s, r) => s + (r.maxMarks - r.marksObtained), 0),
   );
-  const notAttempted = rows.filter((r) => !r.bin).length;
+  const notAttempted = rows.filter((r) => !r.bin && !r.reviewReason).length;
   const order = (bin: BinColor | null) =>
     bin ? REPORT_BIN_ORDER.indexOf(bin) : REPORT_BIN_ORDER.length;
 
@@ -161,11 +164,13 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
       ai: rows.filter((r) => r.bin && !MASTERED.includes(r.bin)).length,
       notAttempted,
       marksWaiting,
-      marksWaitingNote: marksWaiting
-        ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back to you.`
-        : notAttempted
-          ? 'Every question you reached is yours — the rest are still to try.'
-          : 'Nothing left on the table — every mark in this paper is yours.',
+      marksWaitingNote: rows.some((r) => r.reviewReason)
+        ? 'Answers awaiting grading or teacher review are excluded from these marks.'
+        : marksWaiting
+          ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back to you.`
+          : notAttempted
+            ? 'Every question you reached is yours — the rest are still to try.'
+            : 'Nothing left on the table — every mark in this paper is yours.',
     },
   };
 }
@@ -174,7 +179,14 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
 export function sheetOption(
   input: Pick<
     SheetInput,
-    'studentPaperId' | 'questions' | 'results' | 'paperTitle' | 'subject' | 'mode' | 'submittedAt'
+    | 'studentPaperId'
+    | 'questions'
+    | 'results'
+    | 'paperTitle'
+    | 'subject'
+    | 'mode'
+    | 'submittedAt'
+    | 'pendingReviews'
   > & {
     paperId: string;
     date: string;
@@ -185,7 +197,14 @@ export function sheetOption(
   let possible = 0;
   for (const q of input.questions) {
     const result = input.results.get(q.id);
-    if (countsTowardMarks(Boolean(result), input.submittedAt !== null)) possible += q.maxMarks;
+    if (
+      countsTowardMarks(
+        Boolean(result),
+        input.submittedAt !== null,
+        !result && input.pendingReviews?.has(q.id),
+      )
+    )
+      possible += q.maxMarks;
     if (!result) continue;
     binCounts[result.bin] += 1;
     earned += result.earnedMarks;

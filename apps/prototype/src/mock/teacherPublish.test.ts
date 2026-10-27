@@ -29,7 +29,7 @@ async function load(): Promise<Handlers> {
 }
 
 function caller(h: Handlers) {
-  return <T,>(method: 'GET' | 'POST' | 'PATCH', url: string, body: Record<string, unknown> = {}) => {
+  return <T>(method: 'GET' | 'POST' | 'PATCH', url: string, body: Record<string, unknown> = {}) => {
     const match = h.resolve(method, url)!;
     return match.handler({ ...match.ctx, body }) as T;
   };
@@ -40,7 +40,7 @@ const subjectNamed = (name: string) => room.scope.find((s) => s.subjectName === 
 const maths = subjectNamed('Mathematics');
 const science = subjectNamed('Science');
 
-// Papers are multiple choice only, so a row typed by hand is one by default.
+// Most cases below use an MCQ; written rows override its type and options.
 const typed = (overrides: Partial<TeamItem>): TeamItem => ({
   index: 1,
   type: 'MCQ',
@@ -186,9 +186,9 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
     expect(
       call<{ paperId: string }>('POST', `/teacher/custom-papers/${uploadId}/publish`).paperId,
     ).toBe(uploadPaper);
-    expect(() =>
-      call('PATCH', `/teacher/custom-papers/${uploadId}`, { items: edited }),
-    ).toThrow(/published/);
+    expect(() => call('PATCH', `/teacher/custom-papers/${uploadId}`, { items: edited })).toThrow(
+      /published/,
+    );
 
     // Each teacher's list holds their own subject's paper, not the other's.
     const mine = call<{ id: string }[]>('GET', '/teacher/custom-papers').map((p) => p.id);
@@ -224,7 +224,11 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
       maxMarks: 4,
       allocatedSeconds: 240,
     });
-    expect(mcq).toMatchObject({ type: 'MCQ', options: ['0', '4', '−4', '1'], allocatedSeconds: 60 });
+    expect(mcq).toMatchObject({
+      type: 'MCQ',
+      options: ['0', '4', '−4', '1'],
+      allocatedSeconds: 60,
+    });
     for (const q of quadratics.questions) expect(q).not.toHaveProperty('answerUnlockSeconds');
     for (const q of quadratics.questions) {
       expect(q).not.toHaveProperty('correctAnswer');
@@ -252,7 +256,7 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
     expect(attempt(90)).toBe('PURPLE');
   });
 
-  it('refuses to publish a written-answer question — papers are MCQ only', async () => {
+  it('publishes a mixed paper with a written-answer question', async () => {
     const call = caller(await load());
     signInAs('school-teacher');
     const { id } = call<{ id: string }>('POST', '/teacher/custom-papers', {
@@ -273,9 +277,8 @@ describe('typed by hand and uploaded, edited, published, sat', () => {
         }),
       ],
     });
-    expect(() => call('POST', `/teacher/custom-papers/${id}/publish`)).toThrow(
-      /Questions 2 are written-answer/,
-    );
+    const published = call<{ paperId: string }>('POST', `/teacher/custom-papers/${id}/publish`);
+    expect(published.paperId).toBeTruthy();
   });
 
   it('lets a student sit a teacher’s paper once, and keeps it out of Beat your best', async () => {
@@ -365,7 +368,12 @@ describe('the student’s side of an uploaded paper', () => {
     const { questions } = call<{ questions: StudentQuestion[] }>('GET', `/papers/${paperId}`);
     expect(questions.length).toBeGreaterThanOrEqual(7);
 
-    const send = (q: StudentQuestion, attemptIndex: number, how: 'right' | 'wrong' | 'skip', slow = false) => {
+    const send = (
+      q: StudentQuestion,
+      attemptIndex: number,
+      how: 'right' | 'wrong' | 'skip',
+      slow = false,
+    ) => {
       const key = questionById.get(q.id)!;
       const mcq = key.type === 'MCQ';
       const answer =
@@ -445,10 +453,10 @@ describe('the student’s side of an uploaded paper', () => {
     // Submitting closes the rest in Pink, and the report is what was earned.
     call('POST', `/student-papers/${spId}/submit`);
     expect(listed()?.attempt).toEqual({ studentPaperId: spId, status: 'submitted' });
-    const sheet = call<{ rows: { questionId: string; bin: string }[]; binCounts: Record<string, number> }>(
-      'GET',
-      `/reports/${spId}/mastery-sheet`,
-    );
+    const sheet = call<{
+      rows: { questionId: string; bin: string }[];
+      binCounts: Record<string, number>;
+    }>('GET', `/reports/${spId}/mastery-sheet`);
     expect(sheet.rows).toHaveLength(questions.length);
     expect(sheet.binCounts).toEqual({
       GREEN: 1,

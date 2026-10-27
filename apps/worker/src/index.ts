@@ -7,6 +7,7 @@ import {
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
+  answerReviewJobSchema,
   customPaperExtractJobSchema,
   reportJobSchema,
   topicCommonErrorsJobSchema,
@@ -22,6 +23,7 @@ import {
   scheduleRepeatableJobs,
 } from '@cwy/utilities';
 import { processAiGrade } from './jobs/aiGrade';
+import { processAnswerReview } from './jobs/answerReview';
 import { processReportGeneration } from './jobs/reportGeneration';
 import { processCustomPaperExtract } from './jobs/customPaperExtract';
 import {
@@ -88,6 +90,18 @@ function register(worker: Worker, label: string): Worker {
 
 async function main(): Promise<void> {
   const connection = redisConnectionOptions();
+
+  register(
+    new Worker(
+      QUEUE_NAMES.ANSWER_REVIEW,
+      tracked(async (job) => {
+        job.data = answerReviewJobSchema.parse(job.data);
+        return processAnswerReview(job);
+      }),
+      { connection, concurrency: 3 },
+    ),
+    'answer-review',
+  );
 
   register(
     new Worker(

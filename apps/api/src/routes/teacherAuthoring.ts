@@ -363,7 +363,7 @@ teacherAuthoringRouter.post(
 
     const type = questionTypeFor(item);
     if (!isEnabledQuestionType(type)) {
-      return fail(res, 400, 'Questions are multiple choice only for now.');
+      return fail(res, 400, 'This question type is not supported in papers.');
     }
     const fields = questionFieldsFromItem(
       item,

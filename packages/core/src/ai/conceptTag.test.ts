@@ -9,12 +9,12 @@ import type { ConceptOption } from '@cwy/config/contracts';
 const generateJson = vi.fn();
 let configured = true;
 
-vi.mock('./providers/gemini', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./providers/gemini')>();
+vi.mock('./providers/openrouter', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./providers/openrouter')>();
   return {
     ...actual,
     generateJson: (...args: unknown[]) => generateJson(...args),
-    isGeminiConfigured: () => configured,
+    isOpenRouterConfigured: () => configured,
   };
 });
 
@@ -25,7 +25,7 @@ const {
   tagQuestionsWithAi,
   CONCEPT_TAG_MAX_QUESTIONS,
 } = await import('./conceptTag');
-const { GeminiNotConfigured } = await import('./providers/gemini');
+const { OpenRouterNotConfigured } = await import('./providers/openrouter');
 const { conceptTagHumanPrompt, conceptTagSystemPrompt } = await import('./prompts');
 const { screenInput } = await import('./guardrails');
 
@@ -171,7 +171,7 @@ describe('reading the answer back', () => {
 });
 
 describe('one call per paper', () => {
-  it('without a key, throws GeminiNotConfigured and spends nothing', async () => {
+  it('without a key, throws OpenRouterNotConfigured and spends nothing', async () => {
     configured = false;
     await expect(
       tagQuestionsWithAi({
@@ -181,7 +181,7 @@ describe('one call per paper', () => {
         concepts: CONCEPTS,
         items: ITEMS,
       }),
-    ).rejects.toBeInstanceOf(GeminiNotConfigured);
+    ).rejects.toBeInstanceOf(OpenRouterNotConfigured);
     expect(generateJson).not.toHaveBeenCalled();
   });
 

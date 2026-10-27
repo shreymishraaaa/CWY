@@ -16,7 +16,7 @@
  */
 
 import type { Board, Grade } from '@cwy/config';
-import { generateJson, type GeminiImage } from './providers/gemini';
+import { generateJson, type AiMedia } from './providers/openrouter';
 import { doubtHumanPrompt, doubtSystemPrompt, doubtVisionSystemPrompt } from './prompts';
 import {
   doubtResponseJsonSchema,
@@ -75,7 +75,6 @@ export async function solveTypedDoubt({
     user: doubtHumanPrompt(problem),
     schema: doubtResponseSchema,
     responseJsonSchema: doubtResponseJsonSchema,
-    temperature: 0,
     surface: 'doubt',
   });
 
@@ -89,7 +88,7 @@ export async function solvePhotoDoubt({
   board,
   grade,
 }: {
-  image: GeminiImage;
+  image: AiMedia;
   board: Board;
   grade: Grade;
 }): Promise<DoubtResponse> {
@@ -98,7 +97,6 @@ export async function solvePhotoDoubt({
     user: 'Transcribe and solve the problem in this photo.',
     schema: doubtResponseSchema,
     responseJsonSchema: doubtVisionResponseJsonSchema,
-    temperature: 0,
     images: [image],
     surface: 'doubt',
   });

@@ -24,11 +24,10 @@
 import { z } from 'zod';
 import type { Board, Grade, ScaffoldSteps } from '@cwy/config';
 import {
-  GeminiNotConfigured,
-  ThinkingLevel,
+  OpenRouterNotConfigured,
   generateJson,
-  isGeminiConfigured,
-} from './providers/gemini';
+  isOpenRouterConfigured,
+} from './providers/openrouter';
 import { scaffoldStepsHumanPrompt, scaffoldStepsSystemPrompt } from './prompts';
 import { screenInput, screenOutput } from './guardrails';
 import { quotesAnOption } from './videoHint';
@@ -108,7 +107,7 @@ export function stepsWithoutOptionQuotes(
  * The question in steps, or null when the exam should keep to the authored
  * scaffold: a guardrail tripped, or too little survived.
  *
- * Throws `GeminiNotConfigured` without a key and the provider's errors once its
+ * Throws `OpenRouterNotConfigured` without a key and the provider's errors once its
  * retries are spent; the route treats every throw as "fall back".
  */
 export async function scaffoldStepsFor(args: {
@@ -120,7 +119,7 @@ export async function scaffoldStepsFor(args: {
   question: string;
   options: string[];
 }): Promise<ScaffoldSteps | null> {
-  if (!isGeminiConfigured()) throw new GeminiNotConfigured();
+  if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
 
   const input = {
     subject: clamp(args.subject, LABEL_CHARS),
@@ -148,7 +147,7 @@ export async function scaffoldStepsFor(args: {
     schema: scaffoldStepsResponseSchema,
     responseJsonSchema: scaffoldStepsJsonSchema,
     maxOutputTokens: SCAFFOLD_STEPS_MAX_OUTPUT_TOKENS,
-    thinkingLevel: ThinkingLevel.LOW,
+    reasoningEffort: 'low',
     timeoutMs: SCAFFOLD_STEPS_TIMEOUT_MS,
     surface: 'scaffold_steps',
   });

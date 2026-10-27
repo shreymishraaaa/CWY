@@ -99,6 +99,8 @@ export interface StudentSitting {
   submitted: boolean;
   /** Keyed by question id. A missing key is a question not reached. */
   results: Map<string, SittingResult>;
+  /** Pending AI or teacher review never counts as a wrong or blank answer. */
+  pendingQuestionIds?: Set<string>;
 }
 
 /** One paper as one class sat it. */
@@ -124,8 +126,8 @@ const isReteach = (bin: BinColor): boolean => NEEDS_RETEACH.includes(bin);
  * left submitted blanks out, a child with one of two questions right read 100%
  * here and 50% on their own sheet.
  */
-export const countsTowardMarks = (reached: boolean, submitted: boolean): boolean =>
-  reached || submitted;
+export const countsTowardMarks = (reached: boolean, submitted: boolean, pending = false): boolean =>
+  !pending && (reached || submitted);
 
 const percent = (earned: number, possible: number): number =>
   possible > 0 ? Math.round((earned / possible) * 100) : 0;
@@ -206,6 +208,7 @@ function classStatsFor(sitting: PaperSitting, question: SittingQuestion): Questi
   for (const student of sitting.roster) {
     const own = sitting.sittings.get(student.id);
     if (!own) continue;
+    if (own.pendingQuestionIds?.has(question.id)) continue;
     const result = own.results.get(question.id) ?? null;
     if (countsTowardMarks(Boolean(result), own.submitted)) possible += question.maxMarks;
     if (!result) {
@@ -435,7 +438,12 @@ export function buildStudentActionPlan(
       maxMarks: q.maxMarks,
       marksObtained: result?.earnedMarks ?? 0,
       bin: result?.bin ?? null,
-      action: result ? BAND_ACTION[result.bin] : 'Not reached — take it in class',
+      action: own.pendingQuestionIds?.has(q.id)
+        ? 'Awaiting grading or teacher review — no grade assigned'
+        : result
+          ? BAND_ACTION[result.bin]
+          : 'Not reached — take it in class',
+      awaitingReview: own.pendingQuestionIds?.has(q.id) ?? false,
       attempted: Boolean(result),
       classAveragePercent: classStatsFor(sitting, q).averagePercent,
     };
@@ -447,7 +455,8 @@ export function buildStudentActionPlan(
       let earned = 0;
       let possible = 0;
       for (const row of group.rows) {
-        if (countsTowardMarks(row.attempted, own.submitted)) possible += row.maxMarks;
+        if (countsTowardMarks(row.attempted, own.submitted, row.awaitingReview))
+          possible += row.maxMarks;
         if (!row.bin) continue;
         binCounts[row.bin] += 1;
         earned += row.marksObtained;
@@ -476,10 +485,14 @@ export function buildStudentActionPlan(
   for (const row of rows) if (row.bin) binCounts[row.bin] += 1;
   const totalEarned = round1(rows.reduce((sum, r) => sum + r.marksObtained, 0));
   const totalPossible = rows.reduce(
-    (sum, r) => sum + (countsTowardMarks(r.attempted, own.submitted) ? r.maxMarks : 0),
+    (sum, r) =>
+      sum + (countsTowardMarks(r.attempted, own.submitted, r.awaitingReview) ? r.maxMarks : 0),
     0,
   );
-  const paperMarks = sitting.questions.reduce((sum, q) => sum + q.maxMarks, 0);
+  const paperMarks = sitting.questions.reduce(
+    (sum, q) => sum + (own.pendingQuestionIds?.has(q.id) ? 0 : q.maxMarks),
+    0,
+  );
   const marksWaiting = round1(paperMarks - totalEarned);
   const focus = topics.filter((t) => isReteach(t.bin));
 
@@ -502,11 +515,13 @@ export function buildStudentActionPlan(
     footer: {
       topicsMastered: topics.filter((t) => t.bin === 'GREEN' || t.bin === 'PURPLE').length,
       topicsToReteach: focus.length,
-      notAttempted: rows.filter((r) => !r.attempted).length,
+      notAttempted: rows.filter((r) => !r.attempted && !r.awaitingReview).length,
       marksWaiting,
-      marksWaitingNote: marksWaiting
-        ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back.`
-        : 'Nothing left on the table — every mark in this paper is theirs.',
+      marksWaitingNote: own.pendingQuestionIds?.size
+        ? 'Answers awaiting grading or teacher review are excluded from these marks.'
+        : marksWaiting
+          ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back.`
+          : 'Nothing left on the table — every mark in this paper is theirs.',
     },
   };
 }
@@ -521,7 +536,11 @@ export function listStudentPlans(sitting: PaperSitting): StudentPlanOption[] {
       let possible = 0;
       for (const q of sitting.questions) {
         const result = own?.results.get(q.id);
-        if (own && countsTowardMarks(Boolean(result), own.submitted)) possible += q.maxMarks;
+        if (
+          own &&
+          countsTowardMarks(Boolean(result), own.submitted, own.pendingQuestionIds?.has(q.id))
+        )
+          possible += q.maxMarks;
         if (!result) continue;
         binCounts[result.bin] += 1;
         earned += result.earnedMarks;
@@ -726,7 +745,8 @@ function tallyRepeats(sittings: PaperSitting[]): Map<string, RepeatTally> {
       const wrong = new Map<string, number>();
       for (const q of sitting.questions) {
         const result = own.results.get(q.id);
-        if (countsTowardMarks(Boolean(result), own.submitted)) tally.possible += q.maxMarks;
+        if (countsTowardMarks(Boolean(result), own.submitted, own.pendingQuestionIds?.has(q.id)))
+          tally.possible += q.maxMarks;
         if (!result) continue;
         asked.set(q.topicId, (asked.get(q.topicId) ?? 0) + 1);
         tally.earned += result.earnedMarks;
@@ -848,7 +868,8 @@ export function buildTermReport(
 
     for (const q of sitting.questions) {
       const result = own.results.get(q.id);
-      if (countsTowardMarks(Boolean(result), own.submitted)) paperPossible += q.maxMarks;
+      if (countsTowardMarks(Boolean(result), own.submitted, own.pendingQuestionIds?.has(q.id)))
+        paperPossible += q.maxMarks;
       if (!result) continue;
       binCounts[result.bin] += 1;
       subject.binCounts[result.bin] += 1;
