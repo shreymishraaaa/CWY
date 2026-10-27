@@ -24,7 +24,7 @@ import {
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { questionInOpenSitting, studentScope } from '../lib/access';
+import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
@@ -234,7 +234,11 @@ practiceRouter.post(
       return fail(res, 404, 'Question not found.');
     }
 
-    const question = await prisma.question.findUnique({ where: { id: parsed.data.questionId } });
+    // Visibility again, not just membership of the paper: a paper's list is not
+    // proof the question is this workspace's to grade.
+    const question = await prisma.question.findFirst({
+      where: { id: parsed.data.questionId, ...visibleTo(req.tenant!.id) },
+    });
     if (!question) return fail(res, 404, 'Question not found.');
 
     if (parsed.data.answerMethod !== 'OPTION' || question.type !== 'MCQ') {
@@ -247,6 +251,9 @@ practiceRouter.post(
     // exam ladder, and this route would be a free look at its answers.
     if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
       return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+    if (await questionOnUnsatTeacherPaper(req.tenant!.id, req.user!.id, question.id)) {
+      return fail(res, 409, 'This question is on a paper your teacher set. Answer it there first.');
     }
 
     const isCorrect = Number(parsed.data.answer) === question.correctOptionIdx;

@@ -9,7 +9,14 @@ import {
 } from '@cwy/config/contracts';
 import type { ClassBookDTO, StudentBookDTO } from '@cwy/config/contracts';
 import { writeAudit } from '@cwy/core';
-import { bookKey, deleteObject, isKeyOwnedBy, presignGet, presignPut } from '@cwy/utilities';
+import {
+  bookKey,
+  deleteObject,
+  getObjectSize,
+  isKeyOwnedBy,
+  presignGet,
+  presignPut,
+} from '@cwy/utilities';
 import {
   requireAuth,
   requireCapability,
@@ -130,7 +137,9 @@ classBooksRouter.post(
 
     const s3Key = bookKey({ tenantId: req.tenant!.id, classroomId: classroom.id });
     try {
-      const uploadUrl = await presignPut(s3Key, PDF_CONTENT_TYPE);
+      const uploadUrl = await presignPut(s3Key, PDF_CONTENT_TYPE, {
+        contentLength: parsed.data.sizeBytes,
+      });
       ok(res, { uploadUrl, s3Key });
     } catch (err) {
       logger.error('class-books: presign failed', {
@@ -160,6 +169,23 @@ classBooksRouter.post(
       return fail(res, 403, 'That upload does not belong to this class.');
     }
 
+    // The size the client declared is a claim; the stored object is the fact.
+    // An oversized one is deleted rather than left on the bucket unrecorded.
+    let sizeBytes: number | null;
+    try {
+      sizeBytes = await getObjectSize(parsed.data.s3Key);
+    } catch (err) {
+      logger.error('class-books: size check failed', {
+        err: err instanceof Error ? err.message : String(err),
+      });
+      return fail(res, 503, UPLOADS_DOWN);
+    }
+    if (sizeBytes === null) return fail(res, 400, 'The upload did not finish. Please try again.');
+    if (sizeBytes > MAX_BOOK_BYTES) {
+      await deleteObject(parsed.data.s3Key).catch(() => undefined);
+      return fail(res, 413, `Choose a PDF up to ${Math.floor(MAX_BOOK_BYTES / 1024 / 1024)} MB.`);
+    }
+
     let row;
     try {
       row = await prisma.classBook.create({
@@ -169,7 +195,7 @@ classBooksRouter.post(
           title: parsed.data.title,
           fileName: parsed.data.fileName,
           s3Key: parsed.data.s3Key,
-          sizeBytes: parsed.data.sizeBytes,
+          sizeBytes,
           uploadedByMembershipId: req.membership?.id ?? null,
         },
         select: BOOK_SELECT,

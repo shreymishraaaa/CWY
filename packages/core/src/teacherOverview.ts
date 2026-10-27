@@ -35,12 +35,13 @@ const sum = (counts: Record<BinColor, number>): number =>
   Object.values(counts).reduce((a, b) => a + b, 0);
 const pct = (part: number, total: number): number => (total ? Math.round((part / total) * 100) : 0);
 
-export async function computeOverview(paperId: string): Promise<TeacherOverview> {
+export async function computeOverview(paperId: string, tenantId: string): Promise<TeacherOverview> {
   const paper = await prisma.paper.findUnique({ where: { id: paperId } });
   if (!paper) throw new Error('Paper not found');
 
+  // A GLOBAL paper is sat in every workspace; the overview is one school's.
   const studentPapers = await prisma.studentPaper.findMany({
-    where: { paperId },
+    where: { paperId, tenantId },
     select: { id: true, studentId: true },
   });
   const totalStudents = new Set(studentPapers.map((s) => s.studentId)).size;

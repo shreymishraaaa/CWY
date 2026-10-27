@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Job } from 'bullmq';
 import { Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import type { CustomPaperExtractJobData } from '@cwy/config/contracts';
+import { MAX_PDF_BYTES, type CustomPaperExtractJobData } from '@cwy/config/contracts';
 import { subjectConcepts } from '@cwy/core';
 import {
   AiContentRefused,
@@ -14,7 +14,7 @@ import {
   tagQuestionsWithAi,
   type PaperSolveItem,
 } from '@cwy/core/ai';
-import { getObjectBytes } from '@cwy/utilities';
+import { getObjectBytes, ObjectTooLargeError } from '@cwy/utilities';
 
 /**
  * Custom-paper extraction, solving and tagging — a teacher's upload, or a
@@ -148,7 +148,17 @@ export async function processCustomPaperExtract(
     }
 
     // ── Fetch and validate ──
-    const bytes = await getObjectBytes(paper.s3Key);
+    let bytes: Buffer;
+    try {
+      bytes = await getObjectBytes(paper.s3Key, MAX_PDF_BYTES);
+    } catch (err) {
+      if (!(err instanceof ObjectTooLargeError)) throw err;
+      await failPaper(
+        paper.id,
+        `That PDF is larger than ${Math.floor(MAX_PDF_BYTES / 1024 / 1024)} MB. Please upload a smaller file.`,
+      );
+      return;
+    }
 
     // A PDF magic-number check, because the presign only constrained the declared
     // content type and a client can PUT anything to a signed URL.

@@ -313,6 +313,7 @@ export async function createStaff(
       id: true,
       credentialMode: true,
       platformRole: true,
+      emailVerified: true,
       memberships: { where: { tenantId }, select: { provisionedByPlatform: true } },
     },
   });
@@ -339,6 +340,22 @@ export async function createStaff(
         'That address belongs to a school-managed student account and cannot be made staff.',
         409,
       );
+    }
+    // Sign-up is open and does not require verification, so an unverified
+    // account proves only that someone typed this address first. Attaching it
+    // would hand a staff role to whoever registered the principal's email
+    // before CWY created the school.
+    if (!existing.emailVerified) {
+      throw new ProvisioningError(
+        'An unverified account already uses that address. Ask the person to verify their email, then add them again.',
+        409,
+      );
+    }
+    // A platform operator's identity is CWY's. A school attaching one would
+    // gain a membership it can suspend (signing them out everywhere) and, with
+    // it, a foothold on the most privileged account on the platform.
+    if (existing.platformRole !== 'USER' && !byPlatform) {
+      throw new ProvisioningError('That address cannot be added as staff here.', 409);
     }
     userId = existing.id;
   } else {

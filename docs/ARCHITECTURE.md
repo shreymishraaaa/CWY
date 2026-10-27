@@ -149,10 +149,17 @@ Clients upload and download directly from S3. **Express never proxies or
 base64-encodes a file body** — including the teacher's question paper, which used
 to be multiparted through the API and parsed in-process.
 
-New uploads use the `public-read` object ACL. The bucket must have ACLs enabled,
-must not ignore public ACLs, and must not grant blanket public read through its
-bucket policy. Uploads still require a presigned `PUT`; the resulting object can
-be read through its ordinary S3 URL.
+Objects are private: no upload sets an ACL, and every read is a short-lived
+presigned `GET` or a server-side fetch. The bucket should block public access.
+(Uploads were once `public-read`, which made every student's scan and doubt
+photo readable forever by anyone holding its key.)
+
+A presigned `PUT` is signed before the browser has the bytes, so a declared size
+is only a claim. Where the client declares one (papers, books) it is signed into
+the URL as `Content-Length`, and S3 refuses any other body. Every server-side
+read passes a cap to `getObjectBytes`, which checks the object's length before
+buffering it, and a book's register step records the stored size, not the
+declared one.
 
 All application environments can share `S3_BUCKET`. Every object key is rooted
 under the explicit `S3_ENV` (`local`, `development`, `test`, `staging` or

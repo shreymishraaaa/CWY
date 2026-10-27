@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { logger, type Board, type Grade } from '@cwy/config';
-import { doubtBody } from '@cwy/config/contracts';
+import { MAX_IMAGE_BYTES, doubtBody } from '@cwy/config/contracts';
 import {
   GeminiNotConfigured,
   GeminiQuotaExhausted,
@@ -15,6 +15,7 @@ import {
   getCachedResult,
   getObjectBytes,
   isKeyOwnedBy,
+  ObjectTooLargeError,
   releaseInFlight,
   setCachedResult,
 } from '@cwy/utilities';
@@ -116,7 +117,18 @@ doubtRouter.post(
             manualReview: true,
           });
         }
-        const data = await getObjectBytes(s3Key);
+        let data: Buffer;
+        try {
+          data = await getObjectBytes(s3Key, MAX_IMAGE_BYTES);
+        } catch (err) {
+          if (!(err instanceof ObjectTooLargeError)) throw err;
+          await releaseInFlight(`${key}:lock`);
+          return fail(
+            res,
+            413,
+            `That photo is too large — please keep it under ${Math.floor(MAX_IMAGE_BYTES / 1024 / 1024)} MB.`,
+          );
+        }
         result = await solvePhotoDoubt({ image: { data, mimeType }, board, grade });
       } else {
         result = await solveTypedDoubt({ problemText: text ?? '', board, grade });

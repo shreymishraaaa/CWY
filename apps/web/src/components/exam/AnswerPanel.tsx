@@ -1,5 +1,7 @@
 // (5) Orchestrator for the attempt ladder:
 // IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
+// Wrong once → hint; twice → video and theory; three times → Pink, and the
+// question opens its scaffold.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
@@ -363,7 +365,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         <QuestionDisplay question={question} />
 
         <div className="my-4">
-          <AttemptBar attemptIndex={result ? result.attemptsUsed : idx} />
+          <AttemptBar
+            attemptIndex={result ? result.attemptsUsed : idx}
+            scaffold={Boolean(result?.scaffoldActive)}
+          />
         </div>
 
         {/* RESULT */}
@@ -375,8 +380,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               maxMarks={question.maxMarks}
               overTime={result.overTime}
             />
-            {result.finalBin === 'PINK' ? (
-              <ScaffoldReveal onContinue={onClose} />
+            {/* The server's own verdict that this ladder closed in Pink — the
+                same flag its scaffold routes open on. */}
+            {result.scaffoldActive ? (
+              <ScaffoldReveal spId={spId} questionId={activeId} onContinue={onClose} />
             ) : (
               <button
                 onClick={onClose}

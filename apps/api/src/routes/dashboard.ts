@@ -13,7 +13,13 @@ import {
 import { requireAuth, scopeFor, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { canAccessStudent, scopeOfStudent } from '../lib/access';
+import {
+  canAccessStudent,
+  questionInOpenSitting,
+  questionOnUnsatTeacherPaper,
+  questionsWithAnswerWithheld,
+  scopeOfStudent,
+} from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -62,6 +68,9 @@ dashboardRouter.get(
 
     const cards = await prisma.taskCard.findMany({
       where: {
+        // This workspace's cards only: the same person keeps a separate board
+        // in each workspace, and a teacher here is not entitled to the others.
+        tenantId: req.tenant!.id,
         studentId,
         // Scoped strictly to one board+grade — combinations are never mixed.
         question: {
@@ -116,17 +125,27 @@ dashboardRouter.get(
     // Batch-fetch the latest answer and marks per question. Two queries for the
     // whole page rather than two per card.
     const questionIds = cards.map((card) => card.questionId);
-    const [attempts, results] = await Promise.all([
+    const [attempts, results, withheld] = await Promise.all([
       prisma.attempt.findMany({
-        where: { questionId: { in: questionIds }, studentPaper: { studentId } },
+        where: {
+          questionId: { in: questionIds },
+          studentPaper: { tenantId: req.tenant!.id, studentId },
+        },
         orderBy: { createdAt: 'desc' },
         select: { questionId: true, submittedAnswer: true },
       }),
       prisma.questionResult.findMany({
-        where: { questionId: { in: questionIds }, studentPaper: { studentId } },
+        where: {
+          questionId: { in: questionIds },
+          studentPaper: { tenantId: req.tenant!.id, studentId },
+        },
         orderBy: { createdAt: 'desc' },
         select: { questionId: true, earnedMarks: true },
       }),
+      // A card is post-exam review, but its question can also be on a paper the
+      // student has open, or one their teacher set that they have not sat —
+      // close it in a practice sitting and the model answer would be here.
+      questionsWithAnswerWithheld(req.tenant!.id, studentId, questionIds),
     ]);
 
     const latestAnswer = new Map<string, string | null>();
@@ -162,7 +181,7 @@ dashboardRouter.get(
         questionText: card.question.prompt ?? '',
         questionType: card.question.type,
         options: (card.question.options as unknown as string[] | null) ?? null,
-        correctAnswer: card.question.correctAnswer ?? null,
+        correctAnswer: withheld.has(card.questionId) ? null : (card.question.correctAnswer ?? null),
         submittedAnswer: latestAnswer.get(card.questionId) ?? null,
         earnedMarks: latestMarks.get(card.questionId) ?? 0,
         maxMarks: card.question.maxMarks,
@@ -222,7 +241,9 @@ dashboardRouter.patch(
       return fail(res, 400, 'Body { targetBin: GREEN|PURPLE|BLUE|ORANGE|PINK } is required.');
     }
 
-    const card = await prisma.taskCard.findUnique({ where: { id: param(req, 'cardId') } });
+    const card = await prisma.taskCard.findFirst({
+      where: { id: param(req, 'cardId'), tenantId: req.tenant!.id },
+    });
     if (!card) return fail(res, 404, 'Task card not found.');
     if (!(await canAccessStudent(req, card.studentId))) return fail(res, 403, 'Forbidden.');
 
@@ -240,7 +261,9 @@ dashboardRouter.patch(
 dashboardRouter.patch(
   '/task-cards/:cardId/move-to-green',
   asyncHandler(async (req, res) => {
-    const card = await prisma.taskCard.findUnique({ where: { id: param(req, 'cardId') } });
+    const card = await prisma.taskCard.findFirst({
+      where: { id: param(req, 'cardId'), tenantId: req.tenant!.id },
+    });
     if (!card) return fail(res, 404, 'Task card not found.');
     if (!(await canAccessStudent(req, card.studentId))) return fail(res, 403, 'Forbidden.');
 
@@ -259,7 +282,9 @@ dashboardRouter.post(
     const parsed = reviewBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Body { recalled: boolean } is required.');
 
-    const card = await prisma.taskCard.findUnique({ where: { id: param(req, 'cardId') } });
+    const card = await prisma.taskCard.findFirst({
+      where: { id: param(req, 'cardId'), tenantId: req.tenant!.id },
+    });
     if (!card) return fail(res, 404, 'Task card not found.');
     if (!(await canAccessStudent(req, card.studentId))) return fail(res, 403, 'Forbidden.');
 
@@ -309,9 +334,20 @@ dashboardRouter.post(
     const parsed = reattemptBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Body { selectedIdx: number } is required.');
 
-    const card = await prisma.taskCard.findUnique({ where: { id: param(req, 'cardId') } });
+    const card = await prisma.taskCard.findFirst({
+      where: { id: param(req, 'cardId'), tenantId: req.tenant!.id },
+    });
     if (!card) return fail(res, 404, 'Task card not found.');
     if (!(await canAccessStudent(req, card.studentId))) return fail(res, 403, 'Forbidden.');
+
+    // Graded on the spot with unlimited retries, so the same guard as every
+    // other such grader: not a question a paper is still asking.
+    if (await questionInOpenSitting(card.tenantId, card.studentId, card.questionId)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+    if (await questionOnUnsatTeacherPaper(card.tenantId, card.studentId, card.questionId)) {
+      return fail(res, 409, 'This question is on a paper your teacher set. Answer it there first.');
+    }
 
     const question = await prisma.question.findUnique({ where: { id: card.questionId } });
     if (!question) return fail(res, 404, 'Question not found.');

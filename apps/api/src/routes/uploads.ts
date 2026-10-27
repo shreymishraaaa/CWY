@@ -121,7 +121,9 @@ uploadsRouter.post(
     }
 
     const s3Key = paperKey({ tenantId: req.tenant!.id, teacherId: req.user!.id });
-    const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
+    const uploadUrl = await presignPut(s3Key, parsed.data.contentType, {
+      contentLength: parsed.data.sizeBytes,
+    });
 
     ok(res, { uploadUrl, s3Key });
   }),

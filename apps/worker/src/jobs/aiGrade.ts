@@ -1,14 +1,14 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import type { AiGradeJobData } from '@cwy/config/contracts';
+import { MAX_IMAGE_BYTES, type AiGradeJobData } from '@cwy/config/contracts';
 import {
   gradeAnswer,
   mimeForKey,
   type GeminiImage,
 } from '@cwy/core/ai';
 import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
-import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
+import { getObjectBytes, ObjectTooLargeError, publishExamEvent } from '@cwy/utilities';
 
 /**
  * AI grading.
@@ -183,7 +183,21 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
       };
     }
 
-    const data = await getObjectBytes(s3Key);
+    let data: Buffer;
+    try {
+      data = await getObjectBytes(s3Key, MAX_IMAGE_BYTES);
+    } catch (err) {
+      if (!(err instanceof ObjectTooLargeError)) throw err;
+      // A person can still look at it; a retry would only fetch it again.
+      return {
+        finalized: false,
+        manualReview: true,
+        attemptIndex,
+        isCorrect: null,
+        confidence: 0,
+        errorFlags: ['image_too_large'],
+      };
+    }
     gradingImages = [{ data, mimeType }];
     answerText = '[The student answer is supplied in the attached image.]';
   }

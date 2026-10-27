@@ -7,6 +7,7 @@ import { requireAuth, requireTenantContext, requireCapability } from '../middlew
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
+import { visibleTo } from '../lib/paperAuthoring';
 
 export const contentRouter: Router = Router();
 contentRouter.use(requireAuth);
@@ -116,7 +117,11 @@ contentRouter.patch(
       return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
     const d = parsed.data;
 
-    const q = await prisma.question.findUnique({ where: { id: param(req, 'id') } });
+    // CWY's shared bank and CWY's own questions — never a school's private
+    // ones, which belong to that school's teachers alone.
+    const q = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
+    });
     if (!q) return fail(res, 404, 'Question not found.');
 
     // Keep MCQ answer-key consistent if the index/options are being changed.
@@ -171,6 +176,7 @@ contentRouter.get(
         board,
         grade,
         ...under,
+        ...visibleTo(req.tenant!.id),
         ...(authoredOnly === 'true' ? { id: { startsWith: 'qa_' } } : {}),
       },
       select: {
