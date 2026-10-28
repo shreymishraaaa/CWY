@@ -184,13 +184,24 @@ describe('class books', () => {
 });
 
 describe('presigned uploads', () => {
-  it('signs every new object with the public-read ACL', async () => {
+  it('leaves new objects private', async () => {
     const uploadUrl = await presignPut(
-      `${S3_ENV}/tenants/${TENANT}/doubts/${USER}/public-read-test.png`,
+      `${S3_ENV}/tenants/${TENANT}/doubts/${USER}/private-test.png`,
       'image/png',
     );
 
-    expect(new URL(uploadUrl).searchParams.get('x-amz-acl')).toBe('public-read');
+    expect(new URL(uploadUrl).searchParams.get('x-amz-acl')).toBeNull();
+  });
+
+  it('signs a declared size, so S3 refuses a body of any other length', async () => {
+    const uploadUrl = await presignPut(
+      `${S3_ENV}/tenants/${TENANT}/papers/${USER}/sized.pdf`,
+      'application/pdf',
+      { contentLength: 1234 },
+    );
+
+    const signed = new URL(uploadUrl).searchParams.get('X-Amz-SignedHeaders') ?? '';
+    expect(signed.split(';')).toContain('content-length');
   });
 });
 

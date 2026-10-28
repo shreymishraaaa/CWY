@@ -138,6 +138,89 @@ export async function questionInOpenSitting(
   return open !== null;
 }
 
+/**
+ * Is this one of the school's own questions, on a paper a teacher set that the
+ * student has not yet sat?
+ *
+ * `questionInOpenSitting` covers a paper the student has OPEN. This covers the
+ * one they have not opened yet — or that was set for another class: a question
+ * graded on the spot with unlimited retries (a drill, the scaffold, a card
+ * reattempt) yields its key, which can then be answered first time, or passed
+ * to the class it was set for. Only the workspace's own questions: CWY's shared
+ * bank is answerable from any workspace, so withholding it here protects nothing.
+ */
+export async function questionOnUnsatTeacherPaper(
+  tenantId: string,
+  studentId: string,
+  questionId: string,
+): Promise<boolean> {
+  const paper = await prisma.paper.findFirst({
+    where: {
+      ...teacherSetPaperWhere,
+      ownerTenantId: tenantId,
+      withdrawnAt: null,
+      questionIds: { has: questionId },
+      studentPapers: { none: { tenantId, studentId, status: 'submitted' } },
+    },
+    select: { id: true },
+  });
+  if (!paper) return false;
+  const question = await prisma.question.findUnique({
+    where: { id: questionId },
+    select: { ownerTenantId: true },
+  });
+  return question?.ownerTenantId === tenantId;
+}
+
+/**
+ * Of these questions, the ones whose answer must not be shown to this student
+ * yet: in a sitting they have open, or one of the workspace's own questions on
+ * a teacher-set paper they have not sat. The batch form of the two checks
+ * above, for lists such as the task-card board.
+ */
+export async function questionsWithAnswerWithheld(
+  tenantId: string,
+  studentId: string,
+  questionIds: string[],
+): Promise<Set<string>> {
+  if (questionIds.length === 0) return new Set();
+  const [open, unsat, owned] = await Promise.all([
+    prisma.studentPaper.findMany({
+      where: {
+        tenantId,
+        studentId,
+        status: 'in_progress',
+        paper: {
+          questionIds: { hasSome: questionIds },
+          NOT: { id: { startsWith: DRILL_PAPER_PREFIX } },
+        },
+      },
+      select: { paper: { select: { questionIds: true } } },
+    }),
+    prisma.paper.findMany({
+      where: {
+        ...teacherSetPaperWhere,
+        ownerTenantId: tenantId,
+        withdrawnAt: null,
+        questionIds: { hasSome: questionIds },
+        studentPapers: { none: { tenantId, studentId, status: 'submitted' } },
+      },
+      select: { questionIds: true },
+    }),
+    prisma.question.findMany({
+      where: { id: { in: questionIds }, ownerTenantId: tenantId },
+      select: { id: true },
+    }),
+  ]);
+  const ownIds = new Set(owned.map((q) => q.id));
+  const withheld = new Set<string>();
+  for (const sitting of open) for (const id of sitting.paper.questionIds) withheld.add(id);
+  for (const paper of unsat) {
+    for (const id of paper.questionIds) if (ownIds.has(id)) withheld.add(id);
+  }
+  return withheld;
+}
+
 /** The id prefix of the per-cohort diagnostic — a placement test, not a paper to beat. */
 export const DIAGNOSTIC_PAPER_PREFIX = 'diagnostic_';
 

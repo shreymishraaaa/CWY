@@ -51,6 +51,13 @@ export const PDF_CONTENT_TYPE = 'application/pdf' as const;
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 /**
+ * 15 MB, for an answer scan or doubt photo. Image presigns declare no size, so
+ * this is enforced where the bytes are read: a full-resolution phone photo is
+ * well under it, and the whole image is buffered and sent inline to the model.
+ */
+export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+/**
  * 100 MB, for a class book. A separate limit rather than a raised
  * `MAX_PDF_BYTES`: a whole textbook is ten times a question paper, and a paper
  * is read by a paid AI call that should never be handed one.

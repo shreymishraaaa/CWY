@@ -13,7 +13,7 @@ import { confidenceBandsFor, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { questionInOpenSitting, studentScope } from '../lib/access';
+import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
@@ -227,6 +227,11 @@ scaffoldRouter.post(
     // one a paper the student has open is still asking.
     if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
       return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+    // Nor one of the school's own questions on a teacher's paper not yet sat:
+    // retries here are unlimited, so it would yield the key to that paper.
+    if (await questionOnUnsatTeacherPaper(req.tenant!.id, req.user!.id, question.id)) {
+      return fail(res, 409, 'This question is on a paper your teacher set. Answer it there first.');
     }
 
     // MCQ grades immediately; typed answers would route to the AI service.

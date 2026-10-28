@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   type S3ClientConfig,
@@ -55,11 +56,21 @@ export function s3(): S3Client {
   return client;
 }
 
-/** Presigned PUT URL for a direct, publicly readable browser upload. */
+/**
+ * Presigned PUT URL for a direct browser upload.
+ *
+ * Objects are private: every read goes through `presignGet` or a server-side
+ * fetch, so a leaked key is not a permanent public link to a student's scan.
+ *
+ * `contentLength`, when the client declared a size, is signed into the URL —
+ * S3 then refuses a body of any other length, so the size the route validated
+ * is the size that lands. Image uploads declare none; their cap is enforced
+ * where the bytes are read (`getObjectBytes`).
+ */
 export async function presignPut(
   key: string,
   contentType: string,
-  expiresIn: number = env.S3_PRESIGN_TTL_SECONDS,
+  options: { contentLength?: number; expiresIn?: number } = {},
 ): Promise<string> {
   return getSignedUrl(
     s3(),
@@ -67,9 +78,9 @@ export async function presignPut(
       Bucket: S3_BUCKET,
       Key: key,
       ContentType: contentType,
-      ACL: 'public-read',
+      ...(options.contentLength !== undefined ? { ContentLength: options.contentLength } : {}),
     }),
-    { expiresIn },
+    { expiresIn: options.expiresIn ?? env.S3_PRESIGN_TTL_SECONDS },
   );
 }
 
@@ -108,10 +119,53 @@ function attachmentDisposition(name: string): string {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name.slice(0, 150))}`;
 }
 
-/** Fetch an object's bytes server-side. Used by the worker for scans and PDFs. */
-export async function getObjectBytes(key: string): Promise<Buffer> {
+/** An object larger than the cap its reader allows. */
+export class ObjectTooLargeError extends Error {
+  constructor(
+    readonly key: string,
+    readonly sizeBytes: number,
+    readonly maxBytes: number,
+  ) {
+    super(`S3 object is ${sizeBytes} bytes, over the ${maxBytes}-byte limit: ${key}`);
+    this.name = 'ObjectTooLargeError';
+  }
+}
+
+/**
+ * The stored size of an object, or null when there is none at that key.
+ *
+ * A presigned PUT is signed before the browser has the bytes, so the size a
+ * client declared is only a claim. This is the server's own answer, checked
+ * before a row is allowed to point at an upload.
+ */
+export async function getObjectSize(key: string): Promise<number | null> {
+  try {
+    const head = await s3().send(new HeadObjectCommand({ Bucket: S3_BUCKET, Key: key }));
+    return head.ContentLength ?? 0;
+  } catch (err) {
+    const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404 || (err as Error).name === 'NotFound') return null;
+    throw err;
+  }
+}
+
+/**
+ * Fetch an object's bytes server-side. Used for scans, doubt photos and PDFs.
+ *
+ * `maxBytes` is required: this buffers the whole object, and the key names an
+ * upload a client chose the size of. The length is checked from the GET's own
+ * response headers before the body is read, so there is no window between a
+ * size check and the read for the object to be replaced in.
+ */
+export async function getObjectBytes(key: string, maxBytes: number): Promise<Buffer> {
   const response = await s3().send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }));
   if (!response.Body) throw new Error(`S3 object has no body: ${key}`);
+  const size = response.ContentLength;
+  if (size === undefined || size > maxBytes) {
+    // Drop the connection rather than draining gigabytes to discard them.
+    (response.Body as { destroy?: () => void }).destroy?.();
+    throw new ObjectTooLargeError(key, size ?? Number.NaN, maxBytes);
+  }
   return Buffer.from(await response.Body.transformToByteArray());
 }
 
@@ -131,7 +185,6 @@ export async function putObject(key: string, body: Buffer, contentType: string):
       Key: key,
       Body: body,
       ContentType: contentType,
-      ACL: 'public-read',
     }),
   );
 }

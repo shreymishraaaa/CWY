@@ -488,7 +488,9 @@ platformPapersRouter.post(
     if (!tenantId) return;
     const s3Key = pastPaperKey({ tenantId, operatorId: req.user!.id });
     try {
-      const uploadUrl = await presignPut(s3Key, parsed.data.contentType);
+      const uploadUrl = await presignPut(s3Key, parsed.data.contentType, {
+        contentLength: parsed.data.sizeBytes,
+      });
       ok(res, { uploadUrl, s3Key });
     } catch (err) {
       logger.error('platform-papers: presign failed', {

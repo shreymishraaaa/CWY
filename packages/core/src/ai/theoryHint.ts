@@ -66,6 +66,14 @@ export interface TheoryHint {
   keyPoints: string[];
 }
 
+/** `text` with every sentence that quotes an option taken out; empty when none survives. */
+export function sentencesWithoutOptionQuotes(text: string, options: readonly string[]): string {
+  return (text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence && !quotesAnOption(sentence, options))
+    .join(' ');
+}
+
 /**
  * The model's note with every part that quotes an option taken out, or null
  * when nothing safe is left: a title that quotes one discards the lot, since it
@@ -76,10 +84,7 @@ export function withoutOptionQuotes(
   options: readonly string[],
 ): TheoryHint | null {
   if (quotesAnOption(note.title, options)) return null;
-  const explanation = (note.explanation.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [])
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence && !quotesAnOption(sentence, options))
-    .join(' ');
+  const explanation = sentencesWithoutOptionQuotes(note.explanation, options);
   if (!explanation) return null;
   const keyPoints = note.keyPoints
     .map((point) => point.trim())

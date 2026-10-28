@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, bearer } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
@@ -84,6 +85,9 @@ export const auth = betterAuth({
     // them at /verify-email), but sign-in itself must succeed so the client has
     // a session to resend the verification mail with.
     requireEmailVerification: false,
+    // Reclaiming an account has to evict whoever else is signed into it; the
+    // default leaves their 30-day session alive through the reset.
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendPasswordResetEmail({ to: user.email, url });
     },
@@ -140,6 +144,19 @@ export const auth = betterAuth({
       httpOnly: true,
       sameSite: 'lax',
     },
+  },
+
+  hooks: {
+    // The admin plugin's endpoints answer in-process `auth.api.*` calls only.
+    // app.ts already refuses `/api/auth/admin/*`; this is the same rule at
+    // Better Auth's own router, so a path the Express pattern does not match
+    // (a doubled slash, an encoded one) still cannot reach them. `ctx.request`
+    // is present only when the call arrived over HTTP.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.request && ctx.path?.startsWith('/admin/')) {
+        throw new APIError('NOT_FOUND');
+      }
+    }),
   },
 
   plugins: [

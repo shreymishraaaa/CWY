@@ -130,6 +130,16 @@ function parseEnv(): Env {
     );
   }
 
+  // The placeholder in .env.example is long enough to pass the schema, and it
+  // is public. A deploy seeded from that file would sign every session cookie
+  // with a key anyone can read, and anyone could mint a session for any user.
+  if (parsed.NODE_ENV === 'production' && parsed.BETTER_AUTH_SECRET.startsWith('replace-with-')) {
+    throw new Error(
+      'BETTER_AUTH_SECRET is still the .env.example placeholder. Refusing to start. ' +
+        'Generate one with `openssl rand -base64 32`.',
+    );
+  }
+
   // An enabled bypass with no secret would otherwise compare against undefined.
   if (parsed.PLATFORM_BYPASS_ENABLED && !parsed.PLATFORM_BYPASS_PASSWORD) {
     throw new Error(

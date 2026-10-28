@@ -202,9 +202,18 @@ export async function schoolLogin(
         logger.error('Development bypass: impersonation failed', { err: err.message });
         return null;
       });
+    // The operator's own session existed only to authorize the call above.
+    // Left alive it is a 30-day super-admin session nobody signed into.
+    await prisma.session.deleteMany({ where: { token: operator.response.token } });
     if (!impersonated) return { error: GENERIC_LOGIN_FAILURE };
 
-    setCookie = impersonated.headers?.getSetCookie?.() ?? [];
+    // Only the impersonated session's cookies reach the browser. Better Auth
+    // also sets `admin_session`, which carries the operator's session token so
+    // that `stop-impersonating` can restore it — forwarded, the bypass user
+    // would hold a way back to the super admin.
+    setCookie = (impersonated.headers?.getSetCookie?.() ?? []).filter(
+      (cookie) => !cookie.split('=')[0]!.includes('admin_session'),
+    );
 
     // The audit event records WHO was entered and HOW — never the secret.
     await writeAudit({

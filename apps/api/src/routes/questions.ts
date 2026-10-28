@@ -211,6 +211,28 @@ questionsRouter.get(
       },
     });
     if (!parent) return ok(res, { parent: null });
+    // The companion check above is not enough: seeded full papers are made of
+    // parents. Answer the companion, read the parent's worked solution here,
+    // then answer the parent in the open paper first time for Green.
+    if (await questionInOpenSitting(req.tenant!.id, studentId, parent.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+    // Nor before the paper is opened: read the solution now, start the paper,
+    // answer first time. A parent that sits on an exam paper is shown only once
+    // the student has answered it there.
+    const [onPaper, answered] = await Promise.all([
+      prisma.paper.count({
+        where: {
+          questionIds: { has: parent.id },
+          mode: { not: 'PRACTICE' },
+          ...visibleTo(req.tenant!.id),
+        },
+      }),
+      prisma.questionResult.count({
+        where: { questionId: parent.id, studentPaper: { tenantId: req.tenant!.id, studentId } },
+      }),
+    ]);
+    if (onPaper > 0 && answered === 0) return ok(res, { parent: null });
     ok(res, { parent: { ...parent, text: parent.prompt } });
   }),
 );
@@ -527,8 +549,24 @@ questionsRouter.get(
   asyncHandler(async (req, res) => {
     // 404 rather than 403 for another tenant's paper: acknowledging that it
     // exists would confirm which paper ids belong to which school.
+    //
+    // The same audience the list applies, or a sitting the caller already has.
+    // Tenant scoping alone served a paper set for 10-A to a 10-B student who
+    // had the id, questions and all. A sitting keeps it readable once it is
+    // withdrawn or the student has moved class, as the list promises.
     const paper = await prisma.paper.findFirst({
-      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
+      where: {
+        id: param(req, 'id'),
+        AND: [
+          visibleTo(req.tenant!.id),
+          {
+            OR: [
+              { withdrawnAt: null, ...audienceOf(req.membership!.id) },
+              { studentPapers: { some: { tenantId: req.tenant!.id, studentId: req.user!.id } } },
+            ],
+          },
+        ],
+      },
     });
     if (!paper) return fail(res, 404, 'Paper not found.');
 

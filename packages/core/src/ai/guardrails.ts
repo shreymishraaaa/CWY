@@ -50,6 +50,7 @@ export type GuardSurface =
   | 'common_errors'
   | 'video_hint'
   | 'theory_hint'
+  | 'scaffold_steps'
   | 'concept_tag';
 
 export interface GuardVerdict {

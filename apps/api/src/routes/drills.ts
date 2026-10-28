@@ -5,7 +5,8 @@ import type { Board, BinColor, Grade } from '@cwy/config';
 import { stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
-import { DRILL_PAPER_PREFIX, studentScope } from '../lib/access';
+import { DRILL_PAPER_PREFIX, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
+import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 export const drillsRouter: Router = Router();
@@ -74,7 +75,11 @@ drillsRouter.post(
 
     // Exclude questions the student has already mastered (GREEN/PURPLE card).
     const mastered = await prisma.taskCard.findMany({
-      where: { studentId: req.user!.id, currentBin: { in: ['GREEN', 'PURPLE'] } },
+      where: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        currentBin: { in: ['GREEN', 'PURPLE'] },
+      },
       select: { questionId: true },
     });
     const masteredIds = new Set(mastered.map((c) => c.questionId));
@@ -86,11 +91,22 @@ drillsRouter.post(
         type: 'MCQ',
         correctOptionIdx: { not: null },
         tags: { hasSome: tags },
+        // The tags are the client's. Without this, `tags: ['authored']` drew
+        // every school's private questions into a drill graded on the spot.
+        ...visibleTo(req.tenant!.id),
       },
       orderBy: { frequencyCount: 'desc' },
       take: 60,
     });
-    const chosen = candidates.filter((q) => !masteredIds.has(q.id)).slice(0, limit);
+    const unmastered = candidates.filter((q) => !masteredIds.has(q.id));
+    // The practice grader refuses these; offering them would set a drill the
+    // student cannot answer.
+    const withheld = new Set<string>();
+    for (const q of unmastered) {
+      if (q.ownerTenantId !== req.tenant!.id) continue;
+      if (await questionOnUnsatTeacherPaper(req.tenant!.id, req.user!.id, q.id)) withheld.add(q.id);
+    }
+    const chosen = unmastered.filter((q) => !withheld.has(q.id)).slice(0, limit);
     if (chosen.length === 0) return fail(res, 400, 'No drill questions available for these tags right now.');
 
     const subject = await prisma.subject.findFirst({
@@ -99,8 +115,13 @@ drillsRouter.post(
     });
     if (!subject) return fail(res, 404, 'No subject configured for your board/grade.');
 
-    // Reusable PRACTICE paper per (board, grade) — deterministic id avoids row growth.
-    const id = `${DRILL_PAPER_PREFIX}${s.board}_${s.grade}`.toLowerCase();
+    // Reusable PRACTICE paper per student, workspace and cohort — deterministic,
+    // so a student's drills reuse one row. It was once one row per (board,
+    // grade) for the whole platform: every start rewrote the questions under
+    // everyone else's open drill, and any workspace could read by id whatever
+    // the last caller had put in it.
+    const id =
+      `${DRILL_PAPER_PREFIX}${req.tenant!.id}_${req.user!.id}_${s.board}_${s.grade}`.toLowerCase();
     const data = {
       title: 'Drill · weak concepts',
       subjectId: subject.id,
@@ -112,6 +133,8 @@ drillsRouter.post(
       mode: 'PRACTICE' as const,
       timerMode: 'ADVISORY' as const,
       createdBy: req.user!.id,
+      visibility: 'TENANT' as const,
+      ownerTenantId: req.tenant!.id,
     };
     const paper = await prisma.paper.upsert({
       where: { id },

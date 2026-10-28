@@ -1,10 +1,15 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import type { AiGradeJobData, AiGradeJobResult, SupportPayload } from '@cwy/config/contracts';
+import {
+  MAX_IMAGE_BYTES,
+  type AiGradeJobData,
+  type AiGradeJobResult,
+  type SupportPayload,
+} from '@cwy/config/contracts';
 import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
 import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
-import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
+import { getObjectBytes, ObjectTooLargeError, publishExamEvent } from '@cwy/utilities';
 
 function supportContent(
   question: Record<string, unknown>,
@@ -209,7 +214,14 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
       return flagForReview('unsupported_image_type', 0, null, ['unsupported_image_type']);
     }
 
-    const data = await getObjectBytes(s3Key);
+    let data: Buffer;
+    try {
+      data = await getObjectBytes(s3Key, MAX_IMAGE_BYTES);
+    } catch (err) {
+      if (!(err instanceof ObjectTooLargeError)) throw err;
+      // A person can still look at it; a retry would only fetch it again.
+      return flagForReview('image_too_large', 0, null, ['image_too_large']);
+    }
     gradingImages = [{ data, mimeType }];
     answerText = '[The student answer is supplied in the attached image.]';
   }

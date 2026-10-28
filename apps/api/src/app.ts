@@ -67,6 +67,17 @@ export function createApp(): Express {
     }),
   );
 
+  // The admin plugin's HTTP endpoints are closed to the network. Nothing calls
+  // them over HTTP — the server uses `auth.api.*` in-process, which this does
+  // not touch — and left open they bypass the app's capability rules: a
+  // PLATFORM_ADMIN could write `platformRole` on themselves through
+  // `admin/update-user` (the plugin's `role` is remapped onto that column), and
+  // `impersonate-user` / `set-user-password` would enter any school with no
+  // SUPPORT_ACCESS audit row.
+  app.all('/api/auth/admin/*splat', (_req, res) => {
+    fail(res, 404, 'Not found');
+  });
+
   // Better Auth mounts BEFORE the JSON body parser: it consumes the raw request
   // itself, and a parsed body would leave it with an already-drained stream.
   app.all('/api/auth/*splat', toNodeHandler(auth));

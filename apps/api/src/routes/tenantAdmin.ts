@@ -1097,6 +1097,23 @@ tenantAdminRouter.post(
     if (membership.userId === req.user!.id) {
       return fail(res, 400, 'Change your own password from settings instead.');
     }
+    // A staff account is ONE identity across every workspace it belongs to.
+    // Creating staff attaches an existing account, so without this a school
+    // could add another school's admin as a teacher here, reset the password,
+    // and sign in as them there. Only an account that lives solely in this
+    // school is this school's to reset.
+    if (!req.supportAccess) {
+      const elsewhere = await prisma.tenantMembership.count({
+        where: { userId: membership.userId, tenantId: { not: req.tenant!.id } },
+      });
+      if (elsewhere > 0) {
+        return fail(
+          res,
+          403,
+          'This person also belongs to another workspace. They can reset their password from the sign-in page, or contact CWY support.',
+        );
+      }
+    }
 
     const result = await resetCredential({
       tenantId: req.tenant!.id,

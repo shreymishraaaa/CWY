@@ -24,4 +24,5 @@ export * from './team';
 export * from './contentIngest';
 export * from './videoHint';
 export * from './theoryHint';
+export * from './scaffoldSteps';
 export * from './conceptTag';

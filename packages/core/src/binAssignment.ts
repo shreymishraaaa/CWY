@@ -35,6 +35,10 @@ export type LadderState = 'finalized' | 'unlock_attempt_2' | 'unlock_attempt_3';
  * Support tier revealed when an attempt unlocks the next rung. The ladder gives
  * progressively more help: a light nudge (HINTS) before attempt 2, then our own
  * re-teach material (CONTENT: video/theory/worked examples) before attempt 3.
+ *
+ * The last rung is not a tier, because no attempt follows it: a ladder that
+ * closes in Pink opens the question's scaffold (`activateScaffold`, persisted as
+ * `QuestionResult.scaffoldActive`), which the exam serves from its own routes.
  */
 export type SupportTier = 'HINTS' | 'CONTENT';
 
@@ -101,7 +105,10 @@ export interface BinDecision {
   marks: number | null;
   /** True only on a first-attempt-correct that exceeded allocatedSeconds. */
   overTime: boolean;
-  /** True only on a PINK terminal (all 3 attempts wrong) — opens scaffold path. */
+  /**
+   * True only on a PINK terminal (all 3 attempts wrong, or closed unanswered).
+   * The one rule for the scaffold rung: the exam's scaffold routes open on it.
+   */
   activateScaffold: boolean;
   /** What the ladder does next. */
   nextState: LadderState;

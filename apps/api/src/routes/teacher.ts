@@ -1500,7 +1500,12 @@ teacherRouter.get(
     const paper = await loadTeacherPaper(req, paperId);
     if (!paper) return fail(res, 403, 'You do not have access to this paper.');
 
-    ok(res, await getOrSetTeacherOverview(req.tenant!.id, paperId, () => computeOverview(paperId)));
+    ok(
+      res,
+      await getOrSetTeacherOverview(req.tenant!.id, paperId, () =>
+        computeOverview(paperId, req.tenant!.id),
+      ),
+    );
   }),
 );
 
@@ -1522,8 +1527,10 @@ teacherRouter.get(
     const totalMax = columns.reduce((a, c) => a + c.maxMarks, 0);
 
     // Latest session per student — newest first, so the first seen wins.
+    // Tenant-scoped: a GLOBAL paper is sat in every workspace, and only this
+    // school's sittings are this school's teacher's to read.
     const sessions = await prisma.studentPaper.findMany({
-      where: { paperId: paper.id },
+      where: { paperId: paper.id, tenantId: req.tenant!.id },
       orderBy: { startedAt: 'desc' },
       select: { id: true, studentId: true, status: true },
     });
@@ -1636,6 +1643,13 @@ teacherRouter.post(
           totalSeconds: questions.reduce((a, q) => a + q.allocatedSeconds, 0),
           mode: 'MINI_TEST',
           createdBy: req.user!.id,
+          // Paper defaults to GLOBAL. A teacher's mini test is this school's,
+          // for the source paper's class — left at the default it was listed
+          // to every student in every workspace, and could carry this school's
+          // own TENANT questions with it.
+          visibility: 'TENANT',
+          ownerTenantId: req.tenant!.id,
+          classroomId: source.classroomId,
         },
       }),
       201,

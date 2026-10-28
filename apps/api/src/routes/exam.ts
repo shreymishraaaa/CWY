@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import { prisma, scaffoldLevelsOf } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { attemptBody, isEnabledQuestionType, videoSearchFor } from '@cwy/config/contracts';
+import type { ExamScaffoldDTO, WorkedExample } from '@cwy/config/contracts';
 import {
   closeOpenLadders,
   finalizeAttempt,
@@ -11,10 +12,11 @@ import {
   supportAfterWrongAttempt,
   theoryForSubtopic,
 } from '@cwy/core';
-import { theoryHintFor, videoHintFor } from '@cwy/core/ai';
+import { scaffoldStepsFor, theoryHintFor, videoHintFor } from '@cwy/core/ai';
 import {
   aiGradeJobId,
   enqueueAiGrade,
+  getOrSetScaffoldSteps,
   getOrSetTheoryHint,
   getOrSetVideoHint,
   enqueueReportGeneration,
@@ -471,6 +473,136 @@ examRouter.get(
         err: (err as Error).message,
       });
       ok(res, { theory: null });
+    }
+  }),
+);
+
+/**
+ * Has this sitting closed the question in Pink, opening its scaffold? Read from
+ * the sitting's own result row — `assignBin` decides it, once — and never from
+ * the client. A result exists only for a question of this sitting's paper.
+ */
+async function scaffoldOpened(studentPaperId: string, questionId: string): Promise<boolean> {
+  const result = await prisma.questionResult.findUnique({
+    where: { studentPaperId_questionId: { studentPaperId, questionId } },
+    select: { scaffoldActive: true },
+  });
+  return result?.scaffoldActive === true;
+}
+
+/**
+ * GET /api/v1/student-papers/:spId/scaffold/:questionId — the ladder's last
+ * rung: CWY's authored scaffold for the question's sub-topic.
+ *
+ * Opens when the question closes in Pink, and stays readable for the rest of
+ * the sitting and after it. Theory and worked examples only: the scaffold's
+ * practice questions are graded on the spot with unlimited retries, so they
+ * wait for the scaffold path after the paper.
+ */
+examRouter.get(
+  '/student-papers/:spId/scaffold/:questionId',
+  requireAuth,
+  requireTenantContext,
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    if (!(await scaffoldOpened(session.id, questionId))) {
+      return fail(res, 403, 'Scaffolding opens when a question lands in Pink.');
+    }
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: { subtopicId: true, board: true, grade: true, subtopic: { select: { name: true } } },
+    });
+    if (!question) return fail(res, 404, 'Question not found.');
+
+    // The question's own cohort: it is the one the paper was set for.
+    const levels = await scaffoldLevelsOf(prisma, question.subtopicId, {
+      board: question.board,
+      grade: question.grade,
+    });
+    const scaffold: ExamScaffoldDTO = {
+      subtopicId: question.subtopicId,
+      subtopicName: question.subtopic.name,
+      levels: levels.map(({ level, theoryNote, workedExamples }) => ({
+        level,
+        theoryNote,
+        workedExamples: workedExamples as WorkedExample[],
+      })),
+    };
+    ok(res, { scaffold });
+  }),
+);
+
+/**
+ * GET /api/v1/student-papers/:spId/scaffold-steps/:questionId — the Pink
+ * question itself, broken into steps that stop short of its answer.
+ *
+ * Opens on the same rung as the authored scaffold. The model is given the
+ * question and its options, never the key. Answers `{ steps: null }` whenever
+ * there is nothing to add to the authored scaffold: no AI key, a refusal, a
+ * timeout, too little left once the options are taken out.
+ */
+examRouter.get(
+  '/student-papers/:spId/scaffold-steps/:questionId',
+  requireAuth,
+  requireTenantContext,
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'scaffold-steps', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    if (!(await scaffoldOpened(session.id, questionId))) {
+      return fail(res, 403, 'Scaffolding opens when a question lands in Pink.');
+    }
+
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      select: {
+        type: true,
+        prompt: true,
+        options: true,
+        board: true,
+        grade: true,
+        subtopic: {
+          select: {
+            name: true,
+            topic: { select: { name: true, subject: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    if (!question?.prompt?.trim()) return ok(res, { steps: null });
+
+    const options =
+      question.type === 'MCQ' && Array.isArray(question.options)
+        ? question.options.map(String)
+        : [];
+    try {
+      const steps = await getOrSetScaffoldSteps(questionId, () =>
+        scaffoldStepsFor({
+          board: question.board,
+          grade: question.grade,
+          subject: question.subtopic.topic.subject.name,
+          topic: question.subtopic.topic.name,
+          subtopic: question.subtopic.name,
+          question: question.prompt ?? '',
+          options,
+        }),
+      );
+      ok(res, { steps });
+    } catch (err) {
+      // Any failure leaves the authored scaffold as the whole rung.
+      logger.warn('Scaffold steps unavailable', {
+        studentPaperId: session.id,
+        questionId,
+        err: (err as Error).message,
+      });
+      ok(res, { steps: null });
     }
   }),
 );

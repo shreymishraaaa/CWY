@@ -124,6 +124,29 @@ export interface SupportPayload {
 }
 
 /**
+ * The ladder's last rung: what a question that closed in Pink
+ * (`QuestionResult.scaffoldActive`) shows in the exam, from
+ * `GET /student-papers/:spId/scaffold/:questionId`. `levels` is CWY's authored
+ * scaffold for the question's sub-topic — its theory and worked examples; the
+ * practice in it waits for the scaffold path, after the paper. Empty when
+ * nothing is written for the sub-topic yet.
+ */
+export interface ExamScaffoldDTO {
+  subtopicId: string;
+  subtopicName: string;
+  levels: { level: number; theoryNote: string; workedExamples: WorkedExample[] }[];
+}
+
+/**
+ * The Pink question itself, broken into steps that stop short of its answer,
+ * from `GET /student-papers/:spId/scaffold-steps/:questionId`.
+ */
+export interface ScaffoldSteps {
+  title: string;
+  steps: { title: string; detail: string }[];
+}
+
+/**
  * Result of an async AI grading job. Mirrors the synchronous attempt-response
  * shape so the client applies both the same way.
  */

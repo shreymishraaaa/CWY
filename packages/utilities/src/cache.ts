@@ -343,6 +343,18 @@ export async function getOrSetTheoryHint<T>(
   return getOrSetAiHint(`theory-hint:${questionId}`, compute);
 }
 
+/**
+ * Cache the Pink rung's step-by-step scaffold for one question. Keyed and
+ * tenant-free exactly as the theory note is: only the question's own text goes
+ * in. A null is not cached.
+ */
+export async function getOrSetScaffoldSteps<T>(
+  questionId: string,
+  compute: () => Promise<T | null>,
+): Promise<T | null> {
+  return getOrSetAiHint(`scaffold-steps:${questionId}`, compute);
+}
+
 async function getOrSetAiHint<T>(key: string, compute: () => Promise<T | null>): Promise<T | null> {
   const redis = getRedis();
   try {
