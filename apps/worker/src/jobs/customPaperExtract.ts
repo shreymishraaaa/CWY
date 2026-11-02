@@ -10,6 +10,7 @@ import {
   AiQuotaExhausted,
   applyConceptTags,
   isOpenRouterConfigured,
+  PAPER_BUDGET_MS,
   solvePaper,
   tagQuestionsWithAi,
   type PaperSolveItem,
@@ -68,6 +69,7 @@ async function tagRows(
     subjectId: string | null;
   },
   items: PaperSolveItem[],
+  deadline: number,
 ): Promise<PaperSolveItem[]> {
   if (!paper.subjectId || items.length === 0) return items;
   const [concepts, subject] = await Promise.all([
@@ -85,6 +87,7 @@ async function tagRows(
       subject: subject?.name ?? '',
       concepts,
       items,
+      deadline,
     });
   } catch (err) {
     logger.warn('custom-paper-extract: AI tagging unavailable, using the word-match', {
@@ -141,7 +144,12 @@ export async function processCustomPaperExtract(
     return;
   }
 
+  // Set while the paid solve runs. It retries inside the paper's budget, so a
+  // failure there is final: a BullMQ retry would start a second budget, with
+  // the serial queue holding every other upload behind it.
+  let solving = false;
   try {
+    const deadline = Date.now() + PAPER_BUDGET_MS;
     if (!paper.s3Key) {
       await failPaper(paper.id, 'No uploaded file is associated with this paper.');
       return;
@@ -224,18 +232,21 @@ export async function processCustomPaperExtract(
       isGlobal: paper.isGlobal,
     });
 
+    solving = true;
     const { items: solved } = await solvePaper({
       pdf: { data: bytes, mimeType: 'application/pdf' },
       board: paper.board,
       grade: paper.grade,
+      deadline,
     });
+    solving = false;
 
     if (solved.length === 0) {
       await failPaper(paper.id, 'No questions could be extracted from this paper.');
       return;
     }
 
-    const items = await tagRows(paper, solved);
+    const items = await tagRows(paper, solved, deadline);
 
     await prisma.customPaper.update({
       where: { id: paper.id },
@@ -255,8 +266,10 @@ export async function processCustomPaperExtract(
     const message = err instanceof Error ? err.message : String(err);
     logger.error('Failed to solve custom paper', { customPaperId, err: message });
 
-    // A spent quota or a refused paper will fail identically on a retry.
+    // A spent quota or a refused paper will fail identically on a retry, and a
+    // failed solve has already had its retries.
     const permanent =
+      solving ||
       err instanceof AiNotConfigured ||
       err instanceof AiQuotaExhausted ||
       err instanceof AiContentRefused;

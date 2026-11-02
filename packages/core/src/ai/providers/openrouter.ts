@@ -14,15 +14,18 @@ import { TUTOR_AI_LIMITS } from '@cwy/config/contracts';
 import { AiNotConfigured, AiQuotaExhausted } from './errors';
 
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
-export const PAPER_MAX_OUTPUT_TOKENS = 32_768;
+// The model's own ceiling, so a long paper is never cut short by a cap of ours.
+// Its thinking counts against this too: a 38-question paper spent 12.7k of it.
+export const PAPER_MAX_OUTPUT_TOKENS = 65_536;
 export const MULTIMODAL_TIMEOUT_MS = 120_000;
-// A whole paper is one call: a 38-question CBSE sample paper took 167s
-// (12.7k reasoning + 12k answer tokens), so 180s aborted it about half the
-// time and every retry was billed. The output cap bounds the call — at that
-// rate 32k tokens is ~3.5 minutes — and this allows twice that for a slow
-// provider.
-export const PDF_TIMEOUT_MS = 420_000;
+// One paper's whole extraction, retries included. That 38-question paper took
+// 167s at ~150 output tokens a second, so filling the cap above takes 7–10
+// minutes. Past that a retry only bills another attempt that ends the same way,
+// while the serial extract queue holds every other upload behind it.
+export const PAPER_BUDGET_MS = 600_000;
 const ATTEMPT_TIMEOUT_MS = 60_000;
+// Less than this left before a deadline is not worth a paid attempt.
+const MIN_ATTEMPT_MS = 15_000;
 const MAX_SCHEMA_RETRIES = 1;
 
 export class OpenRouterNotConfigured extends AiNotConfigured {
@@ -81,6 +84,11 @@ export interface GenerateJsonArgs<T> {
   maxOutputTokens?: number;
   reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
   timeoutMs?: number;
+  /**
+   * Epoch ms the whole ladder ends by: each attempt is cut to the time left,
+   * and none starts with less than `MIN_ATTEMPT_MS` of it.
+   */
+  deadline?: number;
   images?: AiMedia[];
   /** Tutors keep their existing three-attempt, 30s-per-attempt budget. */
   interactive?: boolean;
@@ -132,8 +140,9 @@ type OpenRouterRequest = ChatCompletionCreateParamsNonStreaming & {
 
 async function attempt<T>(args: GenerateJsonArgs<T>): Promise<OpenRouterJsonResult<T>> {
   const sdk = getClient();
-  const timeoutMs =
+  const cap =
     args.timeoutMs ?? (args.interactive ? TUTOR_AI_LIMITS.attemptTimeoutMs : ATTEMPT_TIMEOUT_MS);
+  const timeoutMs = args.deadline === undefined ? cap : Math.min(cap, args.deadline - Date.now());
   const jsonSchema = args.jsonSchema?.schema ?? args.responseJsonSchema;
   const body: OpenRouterRequest = {
     model: args.model ?? env.OPENROUTER_MODEL,
@@ -206,6 +215,10 @@ export async function generateOpenRouterJson<T>(
   let schemaRetries = 0;
   const maxAttempts = args.interactive ? TUTOR_AI_LIMITS.maxAttempts : 4;
   for (let tryNo = 1; tryNo <= maxAttempts; tryNo += 1) {
+    if (args.deadline !== undefined && args.deadline - Date.now() < MIN_ATTEMPT_MS) {
+      lastError ??= new Error('No time was left before this call’s deadline.');
+      break;
+    }
     try {
       return await attempt(args);
     } catch (error) {

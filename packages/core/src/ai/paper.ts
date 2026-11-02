@@ -23,8 +23,8 @@
 
 import { logger, type Board, type Grade } from '@cwy/config';
 import {
+  PAPER_BUDGET_MS,
   PAPER_MAX_OUTPUT_TOKENS,
-  PDF_TIMEOUT_MS,
   generateJson,
   type AiMedia,
 } from './providers/openrouter';
@@ -97,10 +97,13 @@ export async function solvePaper({
   pdf,
   board,
   grade,
+  deadline,
 }: {
   pdf: AiMedia;
   board: Board;
   grade: Grade;
+  /** The end of the paper's `PAPER_BUDGET_MS`, which tagging then spends the rest of. */
+  deadline: number;
 }): Promise<{ items: PaperSolveItem[] }> {
   const response = await generateJson({
     system: paperSystemPrompt(board, grade),
@@ -109,7 +112,9 @@ export async function solvePaper({
     jsonSchema: { name: 'paper_solve', schema: paperSolveResponseJsonSchema },
     maxOutputTokens: PAPER_MAX_OUTPUT_TOKENS,
     images: [pdf],
-    timeoutMs: PDF_TIMEOUT_MS,
+    // One attempt may take the whole budget; the deadline trims it to what is left.
+    timeoutMs: PAPER_BUDGET_MS,
+    deadline,
     surface: 'paper',
   });
 

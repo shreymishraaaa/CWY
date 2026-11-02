@@ -138,8 +138,8 @@ async function main(): Promise<void> {
         job.data = customPaperExtractJobSchema.parse(job.data);
         return processCustomPaperExtract(job);
       }),
-      // Serial: a paper solve is a 16k-output-token call, and two at once mostly
-      // buys rate-limit errors.
+      // Serial: a paper solve can write 64k tokens over ten minutes, and two at
+      // once mostly buys rate-limit errors.
       { connection, concurrency: 1 },
     ),
     'custom-paper-extract',

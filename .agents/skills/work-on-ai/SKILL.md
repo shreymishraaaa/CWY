@@ -76,8 +76,10 @@ question cannot discard a 60-question paper.
 - Quota errors (`PerDay`, `free_tier_requests`, `insufficient_quota`) are **never
   retried** — the quota resets on Google's schedule, so retrying only burns time.
 - Transient = 429, 5xx, or unclassifiable.
-- Output tokens are always capped. `PAPER_MAX_OUTPUT_TOKENS` (16k) is the
-  exception, for a full solved paper.
+- Output tokens are always capped. `PAPER_MAX_OUTPUT_TOKENS` is the exception:
+  the model's own ceiling, for a full solved paper. `PAPER_BUDGET_MS` bounds
+  that paper instead — its solve, retries and tagging together — through the
+  call's `deadline`.
 - The client is lazy: importing the module never requires a key. A call without
   one throws `GeminiNotConfigured`, which routes surface as a 503.
 - The OpenAI provider mirrors this for an interactive surface: 3 attempts at
