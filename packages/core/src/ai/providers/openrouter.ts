@@ -16,7 +16,12 @@ import { AiNotConfigured, AiQuotaExhausted } from './errors';
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
 export const PAPER_MAX_OUTPUT_TOKENS = 32_768;
 export const MULTIMODAL_TIMEOUT_MS = 120_000;
-export const PDF_TIMEOUT_MS = 180_000;
+// A whole paper is one call: a 38-question CBSE sample paper took 167s
+// (12.7k reasoning + 12k answer tokens), so 180s aborted it about half the
+// time and every retry was billed. The output cap bounds the call — at that
+// rate 32k tokens is ~3.5 minutes — and this allows twice that for a slow
+// provider.
+export const PDF_TIMEOUT_MS = 420_000;
 const ATTEMPT_TIMEOUT_MS = 60_000;
 const MAX_SCHEMA_RETRIES = 1;
 
