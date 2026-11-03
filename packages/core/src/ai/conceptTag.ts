@@ -185,6 +185,8 @@ export async function tagQuestionsWithAi(args: {
   subject: string;
   concepts: readonly ConceptOption[];
   items: readonly ConceptTagInput[];
+  /** A paper extraction's, so tagging spends only what the solve left of it. */
+  deadline?: number;
 }): Promise<Map<number, ConceptTag>> {
   if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
   if (args.items.length === 0 || args.concepts.length === 0) return new Map();
@@ -208,6 +210,7 @@ export async function tagQuestionsWithAi(args: {
     responseJsonSchema: conceptTagJsonSchema,
     maxOutputTokens: CONCEPT_TAG_MAX_OUTPUT_TOKENS,
     reasoningEffort: 'low',
+    deadline: args.deadline,
     surface: 'concept_tag',
   });
 

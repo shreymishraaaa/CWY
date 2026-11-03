@@ -328,6 +328,31 @@ describe('OpenRouter multimodal and gateway failures', () => {
     expect(create).toHaveBeenCalledTimes(4);
   });
 
+  it('cuts an attempt to the time left before its deadline', async () => {
+    create.mockResolvedValueOnce(completion(okBody));
+    const paper = { ...args, interactive: false, timeoutMs: 600_000 };
+    await settle(generateJson({ ...paper, deadline: Date.now() + 90_000 }));
+    expect(create.mock.calls[0]![1].timeout).toBe(90_000);
+  });
+
+  it('starts no retry that the deadline leaves too little time for', async () => {
+    // The first attempt spends 80 of the 90 seconds before failing transiently.
+    create.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 80_000);
+      throw httpError(503);
+    });
+    const deadline = Date.now() + 90_000;
+    const result = await settle(generateJson({ ...args, interactive: false, deadline }));
+    expect(result.error).toBeInstanceOf(APIError);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts no call at all with too little time left', async () => {
+    const result = await settle(generateJson({ ...args, deadline: Date.now() + 5_000 }));
+    expect(result.error).toBeInstanceOf(Error);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('turns a non-chat refusal into a failure without retrying', async () => {
     create.mockResolvedValue(completion(null, { refusal: 'No.' }));
     expect((await settle(generateJson(args))).error).toBeInstanceOf(OpenRouterRefused);
