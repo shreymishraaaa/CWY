@@ -50,6 +50,37 @@ export interface WorkedStep {
 const STEP_SEPARATOR = ' — ';
 const NUMBERED = /^\s*\d+[.)]\s*/;
 
+/**
+ * One line holding inline numbered steps — "The idea. 1. Do this. 2. Then
+ * that." — as the line before the steps and one line per step.
+ *
+ * The paper solver is asked for one step per line, but the model often
+ * answers on one line. Stored as it came, that line became `theoryRef`
+ * whole, worked solution and all, and `theoryRef` is revealed before the
+ * third try at the same question. So the steps are found here instead: a
+ * marker is " N. " followed by a non-digit, and only the NEXT number in the
+ * sequence counts, so "x − 3 = 0. 3. Roots" and "divide by 2. 2. Multiply"
+ * split where the steps are, not inside them. A line without both 1. and 2.
+ * is left alone.
+ */
+function inlineSteps(line: string): string[] {
+  const marker = (n: number, from: number): number => {
+    const found = new RegExp(`(^|\\s)${n}\\.\\s+(?=\\D)`).exec(line.slice(from));
+    return found ? from + found.index + found[1]!.length : -1;
+  };
+  const starts: number[] = [];
+  for (let n = 1, from = 0; ; n += 1) {
+    const at = marker(n, from);
+    if (at < 0) break;
+    starts.push(at);
+    from = at + String(n).length + 1;
+  }
+  if (starts.length < 2) return [line];
+  const head = line.slice(0, starts[0]).trim();
+  const steps = starts.map((start, i) => line.slice(start, starts[i + 1]).trim());
+  return head ? [head, ...steps] : steps;
+}
+
 /** The editor's Explanation, as the bank stores it. */
 export function explanationToSupport(
   explanation: string | null | undefined,
@@ -57,6 +88,7 @@ export function explanationToSupport(
 ): { theoryRef: string; workedExamples: WorkedStep[] } {
   const [first = '', ...rest] = (explanation ?? '')
     .split('\n')
+    .flatMap((line) => inlineSteps(line.trim()))
     .map((line) => line.trim())
     .filter(Boolean);
   // A numbered first line is a step, not theory — keep it, and fall back to

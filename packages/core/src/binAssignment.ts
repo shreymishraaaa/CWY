@@ -34,7 +34,7 @@ export type LadderState = 'finalized' | 'unlock_attempt_2' | 'unlock_attempt_3';
 /**
  * Support tier revealed when an attempt unlocks the next rung. The ladder gives
  * progressively more help: a light nudge (HINTS) before attempt 2, then our own
- * re-teach material (CONTENT: video/theory/worked examples) before attempt 3.
+ * re-teach material (CONTENT: video and theory) before attempt 3.
  *
  * The last rung is not a tier, because no attempt follows it: a ladder that
  * closes in Pink opens the question's scaffold (`activateScaffold`, persisted as
@@ -51,7 +51,11 @@ export const SUPPORT_FIELDS: Record<SupportTier, readonly string[]> = {
   HINTS: ['tipsText'],
   // `tipsText` again: a question carries one hint now, and it stays on screen
   // for the last try. Nothing new is revealed — HINTS already sent it.
-  CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'theoryRef', 'workedExamples'],
+  //
+  // Never `workedExamples` here. It is the question's own worked solution, and
+  // CONTENT unlocks BEFORE the third try at that same question: the exam never
+  // drew it, but it sat in the response for anyone reading the network tab.
+  CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'theoryRef'],
 };
 
 export interface SupportUnlock {
