@@ -2,7 +2,14 @@
 // connection drop / reload restores the full session.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { Attempt, Paper, Question, QuestionResult, SupportPayload } from '@/types';
+import type {
+  Attempt,
+  AttemptJourney,
+  Paper,
+  Question,
+  QuestionResult,
+  SupportPayload,
+} from '@/types';
 
 /**
  * A wrong-but-open grade delivered over SSE, waiting for the AnswerPanel to apply it.
@@ -19,16 +26,15 @@ export interface OpenLadderGrade {
 
 /** Local state machine for the AnswerPanel (the attempt ladder). */
 export type AnswerPhase =
-  | 'IDLE'
-  | 'ANSWERING'
-  | 'GRADING'
-  | 'RESULT'
-  | 'ATTEMPT_2'
-  | 'ATTEMPT_3'
-  | 'DONE';
+  'IDLE' | 'ANSWERING' | 'GRADING' | 'RESULT' | 'ATTEMPT_2' | 'ATTEMPT_3' | 'DONE';
 
 export interface ExamStore {
   spId: string | null;
+  /**
+   * How this sitting's ladder runs, from the server's session row. Decides only
+   * what the panel shows between tries; the server enforces the ladder itself.
+   */
+  journey: AttemptJourney;
   paper: Paper | null;
   questions: Question[];
   attempts: Record<string, Attempt[]>; // keyed by questionId
@@ -43,7 +49,12 @@ export interface ExamStore {
   openLadderGrade: OpenLadderGrade | null;
 
   // hydration / lifecycle
-  initSession: (payload: { spId: string; paper: Paper; questions: Question[] }) => void;
+  initSession: (payload: {
+    spId: string;
+    journey: AttemptJourney;
+    paper: Paper;
+    questions: Question[];
+  }) => void;
   hydrateServerState: (attempts: Attempt[], results: QuestionResult[]) => void;
   reset: () => void;
 
@@ -66,6 +77,7 @@ const EFFORT_KEY: Record<'hint' | 'video' | 'theory', keyof ExamStore['effortTra
 
 const initialData = {
   spId: null,
+  journey: 'SAME_QUESTION' as AttemptJourney,
   paper: null,
   questions: [] as Question[],
   attempts: {} as Record<string, Attempt[]>,
@@ -84,11 +96,11 @@ export const useExamStore = create<ExamStore>()(
     (set) => ({
       ...initialData,
 
-      initSession: ({ spId, paper, questions }) =>
+      initSession: ({ spId, journey, paper, questions }) =>
         set((s) => {
           // Resuming the same session keeps prior progress; a new one resets.
-          if (s.spId === spId) return { paper, questions };
-          return { ...initialData, spId, paper, questions };
+          if (s.spId === spId) return { journey, paper, questions };
+          return { ...initialData, spId, journey, paper, questions };
         }),
 
       hydrateServerState: (attempts, results) =>
@@ -156,6 +168,7 @@ export const useExamStore = create<ExamStore>()(
       // Persist only data, not action fns.
       partialize: (s) => ({
         spId: s.spId,
+        journey: s.journey,
         paper: s.paper,
         questions: s.questions,
         attempts: s.attempts,

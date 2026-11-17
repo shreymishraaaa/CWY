@@ -6,7 +6,8 @@
 // subjective question a word limit; a live maths preview;
 // TEAM (Tips, Explanation, Answer with its marking scheme, common Mistakes),
 // which AI can fill or rewrite part by part and which stays editable; the
-// third-attempt video; and a concept tag that points at a real sub-topic.
+// third-attempt video; a concept tag that points at a real sub-topic; and,
+// in a paper, the similar questions a student meets at tries 2 and 3.
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   TEAM_PART_LABEL,
@@ -22,6 +23,7 @@ import {
 import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
+import { SimilarQuestionsEditor } from './SimilarQuestionsEditor';
 
 const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
@@ -57,6 +59,8 @@ export function PaperItemEditor({
   onGenerate,
   onTag,
   onRemove,
+  draftingSimilar = false,
+  onDraftSimilar,
   lockKey = false,
   lockShape = false,
   retagLabel = '↻ Re-tag',
@@ -75,6 +79,13 @@ export function PaperItemEditor({
   onTag: () => void;
   /** Absent where there is nothing to remove the question from — the Author page. */
   onRemove?: () => void;
+  draftingSimilar?: boolean;
+  /**
+   * Draft this row's similar questions with AI. Absent where a question has
+   * no tries of its own — the Author page writes one bank question — and the
+   * section is not shown.
+   */
+  onDraftSimilar?: () => void;
   /**
    * Hold the question, its options, the marked choice and the Answer part
    * still while the help stays editable — a published paper's key, which
@@ -266,6 +277,18 @@ export function PaperItemEditor({
         onPatch={onPatch}
         onGenerate={onGenerate}
       />
+
+      {onDraftSimilar && (
+        <SimilarQuestionsEditor
+          idPrefix={idPrefix}
+          item={item}
+          type={type as PaperQuestionType}
+          locked={keyLocked}
+          drafting={draftingSimilar}
+          onPatch={onPatch}
+          onDraft={onDraftSimilar}
+        />
+      )}
 
       <label className="mt-3 block">
         <span className={`${LABEL} text-slate-500`}>Video · the third-attempt lifeline</span>
