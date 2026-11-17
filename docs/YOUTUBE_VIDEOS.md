@@ -89,68 +89,146 @@ video library.
 The YouTube Data API v3 is **free**. It is limited by a daily quota, not billed,
 so the project needs no billing account.
 
-### Step 1: Create (or pick) a Google Cloud project
+### What you will create, what to call it, and where it goes
 
-1. Open <https://console.cloud.google.com/> and sign in with the **organisation**
-   Google account that should own the key, not a personal one. Whoever owns the
-   project can see and rotate the key.
-2. In the project picker at the top, choose **New project**. Name it something
-   like `cwy-youtube`, then choose **Create**.
-3. Make sure the new project is selected in the picker before you continue.
+Make **two** Google Cloud projects, one for production and one for everyone
+else. The daily quota belongs to a project, so a developer testing uploads can
+never spend the quota real schools depend on.
+
+| What                 | Name it                    | Where it is created                                | Where it is used                                                                            |
+| -------------------- | -------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Production project   | `cwy-youtube-prod`         | Google Cloud console, project picker               | Holds the production key and production's 10,000 units a day                                |
+| Development project  | `cwy-youtube-dev`          | Google Cloud console, project picker               | Holds the key developers and testers use                                                    |
+| Production API key   | `cwy-server-prod`          | `cwy-youtube-prod` → APIs & Services → Credentials | Its value becomes `YOUTUBE_API_KEY` on the production **api** and **worker**                |
+| Development API key  | `cwy-local-dev`            | `cwy-youtube-dev` → APIs & Services → Credentials  | Its value becomes `YOUTUBE_API_KEY` in your local `.env`                                    |
+| Environment variable | `YOUTUBE_API_KEY`, exactly | not created: CWY already reads it                  | Read by `packages/config/src/env.ts` in **apps/api** and **apps/worker**; never in apps/web |
+
+Google builds each project's **ID** from its name. If `cwy-youtube-prod` is
+taken, it adds digits (`cwy-youtube-prod-451203`). That is fine: CWY never uses
+the project ID, only the key.
+
+### Step 1: Create the two Google Cloud projects
+
+1. Open <https://console.cloud.google.com/> and sign in with your
+   organisation's shared engineering Google account, not a personal one. Whoever
+   owns the project can see and rotate the key, and a personal account leaves
+   with its owner.
+2. Click the project picker at the top of the page (left of the search bar),
+   then **New project**.
+3. Fill in the form:
+   - **Project name:** `cwy-youtube-prod`
+   - **Organisation / Location:** your organisation, or **No organisation** if
+     the account has none.
+4. Choose **Create**.
+5. Repeat for `cwy-youtube-dev`.
+
+Do Steps 2 to 4 in **`cwy-youtube-prod`** first. Check that its name shows in
+the project picker before each step: everything below happens in whichever
+project is selected. Then repeat Steps 2 to 4 in **`cwy-youtube-dev`**, using
+the development names.
 
 ### Step 2: Enable the YouTube Data API v3
 
-1. Go to **APIs & Services → Library**, or open
+1. Open **☰ menu → APIs & Services → Library**, or go straight to
    <https://console.cloud.google.com/apis/library/youtube.googleapis.com>.
-2. Search for **YouTube Data API v3** and choose **Enable**.
+2. Search for **YouTube Data API v3** (not "YouTube Analytics API" or
+   "YouTube Reporting API"), open it, and choose **Enable**.
 
-### Step 3: Create the API key
+### Step 3: Create and name the API key
 
-1. Go to **APIs & Services → Credentials**.
-2. Choose **+ Create credentials → API key**.
-3. Copy the key. It starts with `AIza`.
+1. Open **☰ menu → APIs & Services → Credentials**.
+2. Choose **+ Create credentials → API key**. A key is created and shown.
+3. Copy it. It starts with `AIza` and is 39 characters long.
+4. Choose **Edit API key**, or click the new key in the **API Keys** list, and
+   set **Name** to `cwy-server-prod` (in `cwy-youtube-prod`) or `cwy-local-dev`
+   (in `cwy-youtube-dev`). The name is only a label for people. Without one,
+   it shows as "API key 1", and nobody can tell later which key is used where.
 
-You do **not** need an OAuth client or a consent screen. CWY only reads public
-search results and never acts as a YouTube user.
+You do **not** need an OAuth client, a service account or a consent screen. CWY
+only reads public search results and never acts as a YouTube user.
 
 ### Step 4: Restrict the key (do not skip)
 
-Open the key from the Credentials list (**Edit API key**):
+Still on the key's edit page:
 
-- **API restrictions → Restrict key**, then tick only **YouTube Data API v3**.
-  A leaked key then cannot be spent on any other Google API.
-- **Application restrictions → IP addresses**, then add the public outbound IPs
-  of the servers that run **`apps/api` and `apps/worker`**. CWY calls YouTube
-  only from the server, and the key never reaches a browser, so an IP
-  restriction is the right kind. Do not choose "Websites (HTTP referrers)": a
-  server request carries no referrer, and every call would be refused.
-- For local development, create a **separate** key with the API restriction
-  only, or one restricted to your own IP. Do not loosen the production key.
+**`cwy-server-prod`, the production key:**
 
-Save. Restrictions can take up to five minutes to apply.
+- **API restrictions:** choose **Restrict key**, open the list, and tick only
+  **YouTube Data API v3**. A leaked key then cannot be spent on any other Google
+  API.
+- **Application restrictions:** choose **IP addresses**, then add the public
+  outbound IP of every server that runs **apps/api** or **apps/worker**, one per
+  line. To find a server's outbound IP, run this on the server itself:
 
-### Step 5: Configure CWY
+  ```bash
+  curl -s https://api.ipify.org
+  ```
 
-Both the API (the editor's "Find videos" button and the student fallback search)
-and the worker (uploads) read the same variable:
+  CWY calls YouTube only from those servers, and the key never reaches a
+  browser, so an IP restriction is the right kind. Do **not** choose
+  "Websites (HTTP referrers)": a server request carries no referrer, so every
+  call would be refused.
+
+**`cwy-local-dev`, the development key:**
+
+- **API restrictions:** **Restrict key**, ticking only **YouTube Data API v3**,
+  as above.
+- **Application restrictions:** **None**. Developers' home IPs change, and this
+  project's quota is not production's.
+
+Choose **Save**. A restriction can take up to five minutes to apply.
+
+### Step 5: Put the key where CWY reads it
+
+The variable is **`YOUTUBE_API_KEY`**: upper case, exactly that name. CWY reads
+nothing else for YouTube.
+
+| Service                           | Gets the key? | Why                                                                                      |
+| --------------------------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| **apps/worker**                   | **Yes**       | Finds the videos while an upload is read                                                 |
+| **apps/api**                      | **Yes**       | The editor's **Find videos** / **Find again**, and the student fallback search           |
+| **apps/web** (the browser bundle) | **Never**     | Anything in the web build, including any `VITE_*` variable, is readable by every visitor |
+
+**On your machine:** add it to the `.env` file at the **repository root**
+(`cwy/.env`, the same file that holds `DATABASE_URL` and `OPENROUTER_API_KEY`;
+copy it from `.env.example` if you have none). Use the **`cwy-local-dev`** key:
 
 ```bash
-# .env (local), or the environment of BOTH the api and worker services in production
-YOUTUBE_API_KEY=AIza...your-key...
+YOUTUBE_API_KEY=AIzaSy...the-cwy-local-dev-key...
 ```
 
-Restart the API and the worker. The key is optional: without it, uploads
-complete with no videos and the editor says that video search is not set up.
+Write no quotes and no spaces around `=`. Then stop and start `pnpm dev`. The
+watcher reloads code, not `.env`, so the running API and worker keep the old
+value until restarted.
+
+**In production:** set `YOUTUBE_API_KEY` to the **`cwy-server-prod`** key in
+your deployment's secret store, for **both** the api and the worker service.
+That is the same place `DATABASE_URL` and `OPENROUTER_API_KEY` are set. Do not
+put it in a `.env` file baked into an image. Then redeploy or restart both
+services. A value in the real environment always wins over a `.env` file.
+
+The key is optional. Without it, uploads still complete with no videos, and the
+editor says that video search is not set up.
 
 ### Step 6: Check it works
 
-From a machine the key allows:
+First, ask YouTube directly. Run this from a machine the key allows: any machine
+for `cwy-local-dev`, or a production server for `cwy-server-prod`.
 
 ```bash
+# macOS / Linux / Git Bash
+export YOUTUBE_API_KEY=AIzaSy...
 curl "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=CBSE+Class+10+Real+Numbers&key=$YOUTUBE_API_KEY"
 ```
 
-You should get JSON with an `items` array. Then, in CWY:
+```powershell
+# Windows PowerShell: curl.exe, because plain "curl" is a different command there
+$env:YOUTUBE_API_KEY = "AIzaSy..."
+curl.exe "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=CBSE+Class+10+Real+Numbers&key=$env:YOUTUBE_API_KEY"
+```
+
+You should get JSON with an `items` array. An `error` object instead names the
+problem; see [Troubleshooting](#5-troubleshooting). Then, in CWY:
 
 1. Upload a paper as a teacher.
 2. The worker log shows
@@ -236,14 +314,14 @@ YouTube's player only when that student opens a video.
 The API and worker log YouTube's own reason for a refusal. The key is never
 logged.
 
-| What you see                                            | Log                                                              | Cause and fix                                                                                                                                 |
-| ------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Uploads finish with no videos                           | `YOUTUBE_API_KEY is not set; rows have no videos`                | The worker has no key. Set it on the **worker** and restart.                                                                                  |
-| Editor: "Video search isn't set up on this server yet." | none                                                             | The API has no key. Set it on the **api** and restart.                                                                                        |
-| No videos, from midday onwards                          | `YouTube search failed { status: 403, reason: 'quotaExceeded' }` | The daily quota is spent. It resets at midnight Pacific time; see [Quota](#3-quota).                                                          |
-| Never any videos                                        | `status: 403, reason: 'accessNotConfigured'`                     | YouTube Data API v3 is not enabled in the key's project (Step 2).                                                                             |
-| Never any videos                                        | `status: 400, reason: 'keyInvalid'`                              | The key was mistyped, deleted or rotated. Copy it again (Step 3).                                                                             |
-| Works locally, not on the server                        | `status: 403, reason: 'ipRefererBlocked'`                        | The key's IP restriction does not include this server's outbound IP (Step 4).                                                                 |
-| Editor: "No videos found for this question right now."  | none                                                             | Nothing passed the filters. Re-tag the question to a better sub-topic and choose **Find again**, or paste a video link in **Your own video**. |
-| Student sees "This video can't play here"               | none                                                             | The owner removed the video or disabled embedding after it was found. Use **Find again** on the paper, or remove that video.                  |
-| Stale results for a sub-topic                           | none                                                             | Results are cached for 7 days. To refresh sooner, delete the matching `yt-search:v2:*` keys from Redis.                                       |
+| What you see                                            | Log                                                              | Cause and fix                                                                                                                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uploads finish with no videos                           | `YOUTUBE_API_KEY is not set; rows have no videos`                | The worker has no key. Set `YOUTUBE_API_KEY` on the **worker** service (production secret store), or in `cwy/.env` locally, then restart it (Step 5).          |
+| Editor: "Video search isn't set up on this server yet." | none                                                             | The API has no key. Set `YOUTUBE_API_KEY` on the **api** service (production secret store), or in `cwy/.env` locally, then restart it (Step 5).                |
+| No videos, from midday onwards                          | `YouTube search failed { status: 403, reason: 'quotaExceeded' }` | The daily quota is spent. It resets at midnight Pacific time; see [Quota](#3-quota).                                                                           |
+| Never any videos                                        | `status: 403, reason: 'accessNotConfigured'`                     | YouTube Data API v3 is not enabled in the key's project (Step 2).                                                                                              |
+| Never any videos                                        | `status: 400, reason: 'keyInvalid'`                              | The key was mistyped, deleted or rotated. Copy it again (Step 3).                                                                                              |
+| Works locally, not on the server                        | `status: 403, reason: 'ipRefererBlocked'`                        | The `cwy-server-prod` key's IP list does not include this server's outbound IP. Run `curl -s https://api.ipify.org` on the server and add the result (Step 4). |
+| Editor: "No videos found for this question right now."  | none                                                             | Nothing passed the filters. Re-tag the question to a better sub-topic and choose **Find again**, or paste a video link in **Your own video**.                  |
+| Student sees "This video can't play here"               | none                                                             | The owner removed the video or disabled embedding after it was found. Use **Find again** on the paper, or remove that video.                                   |
+| Stale results for a sub-topic                           | none                                                             | Results are cached for 7 days. To refresh sooner, delete the matching `yt-search:v2:*` keys from Redis.                                                        |
