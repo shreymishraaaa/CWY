@@ -25,6 +25,12 @@ import { screenInput, screenOutput } from './guardrails';
 import { clamp } from './textguard';
 import type { TeamDraft } from '../paperAuthoring';
 
+/**
+ * A full TEAM with a worked explanation of up to six steps, plus the model's
+ * own reasoning, which counts against the cap.
+ */
+export const TEAM_MAX_OUTPUT_TOKENS = 4_096;
+
 /** Thrown when either guardrail layer refuses the content. Routes answer 422. */
 export class AiContentRefused extends Error {
   constructor(message: string) {
@@ -82,6 +88,7 @@ export async function draftTeamParts(args: {
     }),
     schema: teamDraftSchema,
     responseJsonSchema: teamDraftJsonSchema,
+    maxOutputTokens: TEAM_MAX_OUTPUT_TOKENS,
     reasoningEffort: 'low',
     surface: 'team',
   });

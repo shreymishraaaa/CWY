@@ -69,6 +69,16 @@ help after try 2 include the worked solution safely.
 - **Drafting.** `draftSimilarQuestions()` in `ai/similarQuestions.ts`: six rows a call,
   three calls at a time, inside `SIMILAR_BUDGET_MS` (five minutes). Layer 1 screens each
   row; each draft must pass `similarQuestionProblem` and Layer 2.
+- **Notation.** A draft is written in its source's notation. The prompt says so,
+  and `toSourceNotation()` (`ai/plainMath.ts`) makes sure: a number wrapped in `$`
+  signs is always just the number, and on a paper with no `$…$` maths the rest
+  becomes plain text (x², √2, 3/4), kept as LaTeX only where plain text cannot say
+  it.
+- **Explanations.** `EXPLANATION_RULES` in `ai/prompts.ts` is the one definition for
+  the paper solve, similar questions and TEAM drafting: the idea and its main
+  formula, law or rule first (no values from the question, never its answer — that
+  line is stored as `theoryRef`), then three to six worked steps with the
+  question's values put in, up to 150 words, the correct choice named by its value.
 - **Answer check.** Each MCQ draft is solved again by `similarCheckSystemPrompt()` on
   `<check_questions>`, without its key; a disagreement drops it. If the check cannot
   run, the drafts are kept for the teacher's review and the miss is logged.

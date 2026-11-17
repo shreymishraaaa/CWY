@@ -171,6 +171,26 @@ describe('prompts that guardrails fingerprint', () => {
     expect(prompt).toContain('CBSE Grade 10');
   });
 
+  // One explanation rule for every prompt that writes one: the idea and its
+  // formula first, then worked steps — so a paper's question and its similar
+  // ones are explained the same way.
+  it.each([
+    ['paper', paperSystemPrompt('CBSE', 'TEN')],
+    ['team draft', teamDraftSystemPrompt('CBSE', 'TEN')],
+    ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
+  ])('%s prompt carries the shared explanation rules', (_name, prompt) => {
+    expect(prompt).toContain('the main formula, law or rule needed to solve it');
+    expect(prompt).toContain('never gives its answer');
+    expect(prompt).toContain('naming it by its value, never by a letter or number');
+    expect(prompt).toContain('Never put $ signs around a number');
+  });
+
+  it('similar-questions prompt keeps its source’s notation', () => {
+    expect(similarQuestionsSystemPrompt('CBSE', 'TEN', '- g')).toContain(
+      'never a number, a word or a choice wrapped in $ signs',
+    );
+  });
+
   it('paper prompt reads the original PDF as multimodal input', () => {
     const prompt = paperSystemPrompt('CBSE', 'TEN');
     expect(prompt).toContain('Read the attached PDF directly');
