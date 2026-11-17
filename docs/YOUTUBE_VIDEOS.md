@@ -134,49 +134,66 @@ the development names.
 2. Search for **YouTube Data API v3** (not "YouTube Analytics API" or
    "YouTube Reporting API"), open it, and choose **Enable**.
 
-### Step 3: Create and name the API key
+### Step 3: Fill in the "Create API key" form
 
-1. Open **☰ menu → APIs & Services → Credentials**.
-2. Choose **+ Create credentials → API key**. A key is created and shown.
-3. Copy it. It starts with `AIza` and is 39 characters long.
-4. Choose **Edit API key**, or click the new key in the **API Keys** list, and
-   set **Name** to `cwy-server-prod` (in `cwy-youtube-prod`) or `cwy-local-dev`
-   (in `cwy-youtube-dev`). The name is only a label for people. Without one,
-   it shows as "API key 1", and nobody can tell later which key is used where.
+Open **☰ menu → APIs & Services → Credentials**, then choose
+**+ Create credentials → API key**. Google opens a **Create API key** form that
+asks for the name and the restrictions **before** it makes the key. Fill it in
+field by field:
 
-You do **not** need an OAuth client, a service account or a consent screen. CWY
-only reads public search results and never acts as a YouTube user.
+| Field in the form                    | In `cwy-youtube-prod`                                           | In `cwy-youtube-dev` |
+| ------------------------------------ | --------------------------------------------------------------- | -------------------- |
+| **Name**                             | `cwy-server-prod`                                               | `cwy-local-dev`      |
+| Blue box: "Service account required" | Ignore it                                                       | Ignore it            |
+| **Select API restrictions**          | Open the list, tick only **YouTube Data API v3**, choose **OK** | The same             |
+| **Application restrictions**         | **IP addresses**, then add the server IPs (below)               | **None**             |
 
-### Step 4: Restrict the key (do not skip)
+Then choose **Create**.
 
-Still on the key's edit page:
+What each field is for, and what to watch for:
 
-**`cwy-server-prod`, the production key:**
+- **Name.** The form fills in "API key 1" or "API key 2". Replace it: the name is
+  the only way anyone can later tell which key is used where. If it suggests
+  "API key 2", the project already has a key. Look at it in the Credentials
+  list afterwards, and delete it if nobody uses it: an unrestricted key can be
+  spent by anyone who has it.
+- **The "Service account required" box** is about the Agent Platform and Gemini
+  APIs only. YouTube needs no service account and no OAuth client or consent
+  screen. CWY only reads public search results and never acts as a YouTube
+  user. Bind nothing.
+- **Select API restrictions** is required. It lists only the APIs **enabled in
+  this project**. If **YouTube Data API v3** is missing, Step 2 was done in
+  another project, or not at all: check the project picker, enable it, and open
+  the form again. Ticking only this API means a leaked key cannot be spent on any
+  other Google API.
+- **Application restrictions:**
+  - Production: choose **IP addresses**, and in the box that appears add the
+    public outbound IP of every server that runs **apps/api** or
+    **apps/worker**, one entry per IP. To find a server's outbound IP, run this
+    on that server:
 
-- **API restrictions:** choose **Restrict key**, open the list, and tick only
-  **YouTube Data API v3**. A leaked key then cannot be spent on any other Google
-  API.
-- **Application restrictions:** choose **IP addresses**, then add the public
-  outbound IP of every server that runs **apps/api** or **apps/worker**, one per
-  line. To find a server's outbound IP, run this on the server itself:
+    ```bash
+    curl -s https://api.ipify.org
+    ```
 
-  ```bash
-  curl -s https://api.ipify.org
-  ```
+  - Development: leave **None**. Developers' home IPs change, and this project's
+    quota is not production's.
+  - Never **Websites**: a request from a server carries no referrer, so every
+    call would be refused. Never **Android apps** or **iOS apps** either: those
+    are for an app that calls Google directly. A CWY mobile app talks to CWY's
+    API, never to YouTube.
 
-  CWY calls YouTube only from those servers, and the key never reaches a
-  browser, so an IP restriction is the right kind. Do **not** choose
-  "Websites (HTTP referrers)": a server request carries no referrer, so every
-  call would be refused.
+### Step 4: Copy the key
 
-**`cwy-local-dev`, the development key:**
+1. After **Create**, Google shows the key. Copy it. It starts with `AIza` and is
+   39 characters long.
+2. Lost it? Go to **Credentials → API Keys**, find `cwy-server-prod` or
+   `cwy-local-dev`, and choose **Show key**.
+3. To change a restriction later, click the key's name in that list. The same
+   fields appear; choose **Save**.
 
-- **API restrictions:** **Restrict key**, ticking only **YouTube Data API v3**,
-  as above.
-- **Application restrictions:** **None**. Developers' home IPs change, and this
-  project's quota is not production's.
-
-Choose **Save**. A restriction can take up to five minutes to apply.
+A new key or a changed restriction can take **up to five minutes** to work. A
+check in the first few minutes can fail even when everything is right.
 
 ### Step 5: Put the key where CWY reads it
 
@@ -320,8 +337,8 @@ logged.
 | Editor: "Video search isn't set up on this server yet." | none                                                             | The API has no key. Set `YOUTUBE_API_KEY` on the **api** service (production secret store), or in `cwy/.env` locally, then restart it (Step 5).                |
 | No videos, from midday onwards                          | `YouTube search failed { status: 403, reason: 'quotaExceeded' }` | The daily quota is spent. It resets at midnight Pacific time; see [Quota](#3-quota).                                                                           |
 | Never any videos                                        | `status: 403, reason: 'accessNotConfigured'`                     | YouTube Data API v3 is not enabled in the key's project (Step 2).                                                                                              |
-| Never any videos                                        | `status: 400, reason: 'keyInvalid'`                              | The key was mistyped, deleted or rotated. Copy it again (Step 3).                                                                                              |
-| Works locally, not on the server                        | `status: 403, reason: 'ipRefererBlocked'`                        | The `cwy-server-prod` key's IP list does not include this server's outbound IP. Run `curl -s https://api.ipify.org` on the server and add the result (Step 4). |
+| Never any videos                                        | `status: 400, reason: 'keyInvalid'`                              | The key was mistyped, deleted or rotated. Copy it again with **Show key** (Step 4).                                                                            |
+| Works locally, not on the server                        | `status: 403, reason: 'ipRefererBlocked'`                        | The `cwy-server-prod` key's IP list does not include this server's outbound IP. Run `curl -s https://api.ipify.org` on the server and add the result (Step 3). |
 | Editor: "No videos found for this question right now."  | none                                                             | Nothing passed the filters. Re-tag the question to a better sub-topic and choose **Find again**, or paste a video link in **Your own video**.                  |
 | Student sees "This video can't play here"               | none                                                             | The owner removed the video or disabled embedding after it was found. Use **Find again** on the paper, or remove that video.                                   |
 | Stale results for a sub-topic                           | none                                                             | Results are cached for 7 days. To refresh sooner, delete the matching `yt-search:v2:*` keys from Redis.                                                        |
