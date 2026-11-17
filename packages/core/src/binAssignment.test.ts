@@ -148,13 +148,11 @@ describe('assignBin — progressive support unlock', () => {
 
   test('HINTS reveals the hint; CONTENT keeps it and adds the re-teach material', () => {
     expect(SUPPORT_FIELDS.HINTS).toEqual(['tipsText']);
-    expect(SUPPORT_FIELDS.CONTENT).toEqual([
-      'tipsText',
-      'strongHintText',
-      'videoRef',
-      'theoryRef',
-      'workedExamples',
-    ]);
+    expect(SUPPORT_FIELDS.CONTENT).toEqual(['tipsText', 'strongHintText', 'videoRef', 'theoryRef']);
+  });
+
+  test('CONTENT never carries the worked solution of the question still to be tried', () => {
+    expect(SUPPORT_FIELDS.CONTENT).not.toContain('workedExamples');
   });
 
   test('an explicit unanswered action finalizes Pink from any open attempt', () => {
@@ -168,7 +166,10 @@ describe('assignBin — progressive support unlock', () => {
 
   test('supportAfterWrongAttempt resolves the same tiers (used by the reload resolver)', () => {
     expect(supportAfterWrongAttempt(1)).toEqual({ tier: 'HINTS', fields: SUPPORT_FIELDS.HINTS });
-    expect(supportAfterWrongAttempt(2)).toEqual({ tier: 'CONTENT', fields: SUPPORT_FIELDS.CONTENT });
+    expect(supportAfterWrongAttempt(2)).toEqual({
+      tier: 'CONTENT',
+      fields: SUPPORT_FIELDS.CONTENT,
+    });
     expect(supportAfterWrongAttempt(3)).toBeNull(); // terminal — scaffold, not a hint tier
     expect(supportAfterWrongAttempt(0)).toBeNull();
   });
