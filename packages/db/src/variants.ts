@@ -10,6 +10,19 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
+/**
+ * Attempts that ANSWERED one of these questions. `servedQuestionId` says so;
+ * an attempt written without it — before the column, or by an old instance
+ * mid-deploy — answered its own `questionId`. Nullable until the contract
+ * migration backfills and tightens it, so every reader filters through this.
+ */
+export const answeredOneOf = (questionIds: string[]) => ({
+  OR: [
+    { servedQuestionId: { in: questionIds } },
+    { servedQuestionId: null, questionId: { in: questionIds } },
+  ],
+});
+
 /** The attributes that must match across a group. */
 export interface SimilarityFields {
   subtopicId: string;

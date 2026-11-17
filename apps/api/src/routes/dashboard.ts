@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma, subjectInYear } from '@cwy/db';
+import { answeredOneOf, prisma, subjectInYear } from '@cwy/db';
 import { isoWeekKey, istDayKey, logger, type BinColor } from '@cwy/config';
 import {
   computeAnalyticsSummary,
@@ -131,11 +131,11 @@ dashboardRouter.get(
       // name a different choice here.
       prisma.attempt.findMany({
         where: {
-          servedQuestionId: { in: questionIds },
+          ...answeredOneOf(questionIds),
           studentPaper: { tenantId: req.tenant!.id, studentId },
         },
         orderBy: { createdAt: 'desc' },
-        select: { servedQuestionId: true, submittedAnswer: true },
+        select: { questionId: true, servedQuestionId: true, submittedAnswer: true },
       }),
       prisma.questionResult.findMany({
         where: {
@@ -153,8 +153,8 @@ dashboardRouter.get(
 
     const latestAnswer = new Map<string, string | null>();
     for (const attempt of attempts) {
-      const answered = attempt.servedQuestionId;
-      if (answered && !latestAnswer.has(answered)) {
+      const answered = attempt.servedQuestionId ?? attempt.questionId;
+      if (!latestAnswer.has(answered)) {
         latestAnswer.set(answered, attempt.submittedAnswer ?? null);
       }
     }

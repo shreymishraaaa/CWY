@@ -24,15 +24,16 @@ Three things changed:
 
 ## 1 · Data model
 
-Migration `20261117062709_similar_question_journey`, expand-only:
+Migrations `20261117062709_similar_question_journey` and
+`20261117074950_similar_question_journey_default`, expand-only:
 
-| What                                                   | Why                                                                                                                                                                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `enum AttemptJourney`, `StudentPaper.journey`          | Fixed when a sitting starts. The column is added with `SAME_QUESTION` as its default, so every existing row gets the old flow; then the default moves to `SIMILAR_QUESTIONS`. A sitting open across the deploy finishes as it began. |
-| `QuestionVariantGroup`                                 | A group of interchangeable questions. Carries only whose it is (`visibility`, `ownerTenantId`, with `variant_group_visibility_owner_chk`); what makes members similar lives on the questions.                                        |
-| `Question.variantGroupId`                              | Membership.                                                                                                                                                                                                                          |
-| `LadderRung(studentPaperId, questionId, attemptIndex)` | What a sitting showed at try 2 or 3. First write wins.                                                                                                                                                                               |
-| `Attempt.servedQuestionId`                             | What an answer answers. Written once, on create. Nullable until the contract migration; backfilled to `questionId`.                                                                                                                  |
+| What                                                   | Why                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enum AttemptJourney`, `StudentPaper.journey`          | Fixed when a sitting starts. Existing rows get `SAME_QUESTION`, and the column's default stays `SAME_QUESTION`: new code sets `SIMILAR_QUESTIONS` itself (`NEW_SITTING_JOURNEY`) when it creates a sitting (exam, practice by topic, diagnostic), so an old instance mid-deploy never starts a journey it cannot serve. |
+| `QuestionVariantGroup`                                 | A group of interchangeable questions. Carries only whose it is (`visibility`, `ownerTenantId`, with `variant_group_visibility_owner_chk`); what makes members similar lives on the questions.                                                                                                                           |
+| `Question.variantGroupId`                              | Membership.                                                                                                                                                                                                                                                                                                             |
+| `LadderRung(studentPaperId, questionId, attemptIndex)` | What a sitting showed at try 2 or 3. First write wins.                                                                                                                                                                                                                                                                  |
+| `Attempt.servedQuestionId`                             | What an answer answers. Written once, on create. Backfilled to `questionId`; nullable until the contract migration, so readers filter through `answeredOneOf()`, which reads a null as `questionId`.                                                                                                                    |
 
 The rung and the attempt both carry the served question because they record different
 facts: what was offered (which may never be answered) and what an answer answers. The
@@ -48,6 +49,11 @@ route copies one into the other, and both are write-once.
 | `supportPayloadFor`                                      | `support.ts`                    | The one builder of a try's help, used by the exam route, the AI grader and the reload resolver.                                                                                                                                   |
 | `similarityMismatch`, `linkSimilarQuestions`             | `packages/db/src/variants.ts`   | The one definition of "similar enough", and the one writer of a group.                                                                                                                                                            |
 | `visibleTo`                                              | `packages/db/src/visibility.ts` | Moved down from the API so the picker and the content routes share it.                                                                                                                                                            |
+
+The exam also opens a missing try on demand — in the attempt route and in
+`GET …/rungs` — for a ladder whose latest try is a plain wrong answer: a grader that
+predates rungs (an old instance mid-deploy) opens none, and without this the
+student would wait for a question that never comes.
 
 Opening the next try at grading time replaced the planned "open a rung" POST route.
 It is simpler (no client write, nothing to call from an effect) and it is what lets the
@@ -113,15 +119,26 @@ help after try 2 include the worked solution safely.
   results, cards and the report were per paper question. A sitting started before the
   migration kept the old flow.
 
-## 7 · Still to do
+## 7 · Deploying
 
-- **Contract migration:** `Attempt.servedQuestionId` NOT NULL, once every instance
-  writes it. Later, when no `SAME_QUESTION` sitting is open, retire that branch of the
+- Run both migrations (`pnpm db:deploy`); they only add, plus a one-time backfill of
+  `Attempt.servedQuestionId`.
+- **Deploy the worker before the API.** A new worker grades old sittings correctly,
+  but an old worker would grade a typed answer on a new sitting against the paper's
+  question instead of the similar one the student saw.
+
+## 8 · Still to do
+
+- **Contract migration:** backfill `Attempt.servedQuestionId` again (attempts old
+  instances wrote mid-deploy), then make it NOT NULL and drop `answeredOneOf`. Later, when no `SAME_QUESTION` sitting is open, retire that branch of the
   ladder (keep the enum value for history).
 - **Seeded CWY papers** have no similar questions. Drafting them is a batch job over the
   bank with an operator's review; until then their tries ask the same question again.
 - **Mastery sheet drawer:** show each try's question and answer, not only the paper's
   question.
+- **Practice pools:** similar questions are ordinary bank questions, so practice by
+  topic, drills and the bank picker can serve them. Decide whether to keep that or
+  leave out `similar_question`-tagged rows.
 - The authored scaffold is per sub-topic, so its worked examples can still match
   another question of the same sub-topic in the same paper — the open question from the
   scaffolding PR, which this change does not settle.

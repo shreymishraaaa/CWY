@@ -27,9 +27,12 @@ export function revealSupportContent(
  *
  * `question` is the question that try SHOWED. `questionAskedAgain` is whether
  * the next try asks that very question again; only when it does not may the
- * worked solution go (`revealedFields`). A written answer's own graded hint
- * (`aiHint`) replaces the stored one for that tier and keeps the rest, so a
- * second-try reader still gets the theory and the video.
+ * worked solution go (`revealedFields`).
+ *
+ * A written answer's own graded hint (`aiHint`): while the same question is
+ * asked again it is the WHOLE payload, as it always was — a stored theory line
+ * can hold an uploaded question's worked solution. Once the question is done
+ * with, it stands in for the stored hint beside the rest of the tier.
  */
 export function supportPayloadFor(
   question: Record<string, unknown>,
@@ -38,8 +41,14 @@ export function supportPayloadFor(
   aiHint?: string | null,
 ): SupportPayload | null {
   if (!support) return null;
-  const content = revealSupportContent(question, revealedFields(support, questionAskedAgain));
   const hint = aiHint?.trim();
+  if (hint && questionAskedAgain) {
+    return {
+      tier: support.tier,
+      content: support.tier === 'HINTS' ? { tipsText: hint } : { strongHintText: hint },
+    };
+  }
+  const content = revealSupportContent(question, revealedFields(support, questionAskedAgain));
   if (hint) {
     if (support.tier === 'HINTS') content.tipsText = hint;
     else content.strongHintText = hint;

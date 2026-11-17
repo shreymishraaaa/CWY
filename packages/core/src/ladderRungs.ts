@@ -1,6 +1,6 @@
 import type { AttemptJourney } from '@cwy/config/contracts';
 import { ENABLED_QUESTION_TYPES } from '@cwy/config/contracts';
-import { prisma, visibleTo, type Prisma, type PrismaClient } from '@cwy/db';
+import { answeredOneOf, prisma, visibleTo, type Prisma, type PrismaClient } from '@cwy/db';
 
 /**
  * Which question each try of the attempt ladder SHOWS.
@@ -17,6 +17,14 @@ import { prisma, visibleTo, type Prisma, type PrismaClient } from '@cwy/db';
  */
 
 type Db = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * The journey every sitting new code starts runs. Set explicitly at each
+ * sitting's create — never left to the column's default, which stays
+ * SAME_QUESTION so a sitting an old instance creates mid-deploy runs the flow
+ * that instance can serve.
+ */
+export const NEW_SITTING_JOURNEY: AttemptJourney = 'SIMILAR_QUESTIONS';
 
 /** djb2 over a string — a stable, dependency-free tie-break. */
 function stableHash(text: string): number {
@@ -82,10 +90,10 @@ export async function pickSimilarQuestion(db: Db, key: RungKey): Promise<string 
   const [answered, practised] = await Promise.all([
     db.attempt.findMany({
       where: {
-        servedQuestionId: { in: poolIds },
+        ...answeredOneOf(poolIds),
         studentPaper: { tenantId: key.tenantId, studentId: key.studentId },
       },
-      select: { servedQuestionId: true, createdAt: true },
+      select: { questionId: true, servedQuestionId: true, createdAt: true },
     }),
     db.practiceResult.findMany({
       where: { tenantId: key.tenantId, studentId: key.studentId, questionId: { in: poolIds } },
@@ -97,7 +105,7 @@ export async function pickSimilarQuestion(db: Db, key: RungKey): Promise<string 
     if (!id) return;
     lastSeen.set(id, Math.max(lastSeen.get(id) ?? 0, at.getTime()));
   };
-  for (const row of answered) see(row.servedQuestionId, row.createdAt);
+  for (const row of answered) see(row.servedQuestionId ?? row.questionId, row.createdAt);
   for (const row of practised) see(row.questionId, row.createdAt);
 
   const seed = `${key.studentPaperId}:${key.questionId}:${key.attemptIndex}`;

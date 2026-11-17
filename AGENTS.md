@@ -26,8 +26,10 @@ reading window that once ran before the latter is retired; its column
 read again.
 
 **Tries 2 and 3 show a similar question, not the same one again.** A sitting's
-`journey` is fixed when it starts: `SIMILAR_QUESTIONS` for every sitting since the
-`similar_question_journey` migration, `SAME_QUESTION` for the ones before it. On
+`journey` is fixed when it starts: new code sets `SIMILAR_QUESTIONS`
+(`NEW_SITTING_JOURNEY`) at every create; the column's default stays
+`SAME_QUESTION`, so a sitting an old instance creates mid-deploy, or one from
+before, runs the flow that code can serve. On
 the new journey a wrong try opens the next inside `finalizeAttempt`, recording in
 `LadderRung` a member of the paper question's `QuestionVariantGroup`; help follows
 every try, right or wrong (tips, then theory and explanation, then scaffolding);

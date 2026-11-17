@@ -344,6 +344,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   // What this try shows: the paper's question, or the similar one opened for it.
   const shown: Question = similarJourney && shownIndex >= 2 && rung ? rung.question : question;
   const waitingForRung = similarJourney && shownIndex >= 2 && !rung && !result;
+  // The request failed, or came back without the try: say so and offer a retry
+  // (a GET, so from the click) rather than a spinner that never ends.
+  const rungMissing =
+    waitingForRung && !rungsQuery.isFetching && (rungsQuery.isError || rungsQuery.isSuccess);
   const askedAgain = shown.id === question.id;
 
   async function submit(payload: {
@@ -457,7 +461,21 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             Question {shownIndex} of 3 · similar to the one you just tried
           </p>
         )}
-        {helpStep ? null : waitingForRung ? (
+        {helpStep ? null : rungMissing ? (
+          <div
+            className="rounded-xl border border-line bg-paper p-3 text-sm text-slate-600"
+            role="alert"
+          >
+            We couldn’t load your next question.{' '}
+            <button
+              type="button"
+              onClick={() => void rungsQuery.refetch()}
+              className="font-semibold text-forest underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : waitingForRung ? (
           <p className="animate-pulse rounded-xl bg-slate-100 p-3 text-sm text-slate-500">
             Loading your next question…
           </p>
@@ -533,15 +551,21 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             {helpStep.support && <TryHelp support={helpStep.support} />}
             <button
               type="button"
-              disabled={!rung}
+              disabled={!rung && !rungMissing}
               onClick={() => {
+                if (!rung) {
+                  void rungsQuery.refetch();
+                  return;
+                }
                 setHelpStep(null);
                 startRef.current = Date.now();
               }}
               className="w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
             >
               {!rung
-                ? 'Getting your next question…'
+                ? rungMissing
+                  ? 'Couldn’t load your next question — try again'
+                  : 'Getting your next question…'
                 : rung.similar
                   ? 'Try a similar question'
                   : 'Try again'}

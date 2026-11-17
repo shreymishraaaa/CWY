@@ -25,7 +25,7 @@ import {
   topicCommonErrorSchema,
   type TopicCommonError,
 } from '@cwy/config/contracts';
-import type { Prisma, PrismaClient } from '@cwy/db';
+import { answeredOneOf, type Prisma, type PrismaClient } from '@cwy/db';
 import type { CommonErrorsPromptQuestion } from './ai/prompts';
 import { OpenRouterNotConfigured, OpenRouterQuotaExhausted } from './ai/providers/openrouter';
 import {
@@ -457,7 +457,7 @@ export async function refreshTopicCommonErrors(
     ? await db.attempt.findMany({
         where: {
           ...WRONG_OPTION_ATTEMPT,
-          servedQuestionId: { in: conceptQuestions.map((q) => q.id) },
+          ...answeredOneOf(conceptQuestions.map((q) => q.id)),
           createdAt: { gte: new Date(now.getTime() - COMMON_ERRORS_LOOKBACK_DAYS * DAY_MS) },
           // Tenant is part of the lookup: another school's attempts are never read.
           studentPaper: { tenantId: pair.tenantId, paper: PRACTICE_BY_TOPIC_PAPER },

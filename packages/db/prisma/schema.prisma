@@ -1391,10 +1391,11 @@ model StudentPaper {
   videoTimeSeconds  Int @default(0)
   theoryTimeSeconds Int @default(0)
 
-  // Every sitting created from now on runs the similar-question journey. Rows
-  // that existed before it shipped were backfilled SAME_QUESTION by the
-  // migration, so one in progress across the deploy finishes as it began.
-  journey AttemptJourney @default(SIMILAR_QUESTIONS)
+  // The column's default is the ORIGINAL flow, on purpose: during a rolling
+  // deploy, old instances create sittings too, and they cannot run the new
+  // journey (they open no rungs). New code chooses SIMILAR_QUESTIONS itself
+  // (`NEW_SITTING_JOURNEY`), so only sittings it starts run it.
+  journey AttemptJourney @default(SAME_QUESTION)
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1460,8 +1461,8 @@ model Attempt {
 
 /// What a sitting SHOWED at each try of a paper question — opened when the try
 /// before it is graded wrong, so the help after that try knows whether the
-/// question just answered will be asked again. First write wins (an upsert with
-/// an empty update), so a retried grade, a re-delivered job or two tabs never
+/// question just answered will be asked again. First write wins (an insert that
+/// skips a duplicate), so a retried grade, a re-delivered job or two tabs never
 /// re-pick. An `Attempt` copies `servedQuestionId` from here; both are
 /// write-once, so they cannot disagree.
 model LadderRung {

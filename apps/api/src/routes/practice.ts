@@ -21,6 +21,7 @@ import {
   confidenceBandsFor,
   revealSupportContent,
   stripQuestionForExam,
+  NEW_SITTING_JOURNEY,
 } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -187,8 +188,14 @@ practiceRouter.post(
       },
     });
 
+    // Answered on the exam ladder, so it runs the same journey as an exam.
     const session = await prisma.studentPaper.create({
-      data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
+      data: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        journey: NEW_SITTING_JOURNEY,
+      },
     });
 
     // Same projection as exams: hints, theory and video never ship up front.

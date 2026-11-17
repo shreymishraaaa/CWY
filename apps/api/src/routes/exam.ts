@@ -11,8 +11,10 @@ import type {
   WorkedExample,
 } from '@cwy/config/contracts';
 import {
+  NEW_SITTING_JOURNEY,
   closeOpenLadders,
   finalizeAttempt,
+  openRung,
   questionAskedAgain,
   recomputeConfidenceBands,
   servedQuestionIdFor,
@@ -226,7 +228,12 @@ examRouter.post(
     }
 
     const session = await prisma.studentPaper.create({
-      data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
+      data: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        journey: NEW_SITTING_JOURNEY,
+      },
     });
     logger.info('StudentPaper started', { studentPaperId: session.id, paperId: paper.id });
     ok(res, session, 201);
@@ -276,6 +283,40 @@ examRouter.get(
       select: { questionIds: true },
     });
     if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    // The next try is opened when the one before is graded wrong. A grader that
+    // predates rungs (an old instance mid-deploy) opens none, so open it here:
+    // only for an open ladder whose latest try is a plain wrong answer, never
+    // ahead of the ladder. First write wins, so this is a read once it exists.
+    if (session.journey === 'SIMILAR_QUESTIONS') {
+      const [closed, latest] = await Promise.all([
+        prisma.questionResult.findUnique({
+          where: { studentPaperId_questionId: { studentPaperId: session.id, questionId } },
+          select: { id: true },
+        }),
+        prisma.attempt.findFirst({
+          where: { studentPaperId: session.id, questionId },
+          orderBy: { attemptIndex: 'desc' },
+          select: { attemptIndex: true, isCorrect: true, answerMethod: true, reviewReason: true },
+        }),
+      ]);
+      if (
+        !closed &&
+        latest &&
+        latest.isCorrect === false &&
+        latest.answerMethod !== 'SKIPPED' &&
+        !latest.reviewReason &&
+        latest.attemptIndex < 3
+      ) {
+        await openRung(prisma, {
+          tenantId: session.tenantId,
+          studentId: session.studentId,
+          studentPaperId: session.id,
+          questionId,
+          attemptIndex: latest.attemptIndex + 1,
+        });
+      }
+    }
 
     const rungs = await prisma.ladderRung.findMany({
       where: { studentPaperId: session.id, questionId },
@@ -1036,15 +1077,22 @@ examRouter.post(
       return fail(res, 404, 'Question not found in this paper.');
 
     // The question this try SHOWS — a similar one at tries 2 and 3 of a
-    // similar-question sitting, chosen by the server when the try before was
-    // graded wrong. Never taken from the client.
-    const servedQuestionId = await servedQuestionIdFor({
-      studentPaperId: session.id,
-      questionId: body.questionId,
-      attemptIndex: body.attemptIndex,
-      journey: session.journey,
-    });
-    if (!servedQuestionId) return fail(res, 409, 'Open the next question first.');
+    // similar-question sitting. Never taken from the client. The try was opened
+    // when the one before it was graded wrong; opening it again here only reads
+    // that row (first write wins), and opens it if a grader that predates rungs
+    // graded the try before — the checks above have proved that try wrong.
+    const servedQuestionId =
+      session.journey === 'SIMILAR_QUESTIONS' && body.attemptIndex > 1
+        ? (
+            await openRung(prisma, {
+              tenantId: session.tenantId,
+              studentId: session.studentId,
+              studentPaperId: session.id,
+              questionId: body.questionId,
+              attemptIndex: body.attemptIndex,
+            })
+          ).servedQuestionId
+        : body.questionId;
     // Loaded WITH the answer-key fields — server-side only, never serialized.
     const question =
       servedQuestionId === paperQuestion.id
@@ -1085,7 +1133,8 @@ examRouter.post(
       void publishExamEvent({
         studentPaperId: session.id,
         event: 'question-graded',
-        payload: { questionId: question.id, ...result },
+        // The PAPER's question: a client keys its results by it.
+        payload: { questionId: body.questionId, ...result },
       });
       return ok(res, { finalized: true, isCorrect: false, ...result });
     }
