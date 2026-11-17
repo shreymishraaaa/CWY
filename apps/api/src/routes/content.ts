@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma, questionsUnderWhere, subtopicConcepts } from '@cwy/db';
+import { prisma, questionsUnderWhere, subtopicConcepts, visibleTo } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { zBoard, zGrade } from '@cwy/config/contracts';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { visibleTo } from '../lib/paperAuthoring';
 
 export const contentRouter: Router = Router();
 contentRouter.use(requireAuth);

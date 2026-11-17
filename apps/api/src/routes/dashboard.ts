@@ -126,13 +126,16 @@ dashboardRouter.get(
     // whole page rather than two per card.
     const questionIds = cards.map((card) => card.questionId);
     const [attempts, results, withheld] = await Promise.all([
+      // The answers given TO the card's question. A later try of the same
+      // paper question may have shown a similar one, whose option index would
+      // name a different choice here.
       prisma.attempt.findMany({
         where: {
-          questionId: { in: questionIds },
+          servedQuestionId: { in: questionIds },
           studentPaper: { tenantId: req.tenant!.id, studentId },
         },
         orderBy: { createdAt: 'desc' },
-        select: { questionId: true, submittedAnswer: true },
+        select: { servedQuestionId: true, submittedAnswer: true },
       }),
       prisma.questionResult.findMany({
         where: {
@@ -150,8 +153,9 @@ dashboardRouter.get(
 
     const latestAnswer = new Map<string, string | null>();
     for (const attempt of attempts) {
-      if (!latestAnswer.has(attempt.questionId)) {
-        latestAnswer.set(attempt.questionId, attempt.submittedAnswer ?? null);
+      const answered = attempt.servedQuestionId;
+      if (answered && !latestAnswer.has(answered)) {
+        latestAnswer.set(answered, attempt.submittedAnswer ?? null);
       }
     }
     const latestMarks = new Map<string, number>();

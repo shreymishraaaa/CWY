@@ -7,6 +7,7 @@ import {
   offeredTopicWhere,
   onePerScaffoldLevel,
   prisma,
+  visibleTo,
 } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
@@ -15,7 +16,6 @@ import { requireAuth, requireTenantContext, requireCapability } from '../middlew
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { visibleTo } from '../lib/paperAuthoring';
 import { questionInOpenSitting } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 

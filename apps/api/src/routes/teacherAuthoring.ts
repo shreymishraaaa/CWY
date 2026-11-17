@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { randomUUID } from 'node:crypto';
-import { prisma, UPLOAD_UNIT_NAME, type Prisma } from '@cwy/db';
+import { prisma, UPLOAD_UNIT_NAME, visibleTo, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   BANK_PAGE,
@@ -35,7 +35,6 @@ import {
   conceptsForSubject,
   draftRowTeam,
   placeOf,
-  visibleTo,
 } from '../lib/paperAuthoring';
 
 /**

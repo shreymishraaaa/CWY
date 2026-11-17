@@ -1,25 +1,16 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import {
-  MAX_IMAGE_BYTES,
-  type AiGradeJobData,
-  type AiGradeJobResult,
-  type SupportPayload,
-} from '@cwy/config/contracts';
+import { MAX_IMAGE_BYTES, type AiGradeJobData, type AiGradeJobResult } from '@cwy/config/contracts';
 import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
-import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
+import {
+  finalizeAttempt,
+  questionAskedAgain,
+  servedQuestionIdFor,
+  supportAfterAttempt,
+  supportPayloadFor,
+} from '@cwy/core';
 import { getObjectBytes, ObjectTooLargeError, publishExamEvent } from '@cwy/utilities';
-
-function supportContent(
-  question: Record<string, unknown>,
-  tier: 'HINTS' | 'CONTENT',
-  fields: readonly string[],
-  aiHint?: string | null,
-): SupportPayload['content'] {
-  if (aiHint) return tier === 'HINTS' ? { tipsText: aiHint } : { strongHintText: aiHint };
-  return revealSupportContent(question, fields);
-}
 
 /**
  * AI grading.
@@ -47,7 +38,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     s3Key,
   } = job.data;
 
-  const [session, question, attempt] = await Promise.all([
+  const [session, paperQuestion, attempt] = await Promise.all([
     prisma.studentPaper.findUnique({ where: { id: studentPaperId } }),
     prisma.question.findUnique({ where: { id: questionId } }),
     prisma.attempt.findUnique({
@@ -57,7 +48,19 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     }),
   ]);
   if (!session) throw new Error(`StudentPaper ${studentPaperId} not found for grade job`);
-  if (!question) throw new Error(`Question ${questionId} not found for grade job`);
+  if (!paperQuestion) throw new Error(`Question ${questionId} not found for grade job`);
+
+  // The answer is marked against the question this try SHOWED — a similar one
+  // at tries 2 and 3 of a SIMILAR_QUESTIONS sitting. The bucket's marks and
+  // clock come from the paper's question: the two match by construction
+  // (`similarityMismatch`), but the paper's are the ones a report adds up.
+  const servedQuestionId = attempt?.servedQuestionId ?? questionId;
+  const question =
+    servedQuestionId === questionId
+      ? paperQuestion
+      : await prisma.question.findUnique({ where: { id: servedQuestionId } });
+  if (!question) throw new Error(`Question ${servedQuestionId} not found for grade job`);
+  const journey = session.journey;
 
   /**
    * The payload's tenant must match the root record's.
@@ -160,6 +163,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     const stored = await prisma.questionResult.findUnique({
       where: { studentPaperId_questionId: { studentPaperId, questionId } },
     });
+    const help = supportAfterAttempt(journey, attemptIndex, attempt.isCorrect);
     if (stored) {
       return {
         finalized: true,
@@ -170,11 +174,25 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
         attemptsUsed: stored.attemptsUsed,
         overTime: stored.overTime,
         scaffoldActive: stored.scaffoldActive,
+        support:
+          stored.attemptsUsed === attemptIndex
+            ? supportPayloadFor(
+                question as unknown as Record<string, unknown>,
+                help,
+                false,
+                attempt.aiHint,
+              )
+            : null,
       };
     }
     if (attempt.isCorrect === false) {
       // Wrong, ladder still open — mirror the normal wrong-attempt shape.
-      const unlocked = supportAfterWrongAttempt(attemptIndex);
+      const next = await servedQuestionIdFor({
+        studentPaperId,
+        questionId,
+        attemptIndex: attemptIndex + 1,
+        journey,
+      });
       return {
         finalized: false,
         manualReview: false,
@@ -182,17 +200,12 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
         isCorrect: false,
         nextState: attemptIndex === 1 ? 'unlock_attempt_2' : 'unlock_attempt_3',
         nextAttemptIndex: attemptIndex + 1,
-        support: unlocked
-          ? {
-              tier: unlocked.tier,
-              content: supportContent(
-                question as unknown as Record<string, unknown>,
-                unlocked.tier,
-                unlocked.fields,
-                attempt.aiHint,
-              ),
-            }
-          : null,
+        support: supportPayloadFor(
+          question as unknown as Record<string, unknown>,
+          help,
+          next === null || next === servedQuestionId,
+          attempt.aiHint,
+        ),
       };
     }
     // `isCorrect === true` with no QuestionResult should be impossible — both are
@@ -286,11 +299,21 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     answerMethod,
     submittedAnswer: submittedAnswer ?? null,
     gradedBy: 'ai',
-    allocatedSeconds: question.allocatedSeconds,
-    maxMarks: question.maxMarks,
+    servedQuestionId,
+    journey,
+    allocatedSeconds: paperQuestion.allocatedSeconds,
+    maxMarks: paperQuestion.maxMarks,
     partialMarks: grade.partialMarks,
     aiHint: grade.isCorrect ? null : grade.hint,
   });
+  // The help after this try, from the question it showed. A right answer has
+  // no graded hint, so the stored tip stands in for it.
+  const support = supportPayloadFor(
+    question as unknown as Record<string, unknown>,
+    outcome.decision.support,
+    questionAskedAgain(outcome, servedQuestionId),
+    grade.isCorrect ? null : grade.hint,
+  );
 
   if (outcome.finalized && outcome.result) {
     // Push the verdict to any live SSE listener. This is the fan-out the old
@@ -305,6 +328,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
         attemptsUsed: outcome.result.attemptsUsed,
         overTime: outcome.result.overTime,
         scaffoldActive: outcome.result.scaffoldActive,
+        support,
       },
     });
 
@@ -317,21 +341,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
       attemptsUsed: outcome.result.attemptsUsed,
       overTime: outcome.result.overTime,
       scaffoldActive: outcome.result.scaffoldActive,
+      support,
     };
   }
 
-  // Wrong, ladder still open — unlock the next support tier.
-  const support = outcome.decision.support
-    ? {
-        tier: outcome.decision.support.tier,
-        content: supportContent(
-          question as unknown as Record<string, unknown>,
-          outcome.decision.support.tier,
-          outcome.decision.support.fields,
-          grade.hint,
-        ),
-      }
-    : null;
+  // Wrong, ladder still open: the help above goes with the next try.
 
   await publishExamEvent({
     studentPaperId,

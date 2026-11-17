@@ -19,8 +19,10 @@ vi.mock('@cwy/config', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@cwy/core/ai', () => ({ gradeAnswer: mocks.grade, mimeForKey: () => 'image/png' }));
 vi.mock('@cwy/core', () => ({
   finalizeAttempt: mocks.finalize,
-  revealSupportContent: vi.fn(),
-  supportAfterWrongAttempt: vi.fn(),
+  questionAskedAgain: vi.fn(() => false),
+  servedQuestionIdFor: vi.fn(async () => null),
+  supportAfterAttempt: vi.fn(() => null),
+  supportPayloadFor: vi.fn(() => null),
 }));
 vi.mock('@cwy/utilities', () => ({ getObjectBytes: mocks.read, publishExamEvent: mocks.publish }));
 import { processAiGrade } from './aiGrade';

@@ -2,8 +2,12 @@ import crypto from 'node:crypto';
 import type { Job } from 'bullmq';
 import { Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { MAX_PDF_BYTES, type CustomPaperExtractJobData } from '@cwy/config/contracts';
-import { subjectConcepts } from '@cwy/core';
+import {
+  MAX_PDF_BYTES,
+  type CustomPaperExtractJobData,
+  type SimilarQuestionItem,
+} from '@cwy/config/contracts';
+import { questionTypeFor, subjectConcepts } from '@cwy/core';
 import {
   AiContentRefused,
   AiNotConfigured,
@@ -11,6 +15,8 @@ import {
   applyConceptTags,
   isOpenRouterConfigured,
   PAPER_BUDGET_MS,
+  SIMILAR_BUDGET_MS,
+  draftSimilarQuestions,
   solvePaper,
   tagQuestionsWithAi,
   type PaperSolveItem,
@@ -25,7 +31,9 @@ import { getObjectBytes, ObjectTooLargeError } from '@cwy/utilities';
  * The uploader presigns and PUTs a PDF straight to S3; this worker fetches it,
  * sends the original bytes through OpenRouter, files each extracted question
  * under one of the subject's real sub-topics in a second, much smaller call,
- * and persists the rows for review. Nothing is published from here.
+ * drafts each row's similar questions — what a student meets at tries 2 and 3
+ * instead of the same question again — and persists the rows for review.
+ * Nothing is published from here.
  *
  * The byte hash is calculated before the paid model call, so re-uploading the
  * same PDF can reuse the prior result without any OCR or text-extraction pass.
@@ -103,6 +111,63 @@ async function tagRows(
     of: items.length,
   });
   return tagged;
+}
+
+type DraftRow = PaperSolveItem & { similar?: SimilarQuestionItem[] };
+
+/**
+ * Draft every row's similar questions, with the prompt for the paper's subject
+ * and class. Done here, before the paper reaches 'review', because the editor
+ * saves rows whole: a draft landing after the teacher started editing would
+ * overwrite her work.
+ *
+ * Has its own budget after the solve's, and never fails the extraction — a
+ * row without similar questions still publishes (its tries 2 and 3 ask its own
+ * question again), and the editor can draft them for one row at a time.
+ */
+async function withSimilarQuestions(
+  paper: { id: string; board: string; grade: string; subjectId: string | null },
+  items: DraftRow[],
+): Promise<DraftRow[]> {
+  if (items.length === 0) return items;
+  try {
+    const subject = paper.subjectId
+      ? await prisma.subject.findUnique({
+          where: { id: paper.subjectId },
+          select: { slug: true, name: true },
+        })
+      : null;
+    const drafted = await draftSimilarQuestions({
+      board: paper.board,
+      grade: paper.grade,
+      subjectSlug: subject?.slug ?? null,
+      subjectName: subject?.name ?? '',
+      sources: items.map((item) => ({
+        index: item.index,
+        type: questionTypeFor(item),
+        question: item.question,
+        options: item.options ?? null,
+        answer: item.answer,
+        marks: item.marks ?? null,
+      })),
+      deadline: Date.now() + SIMILAR_BUDGET_MS,
+    });
+    logger.info('custom-paper-extract: similar questions drafted', {
+      customPaperId: paper.id,
+      rows: drafted.size,
+      of: items.length,
+      subject: subject?.slug ?? null,
+    });
+    return items.map((item) =>
+      drafted.has(item.index) ? { ...item, similar: drafted.get(item.index) } : item,
+    );
+  } catch (err) {
+    logger.warn('custom-paper-extract: similar questions unavailable', {
+      customPaperId: paper.id,
+      err: err instanceof Error ? err.name : String(err),
+    });
+    return items;
+  }
 }
 
 export async function processCustomPaperExtract(
@@ -212,11 +277,17 @@ export async function processCustomPaperExtract(
         customPaperId,
         sourceId: alreadySolved.id,
       });
+      // A solve from before rows carried similar questions is copied, then
+      // given them: drafting is far cheaper than reading the PDF again.
+      const copied = alreadySolved.items as unknown as DraftRow[];
+      const rows = copied.some((row) => row.similar?.length)
+        ? copied
+        : await withSimilarQuestions(paper, copied);
       await prisma.customPaper.update({
         where: { id: paper.id },
         data: {
           status: 'review',
-          items: alreadySolved.items as Prisma.InputJsonValue,
+          items: rows as unknown as Prisma.InputJsonValue,
           contentHash,
           error: null,
           rawText: null,
@@ -246,7 +317,8 @@ export async function processCustomPaperExtract(
       return;
     }
 
-    const items = await tagRows(paper, solved, deadline);
+    const tagged = await tagRows(paper, solved, deadline);
+    const items = await withSimilarQuestions(paper, tagged);
 
     await prisma.customPaper.update({
       where: { id: paper.id },

@@ -1,12 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import { prisma, visibleTo } from '@cwy/db';
 import type { Board, BinColor, Grade } from '@cwy/config';
 import { stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { DRILL_PAPER_PREFIX, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
-import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 export const drillsRouter: Router = Router();
