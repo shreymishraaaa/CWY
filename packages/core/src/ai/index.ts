@@ -26,3 +26,5 @@ export * from './videoHint';
 export * from './theoryHint';
 export * from './scaffoldSteps';
 export * from './conceptTag';
+export * from './similarQuestions';
+export * from './subject-prompts';
