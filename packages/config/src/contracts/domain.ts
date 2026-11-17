@@ -140,7 +140,7 @@ export interface SupportPayload {
 }
 
 /**
- * The ladder's last rung: what a question that closed in Pink
+ * The ladder's last rung: what a question that opened its scaffold
  * (`QuestionResult.scaffoldActive`) shows in the exam, from
  * `GET /student-papers/:spId/scaffold/:questionId`. `levels` is CWY's authored
  * scaffold for the question's sub-topic — its theory and worked examples; the
@@ -521,7 +521,7 @@ export interface CustomPaperItem {
   question: string;
   answer: string;
   marks?: number | null;
-  /** AI-generated light hint shown after a wrong first attempt. */
+  /** AI-generated light hint, shown after the first try. */
   lightHint?: string;
   /** AI-generated stronger hint shown after a wrong second attempt. */
   strongHint?: string;
@@ -540,7 +540,7 @@ export interface CustomPaperItem {
   allocatedSeconds?: number | null;
   /** Null means `WORD_LIMIT` for the type. */
   wordLimit?: number | null;
-  /** The third-attempt video. Blank means a search for the sub-topic. */
+  /** The video shown with the second try's help. Blank means a search for the sub-topic. */
   videoRef?: string | null;
   /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
   subtopicId?: string | null;

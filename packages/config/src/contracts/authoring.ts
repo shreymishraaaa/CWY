@@ -112,13 +112,15 @@ export function similarQuestionProblem(
   if (!question) return 'has no question text';
   if (sameChoice(question) === sameChoice(row.question)) return 'repeats the original question';
   if (row.type === 'MCQ') {
-    const options = (similar.options ?? []).map((o) => o.trim()).filter(Boolean);
+    const raw = similar.options ?? [];
+    const options = raw.map((o) => o.trim()).filter(Boolean);
     if (options.length < 2 || options.length > 6) return 'needs two to six options';
+    // The index points into the choices as written, blanks and all — the
+    // editor drops blanks only on save — so check the choice it marks.
     const idx = similar.correctOptionIdx;
-    if (idx === null || idx === undefined || !Number.isInteger(idx) || idx < 0) {
+    if (idx === null || idx === undefined || !Number.isInteger(idx) || !raw[idx]?.trim()) {
       return 'needs a correct choice';
     }
-    if (idx >= options.length) return 'needs a correct choice';
     const original = new Set((row.options ?? []).map(sameChoice));
     if (original.size > 0 && options.every((o) => original.has(sameChoice(o)))) {
       return 'reuses the original options';

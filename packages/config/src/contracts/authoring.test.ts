@@ -139,6 +139,23 @@ describe('similarQuestionProblem — the one rule for a similar question', () =>
     );
   });
 
+  it('reads the key against the choices as written, blanks included', () => {
+    expect(
+      similarQuestionProblem(mcqRow, {
+        ...goodMcq,
+        options: ['', '5', '15', '45'],
+        correctOptionIdx: 3,
+      }),
+    ).toBeNull();
+    expect(
+      similarQuestionProblem(mcqRow, {
+        ...goodMcq,
+        options: ['5', '', '15', '45'],
+        correctOptionIdx: 1,
+      }),
+    ).toBe('needs a correct choice');
+  });
+
   it('refuses a written one with options, or with no answer', () => {
     expect(
       similarQuestionProblem(writtenRow, {

@@ -1,6 +1,6 @@
 import type { AttemptJourney } from '@cwy/config/contracts';
 import { ENABLED_QUESTION_TYPES } from '@cwy/config/contracts';
-import { Prisma, prisma, visibleTo, type PrismaClient } from '@cwy/db';
+import { prisma, visibleTo, type Prisma, type PrismaClient } from '@cwy/db';
 
 /**
  * Which question each try of the attempt ladder SHOWS.
@@ -120,6 +120,11 @@ export interface OpenedRung {
  * Open a try: choose what it shows and record it, first write wins. Safe to
  * call again — a retried grade, a re-delivered job or a second tab gets the
  * question chosen the first time.
+ *
+ * The write is an insert that skips a duplicate (ON CONFLICT DO NOTHING), not
+ * an upsert caught on P2002: this runs inside `finalizeAttempt`'s transaction,
+ * and in Postgres a unique violation aborts the whole transaction, so there
+ * would be nothing left to recover with.
  */
 export async function openRung(db: Db, key: RungKey): Promise<OpenedRung> {
   const where = {
@@ -138,29 +143,22 @@ export async function openRung(db: Db, key: RungKey): Promise<OpenedRung> {
   }
 
   const picked = (await pickSimilarQuestion(db, key)) ?? key.questionId;
-  let servedQuestionId: string;
-  try {
-    const row = await db.ladderRung.upsert({
-      where,
-      create: {
+  await db.ladderRung.createMany({
+    data: [
+      {
         studentPaperId: key.studentPaperId,
         questionId: key.questionId,
         attemptIndex: key.attemptIndex,
         servedQuestionId: picked,
       },
-      update: {},
-      select: { servedQuestionId: true },
-    });
-    servedQuestionId = row.servedQuestionId;
-  } catch (err) {
-    // Two writers raced past the read above; the other one's choice stands.
-    if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') throw err;
-    const row = await db.ladderRung.findUniqueOrThrow({
-      where,
-      select: { servedQuestionId: true },
-    });
-    servedQuestionId = row.servedQuestionId;
-  }
+    ],
+    skipDuplicates: true,
+  });
+  // Whoever wrote first, this is the row that stands.
+  const { servedQuestionId } = await db.ladderRung.findUniqueOrThrow({
+    where,
+    select: { servedQuestionId: true },
+  });
   return { servedQuestionId, similar: servedQuestionId !== key.questionId };
 }
 
@@ -189,22 +187,4 @@ export async function servedQuestionIdFor(
     select: { servedQuestionId: true },
   });
   return rung?.servedQuestionId ?? null;
-}
-
-/**
- * The question each answered try of this paper question showed, by try. Read
- * from the attempts themselves — the record of what an answer answered.
- */
-export async function servedQuestionsByTry(
-  studentPaperId: string,
-  questionId: string,
-  db: Db = prisma,
-): Promise<Map<number, string>> {
-  const attempts = await db.attempt.findMany({
-    where: { studentPaperId, questionId },
-    select: { attemptIndex: true, servedQuestionId: true },
-  });
-  return new Map(
-    attempts.map((attempt) => [attempt.attemptIndex, attempt.servedQuestionId ?? questionId]),
-  );
 }

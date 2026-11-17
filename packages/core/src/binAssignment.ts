@@ -32,13 +32,13 @@ export const DUE_OFFSET_MS: Record<BinColor, number> = {
 export type LadderState = 'finalized' | 'unlock_attempt_2' | 'unlock_attempt_3';
 
 /**
- * Support tier revealed when an attempt unlocks the next rung. The ladder gives
- * progressively more help: a light nudge (HINTS) before attempt 2, then our own
- * re-teach material (CONTENT: video and theory) before attempt 3.
+ * The help a graded try opens: a light nudge (HINTS) after try 1, then our own
+ * re-teach material (CONTENT: video and theory) after try 2 — after a wrong try
+ * only on the original ladder, after every try on the similar-question journey
+ * (`supportAfterAttempt`).
  *
- * The last rung is not a tier, because no attempt follows it: a ladder that
- * closes in Pink opens the question's scaffold (`activateScaffold`, persisted as
- * `QuestionResult.scaffoldActive`), which the exam serves from its own routes.
+ * Try 3's help is not a tier: it is the question's scaffold (`opensScaffold`,
+ * persisted as `QuestionResult.scaffoldActive`), served from its own routes.
  */
 export type SupportTier = 'HINTS' | 'CONTENT';
 
@@ -71,9 +71,8 @@ const SUPPORT_FOR_STATE: Partial<Record<LadderState, SupportUnlock>> = {
 };
 
 /**
- * Resolve the support unlocked AFTER a given attempt was answered wrong, by
- * attempt index. Single source of truth for both the live attempt response and
- * the reload-time resolver endpoint — keeps the tier mapping in one place.
+ * The original ladder's tier mapping: the help a WRONG try opens, by index.
+ * `supportAfterAttempt` is what callers ask; this is its SAME_QUESTION half.
  *
  * @param wrongAttemptIndex 1 → HINTS (before attempt 2), 2 → CONTENT (before 3).
  * @returns The unlocked support, or null if the index unlocks nothing.

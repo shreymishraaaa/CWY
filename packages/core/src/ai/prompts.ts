@@ -596,7 +596,8 @@ export function theoryHintHumanPrompt(args: {
 
 // ─────────────────────── Pink rung: scaffold steps ───────────────────────
 //
-// The ladder's last rung. Once a question closes in Pink the student is given
+// The ladder's last rung. Once a question opens its scaffold — Pink, or any
+// third try on the similar-question journey — the student is given
 // it again in small steps, starting from the idea it rests on. The question is
 // closed, but the paper is not, and the card it became is reattempted later —
 // so the model still gets no key, and the steps stop short of the answer.

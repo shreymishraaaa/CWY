@@ -1,4 +1,4 @@
-// (2) Exam page wrapper: loads session + paper, sets up Socket.io, the 1s timer,
+// (2) Exam page wrapper: loads session + paper, sets up the SSE stream, the 1s timer,
 // the 30s effort heartbeat, and ENFORCED auto-submit.
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';

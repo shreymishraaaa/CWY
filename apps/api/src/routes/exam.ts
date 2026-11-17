@@ -327,9 +327,15 @@ examRouter.get(
     if (finalized && session.journey === 'SAME_QUESTION') return ok(res, { support: null });
 
     // The latest graded try decides the help — and the question it showed is
-    // what the help is about.
+    // what the help is about. "Mark as unanswered" opens none, as in the live
+    // response.
     const latest = await prisma.attempt.findFirst({
-      where: { studentPaperId: session.id, questionId, isCorrect: { not: null } },
+      where: {
+        studentPaperId: session.id,
+        questionId,
+        isCorrect: { not: null },
+        answerMethod: { not: 'SKIPPED' },
+      },
       orderBy: { attemptIndex: 'desc' },
     });
     if (!latest) return ok(res, { support: null });
@@ -363,9 +369,9 @@ examRouter.get(
 /**
  * GET /api/v1/student-papers/:spId/theory/:questionId — the "Read Theory" note.
  *
- * Theory is re-teach content, so it opens on the same rung as the rest of it:
- * once a wrong attempt has unlocked the CONTENT tier for THIS question in THIS
- * sitting. Decided from server-side attempt rows, never from the client. Once
+ * Theory is re-teach content, so it opens with the rest of it: once the second
+ * try is graded (wrong, on the original ladder) for THIS question in THIS
+ * sitting (`contentUnlock`). Decided from server-side attempt rows. Once
  * unlocked it stays readable for the rest of the sitting, including after the
  * question closes — a student who was told to read it should be able to finish.
  */
@@ -401,8 +407,8 @@ examRouter.get(
  * GET /api/v1/student-papers/:spId/video-hint/:questionId — the third-attempt
  * video, searched for the mistake the student's second answer showed.
  *
- * Opens on the same rung as the theory note (a wrong second attempt, read from
- * server rows), and reads the option from that attempt — never from the
+ * Opens with the theory note, after a WRONG second try, and reads the option
+ * from that attempt against the question it answered — never from the
  * client. Answers `{ video: null }` whenever there is nothing better than the
  * sub-topic search the support payload already carries: no AI key, a refusal,
  * a timeout. The exam shows that search meanwhile, so this never blocks a try.
@@ -495,9 +501,8 @@ examRouter.get(
  * GET /api/v1/student-papers/:spId/theory-hint/:questionId — the theory note
  * for THIS question, beside the sub-topic's stored one.
  *
- * Opens on the same rung as the theory drawer (a wrong second attempt, read
- * from server rows). The model is given the question and its options, never
- * the key. Answers `{ theory: null }` whenever there is nothing better than
+ * Opens with the theory drawer, and is about the question the second try
+ * showed. The model is given the question and its options, never the key. Answers `{ theory: null }` whenever there is nothing better than
  * the stored note: no AI key, a refusal, a timeout. The drawer shows that note
  * meanwhile, so this never blocks a try.
  */
@@ -588,8 +593,8 @@ async function scaffoldOpened(studentPaperId: string, questionId: string): Promi
  * GET /api/v1/student-papers/:spId/scaffold/:questionId — the ladder's last
  * rung: CWY's authored scaffold for the question's sub-topic.
  *
- * Opens when the question closes in Pink, and stays readable for the rest of
- * the sitting and after it. Theory and worked examples only: the scaffold's
+ * Opens with `scaffoldActive` — Pink, or any third try on the similar-question
+ * journey — and stays readable for the rest of the sitting and after it. Theory and worked examples only: the scaffold's
  * practice questions are graded on the spot with unlimited retries, so they
  * wait for the scaffold path after the paper.
  */
@@ -631,8 +636,8 @@ examRouter.get(
 );
 
 /**
- * GET /api/v1/student-papers/:spId/scaffold-steps/:questionId — the Pink
- * question itself, broken into steps that stop short of its answer.
+ * GET /api/v1/student-papers/:spId/scaffold-steps/:questionId — the question
+ * the last try showed, broken into steps that stop short of its answer.
  *
  * Opens on the same rung as the authored scaffold. The model is given the
  * question and its options, never the key. Answers `{ steps: null }` whenever

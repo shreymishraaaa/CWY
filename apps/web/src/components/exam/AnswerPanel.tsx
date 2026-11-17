@@ -105,8 +105,13 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   // The video library is open — watching there is video effort too.
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
-  // Support unlocked for THIS question, captured from the latest graded try.
-  const [support, setSupport] = useState<SupportPayload | null>(null);
+  // The help the latest graded try opened, with the try it belongs to: a
+  // result can arrive over SSE without passing through here, and help kept
+  // from an earlier try must not be shown as the closing try's.
+  const [support, setSupport] = useState<{
+    attemptIndex: number;
+    payload: SupportPayload | null;
+  } | null>(null);
   // The similar-question journey's help step: shown after a wrong try graded
   // in this visit, before the next (similar) question. A reload skips it and
   // shows the same help above that question instead.
@@ -182,7 +187,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         overTime: r.overTime,
         scaffoldActive: r.scaffoldActive,
       });
-      setSupport(r.support ?? null);
+      setSupport({ attemptIndex: r.attemptIndex, payload: r.support ?? null });
     } else if (r.manualReview) {
       recordAttempt({
         id: `${activeId}-${r.attemptIndex}`,
@@ -208,7 +213,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         isCorrect: false,
         secondsTaken: 0,
       });
-      setSupport(r.support ?? null);
+      setSupport({ attemptIndex: r.attemptIndex, payload: r.support ?? null });
       if (similarJourney) setHelpStep({ attemptIndex: r.attemptIndex, support: r.support ?? null });
       startRef.current = Date.now();
     }
@@ -249,7 +254,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       isCorrect: false,
       secondsTaken: 0,
     });
-    setSupport(openLadderGrade.support);
+    setSupport({ attemptIndex: openLadderGrade.attemptIndex, payload: openLadderGrade.support });
     if (similarJourney) {
       setHelpStep({
         attemptIndex: openLadderGrade.attemptIndex,
@@ -281,19 +286,21 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setPendingJob(null);
   }, [poller.timedOut, pendingJobId, setPendingJob]);
 
-  // Reload fallback: if the page was refreshed mid-ladder we no longer hold the
-  // inline `support` from the wrong-attempt response, so re-fetch what the
-  // server says is currently unlocked. Skipped entirely once `support` is set.
+  // The try whose help is wanted now: the one before the try being answered,
+  // or the closing one. Held live from its response, or — after a reload, or
+  // when the result came over SSE — re-fetched from what the server says.
+  const helpTry = result ? result.attemptsUsed : (attemptIndex ?? 1) - 1;
+  const liveHelp = support?.attemptIndex === helpTry ? support : null;
   const supportQuery = useQuery({
-    queryKey: ['support', spId, activeId, attemptIndex, Boolean(result)],
+    queryKey: ['support', spId, activeId, helpTry, Boolean(result)],
     enabled:
       Boolean(spId && activeId) &&
-      !support &&
+      !liveHelp &&
       (result
         ? // A closed question's help: the similar-question journey shows it
           // after a right first or second try too.
           similarJourney && result.attemptsUsed < 3
-        : (attemptIndex ?? 1) >= 2),
+        : helpTry >= 1),
     queryFn: () =>
       apiGet<{ support: SupportPayload | null; attemptIndex?: number }>(
         `/student-papers/${spId}/support/${activeId}`,
@@ -388,11 +395,11 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
           overTime: res.overTime,
           scaffoldActive: res.scaffoldActive,
         });
-        setSupport(res.support ?? null);
+        setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
       } else {
         // Wrong but ladder open — reveal the unlocked support tier and reset
         // the timer for the next attempt.
-        setSupport(res.support ?? null);
+        setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
         if (similarJourney) setHelpStep({ attemptIndex: thisIndex, support: res.support ?? null });
         startRef.current = Date.now();
       }
@@ -406,8 +413,11 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   }
 
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
-  // Inline support (live) takes precedence; the resolver query is the reload fallback.
-  const activeSupport: SupportPayload | null = support ?? supportQuery.data?.support ?? null;
+  // Live help takes precedence; the resolver is the fallback, and only for the
+  // same try (it answers with the latest graded one, which a skip is not).
+  const resolved =
+    supportQuery.data?.attemptIndex === helpTry ? (supportQuery.data?.support ?? null) : null;
+  const activeSupport: SupportPayload | null = liveHelp ? liveHelp.payload : resolved;
   const hint =
     activeSupport?.content.tipsText?.trim() ||
     activeSupport?.content.strongHintText?.trim() ||
@@ -427,7 +437,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         ?.submittedAnswer
     : undefined;
   // The help a closed question shows beside its bucket (similar-question journey).
-  const resultHelp = similarJourney ? (support ?? supportQuery.data?.support ?? null) : null;
+  // Try 3's help is the scaffold, which has its own panel.
+  const resultHelp = similarJourney && result && result.attemptsUsed < 3 ? activeSupport : null;
   const submitAnyway = question.type !== 'MCQ' && idx >= 2;
 
   return (

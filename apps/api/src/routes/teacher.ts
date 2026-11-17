@@ -1143,7 +1143,7 @@ teacherRouter.post(
  * POST /api/v1/teacher/custom-papers/:id/publish — go live to students.
  *
  * After this the paper flows through the UNCHANGED exam machinery: students start
- * it, the attempt ladder reveals the AI hint as `tipsText` after a wrong first
+ * it, the attempt ladder reveals the AI hint as `tipsText` after the first
  * attempt, grading runs synchronously for MCQ or through the worker for
  * descriptive, and `finalizeAttempt` writes the QuestionResult and TaskCard — so
  * the dashboard bins work with no extra code.
