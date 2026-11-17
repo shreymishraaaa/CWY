@@ -399,7 +399,7 @@ function TeamEditor({
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
         {/* One hint per question, kept in `lightHint`; `strongHint` is retired. */}
         <label className="block">
-          <span className={`${LABEL} text-amber-600`}>Hint · after a wrong first try</span>
+          <span className={`${LABEL} text-amber-600`}>Hint · shown after the first try</span>
           <textarea
             value={item.lightHint ?? ''}
             disabled={locked}

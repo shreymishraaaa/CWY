@@ -456,8 +456,9 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
 
         <div className="my-4">
           <AttemptBar
-            attemptIndex={result ? result.attemptsUsed : idx}
+            attemptIndex={helpStep ? helpStep.attemptIndex : result ? result.attemptsUsed : idx}
             scaffold={Boolean(result?.scaffoldActive)}
+            helping={Boolean(helpStep)}
             journey={journey}
           />
         </div>
