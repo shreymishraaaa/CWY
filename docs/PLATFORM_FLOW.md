@@ -198,23 +198,31 @@ determine the student's available syllabus.
 
 ## 4 · Inside an assessment
 
-**Published papers currently contain MCQs only.** Each question can move through up
-to three attempts. Support opens after an incorrect attempt, giving the student a
-chance to recover while preserving how independently they solved it.
+Each question can move through up to three attempts, and **each attempt is a
+different question**: the paper's own first, then two similar ones — same topic,
+sub-topic, type, difficulty and marks, different numbers or wording — so a student
+cannot carry an answer over from memory. Help follows every attempt, right or wrong:
+tips after the first, theory, examples and explanation after the second, scaffolding
+after the third. The similar questions are written by AI while a teacher's paper is
+read, and reviewed by the teacher before it is published. A question with none — a
+seeded CWY paper, for now — asks the same question again. See
+[docs/attempt-journey](./attempt-journey/README.md).
 
 ```mermaid
 flowchart TB
-    Q["Read the question and choose an option"] --> A1{"Attempt 1 correct?"}
+    Q["Question 1 — the paper's question"] --> A1{"Attempt 1 correct?"}
     A1 -->|Yes| TIME{"Within the question's time budget?"}
     TIME -->|Yes| G["Green<br/>100% of the question's marks"]
     TIME -->|No| P["Purple<br/>100% of the question's marks"]
-    A1 -->|No| H["Light hint unlocks"]
-    H --> A2{"Attempt 2 correct?"}
+    A1 -->|"No — tips, then"| Q2["Question 2 — a similar question"]
+    Q2 --> A2{"Attempt 2 correct?"}
     A2 -->|Yes| B["Blue<br/>50% of the question's marks"]
-    A2 -->|No| HELP["More support unlocks<br/>Stronger hint · theory · video · worked examples"]
-    HELP --> A3{"Attempt 3 correct?"}
+    A2 -->|"No — theory and explanation, then"| Q3["Question 3 — another similar question"]
+    Q3 --> A3{"Attempt 3 correct?"}
     A3 -->|Yes| O["Orange<br/>25% of the question's marks"]
     A3 -->|No| K["Pink<br/>0% of the question's marks"]
+    O -.-> SC["Scaffolding"]
+    K -.-> SC
     Q -.->|Explicitly skip / end attempts| K
 
     classDef green fill:#EAF3DE,color:#27500A,stroke:#639922;
@@ -233,8 +241,8 @@ flowchart TB
 | ------------- | ------------------------------------------------------------- | ----------------------------------------------------- |
 | 🟢 **Green**  | Correct on attempt 1, within the question's time budget       | Maintain understanding                                |
 | 🟣 **Purple** | Correct on attempt 1, beyond the question's time budget       | Practise speed and fluency                            |
-| 🔵 **Blue**   | Correct on attempt 2, after a hint                            | Practise independently; use peer support where useful |
-| 🟠 **Orange** | Correct on attempt 3, after more support                      | Demonstrate and reinforce the method                  |
+| 🔵 **Blue**   | Correct on attempt 2 — a similar question — after the tips    | Practise independently; use peer support where useful |
+| 🟠 **Orange** | Correct on attempt 3, after theory and explanation            | Demonstrate and reinforce the method                  |
 | 🩷 **Pink**   | Still unsolved after the final attempt, or explicitly skipped | Re-teach and rebuild from basics                      |
 
 **Example:** a four-mark question earns **4 / 4 / 2 / 1 / 0** marks for
@@ -242,7 +250,7 @@ Green / Purple / Blue / Orange / Pink respectively. Purple retains full marks wh
 making a speed issue visible.
 
 **Exactly two clocks matter:** the paper's overall clock and the question's
-Green/Purple clock. Hints and re-teach content follow the attempt ladder. The answer
+Green/Purple clock. Help follows each attempt, from the question it showed. The answer
 key is withheld from the student's initial question payload.
 
 Questions that a student has not reached can appear separately as **QNA** in teacher

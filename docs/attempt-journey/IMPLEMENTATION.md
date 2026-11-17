@@ -1,327 +1,127 @@
-# Attempt journey: implementation plan
+# Attempt journey: how it is built
 
-> **Status: proposed, not built** (2026-11-17). Read [README.md](./README.md) first:
-> it sets out what changes for a student and lists the decisions this plan assumes
-> (each assumption below names its decision number). Load the matching skill before
-> each step: `change-db-schema`, `add-api-endpoint`, `add-background-job`,
-> `work-on-ai`, `add-web-feature`, and `verify-changes` before calling any step done.
+> **Status: built** on `feat/similar-question-journey` (2026-11-17). Read
+> [README.md](./README.md) first: it describes what changed for a student and a
+> teacher, and the decisions behind it. This page is the map of the code, for
+> engineers.
 
-## The idea that keeps this small
+## The idea that keeps it small
 
-`questionId` keeps meaning **the paper's question** everywhere it means that today:
+`questionId` keeps meaning **the paper's question** everywhere it meant that before:
 `Attempt`, `QuestionResult`, `TaskCard`, `QuestionTiming`, the SSE events and every
-report. We add one fact, **which question was shown at each try**, and leave the ladder
-alone. `assignBin`, the marks, `finalizeAttempt`, `closeOpenLadders` and every
-idempotency key from rule 3 keep working unchanged.
+report. One fact was added: **which question each try showed**. `assignBin`'s buckets
+and marks, `finalizeAttempt`, `closeOpenLadders` and every idempotency key from rule 3
+work as they did.
 
-Three things change:
+Three things changed:
 
-1. **What a try shows.** Try 1 shows the paper's question. Tries 2 and 3 show a similar
-   question, chosen by the server when that try opens.
-2. **When help opens.** After every graded try, right or wrong, and taken from the
-   question that try showed.
-3. **The few readers that interpret `Attempt.submittedAnswer`.** An option index
-   only means something against the question it answered, so these readers must use
-   the shown question, not the paper's.
+1. **What a try shows.** Try 1 shows the paper's question. On a `SIMILAR_QUESTIONS`
+   sitting, tries 2 and 3 show a member of that question's `QuestionVariantGroup`.
+2. **When help opens.** After every graded try, right or wrong, read from the question
+   that try showed.
+3. **The readers that interpret `Attempt.submittedAnswer`.** An option index means
+   something only against the question it answered, so they read `servedQuestionId`.
 
-## 1 · Data model (expand first)
+## 1 · Data model
 
-All additive, so a rolling deploy is safe (rule 10). The contract step is in § 10.
+Migration `20261117062709_similar_question_journey`, expand-only:
 
-```prisma
-/// Questions interchangeable as tries 2 and 3 for one another. The group holds
-/// no attributes of its own: what makes members "similar" lives on the questions
-/// and is checked by ONE function, `assertSimilar()` (§ 2), so it cannot drift.
-model QuestionVariantGroup {
-  id        String     @id @default(cuid())
-  createdBy String
-  questions Question[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-}
+| What                                                   | Why                                                                                                                                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enum AttemptJourney`, `StudentPaper.journey`          | Fixed when a sitting starts. The column is added with `SAME_QUESTION` as its default, so every existing row gets the old flow; then the default moves to `SIMILAR_QUESTIONS`. A sitting open across the deploy finishes as it began. |
+| `QuestionVariantGroup`                                 | A group of interchangeable questions. Carries only whose it is (`visibility`, `ownerTenantId`, with `variant_group_visibility_owner_chk`); what makes members similar lives on the questions.                                        |
+| `Question.variantGroupId`                              | Membership.                                                                                                                                                                                                                          |
+| `LadderRung(studentPaperId, questionId, attemptIndex)` | What a sitting showed at try 2 or 3. First write wins.                                                                                                                                                                               |
+| `Attempt.servedQuestionId`                             | What an answer answers. Written once, on create. Nullable until the contract migration; backfilled to `questionId`.                                                                                                                  |
 
-model Question {
-  // …existing fields…
-  variantGroupId String?
-  variantGroup   QuestionVariantGroup? @relation(fields: [variantGroupId], references: [id], onDelete: SetNull)
+The rung and the attempt both carry the served question because they record different
+facts: what was offered (which may never be answered) and what an answer answers. The
+route copies one into the other, and both are write-once.
 
-  @@index([variantGroupId])
-}
+## 2 · Core (`packages/core`, `packages/db`)
 
-/// Decided once per sitting, at start, so a paper in progress at the
-/// switch-over finishes on the flow it began with (decision 9).
-enum AttemptJourney {
-  SAME_QUESTION
-  SIMILAR_QUESTIONS
-}
+| Piece                                                    | Where                           | What it does                                                                                                                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supportAfterAttempt`, `opensScaffold`, `revealedFields` | `binAssignment.ts`              | The help each try opens, by journey; scaffold on Pink, and after any third try on the new journey; the worked solution (`SOLUTION_FIELDS`) only when the question just answered will not be asked again. Buckets untouched.       |
+| `pickSimilarQuestion`, `openRung`, `servedQuestionIdFor` | `ladderRungs.ts`                | Choose and record a try's question: a group member visible to the workspace, of an enabled type, not on this paper, not shown this sitting, never-met first, ties broken by a hash of the rung. None left → the paper's question. |
+| `finalizeAttempt`                                        | `finalizeAttempt.ts`            | Writes `servedQuestionId`; a wrong try opens the next rung **inside the same transaction**, so the help can tell whether the next try repeats the question. `questionAskedAgain()` reads that.                                    |
+| `supportPayloadFor`                                      | `support.ts`                    | The one builder of a try's help, used by the exam route, the AI grader and the reload resolver.                                                                                                                                   |
+| `similarityMismatch`, `linkSimilarQuestions`             | `packages/db/src/variants.ts`   | The one definition of "similar enough", and the one writer of a group.                                                                                                                                                            |
+| `visibleTo`                                              | `packages/db/src/visibility.ts` | Moved down from the API so the picker and the content routes share it.                                                                                                                                                            |
 
-model Tenant {
-  // Set by CWY only, like boards, from the platform console.
-  attemptJourney AttemptJourney @default(SAME_QUESTION)
-}
+Opening the next try at grading time replaced the planned "open a rung" POST route.
+It is simpler (no client write, nothing to call from an effect) and it is what lets the
+help after try 2 include the worked solution safely.
 
-model StudentPaper {
-  journey AttemptJourney @default(SAME_QUESTION)
-  rungs   LadderRung[]
-}
+## 3 · Similar questions: drafting
 
-/// What a sitting showed at each try of a paper question. First write wins,
-/// as with QuestionTiming: a reload or a double-click never re-picks.
-model LadderRung {
-  studentPaperId   String
-  questionId       String // the paper's question
-  attemptIndex     Int // 1–3
-  servedQuestionId String // the question shown at this try
-  openedAt         DateTime @default(now())
+- **Prompt.** `similarQuestionsSystemPrompt()` in `ai/prompts.ts` is a fixed base
+  (output rules, `HINT_LADDER_RULES`, the injection guard on `<source_questions>`) with
+  the subject-and-class guidance in its middle. The guidance comes from
+  [`ai/subject-prompts/`](../../packages/core/src/ai/subject-prompts/README.md): one
+  file per subject slug per class, and `generic.ts` for anything without one.
+- **Drafting.** `draftSimilarQuestions()` in `ai/similarQuestions.ts`: six rows a call,
+  three calls at a time, inside `SIMILAR_BUDGET_MS` (five minutes). Layer 1 screens each
+  row; each draft must pass `similarQuestionProblem` and Layer 2.
+- **Answer check.** Each MCQ draft is solved again by `similarCheckSystemPrompt()` on
+  `<check_questions>`, without its key; a disagreement drops it. If the check cannot
+  run, the drafts are kept for the teacher's review and the miss is logged.
+- **Where it runs.** `customPaperExtract` drafts after solving and tagging, before the
+  paper reaches `review`, because the editor saves rows whole and a late draft would
+  overwrite the teacher's edits. A copied re-upload with no similar questions gets
+  them too. `POST /teacher/custom-papers/:id/similar` and
+  `POST /platform/papers/drafts/:id/similar` redraft one row on demand.
+- **Publish.** `publishRowWithSimilar()` creates the row's question and each similar
+  one through the same create-data builder, then calls `linkSimilarQuestions`.
+  `publishableItems` refuses a broken similar question with a sentence naming it. A row
+  with none still publishes.
 
-  studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+## 4 · API and worker
 
-  @@id([studentPaperId, questionId, attemptIndex])
-  @@index([servedQuestionId])
-}
+| Route or job                                        | Change                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /student-papers/:spId/attempts`               | Resolves the try's question (`servedQuestionIdFor`; 409 if not opened), grades against it, writes `servedQuestionId`, returns `support` on every graded try. |
+| `GET /student-papers/:spId/rungs/:questionId` (new) | The opened tries' questions, through `stripQuestionForExam()`.                                                                                               |
+| `GET …/support/:questionId`                         | The latest graded try's help, from the question it showed; on the new journey also after the question closes.                                                |
+| `GET …/theory`, `…/theory-hint`, `…/video-hint`     | Open once try 2 is graded (the old journey: graded wrong); read try 2's question. The video searches the mistake only after a wrong try.                     |
+| `GET …/scaffold`, `…/scaffold-steps`                | Same gate (`scaffoldActive`); about the last question shown.                                                                                                 |
+| `processAiGrade`                                    | Marks against `attempt.servedQuestionId`; bucket marks and clock from the paper's question.                                                                  |
+| `access.ts` withholding                             | A question counts as on a paper when any member of its group is, so practice cannot mark a try's similar question before it is reached.                      |
+| Review queue, card "your answer", common errors     | Read the question answered (`servedQuestionId`).                                                                                                             |
 
-model Attempt {
-  // Expand: nullable, backfilled to questionId. Contract (§ 10): NOT NULL.
-  servedQuestionId String?
+## 5 · Web
 
-  @@index([servedQuestionId])
-}
-```
+- `examStore` carries the sitting's `journey`.
+- `AnswerPanel`: after a wrong try, a help step (`TryHelp`) and **Try a similar
+  question**; the try's question from the rungs route; help beside the bucket on a right
+  answer; `ScaffoldReveal` after a right third try too (`solved`). A typed answer is
+  carried over only when the same question is asked again.
+- Paper editor: `SimilarQuestionsEditor` under each row, editable, with the publish rule
+  shown inline and **Draft with AI**.
 
-**Why the attempt carries `servedQuestionId` when `LadderRung` already has it.** They
-record different facts. The rung records what was _offered_, which a student may never
-answer, because they can submit the paper first. The attempt records what an answer
-_answers_, and every reader in § 5 filters attempts by it. The route copies the value
-from the rung and refuses a mismatch, and both rows are write-once, so the two cannot
-drift.
+## 6 · Verified
 
-**Backfill**, in the expand migration: `UPDATE "Attempt" SET "servedQuestionId" =
-"questionId"`. Existing sittings need no `LadderRung` rows, because a `SAME_QUESTION`
-sitting shows the paper's question at every try.
+- `pnpm typecheck`, `pnpm test` (738 tests across eight packages, 444 of them in core) and
+  `pnpm lint` clean.
+- Live, on the local stack: a four-question PDF uploaded as a teacher got two similar
+  questions per row in ~25 s, all keys correct; a save round-trip kept them; a redraft
+  replaced one row's; a broken one refused publish; publish wrote 12 questions in 4
+  school-owned groups. A student then took the paper through Orange (three different
+  questions, scaffold opened), Green (tips shown), Blue (theory shown) and a typed
+  answer graded by the AI worker against the similar question it answered. No paper or
+  rung payload carried a key; a similar question of an open sitting was withheld;
+  results, cards and the report were per paper question. A sitting started before the
+  migration kept the old flow.
 
-**Group membership rule** (tenancy, rule 6): a GLOBAL question groups only with GLOBAL
-questions, and a TENANT question only with questions owned by the same tenant. A school
-therefore never extends a CWY group, and one school's similar questions are never
-served to another.
+## 7 · Still to do
 
-## 2 · Core (`packages/core`)
-
-### `binAssignment.ts`
-
-- **Buckets: unchanged.** Same switch, same marks, same `DUE_OFFSET_MS`.
-- **Help after every try.** Replace `SupportTier` (`HINTS` | `CONTENT`) and
-  `supportAfterWrongAttempt()` with one table, defined once, keyed by try:
-
-  ```ts
-  export type RungHelp = 'TIPS' | 'TEACH' | 'SCAFFOLD';
-
-  /** Help shown AFTER a try is graded, read from the question THAT try showed. */
-  export const RUNG_HELP = {
-    1: { help: 'TIPS', fields: ['tipsText'] },
-    2: { help: 'TEACH', fields: ['theoryRef', 'workedExamples', 'videoRef'] },
-    3: { help: 'SCAFFOLD', fields: [] }, // served by the scaffold routes
-  } as const;
-  ```
-
-  `assignBin` takes the sitting's `journey`. Under `SIMILAR_QUESTIONS`, `support` is
-  set on every graded try, right or wrong (decision 3). Under `SAME_QUESTION`, today's
-  wrong-only mapping stays, minus `workedExamples` (§ 10, step 1). `strongHintText`
-  drops out of both, because TEAM retired the strong hint.
-
-- **Scaffold rule.** `activateScaffold` becomes `attemptIndex === 3 || bin === 'PINK'`
-  under `SIMILAR_QUESTIONS` (decision 6), and stays `bin === 'PINK'` under
-  `SAME_QUESTION`.
-
-### `variants.ts` (new)
-
-- `assertSimilar(a, b)` is **the** definition of "similar but not the same": same
-  sub-topic, type, difficulty (null equals null), `maxMarks`, `allocatedSeconds`, board
-  and grade, plus the membership rule from § 1. Linking calls it, and its test is the
-  specification.
-- `pickVariant({ tenantId, studentId, studentPaperId, questionId, attemptIndex })`.
-  The pool is the group's members that are:
-  - visible to the tenant,
-  - of an enabled type (`isEnabledQuestionType`),
-  - **not** a question of this paper,
-  - **not** already shown in this sitting.
-
-  Members the student has never met in this tenant come first (no attempt with that
-  `servedQuestionId`, no `PracticeResult`, no `TaskCard`), then the least recently met.
-  Ties break on a hash of `(studentPaperId, questionId, attemptIndex, id)`, so the pick
-  is reproducible. An empty pool returns `null`, and the caller falls back to the
-  paper's question (decision 2).
-
-- `openRung(...)` re-checks the unlock inside the transaction (the previous try is
-  graded wrong and not awaiting a teacher), then upserts the `LadderRung` with
-  `update: {}`, so the first write wins.
-- `visibleTo()` currently lives in `apps/api/src/lib/paperAuthoring.ts`. Move it down
-  to `@cwy/db` so the API and `pickVariant` share one definition (rule 13).
-
-### `finalizeAttempt.ts`
-
-- Input gains `servedQuestionId`, written on the attempt's **create**. It is never
-  updated: a re-graded attempt keeps the question it answered.
-- `closeOpenLadders` writes the closing `SKIPPED` attempt with the served question of
-  the try that was open, if one had been opened, and otherwise with the paper's
+- **Contract migration:** `Attempt.servedQuestionId` NOT NULL, once every instance
+  writes it. Later, when no `SAME_QUESTION` sitting is open, retire that branch of the
+  ladder (keep the enum value for history).
+- **Seeded CWY papers** have no similar questions. Drafting them is a batch job over the
+  bank with an operator's review; until then their tries ask the same question again.
+- **Mastery sheet drawer:** show each try's question and answer, not only the paper's
   question.
-- `QuestionResult` and the `TaskCard` stay keyed on the paper's question (decision 7).
-
-## 3 · API (`apps/api`)
-
-| Route                                                                 | Today                         | Change                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /student-papers`                                                | Creates or resumes a sitting  | Stamps `journey` from `Tenant.attemptJourney` on create. A resumed sitting keeps its own                                                                                                                                                                                                                                   |
-| `GET /student-papers/:spId`                                           | Session, attempts, results    | Adds `rungs`: each opened try 2 or 3 with its question, passed through `stripQuestionForExam()`, so a reload restores it                                                                                                                                                                                                   |
-| **`POST /student-papers/:spId/questions/:questionId/rungs/:n`** (new) | —                             | Opens try `n` (2 or 3) and returns its question, stripped. 404 for a question not in the paper; 409 until try `n − 1` is graded wrong or while it awaits a teacher. Idempotent: the first write wins. Advances `QuestionTiming.lastEventAt`, so the try's time excludes the time spent reading help. Rate-limited per user |
-| `POST /student-papers/:spId/attempts`                                 | Grades the paper's question   | Resolves the try's shown question (try 1: the paper's; tries 2–3: the `LadderRung`), answering 409 "Open the next question first" when there is none. Grades against **that** question's key, writes `servedQuestionId`, and returns `help` on every graded try                                                            |
-| `GET …/support/:questionId`                                           | Opens after a wrong try       | Takes `?try=n`. Opens once try `n` is graded, right or wrong. Content comes from try `n`'s shown question                                                                                                                                                                                                                  |
-| `GET …/theory`, `…/theory-hint`, `…/video-hint`                       | Open after a wrong second try | Open once try 2 is graded. `video-hint` reads the options of try 2's shown question; today it reads the paper question's, which would mismatch                                                                                                                                                                             |
-| `GET …/scaffold`, `…/scaffold-steps`                                  | Open on `scaffoldActive`      | Same gate. Content comes from try 3's shown question, or the last opened one when the question closed by **Mark as unanswered**                                                                                                                                                                                            |
-
-**Answer withholding** (`apps/api/src/lib/access.ts`). `questionInOpenSitting`,
-`questionOnUnsatTeacherPaper` and `questionsWithAnswerWithheld` must treat a question
-as "in" a paper when it, **or any member of its group**, is one of that paper's
-questions. Withhold the whole group, not only the questions already shown. Otherwise
-practice, which marks an MCQ on the spot, lets a student test every member of a group
-before reaching tries 2 and 3.
-
-The **teacher endpoints** that show a sitting's answers (review queue, one-student
-view) read the shown question per try. Every existing ownership and roster check stays
-exactly as it is (rule 2).
-
-## 4 · Worker (`apps/worker`)
-
-- `processAiGrade` loads the attempt, then grades against the question named by
-  `attempt.servedQuestionId ?? attempt.questionId`: its key, marking scheme, prompt
-  and media. The job payload (`aiGradeJobSchema`) and `aiGradeJobId` stay keyed on the
-  paper's question, so re-delivery still short-circuits on done state (rule 4).
-- Help on a right written answer: the grader returns an empty `hint` when the answer is
-  right, so try 1's help falls back to that question's stored `tipsText`.
-
-## 5 · Readers that interpret an answer
-
-**Rule to add to AGENTS.md:** anything that reads `Attempt.submittedAnswer` reads it
-against `servedQuestionId`, never `questionId`.
-
-| Reader                        | Where                                                     | Change                                                               |
-| ----------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------- |
-| Common-errors tally and sweep | `packages/core/src/commonErrors.ts`                       | Filter and group wrong options by `servedQuestionId`                 |
-| A task card's "your answer"   | `apps/api/src/routes/dashboard.ts`                        | The latest attempt whose `servedQuestionId` is the card's question   |
-| The second-try mistake video  | `video-hint` in `apps/api/src/routes/exam.ts`             | Options of try 2's shown question                                    |
-| Teacher review queue          | `apps/api/src/routes/answerReviews.ts`, `ReviewQueuePage` | Show the shown question's prompt and marking scheme next to the scan |
-| Mastery sheet drawer          | `packages/core/src/reports/service.ts`, `MasterySheet`    | Add each try's question and answer                                   |
-
-These stay on the paper's question: everything that reads `QuestionResult`, time per
-question (`secondsBySessionQuestion`, which sums all tries), the teacher overview,
-confidence bands, the study plan, notifications and `closeOpenLadders`.
-
-## 6 · Content: making similar questions
-
-Nothing reaches a student unless a person approved it (decision 1).
-
-- **AI drafter** `similarQuestionsFor()` in `packages/core/src/ai` (`work-on-ai`). The
-  input is the source question (prompt, options, type, marks, sub-topic), clamped. The
-  output is 2–4 drafts, each with a prompt, options, a key and TEAM parts. The system
-  prompt is built with `injectionGuard()` and carries `HINT_LADDER_RULES` for its tips;
-  its fingerprint is registered in `guardrails.ts`; output tokens are capped; guardrails
-  run on input and output. A refusal returns no drafts, never half of one.
-- **Answer check.** Each draft is solved again, independently and without its key, by
-  the per-question solve the paper pipeline already has. A draft is kept only when the
-  two keys agree. An MCQ draft that reuses the source's option set is dropped, and so
-  is a near-duplicate of an existing bank question.
-- **Review.** Drafts live in editor state, never as `Question` rows a student could
-  reach. Approving one creates the rows and links the group in one function
-  (`linkSimilarQuestions()`), which calls `assertSimilar()` and stores TEAM the way
-  publish does (`explanationToSupport()`).
-- **Where.** The platform console's Past papers editor and the curriculum bank (GLOBAL),
-  and the teacher's paper editor (TENANT, created on publish). Each paper shows its
-  coverage, for example "8 of 10 questions have two similar questions".
-- **Seeded bank backfill.** A `similar-questions` worker queue, one job per question
-  (`add-background-job`), idempotent: it skips a question whose group already has two
-  approved members. Drafts land in a review list; nothing approves itself.
-- **Seed JSON** gains an optional group key, so `pnpm db:seed` can carry approved groups
-  and converge on re-run like the rest of the seed.
-
-## 7 · Web (`apps/web`)
-
-- **`examStore`** gains `rungs[questionId][n]`, hydrated from `GET /student-papers/:spId`.
-- **`AnswerPanel`**'s state machine gains a help step:
-  `ANSWERING → GRADING → HELP → (next try | RESULT)`. HELP shows the verdict with that
-  try's help. Its button is **Try a similar question** (tries 1–2, wrong), which calls
-  the rung route **from the click handler**, never from an effect (rule 11), or **Next
-  question** once a bucket is reached. Help never blocks moving on.
-- **`QuestionDisplay`** renders the shown question, labelled "Question 2 of 3 · similar
-  to the one you just tried".
-- **Written answers.** No pre-fill from the previous try, because it is a different
-  question. **Submit anyway** is removed; **Mark as unanswered** stays (decision 4).
-- **`AttemptBar`** copy follows the new rungs: "Give it your best shot", then "A similar
-  question — your tips are above", then "One more — theory and examples are above".
-- **`ScaffoldReveal`** shows on Orange as well as Pink. The server's `scaffoldActive`
-  stays the only switch.
-- **Theory drawer** opens after try 2 is graded, and stays readable for the sitting.
-- **Next question** goes to the next unfinished question in the paper. The picker stays.
-- **Reports**: the mastery sheet drawer, the teacher's one-student view and the review
-  queue show each try's question and answer.
-- Design system as usual: bucket names capitalised, Indian English, motion 120–180 ms.
-
-## 8 · Rules and docs to update when it ships
-
-- **AGENTS.md, rule 1.** Help after try _n_ is read from try _n_'s question, which is
-  closed by then, and the next try is a different question. Tries 2 and 3 are never in
-  the paper payload and are served only when their try opens.
-- **AGENTS.md, rule 3.** Add `LadderRung(studentPaperId, questionId, attemptIndex)` to
-  the idempotency keys.
-- **AGENTS.md.** Add the `servedQuestionId` reading rule from § 5.
-- **`docs/PLATFORM_FLOW.md` § 4**: the diagram and the bucket table.
-- The header comment in `binAssignment.ts`, and `docs/ARCHITECTURE.md`.
-
-## 9 · Tests
-
-- **`binAssignment`**: help on right answers under `SIMILAR_QUESTIONS`; scaffold on
-  Orange there only; `SAME_QUESTION` unchanged except that `workedExamples` is gone.
-- **`variants`**: `assertSimilar` rejects each mismatched attribute and every
-  cross-tenant pairing; `pickVariant` excludes the paper's questions and those already
-  shown, prefers never-met, is reproducible, and returns `null` on an empty pool.
-- **Exam route**:
-  - try 2 cannot open before try 1 is graded wrong, or while it awaits a teacher;
-  - two concurrent opens get one pick;
-  - an attempt with a missing or mismatched rung is a 409;
-  - grading uses the shown question's key;
-  - another tenant's question is never served;
-  - a `SAME_QUESTION` sitting behaves exactly as today.
-- **Redaction**: the rung payload passes `stripQuestionForExam()`, with no key and no
-  `ASSIST_FIELDS`.
-- **Access**: practice refuses a group member of an open sitting's question.
-- **Common errors**: wrong options are tallied by the shown question.
-- **Worker**: grades the shown question; a re-delivered job does not touch the card.
-- **AI**: the parity suite picks up the drafter's injection guard; a refusal yields no
-  drafts; a key disagreement drops the draft.
-- **Live** (`verify-changes`): a local school, one paper with full coverage, and one
-  question driven into each of the five buckets.
-
-## 10 · Rollout: one branch and PR per step
-
-| Step | Branch                              | What                                                                                                                                                                             | Behaviour change       |
-| ---- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| 1    | `fix/exam-worked-solution-leak`     | Stop sending `workedExamples` with the second try's help, in the exam route, `/support` and the worker, with a test. Independent of the rest; worth doing first                  | Small: closes the leak |
-| 2    | `feat/similar-question-schema`      | The expand migration from § 1 with its backfill; `variants.ts`; `visibleTo()` moved to `@cwy/db`; tests                                                                          | None                   |
-| 3    | `feat/similar-question-drafting`    | AI drafter, answer check, review UI, coverage badge, backfill queue                                                                                                              | Consoles only          |
-| 4    | `feat/similar-question-journey-api` | API, worker and § 5 readers. Every tenant is still `SAME_QUESTION`                                                                                                               | None until switched on |
-| 5    | `feat/similar-question-journey-web` | The student and teacher UI                                                                                                                                                       | None until switched on |
-| 6    | —                                   | Switch on the first-party workspace in the platform console, then schools one at a time                                                                                          | Yes                    |
-| 7    | `chore/similar-question-contract`   | `Attempt.servedQuestionId` NOT NULL. Once every tenant is switched and no `SAME_QUESTION` sitting is open, retire that branch of `assignBin` (the enum value stays, for history) | None                   |
-
-## Risks
-
-- **A wrong key on a generated question.** Mitigated by the second solve and human
-  approval. **Change answer key** still works on any question afterwards.
-- **Fairness between students.** Two students may meet different Questions 2 and 3.
-  Marks and buckets are unaffected, and review should check that difficulty matches.
-- **Paper time.** Help after every try costs reading time under an ENFORCED timer,
-  which is why help never blocks **Next question**.
-- **Item analysis.** Statistics for tries 2 and 3 now span several questions. Per-
-  question statistics should group by `servedQuestionId`.
-- **Re-sits.** Question 1 repeats by design, because the paper is fixed.
-- **The authored scaffold** is per sub-topic, so its worked examples can still match
-  another question of the same sub-topic in the same paper. This is the open question
-  from the scaffolding PR, and this change does not settle it.
+- The authored scaffold is per sub-topic, so its worked examples can still match
+  another question of the same sub-topic in the same paper — the open question from the
+  scaffolding PR, which this change does not settle.

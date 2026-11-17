@@ -25,6 +25,19 @@ reading window that once ran before the latter is retired; its column
 (`Question.answerUnlockSeconds`) awaits a contract migration and must not be
 read again.
 
+**Tries 2 and 3 show a similar question, not the same one again.** A sitting's
+`journey` is fixed when it starts: `SIMILAR_QUESTIONS` for every sitting since the
+`similar_question_journey` migration, `SAME_QUESTION` for the ones before it. On
+the new journey a wrong try opens the next inside `finalizeAttempt`, recording in
+`LadderRung` a member of the paper question's `QuestionVariantGroup`; help follows
+every try, right or wrong (tips, then theory and explanation, then scaffolding);
+buckets and marks are unchanged. Similar questions are drafted by AI while an
+upload is read, with one system prompt per subject per class in
+`packages/core/src/ai/subject-prompts/`, and published into a group with their
+row. `questionId` on an attempt, result or card is always the PAPER's question;
+`Attempt.servedQuestionId` is the question the answer answers. See
+`docs/attempt-journey`.
+
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
 Every node carries two dotted keys, and which one you want is the whole design:
@@ -94,7 +107,7 @@ future mobile          ─┤
 | `apps/web`           | React/Vite client. Port `3000`. A future mobile client uses the same contracts.                                                               |
 | `packages/config`    | Env validation, constants, logger, and the Zod API/job contracts under `src/contracts`.                                                       |
 | `packages/db`        | Prisma schema, migrations, shared client.                                                                                                     |
-| `packages/core`      | Framework-independent domain logic. `src/ai` holds the OpenRouter gateway, prompts, guardrails, grading.                |
+| `packages/core`      | Framework-independent domain logic. `src/ai` holds the OpenRouter gateway, prompts, guardrails, grading.                                      |
 | `packages/utilities` | Small adapters: `queue` (BullMQ), `storage` (S3), Redis, caches, job status.                                                                  |
 
 Dependency order is `config → db → utilities → core → apps`, and nothing else.
@@ -109,6 +122,15 @@ Violating any of these has broken something real.
    strips all eight learning-support fields (`ASSIST_FIELDS`) — hints and re-teach content appear
    only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
    `stripQuestionAnswerFields()` from `@cwy/core`.
+
+   A try's help is read from the question that try showed, and its worked
+   solution (`workedExamples`) goes only when that question will not be asked
+   again in the sitting — `revealedFields()`, built by `supportPayloadFor()`.
+   It once went with the second try's help, before the third try at the same
+   question; an upload's one-line explanation once carried it into `theoryRef`.
+   A similar question is served only once its try is open
+   (`GET /student-papers/:spId/rungs/:questionId`), and answer withholding
+   (`access.ts`) treats a question's whole group as on its paper.
 
 2. **Authentication is not authorization.** The session proves WHO someone is.
    What they may do comes from their `TenantMembership` in the resolved tenant,
@@ -140,7 +162,9 @@ Violating any of these has broken something real.
 questionId)`, `Homework(tenantId, paperId, studentId)`,
    `Notification.dedupeKey` (tenant-prefixed),
    `DailyStudyPlan(tenantId, studentId, dayKey)`,
-   `WeeklySheet(tenantId, studentId, weekKey)`. A retry, a double-click and a
+   `WeeklySheet(tenantId, studentId, weekKey)`,
+   `LadderRung(studentPaperId, questionId, attemptIndex)` (first write wins, so a
+   retried grade never re-picks a try's question). A retry, a double-click and a
    cron re-run must all be safe.
 
    Keys that already carry a `studentPaperId` or `sessionId` need no tenant
@@ -252,6 +276,11 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
       `HINT_LADDER_RULES`, shared by the grader, the paper solver and the MCQ
       backfill. A student can meet all three on consecutive rungs of one question,
       so they have to mean the same thing.
+
+    - An answer is read against the question it answered. `Attempt.submittedAnswer`
+      is an option index or a reply to `Attempt.servedQuestionId` — a similar
+      question at tries 2 and 3 — never to `questionId`, the paper's. Common
+      errors, a card's "your answer" and the review queue key on it.
 
     The corollary matters as much: when you change behaviour, delete the path it
     replaced. Don't leave the old one reachable "for tests" — `solvePaper` carried
