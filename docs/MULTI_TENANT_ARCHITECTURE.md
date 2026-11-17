@@ -54,8 +54,10 @@ The product must support:
 - global curriculum and seeded content shared across tenants;
 - platform-wide administration that is separate from school administration.
 
-Grades remain limited to 10 and 12 and boards to ICSE and CBSE. Multi-tenancy must not loosen
-the existing enum or named CHECK-constraint enforcement.
+Boards and grades are rows in `CurriculumBoard` / `CurriculumGrade` (they were enums,
+with named CHECK constraints, until `curriculum_boards_and_grades_as_data`). CBSE and
+ICSE run Grades 6 to 12; a grade is offered to a school once CWY's tree has a
+syllabus for it. Multi-tenancy must not loosen the foreign keys that enforce them.
 
 ## Non-negotiable design decisions
 

@@ -5,10 +5,12 @@
  * rule has two moments, and each is one function below, so it cannot be
  * stated two slightly different ways:
  *
- *   1. at onboarding, a school gets its boards' whole Grade 10 and Grade 12
- *      curriculum (`offerFullCurriculum`);
+ *   1. at onboarding, a school gets every grade CWY teaches under its boards
+ *      (`offerFullCurriculum`);
  *   2. when CWY adds a topic later, every school that runs that board·grade
- *      gets it too (`offerChapterToFollowers`).
+ *      gets it too — and when that topic is the FIRST of a grade CWY did not
+ *      teach before, every school on the board gets the grade with it, as
+ *      onboarding would have given it (`offerChapterToFollowers`).
  *
  * There is no third moment for a new academic year: no console can open one or
  * move a school onto it, so a school's selection stays in the year it has.
@@ -32,7 +34,6 @@ import type { Board, Grade } from '@cwy/config';
 import { academicYearOfTenant, ownYearIdOf } from './curriculum';
 
 type Db = PrismaClient | Prisma.TransactionClient;
-
 
 /**
  * Give a school the whole curriculum for its boards, in one academic year:
@@ -175,6 +176,13 @@ export async function setTenantBoards(
 /**
  * A topic CWY just added reaches every school running its board·grade that year.
  * Returns how many schools received it.
+ *
+ * The first topic of a grade CWY did not teach before — Grade 6 the day its
+ * syllabus starts — reaches every workspace on the board in that year, with the
+ * grade itself. No school can have chosen against a grade that had no syllabus,
+ * and a school onboarded later would have been given it, so one onboarded
+ * earlier is given it now. Only the first topic: once a grade has syllabus, a
+ * school without it has unticked it, and that choice stands.
  */
 export async function offerChapterToFollowers(db: Db, topicId: string): Promise<number> {
   const topic = await db.topic.findUnique({
@@ -183,6 +191,33 @@ export async function offerChapterToFollowers(db: Db, topicId: string): Promise<
   });
   if (!topic) return 0;
   const { academicYearId, board, grade } = topic.subject;
+
+  const gradeTopics = await db.topic.count({
+    where: { visibility: 'GLOBAL', subject: { academicYearId, board, grade } },
+  });
+  if (gradeTopics === 1) {
+    const year = await db.academicYear.findUnique({
+      where: { id: academicYearId },
+      select: { isActive: true },
+    });
+    // A workspace's year is its own (`ownYearIdOf`), or the active one.
+    const inThisYear: Prisma.TenantWhereInput[] = [
+      { type: 'SCHOOL', currentAcademicYearId: academicYearId },
+      ...(year?.isActive
+        ? [{ type: 'FIRST_PARTY' as const }, { currentAcademicYearId: null }]
+        : []),
+    ];
+    const onBoard = await db.tenant.findMany({
+      where: { boards: { some: { board } }, OR: inThisYear },
+      select: { id: true },
+    });
+    if (onBoard.length > 0) {
+      await db.tenantGradeOffering.createMany({
+        data: onBoard.map((t) => ({ tenantId: t.id, academicYearId, board, grade })),
+        skipDuplicates: true,
+      });
+    }
+  }
 
   const followers = await db.tenantGradeOffering.findMany({
     where: { academicYearId, board, grade },

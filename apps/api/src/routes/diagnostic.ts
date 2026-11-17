@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma, questionsUnderWhere, subjectInYear } from '@cwy/db';
-import type { Board, Grade } from '@cwy/config';
+import { gradeLabel, type Board, type Grade } from '@cwy/config';
 import { NEW_SITTING_JOURNEY } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -70,7 +70,7 @@ diagnosticRouter.post(
 
     const id = paperIdFor(s.board, s.grade);
     const data = {
-      title: `Diagnostic · ${s.board} Grade ${s.grade === 'TEN' ? '10' : '12'} Mathematics`,
+      title: `Diagnostic · ${s.board} Grade ${gradeLabel(s.grade)} Mathematics`,
       subjectId: subject.id,
       board: s.board,
       grade: s.grade,

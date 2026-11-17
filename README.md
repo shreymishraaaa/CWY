@@ -1,7 +1,9 @@
 # CWY
 
 Compete With Yourself — an adaptive assessment and mastery platform for Indian
-school students. **MVP scope: Grades 10 and 12, boards ICSE and CBSE only.**
+school students. **Scope: Grades 6 to 12, boards ICSE and CBSE.** A class is offered
+once its syllabus is built in the curriculum console; the seeded syllabus covers
+Mathematics for Grades 10 and 12.
 
 ```text
 apps/

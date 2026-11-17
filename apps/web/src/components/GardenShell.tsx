@@ -67,7 +67,7 @@ export function GardenShell() {
       nav={NAV}
       tabs={section ? SECTION_TABS[section] : undefined}
       homeTo="/today"
-      subtitle={boardGradeLabel(claims) || 'Grade 10 · CBSE'}
+      subtitle={boardGradeLabel(claims)}
       footerNav={{ to: '/learn/doubt', label: 'Ask a doubt', icon: 'file-text' }}
       collapseKey="cwy-sidebar-collapsed"
       headerExtras={
