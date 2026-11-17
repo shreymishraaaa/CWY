@@ -36,6 +36,7 @@ import {
   type MarkingStepDTO,
   type PaperQuestionType,
   type QuestionType,
+  type SimilarQuestionItem,
   type TeamPart,
 } from '@cwy/config/contracts';
 import { formatMarkingScheme, parseMarkingScheme } from './reports/markingScheme';
@@ -400,6 +401,31 @@ export function questionFieldsFromItem(
     commonErrors: mistakesToCommonErrors(item.mistakes),
     videoRef: video,
     ...(isMcq ? { options: item.options ?? [], correctOptionIdx: item.correctOptionIdx ?? 0 } : {}),
+  };
+}
+
+/**
+ * A row's similar question as a row of its own, ready for
+ * `questionFieldsFromItem`. Everything that must MATCH — type, marks, time,
+ * word limit, sub-topic, video — is the row's, taken from it rather than
+ * copied, so a similar question cannot drift from its row; only the text,
+ * choices, answer and TEAM are its own.
+ */
+export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem): CustomPaperItem {
+  return {
+    ...row,
+    question: similar.question,
+    answer: similar.answer,
+    options: similar.options ?? null,
+    correctOptionIdx: similar.correctOptionIdx ?? null,
+    lightHint: similar.lightHint ?? '',
+    strongHint: '',
+    explanation: similar.explanation ?? '',
+    markingScheme: similar.markingScheme ?? [],
+    mistakes: similar.mistakes ?? [],
+    similar: undefined,
+    aiDrafted: undefined,
+    bankId: null,
   };
 }
 

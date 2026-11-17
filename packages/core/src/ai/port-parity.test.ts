@@ -21,6 +21,8 @@ import {
   videoHintSystemPrompt,
   scaffoldStepsSystemPrompt,
   conceptTagSystemPrompt,
+  similarCheckSystemPrompt,
+  similarQuestionsSystemPrompt,
   teamDraftSystemPrompt,
   paperSystemPrompt,
   tutorSystemPrompt,
@@ -113,6 +115,8 @@ describe('prompts that guardrails fingerprint', () => {
     ['video hint', videoHintSystemPrompt('CBSE', 'TEN')],
     ['scaffold steps', scaffoldStepsSystemPrompt('CBSE', 'TEN')],
     ['concept tag', conceptTagSystemPrompt('CBSE', 'TEN')],
+    ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
+    ['similar check', similarCheckSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
   });
@@ -137,6 +141,8 @@ describe('prompts that guardrails fingerprint', () => {
     ['video hint', videoHintSystemPrompt('ICSE', 'TWELVE')],
     ['scaffold steps', scaffoldStepsSystemPrompt('ICSE', 'TWELVE')],
     ['concept tag', conceptTagSystemPrompt('ICSE', 'TWELVE')],
+    ['similar questions', similarQuestionsSystemPrompt('ICSE', 'TWELVE', '- guidance')],
+    ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });
@@ -155,6 +161,14 @@ describe('prompts that guardrails fingerprint', () => {
     const prompt = paperSystemPrompt('CBSE', 'TEN');
     expect(prompt).toContain('"explanation": the explanation a student reads after answering');
     expect(prompt).toContain('"explanation": string');
+  });
+
+  // A similar question's tip sits on the same ladder as the grader's hints.
+  it('similar-questions prompt carries the shared hint ladder and its subject guidance', () => {
+    const prompt = similarQuestionsSystemPrompt('CBSE', 'TEN', '- Keep the method.');
+    expect(prompt).toContain('A light hint gives only a conceptual nudge');
+    expect(prompt).toContain('SUBJECT GUIDANCE:\n- Keep the method.');
+    expect(prompt).toContain('CBSE Grade 10');
   });
 
   it('paper prompt reads the original PDF as multimodal input', () => {

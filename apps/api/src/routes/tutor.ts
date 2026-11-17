@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { offeredSubTopicWhere, prisma, subtopicConcepts } from '@cwy/db';
+import { offeredSubTopicWhere, prisma, subtopicConcepts, visibleTo } from '@cwy/db';
 import { env, istDayKey, logger } from '@cwy/config';
 import { tutorSessionBody, tutorTopicBody } from '@cwy/config/contracts';
 import { AiNotConfigured, AiQuotaExhausted, tutorReply } from '@cwy/core/ai';
@@ -14,7 +14,6 @@ import {
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
-import { visibleTo } from '../lib/paperAuthoring';
 
 /**
  * AI Tutor — two modes, both behind auth, rate limiting and a daily spend cap.

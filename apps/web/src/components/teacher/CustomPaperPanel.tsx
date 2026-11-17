@@ -257,6 +257,23 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
+  // One row's similar questions — what a student meets at tries 2 and 3.
+  const similar = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}/similar`, { index });
+    },
+    onSuccess: (drafted, index) => {
+      setItems(fromServer(drafted.items));
+      setMessage(
+        `Q${index}: AI wrote similar questions for tries 2 and 3. Check each answer before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -343,7 +360,8 @@ function CustomPaperReview({
     [items],
   );
 
-  const busy = save.isPending || publish.isPending || generate.isPending || tag.isPending;
+  const busy =
+    save.isPending || publish.isPending || generate.isPending || tag.isPending || similar.isPending;
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
@@ -524,6 +542,8 @@ function CustomPaperReview({
             onGenerate={(parts, mode) => generate.mutate({ index: item.index, parts, mode })}
             onTag={() => tag.mutate(item.index)}
             onRemove={() => removeQuestion(item.index)}
+            draftingSimilar={similar.isPending && similar.variables === item.index}
+            onDraftSimilar={() => similar.mutate(item.index)}
           />
         ))
       )}

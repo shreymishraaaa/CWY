@@ -1,6 +1,7 @@
-// The ladder's last rung, shown once a question closes in Pink: the question
-// again in small steps, then CWY's own scaffold for its sub-topic. Encouraging,
-// never punitive — nothing here is scored.
+// The ladder's last rung, shown once a question closes in Pink — or, on the
+// similar-question journey, after any third try, right or wrong: the last
+// question in small steps, then CWY's own scaffold for its sub-topic.
+// Encouraging, never punitive — nothing here is scored.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -12,10 +13,17 @@ import { MathText } from '@/components/exam/MathText';
 interface ScaffoldRevealProps {
   spId: string;
   questionId: string;
+  /** The last try was right (Orange): the steps confirm a method, not rescue one. */
+  solved?: boolean;
   onContinue: () => void;
 }
 
-export function ScaffoldReveal({ spId, questionId, onContinue }: ScaffoldRevealProps) {
+export function ScaffoldReveal({
+  spId,
+  questionId,
+  solved = false,
+  onContinue,
+}: ScaffoldRevealProps) {
   // Two asks, as the theory drawer makes: the authored scaffold is a read, the
   // steps are written by a model and can be slow or absent. Neither waits on
   // the other.
@@ -56,10 +64,13 @@ export function ScaffoldReveal({ spId, questionId, onContinue }: ScaffoldRevealP
         >
           <ScaffoldIcon className="h-10 w-10" />
         </motion.div>
-        <p className="text-lg font-bold text-bin-pink-text">We'll get there!</p>
+        <p className="text-lg font-bold text-bin-pink-text">
+          {solved ? 'You got there!' : "We'll get there!"}
+        </p>
         <p className="max-w-sm text-sm text-slate-600">
-          Scaffolding unlocked. Here is this question again in smaller steps — climb them one at a
-          time.
+          {solved
+            ? 'Scaffolding unlocked. Here is the last question in smaller steps, so the method sticks.'
+            : 'Scaffolding unlocked. Here is this question again in smaller steps — climb them one at a time.'}
         </p>
       </div>
 

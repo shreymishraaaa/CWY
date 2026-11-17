@@ -1,13 +1,16 @@
 // (5) Orchestrator for the attempt ladder:
-// IDLE → ANSWERING → GRADING → RESULT → [ATTEMPT_2 | ATTEMPT_3 | DONE]
-// Wrong once → hint; twice → video and theory; three times → Pink, and the
-// question opens its scaffold.
+// IDLE → ANSWERING → GRADING → [HELP →] RESULT | ATTEMPT_2 | ATTEMPT_3
+// The original ladder (SAME_QUESTION): wrong once → hint; twice → video and
+// theory; three times → Pink, and the question opens its scaffold.
+// The similar-question journey: every try is followed by its help, right or
+// wrong — tips after try 1, theory and explanation after try 2, scaffolding
+// after try 3 — and tries 2 and 3 show a similar question the server chose.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { answerReviewMessage, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
 import type { ExamTheoryDTO } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
-import type { Attempt, BinColor, Question, SupportPayload } from '@/types';
+import type { Attempt, BinColor, ExamRungDTO, Question, SupportPayload } from '@/types';
 import { nextAttemptIndex, useExamStore } from '@/store/examStore';
 import { useGradingPoller } from '@/hooks/useGradingPoller';
 import { QuestionDisplay } from '@/components/exam/QuestionDisplay';
@@ -18,6 +21,7 @@ import { ScanUpload } from '@/components/exam/ScanUpload';
 import { GradingSpinner } from '@/components/exam/GradingSpinner';
 import { BinReveal } from '@/components/exam/BinReveal';
 import { ScaffoldReveal } from '@/components/exam/ScaffoldReveal';
+import { TryHelp } from '@/components/exam/TryHelp';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
 import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 import { MathText } from '@/components/exam/MathText';
@@ -33,6 +37,8 @@ type AttemptResponse =
       attemptsUsed: number;
       overTime: boolean;
       scaffoldActive: boolean;
+      /** The closing try's help — the similar-question journey shows it on a right answer too. */
+      support?: SupportPayload | null;
     }
   | {
       finalized: false;
@@ -89,6 +95,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   );
 
   const attemptIndex = useExamStore((s) => (activeId ? nextAttemptIndex(s, activeId) : null));
+  const journey = useExamStore((s) => s.journey);
+  const similarJourney = journey === 'SIMILAR_QUESTIONS';
 
   const [submitting, setSubmitting] = useState(false);
   const [scanMode, setScanMode] = useState<'typed' | 'scan'>('typed');
@@ -97,8 +105,20 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   // The video library is open — watching there is video effort too.
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
-  // Support unlocked for THIS question, captured from the wrong-attempt response.
-  const [support, setSupport] = useState<SupportPayload | null>(null);
+  // The help the latest graded try opened, with the try it belongs to: a
+  // result can arrive over SSE without passing through here, and help kept
+  // from an earlier try must not be shown as the closing try's.
+  const [support, setSupport] = useState<{
+    attemptIndex: number;
+    payload: SupportPayload | null;
+  } | null>(null);
+  // The similar-question journey's help step: shown after a wrong try graded
+  // in this visit, before the next (similar) question. A reload skips it and
+  // shows the same help above that question instead.
+  const [helpStep, setHelpStep] = useState<{
+    attemptIndex: number;
+    support: SupportPayload | null;
+  } | null>(null);
   // Transient note for AI grades that need manual review / failed.
   const [gradeNote, setGradeNote] = useState<string | null>(null);
   const startRef = useRef<number>(Date.now());
@@ -114,6 +134,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setShowVideo(false);
     setLibraryOpen(false);
     setSupport(null);
+    setHelpStep(null);
     setGradeNote(null);
     setTypedDraft('');
   }, [activeId]);
@@ -166,6 +187,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         overTime: r.overTime,
         scaffoldActive: r.scaffoldActive,
       });
+      setSupport({ attemptIndex: r.attemptIndex, payload: r.support ?? null });
     } else if (r.manualReview) {
       recordAttempt({
         id: `${activeId}-${r.attemptIndex}`,
@@ -191,7 +213,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         isCorrect: false,
         secondsTaken: 0,
       });
-      setSupport(r.support ?? null);
+      setSupport({ attemptIndex: r.attemptIndex, payload: r.support ?? null });
+      if (similarJourney) setHelpStep({ attemptIndex: r.attemptIndex, support: r.support ?? null });
       startRef.current = Date.now();
     }
     pendingAttemptRef.current = null;
@@ -203,6 +226,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     spId,
     question,
     scanMode,
+    similarJourney,
     recordAttempt,
     recordResult,
     setPendingJob,
@@ -230,12 +254,26 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       isCorrect: false,
       secondsTaken: 0,
     });
-    setSupport(openLadderGrade.support);
+    setSupport({ attemptIndex: openLadderGrade.attemptIndex, payload: openLadderGrade.support });
+    if (similarJourney) {
+      setHelpStep({
+        attemptIndex: openLadderGrade.attemptIndex,
+        support: openLadderGrade.support,
+      });
+    }
     startRef.current = Date.now();
     pendingAttemptRef.current = null;
     setOpenLadderGrade(null);
     setPendingJob(null);
-  }, [openLadderGrade, activeId, spId, recordAttempt, setOpenLadderGrade, setPendingJob]);
+  }, [
+    openLadderGrade,
+    activeId,
+    spId,
+    similarJourney,
+    recordAttempt,
+    setOpenLadderGrade,
+    setPendingJob,
+  ]);
 
   // Polling gave up without a terminal state. The attempt is persisted server-side,
   // so this is a delivery failure, not a lost answer — say that, and let them move on.
@@ -248,15 +286,37 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setPendingJob(null);
   }, [poller.timedOut, pendingJobId, setPendingJob]);
 
-  // Reload fallback: if the page was refreshed mid-ladder we no longer hold the
-  // inline `support` from the wrong-attempt response, so re-fetch what the
-  // server says is currently unlocked. Skipped entirely once `support` is set.
+  // The try whose help is wanted now: the one before the try being answered,
+  // or the closing one. Held live from its response, or — after a reload, or
+  // when the result came over SSE — re-fetched from what the server says.
+  const helpTry = result ? result.attemptsUsed : (attemptIndex ?? 1) - 1;
+  const liveHelp = support?.attemptIndex === helpTry ? support : null;
   const supportQuery = useQuery({
-    queryKey: ['support', spId, activeId, attemptIndex],
-    enabled: Boolean(spId && activeId) && (attemptIndex ?? 1) >= 2 && !result && !support,
+    queryKey: ['support', spId, activeId, helpTry, Boolean(result)],
+    enabled:
+      Boolean(spId && activeId) &&
+      !liveHelp &&
+      (result
+        ? // A closed question's help: the similar-question journey shows it
+          // after a right first or second try too.
+          similarJourney && result.attemptsUsed < 3
+        : helpTry >= 1),
     queryFn: () =>
-      apiGet<{ support: SupportPayload | null }>(`/student-papers/${spId}/support/${activeId}`),
+      apiGet<{ support: SupportPayload | null; attemptIndex?: number }>(
+        `/student-papers/${spId}/support/${activeId}`,
+      ),
   });
+
+  // The question a try shows. Try 1 is the paper's; on the similar-question
+  // journey tries 2 and 3 are the similar questions the server opened when the
+  // try before was graded wrong — fetched, never chosen here.
+  const shownIndex = result ? result.attemptsUsed : (attemptIndex ?? 1);
+  const rungsQuery = useQuery({
+    queryKey: ['exam-rungs', spId, activeId, shownIndex],
+    enabled: similarJourney && Boolean(spId && activeId) && shownIndex >= 2,
+    queryFn: () => apiGet<{ rungs: ExamRungDTO[] }>(`/student-papers/${spId}/rungs/${activeId}`),
+  });
+  const rung = rungsQuery.data?.rungs.find((r) => r.attemptIndex === shownIndex) ?? null;
 
   // The third-attempt video, searched for the mistake the second answer
   // showed. Asked for separately so the attempt response never waits on a
@@ -281,6 +341,14 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
 
   const secondsTaken = () => Math.max(1, Math.round((Date.now() - startRef.current) / 1000));
   const idx = attemptIndex ?? 1;
+  // What this try shows: the paper's question, or the similar one opened for it.
+  const shown: Question = similarJourney && shownIndex >= 2 && rung ? rung.question : question;
+  const waitingForRung = similarJourney && shownIndex >= 2 && !rung && !result;
+  // The request failed, or came back without the try: say so and offer a retry
+  // (a GET, so from the click) rather than a spinner that never ends.
+  const rungMissing =
+    waitingForRung && !rungsQuery.isFetching && (rungsQuery.isError || rungsQuery.isSuccess);
+  const askedAgain = shown.id === question.id;
 
   async function submit(payload: {
     answer: string | null;
@@ -331,10 +399,12 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
           overTime: res.overTime,
           scaffoldActive: res.scaffoldActive,
         });
+        setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
       } else {
         // Wrong but ladder open — reveal the unlocked support tier and reset
         // the timer for the next attempt.
-        setSupport(res.support ?? null);
+        setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
+        if (similarJourney) setHelpStep({ attemptIndex: thisIndex, support: res.support ?? null });
         startRef.current = Date.now();
       }
     } catch (err) {
@@ -347,8 +417,11 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   }
 
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
-  // Inline support (live) takes precedence; the resolver query is the reload fallback.
-  const activeSupport: SupportPayload | null = support ?? supportQuery.data?.support ?? null;
+  // Live help takes precedence; the resolver is the fallback, and only for the
+  // same try (it answers with the latest graded one, which a skip is not).
+  const resolved =
+    supportQuery.data?.attemptIndex === helpTry ? (supportQuery.data?.support ?? null) : null;
+  const activeSupport: SupportPayload | null = liveHelp ? liveHelp.payload : resolved;
   const hint =
     activeSupport?.content.tipsText?.trim() ||
     activeSupport?.content.strongHintText?.trim() ||
@@ -359,11 +432,17 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   // Only a limit the paper actually set. A bank question with none must not
   // suddenly tell a student "40 words" because that is the editor's default.
   const wordLimit = question.wordLimit ? wordLimitFor(question) : null;
-  const previousTypedAnswer = [...questionAttempts]
-    .reverse()
-    .find(
-      (attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer,
-    )?.submittedAnswer;
+  // A written answer is carried to the next try only when that try asks the
+  // same question again; a similar question starts from an empty box.
+  const previousTypedAnswer = askedAgain
+    ? [...questionAttempts]
+        .reverse()
+        .find((attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer)
+        ?.submittedAnswer
+    : undefined;
+  // The help a closed question shows beside its bucket (similar-question journey).
+  // Try 3's help is the scaffold, which has its own panel.
+  const resultHelp = similarJourney && result && result.attemptsUsed < 3 ? activeSupport : null;
   const submitAnyway = question.type !== 'MCQ' && idx >= 2;
 
   return (
@@ -377,12 +456,39 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
       </button>
 
       <div className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm">
-        <QuestionDisplay question={question} />
+        {similarJourney && shownIndex >= 2 && rung?.similar && !helpStep && (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Question {shownIndex} of 3 · similar to the one you just tried
+          </p>
+        )}
+        {helpStep ? null : rungMissing ? (
+          <div
+            className="rounded-xl border border-line bg-paper p-3 text-sm text-slate-600"
+            role="alert"
+          >
+            We couldn’t load your next question.{' '}
+            <button
+              type="button"
+              onClick={() => void rungsQuery.refetch()}
+              className="font-semibold text-forest underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : waitingForRung ? (
+          <p className="animate-pulse rounded-xl bg-slate-100 p-3 text-sm text-slate-500">
+            Loading your next question…
+          </p>
+        ) : (
+          <QuestionDisplay question={shown} />
+        )}
 
         <div className="my-4">
           <AttemptBar
-            attemptIndex={result ? result.attemptsUsed : idx}
+            attemptIndex={helpStep ? helpStep.attemptIndex : result ? result.attemptsUsed : idx}
             scaffold={Boolean(result?.scaffoldActive)}
+            helping={Boolean(helpStep)}
+            journey={journey}
           />
         </div>
 
@@ -395,10 +501,20 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               maxMarks={question.maxMarks}
               overTime={result.overTime}
             />
-            {/* The server's own verdict that this ladder closed in Pink — the
-                same flag its scaffold routes open on. */}
+            {resultHelp && (
+              <div className="mb-3">
+                <TryHelp support={resultHelp} />
+              </div>
+            )}
+            {/* The server's own verdict that this ladder opened its scaffold —
+                Pink, or any third try on the similar-question journey. */}
             {result.scaffoldActive ? (
-              <ScaffoldReveal spId={spId} questionId={activeId} onContinue={onClose} />
+              <ScaffoldReveal
+                spId={spId}
+                questionId={activeId}
+                solved={result.finalBin !== 'PINK'}
+                onContinue={onClose}
+              />
             ) : (
               <button
                 onClick={onClose}
@@ -425,6 +541,36 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         ) : grading ? (
           /* GRADING */
           <GradingSpinner />
+        ) : helpStep ? (
+          /* HELP — after a wrong try on the similar-question journey */
+          <div className="flex flex-col gap-3">
+            <p className="text-sm font-semibold text-ink">
+              Not quite. {helpStep.attemptIndex === 1 ? 'Here is a tip' : 'Here is how it works'}{' '}
+              before your next question.
+            </p>
+            {helpStep.support && <TryHelp support={helpStep.support} />}
+            <button
+              type="button"
+              disabled={!rung && !rungMissing}
+              onClick={() => {
+                if (!rung) {
+                  void rungsQuery.refetch();
+                  return;
+                }
+                setHelpStep(null);
+                startRef.current = Date.now();
+              }}
+              className="w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
+            >
+              {!rung
+                ? rungMissing
+                  ? 'Couldn’t load your next question — try again'
+                  : 'Getting your next question…'
+                : rung.similar
+                  ? 'Try a similar question'
+                  : 'Try again'}
+            </button>
+          </div>
         ) : (
           /* ANSWERING (+ attempt-2 / attempt-3 support) */
           <>
@@ -442,10 +588,16 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               />
             )}
 
+            {similarJourney && idx >= 2 && activeSupport && (
+              <div className="mb-4">
+                <TryHelp support={activeSupport} title="From your last try" />
+              </div>
+            )}
+
             {/* One hint, opened by the first wrong try and kept for the rest
                 of the question. A question written with two shows its first,
                 or its second when that is all it has. */}
-            {idx >= 2 && (
+            {!similarJourney && idx >= 2 && (
               <div className="mb-4 rounded-xl border border-bin-orange-border bg-bin-orange-bg p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-bin-orange-text">
                   Hint
@@ -532,9 +684,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             )}
 
             {/* Input by question type */}
-            {question.type === 'MCQ' ? (
+            {waitingForRung ? null : shown.type === 'MCQ' ? (
               <MCQInput
-                options={question.options ?? []}
+                key={`${shown.id}-${idx}`}
+                options={shown.options ?? []}
                 submitting={submitting}
                 onSubmit={(selectedIdx) =>
                   submit({ answer: String(selectedIdx), answerMethod: 'OPTION' })
@@ -561,7 +714,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                 )}
                 {scanMode === 'typed' ? (
                   <TypedInput
-                    key={question.id}
+                    key={`${shown.id}-${idx}`}
                     submitting={submitting}
                     initialValue={previousTypedAnswer ?? ''}
                     onValueChange={setTypedDraft}

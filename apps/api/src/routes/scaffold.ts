@@ -8,13 +8,13 @@ import {
   sameConceptWhere,
   scaffoldLevelsOf,
   subtopicConcepts,
+  visibleTo,
 } from '@cwy/db';
 import { confidenceBandsFor, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
-import { visibleTo } from '../lib/paperAuthoring';
 import { fail, ok } from '../lib/envelope';
 
 /**

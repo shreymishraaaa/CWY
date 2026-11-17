@@ -194,6 +194,24 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
+  // One row's similar questions — what a student meets at tries 2 and 3.
+  const similar = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<PlatformPaperDraftDTO>(`/platform/papers/drafts/${detail.id}/similar`, {
+        index,
+      });
+    },
+    onSuccess: (saved, index) => {
+      accept(saved);
+      setMessage(
+        `Q${index}: AI wrote similar questions for tries 2 and 3. Check each answer before publishing.`,
+      );
+      setError('');
+    },
+    onError: fail,
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -227,7 +245,12 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   };
 
   const busy =
-    save.isPending || publish.isPending || generate.isPending || tag.isPending || remove.isPending;
+    save.isPending ||
+    publish.isPending ||
+    generate.isPending ||
+    tag.isPending ||
+    remove.isPending ||
+    similar.isPending;
   const untagged = items.filter((i) => !concepts.some((c) => c.subtopicId === i.subtopicId));
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
 
@@ -389,6 +412,11 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
             onTag={() => {
               if (!reviewable) return setError('Save the draft first.');
               tag.mutate(item.index);
+            }}
+            draftingSimilar={similar.isPending && similar.variables === item.index}
+            onDraftSimilar={() => {
+              if (!reviewable) return setError('Save the draft first.');
+              similar.mutate(item.index);
             }}
             onRemove={() => {
               setItems((current) =>

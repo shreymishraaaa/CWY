@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma, subjectInYear } from '@cwy/db';
+import { answeredOneOf, prisma, subjectInYear } from '@cwy/db';
 import { isoWeekKey, istDayKey, logger, type BinColor } from '@cwy/config';
 import {
   computeAnalyticsSummary,
@@ -126,13 +126,16 @@ dashboardRouter.get(
     // whole page rather than two per card.
     const questionIds = cards.map((card) => card.questionId);
     const [attempts, results, withheld] = await Promise.all([
+      // The answers given TO the card's question. A later try of the same
+      // paper question may have shown a similar one, whose option index would
+      // name a different choice here.
       prisma.attempt.findMany({
         where: {
-          questionId: { in: questionIds },
+          ...answeredOneOf(questionIds),
           studentPaper: { tenantId: req.tenant!.id, studentId },
         },
         orderBy: { createdAt: 'desc' },
-        select: { questionId: true, submittedAnswer: true },
+        select: { questionId: true, servedQuestionId: true, submittedAnswer: true },
       }),
       prisma.questionResult.findMany({
         where: {
@@ -150,8 +153,9 @@ dashboardRouter.get(
 
     const latestAnswer = new Map<string, string | null>();
     for (const attempt of attempts) {
-      if (!latestAnswer.has(attempt.questionId)) {
-        latestAnswer.set(attempt.questionId, attempt.submittedAnswer ?? null);
+      const answered = attempt.servedQuestionId ?? attempt.questionId;
+      if (!latestAnswer.has(answered)) {
+        latestAnswer.set(answered, attempt.submittedAnswer ?? null);
       }
     }
     const latestMarks = new Map<string, number>();

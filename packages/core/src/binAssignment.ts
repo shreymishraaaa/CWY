@@ -1,5 +1,5 @@
 import type { BinColor } from '@cwy/config';
-import { marksForBin } from '@cwy/config/contracts';
+import { marksForBin, type AttemptJourney } from '@cwy/config/contracts';
 
 /**
  * Attempt Ladder — pure, server-only bin assignment.
@@ -32,13 +32,13 @@ export const DUE_OFFSET_MS: Record<BinColor, number> = {
 export type LadderState = 'finalized' | 'unlock_attempt_2' | 'unlock_attempt_3';
 
 /**
- * Support tier revealed when an attempt unlocks the next rung. The ladder gives
- * progressively more help: a light nudge (HINTS) before attempt 2, then our own
- * re-teach material (CONTENT: video and theory) before attempt 3.
+ * The help a graded try opens: a light nudge (HINTS) after try 1, then our own
+ * re-teach material (CONTENT: video and theory) after try 2 — after a wrong try
+ * only on the original ladder, after every try on the similar-question journey
+ * (`supportAfterAttempt`).
  *
- * The last rung is not a tier, because no attempt follows it: a ladder that
- * closes in Pink opens the question's scaffold (`activateScaffold`, persisted as
- * `QuestionResult.scaffoldActive`), which the exam serves from its own routes.
+ * Try 3's help is not a tier: it is the question's scaffold (`opensScaffold`,
+ * persisted as `QuestionResult.scaffoldActive`), served from its own routes.
  */
 export type SupportTier = 'HINTS' | 'CONTENT';
 
@@ -71,9 +71,8 @@ const SUPPORT_FOR_STATE: Partial<Record<LadderState, SupportUnlock>> = {
 };
 
 /**
- * Resolve the support unlocked AFTER a given attempt was answered wrong, by
- * attempt index. Single source of truth for both the live attempt response and
- * the reload-time resolver endpoint — keeps the tier mapping in one place.
+ * The original ladder's tier mapping: the help a WRONG try opens, by index.
+ * `supportAfterAttempt` is what callers ask; this is its SAME_QUESTION half.
  *
  * @param wrongAttemptIndex 1 → HINTS (before attempt 2), 2 → CONTENT (before 3).
  * @returns The unlocked support, or null if the index unlocks nothing.
@@ -82,6 +81,61 @@ export function supportAfterWrongAttempt(wrongAttemptIndex: number): SupportUnlo
   if (wrongAttemptIndex === 1) return SUPPORT_FOR_STATE.unlock_attempt_2 ?? null;
   if (wrongAttemptIndex === 2) return SUPPORT_FOR_STATE.unlock_attempt_3 ?? null;
   return null;
+}
+
+/**
+ * The help a graded try opens, by journey. One rule for the live attempt
+ * response, the AI-grading worker and the reload resolver.
+ *
+ * SAME_QUESTION — the original ladder: help only after a WRONG try, because it
+ * is help for trying the same question again.
+ *
+ * SIMILAR_QUESTIONS — help after EVERY try, right or wrong (tips after try 1,
+ * theory and explanation after try 2), because the question it explains is
+ * done with: the next try, if any, is a different question.
+ *
+ * Try 3 opens no tier under either: its help is the scaffold (`opensScaffold`).
+ */
+export function supportAfterAttempt(
+  journey: AttemptJourney,
+  attemptIndex: number,
+  isCorrect: boolean,
+): SupportUnlock | null {
+  if (journey === 'SAME_QUESTION') {
+    return isCorrect ? null : supportAfterWrongAttempt(attemptIndex);
+  }
+  if (attemptIndex === 1) return SUPPORT_FOR_STATE.unlock_attempt_2 ?? null;
+  if (attemptIndex === 2) return SUPPORT_FOR_STATE.unlock_attempt_3 ?? null;
+  return null;
+}
+
+/**
+ * The worked solution of the question a try showed. CONTENT carries it only
+ * when that question will not be asked again in the sitting: the try closed
+ * the question, or the next try shows a different, similar question. Asked
+ * again — the original ladder, or no similar question left to give — it would
+ * be the answer to the very next try.
+ */
+export const SOLUTION_FIELDS: readonly string[] = ['workedExamples'];
+
+/** The fields to reveal for an unlocked tier, given whether its question comes back. */
+export function revealedFields(support: SupportUnlock, questionAskedAgain: boolean): string[] {
+  return support.tier === 'CONTENT' && !questionAskedAgain
+    ? [...support.fields, ...SOLUTION_FIELDS]
+    : [...support.fields];
+}
+
+/**
+ * Does a closing try open the question's scaffold? Always on Pink. On a
+ * SIMILAR_QUESTIONS sitting, also after a right third try (Orange): there the
+ * scaffold is the third try's help, shown whatever the answer.
+ */
+export function opensScaffold(
+  journey: AttemptJourney,
+  attemptIndex: number,
+  bin: BinColor,
+): boolean {
+  return bin === 'PINK' || (journey === 'SIMILAR_QUESTIONS' && attemptIndex >= MAX_ATTEMPTS);
 }
 
 export interface AttemptInput {
@@ -93,6 +147,11 @@ export interface AttemptInput {
   secondsTaken: number;
   /** Student explicitly chose not to attempt further; finalize Pink immediately. */
   skipped?: boolean;
+  /**
+   * The sitting's journey. It changes only the help a try opens and when the
+   * scaffold opens — never the bucket or the marks. Defaults to SAME_QUESTION.
+   */
+  journey?: AttemptJourney;
 }
 
 export interface QuestionGradingMeta {
@@ -110,8 +169,8 @@ export interface BinDecision {
   /** True only on a first-attempt-correct that exceeded allocatedSeconds. */
   overTime: boolean;
   /**
-   * True only on a PINK terminal (all 3 attempts wrong, or closed unanswered).
-   * The one rule for the scaffold rung: the exam's scaffold routes open on it.
+   * The one rule for the scaffold rung (`opensScaffold`): the exam's scaffold
+   * routes open on it, read back from `QuestionResult.scaffoldActive`.
    */
   activateScaffold: boolean;
   /** What the ladder does next. */
@@ -119,8 +178,9 @@ export interface BinDecision {
   /** Due-date offset (ms) for the TaskCard, or null when not finalized. */
   dueOffsetMs: number | null;
   /**
-   * Support tier unlocked by this (wrong) attempt — HINTS before attempt 2,
-   * CONTENT before attempt 3. Null on a finalized ladder (nothing more to reveal).
+   * The help this try opens (`supportAfterAttempt`). On a SAME_QUESTION sitting
+   * only a wrong, non-final try opens any; on a SIMILAR_QUESTIONS sitting a
+   * closing try 1 or 2 does too.
    */
   support: SupportUnlock | null;
 }
@@ -129,15 +189,17 @@ export function decisionForBin(
   bin: BinColor,
   maxMarks: number,
   overTime = bin === 'PURPLE',
+  activateScaffold = bin === 'PINK',
+  support: SupportUnlock | null = null,
 ): BinDecision {
   return {
     bin,
     marks: marksForBin(bin, maxMarks),
     overTime,
-    activateScaffold: bin === 'PINK',
+    activateScaffold,
     nextState: 'finalized',
     dueOffsetMs: DUE_OFFSET_MS[bin],
-    support: null,
+    support,
   };
 }
 
@@ -157,7 +219,10 @@ function unlock(nextState: 'unlock_attempt_2' | 'unlock_attempt_3'): BinDecision
 /**
  * Map an attempt to its ladder outcome.
  *
- * @param attempt        The current attempt (index, correctness, time).
+ * The bucket depends on the try and its correctness alone, under either
+ * journey: Green or Purple on try 1, Blue on try 2, Orange or Pink on try 3.
+ *
+ * @param attempt        The current attempt (index, correctness, time, journey).
  * @param question       Grading metadata (allocatedSeconds, maxMarks).
  * @param _priorAttempts Earlier attempts for this question. Not required by the
  *                       current rules (attemptIndex carries the state) but kept
@@ -171,6 +236,7 @@ export function assignBin(
   _priorAttempts: AttemptInput[] = [],
 ): BinDecision {
   const { attemptIndex, isCorrect, secondsTaken, skipped } = attempt;
+  const journey = attempt.journey ?? 'SAME_QUESTION';
 
   if (!Number.isInteger(attemptIndex) || attemptIndex < 1 || attemptIndex > MAX_ATTEMPTS) {
     throw new RangeError(
@@ -178,7 +244,18 @@ export function assignBin(
     );
   }
 
-  if (skipped) return decisionForBin('PINK', question.maxMarks, false);
+  // "Mark as unanswered": Pink at once, the scaffold opens, no try's help —
+  // the same under either journey.
+  if (skipped) return decisionForBin('PINK', question.maxMarks, false, true, null);
+
+  const close = (bin: BinColor, overTime = false): BinDecision =>
+    decisionForBin(
+      bin,
+      question.maxMarks,
+      overTime,
+      opensScaffold(journey, attemptIndex, bin),
+      supportAfterAttempt(journey, attemptIndex, isCorrect),
+    );
 
   switch (attemptIndex) {
     case 1: {
@@ -186,22 +263,20 @@ export function assignBin(
         return unlock('unlock_attempt_2');
       }
       const overTime = secondsTaken > question.allocatedSeconds;
-      return decisionForBin(overTime ? 'PURPLE' : 'GREEN', question.maxMarks, overTime);
+      return close(overTime ? 'PURPLE' : 'GREEN', overTime);
     }
 
     case 2: {
       if (!isCorrect) {
         return unlock('unlock_attempt_3');
       }
-      return decisionForBin('BLUE', question.maxMarks, false);
+      return close('BLUE');
     }
 
     case 3:
     default: {
       // Attempt 3 is terminal regardless of correctness.
-      return isCorrect
-        ? decisionForBin('ORANGE', question.maxMarks, false)
-        : decisionForBin('PINK', question.maxMarks, false);
+      return close(isCorrect ? 'ORANGE' : 'PINK');
     }
   }
 }

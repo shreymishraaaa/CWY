@@ -3,13 +3,24 @@ import { z } from 'zod';
 import { prisma, scaffoldLevelsOf } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { attemptBody, isEnabledQuestionType, videoSearchFor } from '@cwy/config/contracts';
-import type { ExamScaffoldDTO, WorkedExample } from '@cwy/config/contracts';
+import type {
+  AttemptJourney,
+  ExamRungDTO,
+  ExamScaffoldDTO,
+  Question as QuestionDTO,
+  WorkedExample,
+} from '@cwy/config/contracts';
 import {
+  NEW_SITTING_JOURNEY,
   closeOpenLadders,
   finalizeAttempt,
+  openRung,
+  questionAskedAgain,
   recomputeConfidenceBands,
-  revealSupportContent,
-  supportAfterWrongAttempt,
+  servedQuestionIdFor,
+  stripQuestionForExam,
+  supportAfterAttempt,
+  supportPayloadFor,
   theoryForSubtopic,
 } from '@cwy/core';
 import { scaffoldStepsFor, theoryHintFor, videoHintFor } from '@cwy/core/ai';
@@ -55,6 +66,46 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
   // confirm.
   if (!session || session.studentId !== studentId) return null;
   return session;
+}
+
+/**
+ * The try whose graded answer opened the CONTENT help (theory, explanation,
+ * video) for this paper question in this sitting, or null. Read from server
+ * rows, never from the client: a wrong second try on the original ladder, any
+ * graded second try on the similar-question journey. Carries the question that
+ * try SHOWED, which is what the help is about.
+ */
+async function contentUnlock(studentPaperId: string, questionId: string, journey: AttemptJourney) {
+  const graded = await prisma.attempt.findMany({
+    where: { studentPaperId, questionId, isCorrect: { not: null } },
+    select: {
+      attemptIndex: true,
+      isCorrect: true,
+      submittedAnswer: true,
+      answerMethod: true,
+      servedQuestionId: true,
+    },
+  });
+  const unlocking = graded.find(
+    (a) => supportAfterAttempt(journey, a.attemptIndex, a.isCorrect!)?.tier === 'CONTENT',
+  );
+  return unlocking
+    ? { ...unlocking, servedQuestionId: unlocking.servedQuestionId ?? questionId }
+    : null;
+}
+
+/**
+ * The question the latest answered try of this paper question showed — what a
+ * closed ladder's scaffold is about. The paper's own question when nothing
+ * else was shown.
+ */
+async function lastServedQuestionId(studentPaperId: string, questionId: string): Promise<string> {
+  const last = await prisma.attempt.findFirst({
+    where: { studentPaperId, questionId },
+    orderBy: { attemptIndex: 'desc' },
+    select: { servedQuestionId: true },
+  });
+  return last?.servedQuestionId ?? questionId;
 }
 
 /**
@@ -177,7 +228,12 @@ examRouter.post(
     }
 
     const session = await prisma.studentPaper.create({
-      data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id },
+      data: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        journey: NEW_SITTING_JOURNEY,
+      },
     });
     logger.info('StudentPaper started', { studentPaperId: session.id, paperId: paper.id });
     ok(res, session, 201);
@@ -205,6 +261,89 @@ examRouter.get(
 );
 
 /**
+ * GET /api/v1/student-papers/:spId/rungs/:questionId — the tries this sitting
+ * has opened for one paper question: the similar question each shows.
+ *
+ * A try is opened by the server when the one before it is graded wrong, so
+ * nothing here can be fetched ahead of the ladder — a question that has not
+ * been reached has no row to return. Stripped for exam delivery like the
+ * paper itself: no key, no help fields.
+ */
+examRouter.get(
+  '/student-papers/:spId/rungs/:questionId',
+  requireAuth,
+  requireTenantContext,
+  asyncHandler(async (req, res) => {
+    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!session) return fail(res, 404, 'Session not found.');
+    const questionId = param(req, 'questionId');
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true },
+    });
+    if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
+
+    // The next try is opened when the one before is graded wrong. A grader that
+    // predates rungs (an old instance mid-deploy) opens none, so open it here:
+    // only for an open ladder whose latest try is a plain wrong answer, never
+    // ahead of the ladder. First write wins, so this is a read once it exists.
+    if (session.journey === 'SIMILAR_QUESTIONS') {
+      const [closed, latest] = await Promise.all([
+        prisma.questionResult.findUnique({
+          where: { studentPaperId_questionId: { studentPaperId: session.id, questionId } },
+          select: { id: true },
+        }),
+        prisma.attempt.findFirst({
+          where: { studentPaperId: session.id, questionId },
+          orderBy: { attemptIndex: 'desc' },
+          select: { attemptIndex: true, isCorrect: true, answerMethod: true, reviewReason: true },
+        }),
+      ]);
+      if (
+        !closed &&
+        latest &&
+        latest.isCorrect === false &&
+        latest.answerMethod !== 'SKIPPED' &&
+        !latest.reviewReason &&
+        latest.attemptIndex < 3
+      ) {
+        await openRung(prisma, {
+          tenantId: session.tenantId,
+          studentId: session.studentId,
+          studentPaperId: session.id,
+          questionId,
+          attemptIndex: latest.attemptIndex + 1,
+        });
+      }
+    }
+
+    const rungs = await prisma.ladderRung.findMany({
+      where: { studentPaperId: session.id, questionId },
+      orderBy: { attemptIndex: 'asc' },
+    });
+    const questions = await prisma.question.findMany({
+      where: { id: { in: rungs.map((rung) => rung.servedQuestionId) } },
+    });
+    const byId = new Map(questions.map((q) => [q.id, q]));
+    const out: ExamRungDTO[] = rungs.flatMap((rung) => {
+      const question = byId.get(rung.servedQuestionId);
+      if (!question) return [];
+      return [
+        {
+          attemptIndex: rung.attemptIndex,
+          similar: rung.servedQuestionId !== questionId,
+          question: stripQuestionForExam(
+            question as unknown as Record<string, unknown>,
+          ) as unknown as QuestionDTO,
+        },
+      ];
+    });
+    ok(res, { rungs: out });
+  }),
+);
+
+/**
  * GET /api/v1/student-papers/:spId/support/:questionId
  *
  * Reload-safe support resolver. The live attempt response carries the unlocked
@@ -221,36 +360,49 @@ examRouter.get(
     if (!session) return fail(res, 404, 'Session not found.');
     const questionId = param(req, 'questionId');
 
-    // Finalized → nothing left to reveal.
     const finalized = await prisma.questionResult.findUnique({
       where: { studentPaperId_questionId: { studentPaperId: session.id, questionId } },
     });
-    if (finalized) return ok(res, { support: null });
+    // The original ladder's help is for trying the same question again, so a
+    // closed question has none left to reveal.
+    if (finalized && session.journey === 'SAME_QUESTION') return ok(res, { support: null });
 
-    // The highest wrong attempt determines which rung is unlocked.
-    const attempts = await prisma.attempt.findMany({
-      where: { studentPaperId: session.id, questionId },
+    // The latest graded try decides the help — and the question it showed is
+    // what the help is about. "Mark as unanswered" opens none, as in the live
+    // response.
+    const latest = await prisma.attempt.findFirst({
+      where: {
+        studentPaperId: session.id,
+        questionId,
+        isCorrect: { not: null },
+        answerMethod: { not: 'SKIPPED' },
+      },
       orderBy: { attemptIndex: 'desc' },
     });
-    const lastWrong = attempts.find((a) => a.isCorrect === false);
-    const support = lastWrong ? supportAfterWrongAttempt(lastWrong.attemptIndex) : null;
-    if (!support) return ok(res, { support: null });
+    if (!latest) return ok(res, { support: null });
+    const help = supportAfterAttempt(session.journey, latest.attemptIndex, latest.isCorrect!);
+    if (!help) return ok(res, { support: null });
 
-    const question = await prisma.question.findUnique({ where: { id: questionId } });
+    const servedQuestionId = latest.servedQuestionId ?? questionId;
+    const question = await prisma.question.findUnique({ where: { id: servedQuestionId } });
     if (!question) return fail(res, 404, 'Question not found.');
-
-    const content =
-      question.type !== 'MCQ' && lastWrong?.aiHint
-        ? support.tier === 'HINTS'
-          ? { tipsText: lastWrong.aiHint }
-          : { strongHintText: lastWrong.aiHint }
-        : revealSupportContent(question as unknown as Record<string, unknown>, support.fields);
+    const next = finalized
+      ? null
+      : await servedQuestionIdFor({
+          studentPaperId: session.id,
+          questionId,
+          attemptIndex: latest.attemptIndex + 1,
+          journey: session.journey,
+        });
 
     ok(res, {
-      support: {
-        tier: support.tier,
-        content,
-      },
+      attemptIndex: latest.attemptIndex,
+      support: supportPayloadFor(
+        question as unknown as Record<string, unknown>,
+        help,
+        !finalized && (next === null || next === servedQuestionId),
+        question.type !== 'MCQ' ? latest.aiHint : null,
+      ),
     });
   }),
 );
@@ -258,9 +410,9 @@ examRouter.get(
 /**
  * GET /api/v1/student-papers/:spId/theory/:questionId — the "Read Theory" note.
  *
- * Theory is re-teach content, so it opens on the same rung as the rest of it:
- * once a wrong attempt has unlocked the CONTENT tier for THIS question in THIS
- * sitting. Decided from server-side attempt rows, never from the client. Once
+ * Theory is re-teach content, so it opens with the rest of it: once the second
+ * try is graded (wrong, on the original ladder) for THIS question in THIS
+ * sitting (`contentUnlock`). Decided from server-side attempt rows. Once
  * unlocked it stays readable for the rest of the sitting, including after the
  * question closes — a student who was told to read it should be able to finish.
  */
@@ -279,17 +431,11 @@ examRouter.get(
     });
     if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
 
-    const wrong = await prisma.attempt.findMany({
-      where: { studentPaperId: session.id, questionId, isCorrect: false },
-      select: { attemptIndex: true },
-    });
-    const unlocked = wrong.some(
-      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
-    );
-    if (!unlocked) return fail(res, 403, 'Theory opens after your second try.');
+    const unlocking = await contentUnlock(session.id, questionId, session.journey);
+    if (!unlocking) return fail(res, 403, 'Theory opens after your second try.');
 
     const question = await prisma.question.findUnique({
-      where: { id: questionId },
+      where: { id: unlocking.servedQuestionId },
       select: { subtopicId: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
@@ -302,8 +448,8 @@ examRouter.get(
  * GET /api/v1/student-papers/:spId/video-hint/:questionId — the third-attempt
  * video, searched for the mistake the student's second answer showed.
  *
- * Opens on the same rung as the theory note (a wrong second attempt, read from
- * server rows), and reads the option from that attempt — never from the
+ * Opens with the theory note, after a WRONG second try, and reads the option
+ * from that attempt against the question it answered — never from the
  * client. Answers `{ video: null }` whenever there is nothing better than the
  * sub-topic search the support payload already carries: no AI key, a refusal,
  * a timeout. The exam shows that search meanwhile, so this never blocks a try.
@@ -325,17 +471,15 @@ examRouter.get(
     });
     if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
 
-    const wrong = await prisma.attempt.findMany({
-      where: { studentPaperId: session.id, questionId, isCorrect: false },
-      select: { attemptIndex: true, submittedAnswer: true, answerMethod: true },
-    });
-    const unlocking = wrong.find(
-      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
-    );
+    const unlocking = await contentUnlock(session.id, questionId, session.journey);
     if (!unlocking) return fail(res, 403, 'The video opens after your second try.');
+    // A right second try has no mistake to search for.
+    if (unlocking.isCorrect) return ok(res, { video: null });
 
+    // The option index means something only against the question it answered.
+    const servedQuestionId = unlocking.servedQuestionId;
     const question = await prisma.question.findUnique({
-      where: { id: questionId },
+      where: { id: servedQuestionId },
       select: {
         type: true,
         prompt: true,
@@ -365,7 +509,7 @@ examRouter.get(
     }
 
     try {
-      const hint = await getOrSetVideoHint(questionId, chosen, () =>
+      const hint = await getOrSetVideoHint(servedQuestionId, chosen, () =>
         videoHintFor({
           board: question.board,
           grade: question.grade,
@@ -398,9 +542,8 @@ examRouter.get(
  * GET /api/v1/student-papers/:spId/theory-hint/:questionId — the theory note
  * for THIS question, beside the sub-topic's stored one.
  *
- * Opens on the same rung as the theory drawer (a wrong second attempt, read
- * from server rows). The model is given the question and its options, never
- * the key. Answers `{ theory: null }` whenever there is nothing better than
+ * Opens with the theory drawer, and is about the question the second try
+ * showed. The model is given the question and its options, never the key. Answers `{ theory: null }` whenever there is nothing better than
  * the stored note: no AI key, a refusal, a timeout. The drawer shows that note
  * meanwhile, so this never blocks a try.
  */
@@ -421,17 +564,13 @@ examRouter.get(
     });
     if (!paper?.questionIds.includes(questionId)) return fail(res, 404, 'Question not found.');
 
-    const wrong = await prisma.attempt.findMany({
-      where: { studentPaperId: session.id, questionId, isCorrect: false },
-      select: { attemptIndex: true },
-    });
-    const unlocked = wrong.some(
-      (a) => supportAfterWrongAttempt(a.attemptIndex)?.tier === 'CONTENT',
-    );
-    if (!unlocked) return fail(res, 403, 'Theory opens after your second try.');
+    const unlocking = await contentUnlock(session.id, questionId, session.journey);
+    if (!unlocking) return fail(res, 403, 'Theory opens after your second try.');
 
+    // The note is about the question the second try showed.
+    const servedQuestionId = unlocking.servedQuestionId;
     const question = await prisma.question.findUnique({
-      where: { id: questionId },
+      where: { id: servedQuestionId },
       select: {
         type: true,
         prompt: true,
@@ -453,7 +592,7 @@ examRouter.get(
         ? question.options.map(String)
         : [];
     try {
-      const theory = await getOrSetTheoryHint(questionId, () =>
+      const theory = await getOrSetTheoryHint(servedQuestionId, () =>
         theoryHintFor({
           board: question.board,
           grade: question.grade,
@@ -478,7 +617,8 @@ examRouter.get(
 );
 
 /**
- * Has this sitting closed the question in Pink, opening its scaffold? Read from
+ * Has this sitting's ladder for the question opened its scaffold — closed in
+ * Pink, or (on the similar-question journey) after its third try? Read from
  * the sitting's own result row — `assignBin` decides it, once — and never from
  * the client. A result exists only for a question of this sitting's paper.
  */
@@ -494,8 +634,8 @@ async function scaffoldOpened(studentPaperId: string, questionId: string): Promi
  * GET /api/v1/student-papers/:spId/scaffold/:questionId — the ladder's last
  * rung: CWY's authored scaffold for the question's sub-topic.
  *
- * Opens when the question closes in Pink, and stays readable for the rest of
- * the sitting and after it. Theory and worked examples only: the scaffold's
+ * Opens with `scaffoldActive` — Pink, or any third try on the similar-question
+ * journey — and stays readable for the rest of the sitting and after it. Theory and worked examples only: the scaffold's
  * practice questions are graded on the spot with unlimited retries, so they
  * wait for the scaffold path after the paper.
  */
@@ -509,11 +649,11 @@ examRouter.get(
     const questionId = param(req, 'questionId');
 
     if (!(await scaffoldOpened(session.id, questionId))) {
-      return fail(res, 403, 'Scaffolding opens when a question lands in Pink.');
+      return fail(res, 403, 'Scaffolding opens after your last try.');
     }
 
     const question = await prisma.question.findUnique({
-      where: { id: questionId },
+      where: { id: await lastServedQuestionId(session.id, questionId) },
       select: { subtopicId: true, board: true, grade: true, subtopic: { select: { name: true } } },
     });
     if (!question) return fail(res, 404, 'Question not found.');
@@ -537,8 +677,8 @@ examRouter.get(
 );
 
 /**
- * GET /api/v1/student-papers/:spId/scaffold-steps/:questionId — the Pink
- * question itself, broken into steps that stop short of its answer.
+ * GET /api/v1/student-papers/:spId/scaffold-steps/:questionId — the question
+ * the last try showed, broken into steps that stop short of its answer.
  *
  * Opens on the same rung as the authored scaffold. The model is given the
  * question and its options, never the key. Answers `{ steps: null }` whenever
@@ -557,11 +697,13 @@ examRouter.get(
     const questionId = param(req, 'questionId');
 
     if (!(await scaffoldOpened(session.id, questionId))) {
-      return fail(res, 403, 'Scaffolding opens when a question lands in Pink.');
+      return fail(res, 403, 'Scaffolding opens after your last try.');
     }
 
+    // The steps break down the question the last try showed.
+    const servedQuestionId = await lastServedQuestionId(session.id, questionId);
     const question = await prisma.question.findUnique({
-      where: { id: questionId },
+      where: { id: servedQuestionId },
       select: {
         type: true,
         prompt: true,
@@ -583,7 +725,7 @@ examRouter.get(
         ? question.options.map(String)
         : [];
     try {
-      const steps = await getOrSetScaffoldSteps(questionId, () =>
+      const steps = await getOrSetScaffoldSteps(servedQuestionId, () =>
         scaffoldStepsFor({
           board: question.board,
           grade: question.grade,
@@ -916,9 +1058,10 @@ examRouter.post(
       }
     }
 
-    // Loaded WITH the answer-key fields — server-side only, never serialized.
-    const question = await prisma.question.findUnique({ where: { id: body.questionId } });
-    if (!question) return fail(res, 404, 'Question not found.');
+    // The paper's question: it keys the ladder and carries the bucket's marks
+    // and clock.
+    const paperQuestion = await prisma.question.findUnique({ where: { id: body.questionId } });
+    if (!paperQuestion) return fail(res, 404, 'Question not found.');
 
     const paper = await prisma.paper.findUnique({
       where: { id: session.paperId },
@@ -927,14 +1070,42 @@ examRouter.post(
     // A question of a type papers no longer carry is answered as though it were
     // not in the paper at all — a sitting started before the restriction must
     // not reach a grader the product has switched off.
-    if (!paper?.questionIds.includes(question.id) || !isEnabledQuestionType(question.type))
+    if (
+      !paper?.questionIds.includes(paperQuestion.id) ||
+      !isEnabledQuestionType(paperQuestion.type)
+    )
+      return fail(res, 404, 'Question not found in this paper.');
+
+    // The question this try SHOWS — a similar one at tries 2 and 3 of a
+    // similar-question sitting. Never taken from the client. The try was opened
+    // when the one before it was graded wrong; opening it again here only reads
+    // that row (first write wins), and opens it if a grader that predates rungs
+    // graded the try before — the checks above have proved that try wrong.
+    const servedQuestionId =
+      session.journey === 'SIMILAR_QUESTIONS' && body.attemptIndex > 1
+        ? (
+            await openRung(prisma, {
+              tenantId: session.tenantId,
+              studentId: session.studentId,
+              studentPaperId: session.id,
+              questionId: body.questionId,
+              attemptIndex: body.attemptIndex,
+            })
+          ).servedQuestionId
+        : body.questionId;
+    // Loaded WITH the answer-key fields — server-side only, never serialized.
+    const question =
+      servedQuestionId === paperQuestion.id
+        ? paperQuestion
+        : await prisma.question.findUnique({ where: { id: servedQuestionId } });
+    if (!question || !isEnabledQuestionType(question.type))
       return fail(res, 404, 'Question not found in this paper.');
 
     const secondsTaken = await resolveSecondsTaken(
       session.id,
       body.questionId,
       body.secondsTaken,
-      question.allocatedSeconds,
+      paperQuestion.allocatedSeconds,
     );
 
     // The student is explicitly closing the ladder without another guess.
@@ -952,15 +1123,18 @@ examRouter.post(
         // retained/edited response in the audit trail while closing the ladder.
         submittedAnswer: body.answer ?? null,
         gradedBy: 'auto',
-        allocatedSeconds: question.allocatedSeconds,
-        maxMarks: question.maxMarks,
+        servedQuestionId,
+        journey: session.journey,
+        allocatedSeconds: paperQuestion.allocatedSeconds,
+        maxMarks: paperQuestion.maxMarks,
         skipped: true,
       });
       if (!result) return fail(res, 500, 'Could not mark this question unanswered.');
       void publishExamEvent({
         studentPaperId: session.id,
         event: 'question-graded',
-        payload: { questionId: question.id, ...result },
+        // The PAPER's question: a client keys its results by it.
+        payload: { questionId: body.questionId, ...result },
       });
       return ok(res, { finalized: true, isCorrect: false, ...result });
     }
@@ -990,6 +1164,8 @@ examRouter.post(
           studentPaperId: session.id,
           questionId: body.questionId,
           attemptIndex: body.attemptIndex,
+          // Written once, here: the worker grades against it.
+          servedQuestionId,
           submittedAnswer: body.answer ?? null,
           answerMethod: body.answerMethod,
           isCorrect: null,
@@ -1044,20 +1220,31 @@ examRouter.post(
     const isCorrect = submittedIdx === question.correctOptionIdx;
 
     // The same ladder and persistence the AI worker uses.
-    const { decision, result } = await finalizeAttempt({
+    const outcome = await finalizeAttempt({
       tenantId: session.tenantId,
       studentPaperId: session.id,
       studentId: session.studentId,
       questionId: body.questionId,
       attemptIndex: body.attemptIndex,
+      servedQuestionId,
+      journey: session.journey,
       isCorrect,
       secondsTaken,
       answerMethod: 'OPTION',
       submittedAnswer: body.answer ?? null,
       gradedBy: 'auto',
-      allocatedSeconds: question.allocatedSeconds,
-      maxMarks: question.maxMarks,
+      allocatedSeconds: paperQuestion.allocatedSeconds,
+      maxMarks: paperQuestion.maxMarks,
     });
+    const { decision, result } = outcome;
+    // The help after this try, from the question it showed — revealed NOW and
+    // only now, never in the paper's payload. Its worked solution goes only
+    // when that question will not be asked again (`revealedFields`).
+    const support = supportPayloadFor(
+      question as unknown as Record<string, unknown>,
+      decision.support,
+      questionAskedAgain(outcome, servedQuestionId),
+    );
 
     if (result) {
       // Publish for any SSE listener. The response below already carries the
@@ -1072,6 +1259,7 @@ examRouter.post(
           attemptsUsed: result.attemptsUsed,
           overTime: result.overTime,
           scaffoldActive: result.scaffoldActive,
+          support,
         },
       });
 
@@ -1085,21 +1273,11 @@ examRouter.post(
         attemptsUsed: result.attemptsUsed,
         overTime: result.overTime,
         scaffoldActive: result.scaffoldActive,
+        support,
       });
     }
 
-    // Wrong, but the ladder is still open. Reveal the unlocked tier's fields NOW
-    // and only now — HINTS before attempt 2, CONTENT before attempt 3. They never
-    // appear in the initial question payload.
-    const support = decision.support
-      ? {
-          tier: decision.support.tier,
-          content: revealSupportContent(
-            question as unknown as Record<string, unknown>,
-            decision.support.fields,
-          ),
-        }
-      : null;
+    // Wrong, but the ladder is still open: the help goes with the next try.
 
     ok(res, {
       finalized: false,

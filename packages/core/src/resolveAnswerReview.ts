@@ -13,6 +13,7 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
             tenantId: true,
             studentId: true,
             paperId: true,
+            journey: true,
             paper: { select: { board: true, grade: true } },
           },
         },
@@ -48,6 +49,8 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
           answerMethod: attempt.answerMethod,
           submittedAnswer: attempt.submittedAnswer,
           gradedBy: 'human',
+          // Decides only whether the scaffold opens with the bucket the teacher chose.
+          journey: attempt.studentPaper.journey,
           allocatedSeconds: question.allocatedSeconds,
           maxMarks: question.maxMarks,
           teacherBin: attempt.teacherBin,

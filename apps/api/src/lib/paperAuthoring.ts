@@ -1,19 +1,25 @@
 import type { Request, Response } from 'express';
 import { logger } from '@cwy/config';
 import {
+  SIMILAR_PER_QUESTION,
   gradeLabel,
   isEnabledQuestionType,
+  similarQuestionProblem,
   wordLimitFor,
   type Board,
   type ConceptOption,
   type CustomPaperItem,
   type Grade,
+  type QuestionType,
   type TeamPart,
 } from '@cwy/config/contracts';
+import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
   applyTeamDraft,
   partsToDraft,
+  questionFieldsFromItem,
   questionTypeFor,
+  similarAsItem,
   subjectConcepts,
   tagConcept,
   type QuestionPlace,
@@ -22,6 +28,7 @@ import {
   AiContentRefused,
   OpenRouterNotConfigured,
   OpenRouterQuotaExhausted,
+  draftSimilarQuestions,
   draftTeamParts,
 } from '@cwy/core/ai';
 import { fail } from './envelope';
@@ -32,11 +39,6 @@ import { fail } from './envelope';
  * subject", "draft TEAM for a row" and "how an AI failure reads to a teacher"
  * mean one thing in both.
  */
-
-/** Visible to this workspace: CWY's shared content, or its own. */
-export const visibleTo = (tenantId: string) => ({
-  OR: [{ visibility: 'GLOBAL' as const }, { ownerTenantId: tenantId }],
-});
 
 /**
  * Every real sub-topic a question in this subject can be tagged with, in
@@ -159,6 +161,17 @@ export function publishableItems(
         ? { ...item, answer: item.options?.[item.correctOptionIdx] ?? '' }
         : item,
     )
+    // Its similar questions get the same two fixes, and no more than a row
+    // has tries for (the editor never shows more).
+    .map((item) => ({
+      ...item,
+      similar: (item.similar ?? []).slice(0, SIMILAR_PER_QUESTION).map((similar) => {
+        const fixed = normalizeMcqItem(similar);
+        return fixed.options?.length && !fixed.answer?.trim() && fixed.correctOptionIdx != null
+          ? { ...fixed, answer: fixed.options[fixed.correctOptionIdx] ?? '' }
+          : fixed;
+      }),
+    }))
     .sort((a, b) => a.index - b.index);
   if (items.length === 0) return { ok: false, error: 'This paper has no questions to publish.' };
   const bad = items
@@ -198,8 +211,122 @@ export function publishableItems(
       error: `Questions ${notOffered.join(', ')} use unsupported question types. Change their type or remove them.`,
     };
   }
+  // Similar questions: the editor's own rule, so "ready" means one thing.
+  // A row with none still publishes; one with a broken one does not, because
+  // a student would meet that broken question at a try.
+  const badSimilar = items.flatMap((item) => {
+    const type = questionTypeFor(item);
+    return (item.similar ?? []).flatMap((similar, i) => {
+      const problem = similarQuestionProblem(
+        { type, question: item.question, options: item.options ?? null },
+        similar,
+      );
+      return problem ? [`Q${item.index} (${ordinal(i + 1)}) ${problem}`] : [];
+    });
+  });
+  if (badSimilar.length) {
+    return {
+      ok: false,
+      error: `Some similar questions need fixing before publishing: ${badSimilar.join('; ')}. Fix or remove them.`,
+    };
+  }
   return { ok: true, items };
 }
+
+/** One drafting call's budget when a teacher asks for one row's similar questions. */
+const SIMILAR_ROW_BUDGET_MS = 90_000;
+
+/**
+ * Draft one row's similar questions again, with the prompt for the paper's
+ * subject and class. Returns the row with its new `similar`, or null when AI
+ * wrote none that passed — the caller says so rather than wiping what the row
+ * had. Throws the provider's errors (`aiFailure` turns them into words).
+ */
+export async function draftRowSimilar(args: {
+  board: Board;
+  grade: Grade;
+  subjectId: string | null;
+  item: CustomPaperItem;
+}): Promise<CustomPaperItem | null> {
+  const { item } = args;
+  const subject = args.subjectId
+    ? await prisma.subject.findUnique({
+        where: { id: args.subjectId },
+        select: { slug: true, name: true },
+      })
+    : null;
+  const drafted = await draftSimilarQuestions({
+    board: args.board,
+    grade: args.grade,
+    subjectSlug: subject?.slug ?? null,
+    subjectName: subject?.name ?? '',
+    sources: [
+      {
+        index: item.index,
+        type: questionTypeFor(item),
+        question: item.question,
+        options: item.options ?? null,
+        answer: item.answer,
+        marks: item.marks ?? null,
+      },
+    ],
+    deadline: Date.now() + SIMILAR_ROW_BUDGET_MS,
+  });
+  const similar = drafted.get(item.index);
+  return similar?.length ? { ...item, similar } : null;
+}
+
+/**
+ * Publish one paper row: its question, then each of its similar questions
+ * beside it, all in one `QuestionVariantGroup`. Returns the paper question's
+ * id — the only one that goes in `Paper.questionIds`.
+ *
+ * `data` builds the route's own create payload (whose the rows are, their
+ * tags) around the fields shaped from a row, so the paper question and its
+ * similar ones are written by the same code. A similar question is the row
+ * with its own text, choices, answer and TEAM (`similarAsItem`), so it matches
+ * the row on everything the group checks, and `linkSimilarQuestions` would
+ * refuse the publish if it ever did not.
+ */
+export async function publishRowWithSimilar(
+  tx: Prisma.TransactionClient,
+  args: {
+    item: CustomPaperItem;
+    type: QuestionType;
+    place: QuestionPlace;
+    createdBy: string;
+    data: (
+      fields: ReturnType<typeof questionFieldsFromItem>,
+      role: 'paper' | 'similar',
+    ) => Prisma.QuestionUncheckedCreateInput;
+  },
+): Promise<{ id: string; maxMarks: number }> {
+  const fields = questionFieldsFromItem(args.item, args.type, args.place);
+  const question = await tx.question.create({
+    data: args.data(fields, 'paper'),
+    select: { id: true },
+  });
+  const similarIds: string[] = [];
+  for (const similar of args.item.similar ?? []) {
+    const row = await tx.question.create({
+      data: args.data(
+        questionFieldsFromItem(similarAsItem(args.item, similar), args.type, args.place),
+        'similar',
+      ),
+      select: { id: true },
+    });
+    similarIds.push(row.id);
+  }
+  await linkSimilarQuestions(tx, {
+    questionIds: [question.id, ...similarIds],
+    createdBy: args.createdBy,
+  });
+  return { id: question.id, maxMarks: fields.maxMarks };
+}
+
+/** "1st", "2nd" — which similar question of a row a message is about. */
+const ordinal = (n: number): string =>
+  n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
 
 /** Where a tagged or untagged row sits, for its theory fallback and video search. */
 export function placeOf(

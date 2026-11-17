@@ -103,14 +103,30 @@ export interface Paper {
 
 export type WorkedExample = { step?: string; explanation?: string } & Record<string, unknown>;
 
-/** Support tier unlocked by a wrong attempt. */
+/**
+ * How a sitting's attempt ladder runs, fixed when it starts — the
+ * `AttemptJourney` enum in schema.prisma. SAME_QUESTION is the original ladder
+ * (one question, help after a wrong try); SIMILAR_QUESTIONS shows a similar
+ * question at tries 2 and 3 and help after every try. See docs/attempt-journey.
+ */
+export const ATTEMPT_JOURNEYS = ['SAME_QUESTION', 'SIMILAR_QUESTIONS'] as const;
+export type AttemptJourney = (typeof ATTEMPT_JOURNEYS)[number];
+
+/**
+ * The help a graded try opens. HINTS follows try 1 (tips), CONTENT follows try
+ * 2 (theory, explanation, video). A SAME_QUESTION sitting opens them after a
+ * WRONG try only; a SIMILAR_QUESTIONS one after every try. Try 3 has no tier:
+ * its help is the scaffold, which `scaffoldActive` opens.
+ */
 export type SupportTier = 'HINTS' | 'CONTENT';
 
 /**
  * Progressive learning support, revealed only as the attempt ladder unlocks it.
- * Arrives inline on a wrong-attempt response and is re-fetchable on reload via
+ * Arrives inline on the attempt response and is re-fetchable on reload via
  * `GET /student-papers/:spId/support/:questionId`. `content` carries only the
- * fields the unlocked tier is allowed to show.
+ * fields the unlocked tier is allowed to show, read from the question that try
+ * SHOWED. `workedExamples` — that question's worked solution — appears only
+ * once that question will not be asked again in the sitting.
  */
 export interface SupportPayload {
   tier: SupportTier;
@@ -124,7 +140,7 @@ export interface SupportPayload {
 }
 
 /**
- * The ladder's last rung: what a question that closed in Pink
+ * The ladder's last rung: what a question that opened its scaffold
  * (`QuestionResult.scaffoldActive`) shows in the exam, from
  * `GET /student-papers/:spId/scaffold/:questionId`. `levels` is CWY's authored
  * scaffold for the question's sub-topic — its theory and worked examples; the
@@ -160,6 +176,8 @@ export type AiGradeJobResult =
       attemptsUsed: number;
       overTime: boolean;
       scaffoldActive: boolean;
+      /** The closing try's help — a SIMILAR_QUESTIONS sitting shows it on a right answer too. */
+      support?: SupportPayload | null;
     }
   | {
       finalized: false;
@@ -214,6 +232,7 @@ export type QuestionGradedEvent = { questionId: string } & (
       overTime: boolean;
       scaffoldActive?: boolean;
       attempt?: Attempt;
+      support?: SupportPayload | null;
     }
   | {
       finalBin: null;
@@ -502,7 +521,7 @@ export interface CustomPaperItem {
   question: string;
   answer: string;
   marks?: number | null;
-  /** AI-generated light hint shown after a wrong first attempt. */
+  /** AI-generated light hint, shown after the first try. */
   lightHint?: string;
   /** AI-generated stronger hint shown after a wrong second attempt. */
   strongHint?: string;
@@ -521,7 +540,7 @@ export interface CustomPaperItem {
   allocatedSeconds?: number | null;
   /** Null means `WORD_LIMIT` for the type. */
   wordLimit?: number | null;
-  /** The third-attempt video. Blank means a search for the sub-topic. */
+  /** The video shown with the second try's help. Blank means a search for the sub-topic. */
   videoRef?: string | null;
   /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
   subtopicId?: string | null;
@@ -529,6 +548,48 @@ export interface CustomPaperItem {
   bankId?: string | null;
   /** TEAM parts the AI wrote and the teacher has not touched since. */
   aiDrafted?: ('T' | 'E' | 'A' | 'M')[];
+  /**
+   * The questions a student meets at tries 2 and 3 instead of this one: same
+   * sub-topic, type, marks and time, different wording, numbers or options.
+   * Drafted by AI while the upload is read, reviewed here, and published into
+   * one `QuestionVariantGroup` with this row's question.
+   */
+  similar?: SimilarQuestionItem[];
+}
+
+/**
+ * One similar question on a paper row. Everything that must MATCH the row —
+ * type, marks, time, word limit, sub-topic, video — is the row's and is not
+ * repeated here; only what must DIFFER is.
+ */
+export interface SimilarQuestionItem {
+  question: string;
+  /** The model answer (descriptive), or the correct option's text (MCQ). */
+  answer: string;
+  /** MCQ only: the choices and the 0-based correct index, a validated pair. */
+  options?: string[] | null;
+  correctOptionIdx?: number | null;
+  /** TEAM's T: the tip shown after this question is tried. */
+  lightHint?: string;
+  /** TEAM's E: a line of theory, then the worked steps, one per line. */
+  explanation?: string;
+  /** TEAM's A: where the marks are. Must total the row's marks. */
+  markingScheme?: { step: string; marks: number }[];
+  /** TEAM's M: the slips this question invites. */
+  mistakes?: string[];
+}
+
+/**
+ * A try 2 or 3 the sitting has opened, from
+ * `GET /student-papers/:spId/rungs/:questionId`: the similar question shown at
+ * that try, stripped for exam delivery like every other question. `similar` is
+ * false when no similar question was left to give and the paper's own question
+ * is asked again.
+ */
+export interface ExamRungDTO {
+  attemptIndex: number;
+  similar: boolean;
+  question: Question;
 }
 
 export interface CustomPaperListItem {

@@ -17,6 +17,7 @@ import {
   platformTagBody,
   publishedQuestionEditBody,
   teacherPaperGenerateBody,
+  teacherPaperSimilarBody,
   teacherPaperTagBody,
   teamDraftBody,
   type ConceptOption,
@@ -61,10 +62,12 @@ import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 import {
   aiFailure,
+  draftRowSimilar,
   draftRowTeam,
   editorItems,
   normalizeMcqItem,
   placeOf,
+  publishRowWithSimilar,
   publishableItems,
 } from '../lib/paperAuthoring';
 
@@ -724,6 +727,54 @@ platformPapersRouter.post(
 );
 
 /**
+ * POST /api/v1/platform/papers/drafts/:id/similar — draft one row's similar
+ * questions again (the teacher editor's route, for a past paper). Replaces
+ * them only when AI wrote some that passed.
+ */
+platformPapersRouter.post(
+  '/drafts/:id/similar',
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'past-paper-similar', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperSimilarBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+    const found = await draftRowFor(req, res, parsed.data.index);
+    if (!found) return;
+    const { row, items, at, subject } = found;
+    const item = items[at]!;
+    if (!item.question?.trim() || !item.answer?.trim()) {
+      return fail(res, 400, 'Write the question and its answer before asking for similar ones.');
+    }
+
+    let drafted: CustomPaperItem | null;
+    try {
+      drafted = await draftRowSimilar({
+        board: row.board,
+        grade: row.grade,
+        subjectId: subject.id,
+        item,
+      });
+    } catch (err) {
+      return aiFailure(req, res, err, 'similar');
+    }
+    if (!drafted) {
+      return fail(
+        res,
+        503,
+        'AI could not write similar questions for this one right now. Try again, or write them yourself.',
+      );
+    }
+    items[at] = drafted;
+    const saved = await prisma.customPaper.update({
+      where: { id: row.id },
+      data: { items: items as unknown as Prisma.InputJsonValue },
+      select: DRAFT_SELECT,
+    });
+    await sendDraft(res, saved);
+  }),
+);
+
+/**
  * POST /api/v1/platform/papers/drafts/:id/publish — go live for every school.
  *
  * The teacher's publish rule (`publishableItems`) plus one more: every row is
@@ -785,10 +836,12 @@ platformPapersRouter.post(
       let totalMarks = 0;
       for (const item of items) {
         const tagged = conceptById.get(item.subtopicId!)!;
-        const fields = questionFieldsFromItem(
+        // The row's question, and beside it the similar questions a student
+        // meets at tries 2 and 3, grouped with it.
+        const published = await publishRowWithSimilar(tx, {
           item,
-          questionTypeFor(item),
-          placeOf(
+          type: questionTypeFor(item),
+          place: placeOf(
             subject.board,
             subject.grade,
             subject.name,
@@ -796,9 +849,8 @@ platformPapersRouter.post(
             tagged,
             tagged.name,
           ),
-        );
-        const question = await tx.question.create({
-          data: {
+          createdBy: req.user!.id,
+          data: (fields, role) => ({
             ...fields,
             options: fields.options as Prisma.InputJsonValue | undefined,
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
@@ -811,14 +863,19 @@ platformPapersRouter.post(
             ownerTenantId: null,
             board: subject.board,
             grade: subject.grade,
-            tags: ['platform_upload', `custom:${cp.id}`],
-            boardYears: [examYear],
-            frequencyCount: 1,
-          },
-          select: { id: true },
+            // A similar question was written for this paper, not set in that
+            // year's board exam: no exam year, and no frequency to rank by.
+            ...(role === 'paper'
+              ? {
+                  tags: ['platform_upload', `custom:${cp.id}`],
+                  boardYears: [examYear],
+                  frequencyCount: 1,
+                }
+              : { tags: ['platform_upload', `custom:${cp.id}`, 'similar_question'] }),
+          }),
         });
-        questionIds.push(question.id);
-        totalMarks += fields.maxMarks;
+        questionIds.push(published.id);
+        totalMarks += published.maxMarks;
       }
 
       const paper = await tx.paper.create({

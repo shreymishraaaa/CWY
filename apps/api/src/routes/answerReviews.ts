@@ -47,8 +47,9 @@ answerReviewsRouter.get(
     });
     const [names, questions, jobs] = await Promise.all([
       resolveStudentNames(reviews.map((review) => review.studentPaper.studentId)),
+      // The question the flagged answer ANSWERS — a similar one at a later try.
       prisma.question.findMany({
-        where: { id: { in: reviews.map((review) => review.questionId) } },
+        where: { id: { in: reviews.map((review) => review.servedQuestionId ?? review.questionId) } },
         select: { id: true, prompt: true, maxMarks: true },
       }),
       prisma.job.findMany({
@@ -62,7 +63,7 @@ answerReviewsRouter.get(
     const questionsById = new Map(questions.map((question) => [question.id, question]));
     const states = new Map(jobs.map((job) => [job.id, job.state]));
     const data: AnswerReviewDTO[] = reviews.map((review) => {
-      const question = questionsById.get(review.questionId);
+      const question = questionsById.get(review.servedQuestionId ?? review.questionId);
       const state = states.get(answerReviewJobId(review.id));
       return {
         id: review.id,

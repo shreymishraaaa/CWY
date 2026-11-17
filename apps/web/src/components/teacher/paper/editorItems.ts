@@ -95,18 +95,34 @@ export function defaultItem(index: number): CustomPaperItem {
   );
 }
 
+/**
+ * Blank choices dropped and the marked one re-found by its text — for a row
+ * and for each of its similar questions alike, so the two cannot drift. Not
+ * an MCQ: no choices at all.
+ */
+function trimChoices(
+  type: PaperQuestionType,
+  raw: string[] | null | undefined,
+  correct: number | null | undefined,
+): { options: string[] | null; correctOptionIdx: number | null } {
+  const original = Array.isArray(raw) ? raw : [];
+  const selected =
+    type === 'MCQ' && correct !== null && correct !== undefined
+      ? original[correct]?.trim()
+      : undefined;
+  const options = type === 'MCQ' ? original.map((option) => option.trim()).filter(Boolean) : [];
+  const index = selected ? options.indexOf(selected) : -1;
+  return {
+    options: type === 'MCQ' && options.length > 0 ? options : null,
+    correctOptionIdx: index === -1 ? null : index,
+  };
+}
+
 /** Trim and re-index before a draft crosses the API boundary. */
 export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
   return items.map((item, position) => {
     const type = item.type ?? 'SHORT_DESC';
-    const originalOptions = Array.isArray(item.options) ? item.options : [];
-    const selectedOption =
-      type === 'MCQ' && item.correctOptionIdx !== null && item.correctOptionIdx !== undefined
-        ? originalOptions[item.correctOptionIdx]?.trim()
-        : undefined;
-    const options =
-      type === 'MCQ' ? originalOptions.map((option) => option.trim()).filter(Boolean) : [];
-    const correctOptionIdx = selectedOption ? options.indexOf(selectedOption) : null;
+    const { options, correctOptionIdx } = trimChoices(type, item.options, item.correctOptionIdx);
 
     return {
       ...item,
@@ -118,14 +134,22 @@ export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
       lightHint: item.lightHint?.trim() ?? '',
       strongHint: '',
       concept: item.concept?.trim() ?? '',
-      options: type === 'MCQ' && options.length > 0 ? options : null,
-      correctOptionIdx: correctOptionIdx === -1 ? null : correctOptionIdx,
+      options,
+      correctOptionIdx,
       explanation: item.explanation?.trim() ?? '',
       markingScheme: (item.markingScheme ?? [])
         .map((s) => ({ step: s.step.trim(), marks: Number(s.marks) || 0 }))
         .filter((s) => s.step),
       mistakes: (item.mistakes ?? []).map((m) => m.trim()).filter(Boolean),
       videoRef: item.videoRef?.trim() || null,
+      similar: (item.similar ?? []).map((similar) => ({
+        ...similar,
+        ...trimChoices(type, similar.options, similar.correctOptionIdx),
+        question: similar.question.trim(),
+        answer: (similar.answer ?? '').trim(),
+        lightHint: similar.lightHint?.trim() ?? '',
+        explanation: similar.explanation?.trim() ?? '',
+      })),
     };
   });
 }

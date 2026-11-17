@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 import { BIN_COLORS, LEVEL_CODE_RE } from '../constants';
+import { SIMILAR_PER_QUESTION } from './authoring';
 
 export const resolveAnswerReviewBody = z.object({ bin: z.enum(BIN_COLORS) });
 export type ResolveAnswerReviewBody = z.infer<typeof resolveAnswerReviewBody>;
@@ -128,6 +129,22 @@ export const markingStepBody = z.object({
   marks: z.number().min(0).max(100),
 });
 
+/**
+ * One similar question on a paper row — what a student meets at a later try.
+ * Only what must differ from the row is here; publish takes the rest from it.
+ * Shape-checked only: whether it is publishable is `similarQuestionProblem`.
+ */
+export const similarQuestionBody = z.object({
+  question: z.string().max(4_000).default(''),
+  answer: z.string().max(8_000).default(''),
+  options: z.array(z.string().trim().max(500)).max(6).nullish(),
+  correctOptionIdx: z.number().int().min(0).nullish(),
+  lightHint: z.string().max(500).optional().default(''),
+  explanation: z.string().max(4_000).optional().default(''),
+  markingScheme: z.array(markingStepBody).max(20).optional().default([]),
+  mistakes: z.array(z.string().max(300)).max(10).optional().default([]),
+});
+
 /** One editable question row in a manual or extracted paper draft. */
 export const teacherPaperItemBody = z
   .object({
@@ -152,6 +169,7 @@ export const teacherPaperItemBody = z
     subtopicId: z.string().max(64).nullish(),
     bankId: z.string().max(64).nullish(),
     aiDrafted: z.array(zTeamPart).max(4).optional().default([]),
+    similar: z.array(similarQuestionBody).max(SIMILAR_PER_QUESTION).optional().default([]),
   })
   .superRefine((item, ctx) => {
     const hasIdx = item.correctOptionIdx !== null && item.correctOptionIdx !== undefined;
@@ -176,6 +194,14 @@ export const teacherPaperGenerateBody = z.object({
   index: z.number().int().min(1).max(60),
   parts: z.array(zTeamPart).min(1).max(4).default(['T', 'E', 'A', 'M']),
   mode: z.enum(['fill', 'rewrite']).default('fill'),
+});
+
+/**
+ * Draft one row's similar questions again — the tries-2-and-3 questions an
+ * upload drafts for every row. Replaces what the row had.
+ */
+export const teacherPaperSimilarBody = z.object({
+  index: z.number().int().min(1).max(60),
 });
 
 /** Re-tag one row of a draft against the subject's real sub-topics. */
@@ -377,6 +403,7 @@ export type TeacherPaperItemBody = z.infer<typeof teacherPaperItemBody>;
 export type TeacherPaperEditBody = z.infer<typeof teacherPaperEditBody>;
 export type TeacherPaperGenerateBody = z.infer<typeof teacherPaperGenerateBody>;
 export type TeacherPaperTagBody = z.infer<typeof teacherPaperTagBody>;
+export type TeacherPaperSimilarBody = z.infer<typeof teacherPaperSimilarBody>;
 export type TeacherPaperCreateBody = z.infer<typeof teacherPaperCreateBody>;
 export type ConceptTagBody = z.infer<typeof conceptTagBody>;
 export type TeamDraftBody = z.infer<typeof teamDraftBody>;

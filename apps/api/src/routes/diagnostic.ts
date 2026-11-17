@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma, questionsUnderWhere, subjectInYear } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
+import { NEW_SITTING_JOURNEY } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { DIAGNOSTIC_PAPER_PREFIX, studentScope } from '../lib/access';
@@ -85,7 +86,15 @@ diagnosticRouter.post(
       update: { questionIds: data.questionIds, totalMarks: data.totalMarks, totalSeconds: data.totalSeconds, title: data.title },
       create: { id, ...data },
     });
-    const session = await prisma.studentPaper.create({ data: { tenantId: req.tenant!.id, studentId: req.user!.id, paperId: paper.id } });
+    // Answered on the exam ladder, so it runs the same journey as an exam.
+    const session = await prisma.studentPaper.create({
+      data: {
+        tenantId: req.tenant!.id,
+        studentId: req.user!.id,
+        paperId: paper.id,
+        journey: NEW_SITTING_JOURNEY,
+      },
+    });
     return ok(res, { studentPaperId: session.id, paperId: paper.id, questionCount: picks.length }, 201);
   }),
 );

@@ -109,8 +109,37 @@ export async function scopeOfStudent(
 export const DRILL_PAPER_PREFIX = 'drill_';
 
 /**
- * Is this question in a sitting the student has open — an exam, a mini test, a
- * practice-by-topic paper — anywhere in this workspace?
+ * Each question, with every question that may stand in for it at a try — its
+ * similar-question group. A paper asks a group, not one question: the
+ * student meets its other members at tries 2 and 3. So a question is "on" a
+ * paper when any member of its group is, and the guards below withhold the
+ * whole group: graded on the spot elsewhere, any member would hand over an
+ * answer a try is about to ask for.
+ */
+async function withSimilarQuestions(questionIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map(questionIds.map((id) => [id, [id]]));
+  const grouped = await prisma.question.findMany({
+    where: { id: { in: questionIds }, variantGroupId: { not: null } },
+    select: { id: true, variantGroupId: true },
+  });
+  if (grouped.length === 0) return out;
+  const members = await prisma.question.findMany({
+    where: { variantGroupId: { in: [...new Set(grouped.map((q) => q.variantGroupId!))] } },
+    select: { id: true, variantGroupId: true },
+  });
+  for (const question of grouped) {
+    const group = members
+      .filter((m) => m.variantGroupId === question.variantGroupId)
+      .map((m) => m.id);
+    out.set(question.id, [...new Set([question.id, ...group])]);
+  }
+  return out;
+}
+
+/**
+ * Is this question — or a question it stands in for at a try — in a sitting
+ * the student has open (an exam, a mini test, a practice-by-topic paper)
+ * anywhere in this workspace?
  *
  * The routes that grade a single answer on the spot (drills, scaffold) must
  * refuse such a question. Otherwise each one is an answer-key oracle for the
@@ -123,13 +152,14 @@ export async function questionInOpenSitting(
   studentId: string,
   questionId: string,
 ): Promise<boolean> {
+  const asked = (await withSimilarQuestions([questionId])).get(questionId)!;
   const open = await prisma.studentPaper.findFirst({
     where: {
       tenantId,
       studentId,
       status: 'in_progress',
       paper: {
-        questionIds: { has: questionId },
+        questionIds: { hasSome: asked },
         NOT: { id: { startsWith: DRILL_PAPER_PREFIX } },
       },
     },
@@ -154,12 +184,13 @@ export async function questionOnUnsatTeacherPaper(
   studentId: string,
   questionId: string,
 ): Promise<boolean> {
+  const asked = (await withSimilarQuestions([questionId])).get(questionId)!;
   const paper = await prisma.paper.findFirst({
     where: {
       ...teacherSetPaperWhere,
       ownerTenantId: tenantId,
       withdrawnAt: null,
-      questionIds: { has: questionId },
+      questionIds: { hasSome: asked },
       studentPapers: { none: { tenantId, studentId, status: 'submitted' } },
     },
     select: { id: true },
@@ -184,6 +215,8 @@ export async function questionsWithAnswerWithheld(
   questionIds: string[],
 ): Promise<Set<string>> {
   if (questionIds.length === 0) return new Set();
+  const groups = await withSimilarQuestions(questionIds);
+  const asked = [...new Set([...groups.values()].flat())];
   const [open, unsat, owned] = await Promise.all([
     prisma.studentPaper.findMany({
       where: {
@@ -191,7 +224,7 @@ export async function questionsWithAnswerWithheld(
         studentId,
         status: 'in_progress',
         paper: {
-          questionIds: { hasSome: questionIds },
+          questionIds: { hasSome: asked },
           NOT: { id: { startsWith: DRILL_PAPER_PREFIX } },
         },
       },
@@ -202,7 +235,7 @@ export async function questionsWithAnswerWithheld(
         ...teacherSetPaperWhere,
         ownerTenantId: tenantId,
         withdrawnAt: null,
-        questionIds: { hasSome: questionIds },
+        questionIds: { hasSome: asked },
         studentPapers: { none: { tenantId, studentId, status: 'submitted' } },
       },
       select: { questionIds: true },
@@ -213,10 +246,12 @@ export async function questionsWithAnswerWithheld(
     }),
   ]);
   const ownIds = new Set(owned.map((q) => q.id));
-  const withheld = new Set<string>();
-  for (const sitting of open) for (const id of sitting.paper.questionIds) withheld.add(id);
-  for (const paper of unsat) {
-    for (const id of paper.questionIds) if (ownIds.has(id)) withheld.add(id);
+  const openIds = new Set(open.flatMap((sitting) => sitting.paper.questionIds));
+  const unsatIds = new Set(unsat.flatMap((paper) => paper.questionIds));
+  const withheld = new Set<string>(openIds);
+  for (const [id, group] of groups) {
+    if (group.some((member) => openIds.has(member))) withheld.add(id);
+    if (ownIds.has(id) && group.some((member) => unsatIds.has(member))) withheld.add(id);
   }
   return withheld;
 }

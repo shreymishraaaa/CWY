@@ -7,6 +7,7 @@ import {
   prisma,
   questionsUnderWhere,
   subtopicConcepts,
+  visibleTo,
 } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
@@ -15,6 +16,7 @@ import {
   teacherPaperCreateBody,
   teacherPaperEditBody,
   teacherPaperGenerateBody,
+  teacherPaperSimilarBody,
   teacherPaperTagBody,
   teacherPaperUploadBody,
   teacherYearQuery,
@@ -30,7 +32,6 @@ import type {
 import {
   ARCHIVED_CLASS,
   computeOverview,
-  questionFieldsFromItem,
   questionTypeFor,
   resolveStudentNames,
   tagConcept,
@@ -57,11 +58,12 @@ import { fail, ok } from '../lib/envelope';
 import {
   aiFailure,
   conceptsForSubject,
+  draftRowSimilar,
   draftRowTeam,
   editorItems,
   placeOf,
+  publishRowWithSimilar,
   publishableItems,
-  visibleTo,
 } from '../lib/paperAuthoring';
 import {
   classroomsOfYear,
@@ -1054,10 +1056,94 @@ teacherRouter.post(
 );
 
 /**
+ * POST /api/v1/teacher/custom-papers/:id/similar — draft one row's similar
+ * questions again: the questions a student meets at tries 2 and 3 instead of
+ * this one. An upload drafts them for every row; this is for a row typed in
+ * by hand, edited past them, or whose drafts the teacher did not like.
+ * Replaces the row's similar questions only when AI wrote some that passed.
+ */
+teacherRouter.post(
+  '/custom-papers/:id/similar',
+  requireCapability('create:paper'),
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'paper-similar', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperSimilarBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true, archivedAt: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (paper.classroom?.archivedAt) return fail(res, 409, ARCHIVED_CLASS);
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+
+    const items = editorItems(paper.items);
+    const itemIndex = items.findIndex((item) => item.index === parsed.data.index);
+    if (itemIndex < 0) return fail(res, 404, 'Question not found in this paper.');
+    const item = items[itemIndex]!;
+    if (!item.question?.trim() || !item.answer?.trim()) {
+      return fail(res, 400, 'Write the question and its answer before asking for similar ones.');
+    }
+
+    let drafted: CustomPaperItem | null;
+    try {
+      drafted = await draftRowSimilar({
+        board: paper.board,
+        grade: paper.grade,
+        subjectId: paper.subjectId,
+        item,
+      });
+    } catch (err) {
+      return aiFailure(req, res, err, 'similar');
+    }
+    if (!drafted) {
+      return fail(
+        res,
+        503,
+        'AI could not write similar questions for this one right now. Try again, or write them yourself.',
+      );
+    }
+    items[itemIndex] = drafted;
+    const updated = await prisma.customPaper.update({
+      where: { id: paper.id },
+      data: { items: items as unknown as Prisma.InputJsonValue },
+      select: { items: true, updatedAt: true },
+    });
+    const subjectNames = await subjectNameMap([paper.subjectId]);
+    ok(
+      res,
+      customPaperDetail({
+        ...paper,
+        ...updated,
+        subjectName: subjectNames.get(paper.subjectId ?? '') ?? null,
+      }),
+    );
+  }),
+);
+
+/**
  * POST /api/v1/teacher/custom-papers/:id/publish — go live to students.
  *
  * After this the paper flows through the UNCHANGED exam machinery: students start
- * it, the attempt ladder reveals the AI hint as `tipsText` after a wrong first
+ * it, the attempt ladder reveals the AI hint as `tipsText` after the first
  * attempt, grading runs synchronously for MCQ or through the worker for
  * descriptive, and `finalizeAttempt` writes the QuestionResult and TaskCard — so
  * the dashboard bins work with no extra code.
@@ -1150,13 +1236,14 @@ teacherRouter.post(
         const anchor = tagged
           ? { id: tagged.subtopicId, conceptKey: conceptKeys.get(tagged.subtopicId)! }
           : materialized!.subtopics.get(concept)!;
-        const fields = questionFieldsFromItem(
+        // The row's question, and beside it the similar questions a student
+        // meets at tries 2 and 3, grouped with it.
+        const published = await publishRowWithSimilar(tx, {
           item,
           type,
-          placeOf(cp.board, cp.grade, subjectName, cp.title, tagged, concept),
-        );
-        const question = await tx.question.create({
-          data: {
+          place: placeOf(cp.board, cp.grade, subjectName, cp.title, tagged, concept),
+          createdBy: req.user!.id,
+          data: (fields, role) => ({
             ...fields,
             options: fields.options as Prisma.InputJsonValue | undefined,
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
@@ -1169,11 +1256,15 @@ teacherRouter.post(
             ownerTenantId: cp.tenantId,
             board: cp.board,
             grade: cp.grade,
-            tags: ['teacher_upload', `custom:${cp.id}`],
-          },
+            tags: [
+              'teacher_upload',
+              `custom:${cp.id}`,
+              ...(role === 'similar' ? ['similar_question'] : []),
+            ],
+          }),
         });
-        questionIds.push(question.id);
-        totalMarks += fields.maxMarks;
+        questionIds.push(published.id);
+        totalMarks += published.maxMarks;
       }
       // The clock a student counts down from: the sum of the questions' own
       // times — the same figure the editor showed as "about N min".

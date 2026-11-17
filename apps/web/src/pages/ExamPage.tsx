@@ -1,10 +1,10 @@
-// (2) Exam page wrapper: loads session + paper, sets up Socket.io, the 1s timer,
+// (2) Exam page wrapper: loads session + paper, sets up the SSE stream, the 1s timer,
 // the 30s effort heartbeat, and ENFORCED auto-submit.
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
-import type { Attempt, Paper, Question, QuestionResult } from '@/types';
+import type { Attempt, AttemptJourney, Paper, Question, QuestionResult } from '@/types';
 import { attemptedCount, useExamStore } from '@/store/examStore';
 import { useExamEvents } from '@/hooks/useExamEvents';
 import { useEffortSync } from '@/hooks/useEffortSync';
@@ -15,7 +15,7 @@ import { AnswerPanel } from '@/components/exam/AnswerPanel';
 import { ExamSubmitFlow } from '@/components/exam/ExamSubmitFlow';
 
 interface SessionResponse {
-  session: { id: string; paperId: string; status: string };
+  session: { id: string; paperId: string; status: string; journey: AttemptJourney };
   attempts: Attempt[];
   results: QuestionResult[];
 }
@@ -65,7 +65,12 @@ export function ExamPage() {
   // loaded attempts and made a resumed exam appear untouched.
   useEffect(() => {
     if (spId && paperQuery.data && sessionQuery.data) {
-      initSession({ spId, paper: paperQuery.data.paper, questions: paperQuery.data.questions });
+      initSession({
+        spId,
+        journey: sessionQuery.data.session.journey,
+        paper: paperQuery.data.paper,
+        questions: paperQuery.data.questions,
+      });
       hydrateServerState(sessionQuery.data.attempts, sessionQuery.data.results);
     }
   }, [spId, paperQuery.data, sessionQuery.data, initSession, hydrateServerState]);
