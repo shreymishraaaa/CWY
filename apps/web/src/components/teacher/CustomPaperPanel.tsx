@@ -9,7 +9,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TEAM_PART_LABEL, paperCodeFor, paperSeconds, schemeTotal } from '@cwy/config/contracts';
+import {
+  TEAM_PART_LABEL,
+  gradeLabel,
+  paperCodeFor,
+  paperSeconds,
+  schemeTotal,
+} from '@cwy/config/contracts';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAccount } from '@/hooks/useSession';
 import type {
@@ -410,7 +416,7 @@ function CustomPaperReview({
           <p className="mt-1 text-xs text-slate-500">
             {detail.classroomName ?? 'Class not selected'} ·{' '}
             {detail.subjectName ?? 'Subject not selected'} · {detail.board} · Grade{' '}
-            {detail.grade === 'TEN' ? '10' : '12'}
+            {gradeLabel(detail.grade)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

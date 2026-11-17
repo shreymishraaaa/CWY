@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost, uploadToS3 } from '@/lib/api';
 import type {
   ConceptOption,
@@ -182,7 +183,7 @@ function PaperList() {
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink">{paper.title}</p>
                       <p className="mt-0.5 text-fs-11 text-slate-400">
-                        {paper.board} · Grade {paper.grade === 'TEN' ? '10' : '12'}
+                        {paper.board} · Grade {gradeLabel(paper.grade)}
                       </p>
                       {/* Which file this was — the question "which paper did I
                           upload?" has no other answer on this screen. */}

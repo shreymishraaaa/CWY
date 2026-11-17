@@ -72,7 +72,7 @@ export function LandingPage() {
             className="inline-block rounded-full px-3 py-1 text-xs font-semibold"
             style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
           >
-            For Grade 10 & 12 · ICSE & CBSE
+            For Grades 6 to 12 · ICSE & CBSE
           </span>
           <h1 className="mt-4 text-4xl font-bold leading-tight text-forest md:text-5xl">
             Stop racing the class.<br />Start beating yesterday’s you.
@@ -169,7 +169,7 @@ export function LandingPage() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-2 px-5 py-6 text-xs text-ink-faint">
           <span>© CWY · Compete With Yourself</span>
-          <span>Grade 10 & 12 · ICSE & CBSE</span>
+          <span>Grades 6 to 12 · ICSE & CBSE</span>
         </div>
       </footer>
     </div>

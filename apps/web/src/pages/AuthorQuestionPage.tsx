@@ -17,6 +17,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAccount } from '@/hooks/useSession';
+import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
 import { isFirstParty } from '@/lib/tenant';
 import type {
   Board,
@@ -58,6 +59,17 @@ export function AuthorQuestionPage() {
   // teach here; CWY's content authors curate every cohort.
   const [board, setBoard] = useState<Board>('CBSE');
   const [grade, setGrade] = useState<Grade>('TEN');
+  // The cohorts CWY's tree teaches — a board·grade with subjects — from the
+  // tables, never a fixed list: a grade an operator adds appears here once its
+  // syllabus has a subject, as it does in onboarding.
+  const levels = useCurriculumLevels(isFirstParty);
+  const cohorts = levels.data?.cohorts ?? [];
+  const boardChoices = (levels.data?.boards ?? []).filter((b) =>
+    cohorts.some((c) => c.board === b.code),
+  );
+  const gradeChoices = (levels.data?.grades ?? []).filter((g) =>
+    cohorts.some((c) => c.board === board && c.grade === g.code),
+  );
   const catalogue = useQuery({
     queryKey: ['subjects', board, grade],
     enabled: isFirstParty,
@@ -204,13 +216,24 @@ export function AuthorQuestionPage() {
               className={select}
               value={board}
               onChange={(e) => {
-                setBoard(e.target.value as Board);
+                const next = e.target.value as Board;
+                setBoard(next);
+                // Keep the grade when the new board teaches it; otherwise its first.
+                if (!cohorts.some((c) => c.board === next && c.grade === grade)) {
+                  const first = (levels.data?.grades ?? []).find((g) =>
+                    cohorts.some((c) => c.board === next && c.grade === g.code),
+                  );
+                  if (first) setGrade(first.code);
+                }
                 setPickedSubject('');
                 resetTags();
               }}
             >
-              <option value="CBSE">CBSE</option>
-              <option value="ICSE">ICSE</option>
+              {boardChoices.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.label}
+                </option>
+              ))}
             </select>
             <select
               className={select}
@@ -221,8 +244,11 @@ export function AuthorQuestionPage() {
                 resetTags();
               }}
             >
-              <option value="TEN">Grade 10</option>
-              <option value="TWELVE">Grade 12</option>
+              {gradeChoices.map((g) => (
+                <option key={g.code} value={g.code}>
+                  {g.label}
+                </option>
+              ))}
             </select>
           </>
         )}

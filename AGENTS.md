@@ -5,7 +5,11 @@ school students. **Boards and grades are data, not enums.** They live in the
 `CurriculumBoard` / `CurriculumGrade` tables, added by a platform operator in the
 curriculum console (`/curriculum/levels`); every board/grade column is a plain
 code with a foreign key to its row, and `Board` / `Grade` are `string`. CBSE and
-ICSE, Grades 10 and 12, are what the seed starts with — not a limit. Never write
+ICSE run Grades 6 to 12: `TEN` and `TWELVE` from launch, `G6`–`G9` and `G11`
+added by the `classes_6_to_12` migration. A grade is a level, not a syllabus —
+the seed's tree covers Mathematics for 10 and 12 only, and a class appears to
+schools and students once an operator builds its syllabus. Not a limit: an
+operator can add more. Never write
 a board or grade list in code: read the tables. A code is permanent once used,
 because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 `10` and `G9` into `9`, and must keep doing exactly that for existing codes).
@@ -353,7 +357,9 @@ each defined once.
 A school is created with its **boards** (`TenantBoard`, set by CWY only — a
 school cannot choose or change one), and gets every grade CWY teaches under each
 board at once. It then _follows_ CWY's tree: a topic the
-platform adds later reaches every school on that board. Both moments live in
+platform adds later reaches every school on that board — and the first topic of a
+grade CWY did not teach before brings that grade to every school on the board,
+because no school can have unticked a class that had no syllabus. Both moments live in
 `packages/db/src/offerings.ts` and nowhere else.
 
 **The academic year cannot be changed from either console.** The platform's

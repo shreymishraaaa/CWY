@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
-import { decodeClaims } from '@/lib/auth';
+import { boardGradeLabel, decodeClaims } from '@/lib/auth';
 import { studentId } from '@/hooks/useTaskCards';
 import type { WeeklySheetDTO } from '@/types';
 import { Card, StudentPage, StudentPageHeader } from '@/components/ds';
@@ -38,7 +38,7 @@ export function WeeklySheetPage() {
             : undefined
         }
         title="This week's revision sheet"
-        subtitle={`${claims ? `Grade ${claims.grade === 'TEN' ? '10' : '12'} · ${claims.board}` : ''} · Formulas, common errors & a worked example for what you've struggled with this week.`}
+        subtitle={`${boardGradeLabel(claims) ? `${boardGradeLabel(claims)} · ` : ''}Formulas, common errors & a worked example for what you've struggled with this week.`}
       />
 
       {sheetQuery.isLoading ? (

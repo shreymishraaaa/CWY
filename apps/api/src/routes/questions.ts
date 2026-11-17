@@ -65,7 +65,7 @@ questionsRouter.get(
       return fail(
         res,
         400,
-        'Invalid or missing board/grade. board ∈ {ICSE,CBSE}, grade ∈ {TEN,TWELVE}.',
+        'Invalid or missing board/grade: give a board and a grade code, such as board=CBSE&grade=G9.',
       );
     }
     const { board, grade } = parsed.data;
