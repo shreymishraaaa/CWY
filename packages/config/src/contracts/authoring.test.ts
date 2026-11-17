@@ -4,6 +4,7 @@ import {
   defaultAllocatedSeconds,
   paperCodeFor,
   paperSeconds,
+  similarQuestionProblem,
   wordCount,
   wordLimitFor,
   videoSearchFor,
@@ -83,5 +84,77 @@ describe('the paper code', () => {
     expect(code).toMatch(/^\d{6}$/);
     expect(paperCodeFor('paper_abc123')).toBe(code);
     expect(paperCodeFor('paper_abc124')).not.toBe(code);
+  });
+});
+
+describe('similarQuestionProblem — the one rule for a similar question', () => {
+  const mcqRow = {
+    type: 'MCQ' as const,
+    question: 'The HCF of 96 and 404 is:',
+    options: ['2', '4', '6', '8'],
+  };
+  const writtenRow = {
+    type: 'SHORT_DESC' as const,
+    question: 'Define a rational number.',
+    options: null,
+  };
+  const goodMcq = {
+    question: 'The HCF of 135 and 225 is:',
+    answer: '45',
+    options: ['5', '15', '45', '75'],
+    correctOptionIdx: 2,
+  };
+
+  it('accepts a well-formed similar MCQ and a written one', () => {
+    expect(similarQuestionProblem(mcqRow, goodMcq)).toBeNull();
+    expect(
+      similarQuestionProblem(writtenRow, {
+        question: 'Define an irrational number.',
+        answer: 'A number that cannot be written as p/q.',
+      }),
+    ).toBeNull();
+  });
+
+  it('refuses text that repeats the row, whatever the case or spacing', () => {
+    expect(
+      similarQuestionProblem(mcqRow, { ...goodMcq, question: '  the HCF of 96 and  404 is: ' }),
+    ).toBe('repeats the original question');
+  });
+
+  it('refuses an MCQ with the row’s own option set, in any order', () => {
+    expect(similarQuestionProblem(mcqRow, { ...goodMcq, options: ['8', '6', '4', '2.'] })).toBe(
+      'reuses the original options',
+    );
+  });
+
+  it('refuses an MCQ without a usable key', () => {
+    expect(similarQuestionProblem(mcqRow, { ...goodMcq, correctOptionIdx: null })).toBe(
+      'needs a correct choice',
+    );
+    expect(similarQuestionProblem(mcqRow, { ...goodMcq, correctOptionIdx: 9 })).toBe(
+      'needs a correct choice',
+    );
+    expect(similarQuestionProblem(mcqRow, { ...goodMcq, options: ['45'] })).toBe(
+      'needs two to six options',
+    );
+  });
+
+  it('refuses a written one with options, or with no answer', () => {
+    expect(
+      similarQuestionProblem(writtenRow, {
+        question: 'Define an integer.',
+        answer: 'x',
+        options: ['a', 'b'],
+      }),
+    ).toBe('has options, but the question is written-answer');
+    expect(
+      similarQuestionProblem(writtenRow, { question: 'Define an integer.', answer: ' ' }),
+    ).toBe('has no answer');
+  });
+
+  it('refuses one with no text', () => {
+    expect(similarQuestionProblem(mcqRow, { ...goodMcq, question: '' })).toBe(
+      'has no question text',
+    );
   });
 });

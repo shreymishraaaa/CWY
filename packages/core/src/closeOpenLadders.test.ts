@@ -11,6 +11,7 @@ interface AttemptRow {
   attemptIndex: number;
   isCorrect: boolean | null;
   answerMethod?: string;
+  servedQuestionId?: string;
 }
 interface ResultRow {
   studentPaperId: string;
@@ -33,6 +34,9 @@ const db = {
   results: [] as ResultRow[],
   cards: [] as CardRow[],
   cardWrites: 0,
+  journey: 'SAME_QUESTION' as 'SAME_QUESTION' | 'SIMILAR_QUESTIONS',
+  /** Opened tries, keyed `questionId:attemptIndex` → the question each shows. */
+  rungs: new Map<string, string>(),
 };
 
 vi.mock('@cwy/db', () => {
@@ -52,7 +56,8 @@ vi.mock('@cwy/db', () => {
     questionResult: {
       upsert: async ({ create }: { create: ResultRow }) => {
         db.results = db.results.filter(
-          (r) => !(r.studentPaperId === create.studentPaperId && r.questionId === create.questionId),
+          (r) =>
+            !(r.studentPaperId === create.studentPaperId && r.questionId === create.questionId),
         );
         db.results.push(create);
         return create;
@@ -90,6 +95,22 @@ vi.mock('@cwy/db', () => {
         findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
           where.id.in.map((id) => ({ id, allocatedSeconds: 60, maxMarks: 1 })),
       },
+      studentPaper: {
+        findUnique: async () => ({ journey: db.journey }),
+      },
+      ladderRung: {
+        findUnique: async ({
+          where,
+        }: {
+          where: {
+            studentPaperId_questionId_attemptIndex: { questionId: string; attemptIndex: number };
+          };
+        }) => {
+          const key = where.studentPaperId_questionId_attemptIndex;
+          const served = db.rungs.get(`${key.questionId}:${key.attemptIndex}`);
+          return served ? { servedQuestionId: served } : null;
+        },
+      },
       $transaction: async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx),
     },
   };
@@ -106,6 +127,8 @@ beforeEach(() => {
   db.results = [];
   db.cards = [];
   db.cardWrites = 0;
+  db.journey = 'SAME_QUESTION';
+  db.rungs = new Map();
 });
 
 describe('closing open ladders at submit', () => {
@@ -123,7 +146,11 @@ describe('closing open ladders at submit', () => {
     expect(db.cards).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ tenantId: 't_school', questionId: 'q_once', currentBin: 'PINK' }),
-        expect.objectContaining({ tenantId: 't_school', questionId: 'q_twice', currentBin: 'PINK' }),
+        expect.objectContaining({
+          tenantId: 't_school',
+          questionId: 'q_twice',
+          currentBin: 'PINK',
+        }),
       ]),
     );
   });
@@ -146,6 +173,19 @@ describe('closing open ladders at submit', () => {
     expect(db.results.find((r) => r.questionId === 'q_done')?.finalBin).toBe('GREEN');
     expect(db.results.some((r) => r.questionId === 'q_pending')).toBe(false);
     expect(db.cardWrites).toBe(0);
+  });
+
+  it('records that the student left the similar question the open try was showing', async () => {
+    db.journey = 'SIMILAR_QUESTIONS';
+    attempt('q_paper', 1, false);
+    db.rungs.set('q_paper:2', 'q_similar_a');
+
+    expect(await closeOpenLadders(SITTING)).toBe(1);
+    const closing = db.attempts.find((a) => a.questionId === 'q_paper' && a.attemptIndex === 2);
+    expect(closing).toMatchObject({ answerMethod: 'SKIPPED', servedQuestionId: 'q_similar_a' });
+    // The result and the card stay on the paper's question.
+    expect(db.results.find((r) => r.questionId === 'q_paper')?.finalBin).toBe('PINK');
+    expect(db.cards.map((c) => c.questionId)).toEqual(['q_paper']);
   });
 
   it('is idempotent — a retried submit touches no card twice', async () => {

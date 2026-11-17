@@ -2,7 +2,11 @@ import {
   assignBin,
   DUE_OFFSET_MS,
   MAX_ATTEMPTS,
+  SOLUTION_FIELDS,
   SUPPORT_FIELDS,
+  opensScaffold,
+  revealedFields,
+  supportAfterAttempt,
   supportAfterWrongAttempt,
   type AttemptInput,
   type QuestionGradingMeta,
@@ -191,5 +195,112 @@ describe('DUE_OFFSET_MS — spaced-repetition schedule', () => {
     expect(DUE_OFFSET_MS.BLUE).toBe(72 * H);
     expect(DUE_OFFSET_MS.PURPLE).toBe(14 * 24 * H);
     expect(DUE_OFFSET_MS.GREEN).toBe(14 * 24 * H);
+  });
+});
+
+describe('assignBin — the similar-question journey', () => {
+  const similar = (attemptIndex: number, isCorrect: boolean, secondsTaken = 30): AttemptInput => ({
+    attemptIndex,
+    isCorrect,
+    secondsTaken,
+    journey: 'SIMILAR_QUESTIONS',
+  });
+  const HINTS = { tier: 'HINTS', fields: SUPPORT_FIELDS.HINTS };
+  const CONTENT = { tier: 'CONTENT', fields: SUPPORT_FIELDS.CONTENT };
+
+  test('the buckets and marks are exactly those of the original ladder', () => {
+    for (const [index, correct, seconds] of [
+      [1, true, 60],
+      [1, true, 61],
+      [2, true, 30],
+      [3, true, 30],
+      [3, false, 30],
+    ] as const) {
+      const before = assignBin(attempt(index, correct, seconds), Q);
+      const after = assignBin(similar(index, correct, seconds), Q);
+      expect([after.bin, after.marks, after.overTime]).toEqual([
+        before.bin,
+        before.marks,
+        before.overTime,
+      ]);
+    }
+  });
+
+  test('a right first try lands Green or Purple AND shows the tips', () => {
+    expect(assignBin(similar(1, true, 60), Q)).toMatchObject({ bin: 'GREEN', support: HINTS });
+    expect(assignBin(similar(1, true, 61), Q)).toMatchObject({ bin: 'PURPLE', support: HINTS });
+  });
+
+  test('a right second try lands Blue AND shows the theory and explanation', () => {
+    expect(assignBin(similar(2, true), Q)).toMatchObject({ bin: 'BLUE', support: CONTENT });
+  });
+
+  test('wrong tries open the same help as before, and the next try', () => {
+    expect(assignBin(similar(1, false), Q)).toMatchObject({
+      nextState: 'unlock_attempt_2',
+      support: HINTS,
+    });
+    expect(assignBin(similar(2, false), Q)).toMatchObject({
+      nextState: 'unlock_attempt_3',
+      support: CONTENT,
+    });
+  });
+
+  test('the third try opens the scaffold whatever the answer — Orange included', () => {
+    expect(assignBin(similar(3, true), Q)).toMatchObject({
+      bin: 'ORANGE',
+      activateScaffold: true,
+      support: null,
+    });
+    expect(assignBin(similar(3, false), Q)).toMatchObject({ bin: 'PINK', activateScaffold: true });
+  });
+
+  test('a right first or second try opens no scaffold', () => {
+    expect(assignBin(similar(1, true), Q).activateScaffold).toBe(false);
+    expect(assignBin(similar(2, true), Q).activateScaffold).toBe(false);
+  });
+
+  test('"Mark as unanswered" behaves exactly as it does today', () => {
+    for (const index of [1, 2, 3]) {
+      const before = assignBin({ ...attempt(index, false, 5), skipped: true }, Q);
+      const after = assignBin({ ...similar(index, false, 5), skipped: true }, Q);
+      expect(after).toEqual(before);
+    }
+  });
+});
+
+describe('help after a try, and the worked solution', () => {
+  test('the original ladder opens help only after a wrong try', () => {
+    expect(supportAfterAttempt('SAME_QUESTION', 1, true)).toBeNull();
+    expect(supportAfterAttempt('SAME_QUESTION', 2, true)).toBeNull();
+    expect(supportAfterAttempt('SAME_QUESTION', 1, false)).toEqual(supportAfterWrongAttempt(1));
+    expect(supportAfterAttempt('SAME_QUESTION', 2, false)).toEqual(supportAfterWrongAttempt(2));
+  });
+
+  test('the similar-question journey opens it after every try but the third', () => {
+    for (const correct of [true, false]) {
+      expect(supportAfterAttempt('SIMILAR_QUESTIONS', 1, correct)?.tier).toBe('HINTS');
+      expect(supportAfterAttempt('SIMILAR_QUESTIONS', 2, correct)?.tier).toBe('CONTENT');
+      expect(supportAfterAttempt('SIMILAR_QUESTIONS', 3, correct)).toBeNull();
+    }
+  });
+
+  test('the worked solution shows only once its question will not be asked again', () => {
+    const content = supportAfterAttempt('SIMILAR_QUESTIONS', 2, false)!;
+    expect(revealedFields(content, true)).not.toContain('workedExamples');
+    expect(revealedFields(content, false)).toEqual([...SUPPORT_FIELDS.CONTENT, ...SOLUTION_FIELDS]);
+  });
+
+  test('tips never carry the worked solution', () => {
+    const hints = supportAfterAttempt('SIMILAR_QUESTIONS', 1, true)!;
+    expect(revealedFields(hints, false)).toEqual(SUPPORT_FIELDS.HINTS);
+  });
+
+  test('the scaffold opens on Pink under both journeys, and on Orange only on the new one', () => {
+    expect(opensScaffold('SAME_QUESTION', 3, 'PINK')).toBe(true);
+    expect(opensScaffold('SAME_QUESTION', 3, 'ORANGE')).toBe(false);
+    expect(opensScaffold('SIMILAR_QUESTIONS', 3, 'ORANGE')).toBe(true);
+    expect(opensScaffold('SIMILAR_QUESTIONS', 1, 'PINK')).toBe(true);
+    expect(opensScaffold('SIMILAR_QUESTIONS', 2, 'BLUE')).toBe(false);
   });
 });

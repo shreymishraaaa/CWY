@@ -81,6 +81,9 @@ export const COMMON_ERRORS_LIMITS = {
 } as const;
 
 const WRONG_OPTION_ATTEMPT = { isCorrect: false, answerMethod: 'OPTION' as const };
+// An option index is read against the question it ANSWERED — a similar one at
+// a later try — never against the paper's: the same index is a different
+// choice in a different question. So these queries key on `servedQuestionId`.
 const PRACTICE_BY_TOPIC_PAPER = {
   mode: 'PRACTICE' as const,
   id: { startsWith: PRACTICE_TOPIC_PAPER_PREFIX },
@@ -349,14 +352,19 @@ export async function findTopicsDueForCommonErrors(
       createdAt: { gte: since },
       studentPaper: { paper: PRACTICE_BY_TOPIC_PAPER },
     },
-    select: { questionId: true, createdAt: true, studentPaper: { select: { tenantId: true } } },
+    select: {
+      questionId: true,
+      servedQuestionId: true,
+      createdAt: true,
+      studentPaper: { select: { tenantId: true } },
+    },
     orderBy: { createdAt: 'desc' },
     take: COMMON_ERRORS_LIMITS.sweepAttemptsRead,
   });
   if (attempts.length === 0) return [];
 
   const questions = await db.question.findMany({
-    where: { id: { in: [...new Set(attempts.map((a) => a.questionId))] } },
+    where: { id: { in: [...new Set(attempts.map((a) => a.servedQuestionId ?? a.questionId))] } },
     select: { id: true, subtopic: { select: { topic: { select: { conceptKey: true } } } } },
   });
   const conceptOf = new Map(questions.map((q) => [q.id, q.subtopic.topic.conceptKey]));
@@ -364,7 +372,7 @@ export async function findTopicsDueForCommonErrors(
   // Newest first, so the first sighting of a pair is its latest attempt.
   const latest = new Map<string, TopicPair & { latestAt: Date }>();
   for (const a of attempts) {
-    const conceptKey = conceptOf.get(a.questionId);
+    const conceptKey = conceptOf.get(a.servedQuestionId ?? a.questionId);
     if (!conceptKey) continue;
     const key = `${a.studentPaper.tenantId}\u0000${conceptKey}`;
     if (!latest.has(key)) {
@@ -449,13 +457,14 @@ export async function refreshTopicCommonErrors(
     ? await db.attempt.findMany({
         where: {
           ...WRONG_OPTION_ATTEMPT,
-          questionId: { in: conceptQuestions.map((q) => q.id) },
+          servedQuestionId: { in: conceptQuestions.map((q) => q.id) },
           createdAt: { gte: new Date(now.getTime() - COMMON_ERRORS_LOOKBACK_DAYS * DAY_MS) },
           // Tenant is part of the lookup: another school's attempts are never read.
           studentPaper: { tenantId: pair.tenantId, paper: PRACTICE_BY_TOPIC_PAPER },
         },
         select: {
           questionId: true,
+          servedQuestionId: true,
           submittedAnswer: true,
           studentPaper: { select: { studentId: true } },
         },
@@ -466,7 +475,7 @@ export async function refreshTopicCommonErrors(
 
   const tallies = tallyWrongOptions(
     rows.map((r) => ({
-      questionId: r.questionId,
+      questionId: r.servedQuestionId ?? r.questionId,
       studentId: r.studentPaper.studentId,
       submittedAnswer: r.submittedAnswer,
     })),

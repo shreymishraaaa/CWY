@@ -8,7 +8,7 @@
  * change both" — which is the copy that drifts. One copy, here.
  */
 
-import type { CustomPaperItem, QuestionType } from './domain';
+import type { CustomPaperItem, QuestionType, SimilarQuestionItem } from './domain';
 
 /** A paper never carries an audio question; the editor's four types. */
 export type PaperQuestionType = Exclude<QuestionType, 'AUDIO'>;
@@ -80,6 +80,54 @@ export function blankTeamParts(item: {
         return !item.mistakes?.some((m) => m.trim());
     }
   });
+}
+
+// ─────────────────────────── similar questions ───────────────────────────
+
+/**
+ * How many similar questions a paper question carries: one for try 2, one for
+ * try 3. A row with fewer still publishes — its missing tries ask the paper's
+ * own question again — but the editor says so.
+ */
+export const SIMILAR_PER_QUESTION = 2;
+
+/** Normalise a choice for comparison: case, spacing and a trailing full stop. */
+const sameChoice = (option: string): string =>
+  option.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.$/, '');
+
+/**
+ * Why a similar question cannot be published under this row, or null.
+ *
+ * The one rule, read by the paper editor, the AI drafting step (which drops a
+ * draft that breaks it) and publish (which refuses one). "Similar but not the
+ * same" is checked where it can be checked mechanically: a question that
+ * repeats the row's wording, or an MCQ with the row's very option set, would
+ * let a student carry the answer over from memory.
+ */
+export function similarQuestionProblem(
+  row: { type: QuestionType; question: string; options?: string[] | null },
+  similar: SimilarQuestionItem,
+): string | null {
+  const question = similar.question?.trim() ?? '';
+  if (!question) return 'has no question text';
+  if (sameChoice(question) === sameChoice(row.question)) return 'repeats the original question';
+  if (row.type === 'MCQ') {
+    const options = (similar.options ?? []).map((o) => o.trim()).filter(Boolean);
+    if (options.length < 2 || options.length > 6) return 'needs two to six options';
+    const idx = similar.correctOptionIdx;
+    if (idx === null || idx === undefined || !Number.isInteger(idx) || idx < 0) {
+      return 'needs a correct choice';
+    }
+    if (idx >= options.length) return 'needs a correct choice';
+    const original = new Set((row.options ?? []).map(sameChoice));
+    if (original.size > 0 && options.every((o) => original.has(sameChoice(o)))) {
+      return 'reuses the original options';
+    }
+    return null;
+  }
+  if (similar.options?.length) return 'has options, but the question is written-answer';
+  if (!similar.answer?.trim()) return 'has no answer';
+  return null;
 }
 
 // ─────────────────────────── time and length ───────────────────────────

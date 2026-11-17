@@ -1,6 +1,14 @@
 import type { AnswerMethod, BinColor, Prisma } from '@cwy/db';
 import { prisma } from '@cwy/db';
-import { MAX_ATTEMPTS, assignBin, decisionForBin, type BinDecision } from './binAssignment';
+import type { AttemptJourney } from '@cwy/config/contracts';
+import {
+  MAX_ATTEMPTS,
+  assignBin,
+  decisionForBin,
+  opensScaffold,
+  type BinDecision,
+} from './binAssignment';
+import { openRung, servedQuestionIdFor, type OpenedRung } from './ladderRungs';
 
 /**
  * Single source of truth for committing a graded attempt to the database.
@@ -24,8 +32,16 @@ export interface FinalizeAttemptInput {
   tenantId: string;
   studentPaperId: string;
   studentId: string;
+  /** The PAPER's question — the ladder, the result and the card are keyed on it. */
   questionId: string;
   attemptIndex: number;
+  /**
+   * The question this try SHOWED and this answer answers. Written once, on the
+   * attempt's create. Defaults to `questionId` (try 1, or a SAME_QUESTION sitting).
+   */
+  servedQuestionId?: string;
+  /** The sitting's journey (`StudentPaper.journey`). Defaults to SAME_QUESTION. */
+  journey?: AttemptJourney;
   isCorrect: boolean;
   secondsTaken: number;
   answerMethod: AnswerMethod;
@@ -58,6 +74,12 @@ export interface FinalizeAttemptOutcome {
   finalized: boolean;
   /** The persisted QuestionResult summary, or null when the ladder is still open. */
   result: FinalizedResult | null;
+  /**
+   * The try this wrong answer opened, on a SIMILAR_QUESTIONS sitting: what it
+   * will show. Null when the ladder closed, or on a SAME_QUESTION sitting
+   * (whose next try is always the paper's question).
+   */
+  nextRung: OpenedRung | null;
 }
 
 /**
@@ -70,17 +92,25 @@ export async function finalizeAttempt(
   input: FinalizeAttemptInput,
   tx?: Prisma.TransactionClient,
 ): Promise<FinalizeAttemptOutcome> {
+  const journey = input.journey ?? 'SAME_QUESTION';
   const decision = input.teacherBin
-    ? decisionForBin(input.teacherBin, input.maxMarks)
+    ? decisionForBin(
+        input.teacherBin,
+        input.maxMarks,
+        input.teacherBin === 'PURPLE',
+        opensScaffold(journey, input.attemptIndex, input.teacherBin),
+      )
     : assignBin(
         {
           attemptIndex: input.attemptIndex,
           isCorrect: input.isCorrect,
           secondsTaken: input.secondsTaken,
           skipped: input.skipped,
+          journey,
         },
         { allocatedSeconds: input.allocatedSeconds, maxMarks: input.maxMarks },
       );
+  let nextRung: OpenedRung | null = null;
 
   const upsertWhere = {
     studentPaperId_questionId_attemptIndex: {
@@ -100,6 +130,7 @@ export async function finalizeAttempt(
         studentPaperId: input.studentPaperId,
         questionId: input.questionId,
         attemptIndex: input.attemptIndex,
+        servedQuestionId: input.servedQuestionId ?? input.questionId,
         submittedAnswer: input.submittedAnswer,
         answerMethod: input.answerMethod,
         isCorrect: input.isCorrect,
@@ -117,6 +148,18 @@ export async function finalizeAttempt(
     });
 
     if (decision.nextState !== 'finalized') {
+      // A wrong try opens the next one, in this same transaction: the help
+      // for this try depends on whether the next asks this question again,
+      // and an open ladder is never left without a question to show.
+      if (journey === 'SIMILAR_QUESTIONS') {
+        nextRung = await openRung(tx, {
+          tenantId: input.tenantId,
+          studentId: input.studentId,
+          studentPaperId: input.studentPaperId,
+          questionId: input.questionId,
+          attemptIndex: input.attemptIndex + 1,
+        });
+      }
       return null;
     }
 
@@ -171,6 +214,7 @@ export async function finalizeAttempt(
 
   return {
     decision,
+    nextRung,
     finalized: Boolean(persisted),
     result: persisted
       ? {
@@ -206,7 +250,11 @@ export async function closeOpenLadders(input: {
   studentPaperId: string;
   studentId: string;
 }): Promise<number> {
-  const [attempts, results] = await Promise.all([
+  const [sitting, attempts, results] = await Promise.all([
+    prisma.studentPaper.findUnique({
+      where: { id: input.studentPaperId },
+      select: { journey: true },
+    }),
     prisma.attempt.findMany({
       where: { studentPaperId: input.studentPaperId },
       select: { questionId: true, attemptIndex: true, isCorrect: true },
@@ -236,16 +284,28 @@ export async function closeOpenLadders(input: {
   });
   const byId = new Map(questions.map((q) => [q.id, q]));
 
+  const journey = sitting?.journey ?? 'SAME_QUESTION';
   let count = 0;
   for (const [questionId, q] of toClose) {
     const question = byId.get(questionId);
     if (!question) continue;
+    // The open try already has its question (a wrong try opens the next), so
+    // the closing record says it was that question the student left.
+    const servedQuestionId =
+      (await servedQuestionIdFor({
+        studentPaperId: input.studentPaperId,
+        questionId,
+        attemptIndex: q.last + 1,
+        journey,
+      })) ?? questionId;
     const { result } = await finalizeAttempt({
       tenantId: input.tenantId,
       studentPaperId: input.studentPaperId,
       studentId: input.studentId,
       questionId,
       attemptIndex: q.last + 1,
+      servedQuestionId,
+      journey,
       isCorrect: false,
       secondsTaken: 0,
       answerMethod: 'SKIPPED',
@@ -258,4 +318,19 @@ export async function closeOpenLadders(input: {
     if (result) count += 1;
   }
   return count;
+}
+
+/**
+ * Will the next try ask the question this try showed? True while a
+ * SAME_QUESTION ladder is open, or when no similar question was left to give;
+ * false once the ladder closed or the next try shows a different question. The
+ * help after this try may carry that question's worked solution only when
+ * this is false (`revealedFields`).
+ */
+export function questionAskedAgain(
+  outcome: Pick<FinalizeAttemptOutcome, 'finalized' | 'nextRung'>,
+  servedQuestionId: string,
+): boolean {
+  if (outcome.finalized) return false;
+  return outcome.nextRung === null || outcome.nextRung.servedQuestionId === servedQuestionId;
 }

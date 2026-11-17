@@ -74,6 +74,17 @@ enum TimerMode {
   ENFORCED
 }
 
+/// How a sitting's attempt ladder runs, fixed when the sitting starts so a
+/// paper in progress across a deploy finishes on the flow it began with.
+/// SAME_QUESTION: every try is the paper's question, and help opens only after
+/// a wrong try. SIMILAR_QUESTIONS: tries 2 and 3 are similar questions from the
+/// paper question's group, and help follows every try, right or wrong.
+/// See docs/attempt-journey.
+enum AttemptJourney {
+  SAME_QUESTION
+  SIMILAR_QUESTIONS
+}
+
 enum PeerStatus {
   SUGGESTED
   ACTIVE
@@ -578,6 +589,7 @@ model Tenant {
   ownedSubTopics SubTopic[]
 
   ownedQuestions    Question[]
+  ownedVariantGroups QuestionVariantGroup[]
   ownedPapers       Paper[]
   studentPapers     StudentPaper[]
   taskCards         TaskCard[]
@@ -1225,14 +1237,22 @@ model Question {
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
-  subtopic        SubTopic         @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
-  ownerTenant     Tenant?          @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  // The questions that may stand in as tries 2 and 3 for this one, and it for
+  // them. Members are made similar by construction (`linkSimilarQuestions` in
+  // @cwy/db checks every attribute with `similarityMismatch`); the group itself
+  // carries only whose it is.
+  variantGroupId String?
+
+  subtopic        SubTopic              @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  ownerTenant     Tenant?               @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  variantGroup    QuestionVariantGroup? @relation(fields: [variantGroupId], references: [id], onDelete: SetNull)
   taskCards       TaskCard[]
   questionResults QuestionResult[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([variantGroupId])
   @@index([subtopicId])
   @@index([board, grade])
   // Supports the `board+grade ORDER BY frequencyCount DESC` pick used by
@@ -1242,6 +1262,30 @@ model Question {
   @@index([visibility, board, grade])
   // Cross-year content resolution: "everything ever written for this chapter".
   @@index([conceptKey])
+}
+
+/// A set of interchangeable questions: same sub-topic, type, difficulty, marks
+/// and time, different wording, numbers or options. One is a paper's question;
+/// the rest are what a sitting shows at tries 2 and 3 instead of repeating it.
+///
+/// Whose the group is follows the same GLOBAL/TENANT pair as its questions, and
+/// `variant_group_visibility_owner_chk` keeps it consistent: a school's similar
+/// questions are never served to another school, and a school never extends a
+/// CWY group.
+model QuestionVariantGroup {
+  id            String            @id @default(cuid())
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+  // Audit stamp, like Paper.createdBy: the teacher or operator who published it.
+  createdBy     String
+
+  ownerTenant Tenant?    @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  questions   Question[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerTenantId])
 }
 
 model ScaffoldLevel {
@@ -1347,11 +1391,17 @@ model StudentPaper {
   videoTimeSeconds  Int @default(0)
   theoryTimeSeconds Int @default(0)
 
+  // Every sitting created from now on runs the similar-question journey. Rows
+  // that existed before it shipped were backfilled SAME_QUESTION by the
+  // migration, so one in progress across the deploy finishes as it began.
+  journey AttemptJourney @default(SIMILAR_QUESTIONS)
+
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paper           Paper            @relation(fields: [paperId], references: [id], onDelete: Restrict)
   attempts        Attempt[]
   questionResults QuestionResult[]
+  rungs           LadderRung[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1367,8 +1417,16 @@ model StudentPaper {
 model Attempt {
   id              String       @id @default(cuid())
   studentPaperId  String
+  // The PAPER's question — the ladder, its idempotency key, the result and the
+  // card are all keyed on it.
   questionId      String
   attemptIndex    Int // 1–3
+  // The question this answer ANSWERS: the paper's at try 1, a similar one at
+  // tries 2 and 3 of a SIMILAR_QUESTIONS sitting. Read `submittedAnswer` (an
+  // option index, a typed reply) against this, never against `questionId`.
+  // Written once, on create. Nullable only until the contract migration:
+  // backfilled to `questionId` for every attempt made before it existed.
+  servedQuestionId String?
   submittedAnswer String?
   answerMethod    AnswerMethod
   // Null means "pending AI grade" — not "wrong".
@@ -1397,6 +1455,26 @@ model Attempt {
   @@unique([studentPaperId, questionId, attemptIndex])
   @@index([studentPaperId])
   @@index([questionId])
+  @@index([servedQuestionId])
+}
+
+/// What a sitting SHOWED at each try of a paper question — opened when the try
+/// before it is graded wrong, so the help after that try knows whether the
+/// question just answered will be asked again. First write wins (an upsert with
+/// an empty update), so a retried grade, a re-delivered job or two tabs never
+/// re-pick. An `Attempt` copies `servedQuestionId` from here; both are
+/// write-once, so they cannot disagree.
+model LadderRung {
+  studentPaperId   String
+  questionId       String // the paper's question
+  attemptIndex     Int // 2–3; try 1 is always the paper's question
+  servedQuestionId String
+  openedAt         DateTime @default(now())
+
+  studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+
+  @@id([studentPaperId, questionId, attemptIndex])
+  @@index([servedQuestionId])
 }
 
 model QuestionResult {
