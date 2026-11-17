@@ -16,6 +16,7 @@ import {
 import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
   applyTeamDraft,
+  itemInSourceNotation,
   partsToDraft,
   questionFieldsFromItem,
   questionTypeFor,
@@ -112,16 +113,23 @@ export async function draftRowTeam(args: {
   return next;
 }
 
-/** A draft's stored rows, in the editor's shape. Old extractions stored one `hint`. */
+/**
+ * A draft's stored rows, in the editor's shape — read this way for the editor,
+ * for every per-row action and for publish. Old extractions stored one `hint`.
+ * Each row's help is put in its question's notation (`itemInSourceNotation`),
+ * so a draft written before that rule shows and publishes without stray `$`s.
+ */
 export function editorItems(raw: unknown): CustomPaperItem[] {
   const stored = Array.isArray(raw)
     ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
     : [];
-  return stored.map(({ hint, ...item }) => ({
-    ...item,
-    lightHint: item.lightHint || hint || '',
-    strongHint: item.strongHint || '',
-  }));
+  return stored.map(({ hint, ...item }) =>
+    itemInSourceNotation({
+      ...item,
+      lightHint: item.lightHint || hint || '',
+      strongHint: item.strongHint || '',
+    }),
+  );
 }
 
 /** Blank options dropped, and the correct choice re-found by its text among the rest. */
