@@ -168,6 +168,46 @@ describe('explanation and mistakes, round trip', () => {
     );
   });
 
+  // The paper solver often answers on one line. Stored as it came, the whole
+  // worked solution became theoryRef — revealed before the last try at that
+  // very question. These are the model's own words from a live upload.
+  it('splits the model’s one-line explanation into the idea and its steps', () => {
+    const support = explanationToSupport(
+      'Concept: Factorisation of quadratic equations. 1. Factorise: x² − 5x + 6 = (x − 2)(x − 3) = 0. 2. Set factors to zero: x − 2 = 0 or x − 3 = 0. 3. Roots are x = 2 and x = 3. 4. Option A is correct.',
+      'fallback',
+    );
+    expect(support.theoryRef).toBe('Concept: Factorisation of quadratic equations.');
+    expect(support.workedExamples.map((s) => s.explanation)).toEqual([
+      'Factorise: x² − 5x + 6 = (x − 2)(x − 3) = 0.',
+      'Set factors to zero: x − 2 = 0 or x − 3 = 0.',
+      'Roots are x = 2 and x = 3.',
+      'Option A is correct.',
+    ]);
+  });
+
+  it('splits only at the next number in the sequence, never inside a step', () => {
+    const support = explanationToSupport(
+      'Order of operations. 1. Divide 12 by 2. 2. Multiply the result by 3. 3. The answer is 18.',
+      'fallback',
+    );
+    expect(support.theoryRef).toBe('Order of operations.');
+    expect(support.workedExamples.map((s) => s.explanation)).toEqual([
+      'Divide 12 by 2.',
+      'Multiply the result by 3.',
+      'The answer is 18.',
+    ]);
+  });
+
+  it('leaves a one-line explanation without a numbered sequence as the theory', () => {
+    expect(explanationToSupport('Euclid’s division lemma', 'fallback')).toEqual({
+      theoryRef: 'Euclid’s division lemma',
+      workedExamples: [],
+    });
+    expect(explanationToSupport('Use Table 1. It lists the values.', 'fallback').theoryRef).toBe(
+      'Use Table 1. It lists the values.',
+    );
+  });
+
   it('falls back to the sub-topic for the theory when the teacher wrote none', () => {
     expect(explanationToSupport('', 'HCF and LCM').theoryRef).toBe('HCF and LCM');
   });
