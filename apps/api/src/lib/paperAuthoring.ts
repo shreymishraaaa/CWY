@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
-import { logger } from '@cwy/config';
+import { istDayKey, logger } from '@cwy/config';
 import {
   SIMILAR_PER_QUESTION,
-  gradeLabel,
   isEnabledQuestionType,
+  questionVideoQueries,
   similarQuestionProblem,
   wordLimitFor,
   type Board,
@@ -12,12 +12,14 @@ import {
   type Grade,
   type QuestionType,
   type TeamPart,
+  type VideoDTO,
 } from '@cwy/config/contracts';
 import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
   applyTeamDraft,
   itemInSourceNotation,
   partsToDraft,
+  placeOf,
   questionFieldsFromItem,
   questionTypeFor,
   similarAsItem,
@@ -32,7 +34,12 @@ import {
   draftSimilarQuestions,
   draftTeamParts,
 } from '@cwy/core/ai';
+import { consumeDailyQuota, findQuestionVideos, isYouTubeConfigured } from '@cwy/utilities';
 import { fail } from './envelope';
+
+// Defined in core, beside `questionFieldsFromItem`, because the extraction
+// worker places a row for its video searches the same way.
+export { placeOf };
 
 /**
  * Server helpers shared by the paper editor's routes (`routes/teacher.ts`) and
@@ -332,27 +339,82 @@ export async function publishRowWithSimilar(
   return { id: question.id, maxMarks: fields.maxMarks };
 }
 
+/** Searches one "Find videos" may spend: the question's own, its sub-topic's and its topic's. */
+const ROW_VIDEO_SEARCHES = 3;
+
+/**
+ * "Find videos" clicks per person per IST day. Each can spend three searches
+ * of 100 units against the project's 10,000 — shared with every upload and
+ * every student — so one editor cannot spend the day's quota alone.
+ */
+const ROW_VIDEO_DAILY_LIMIT = 20;
+
+/**
+ * One row's YouTube videos, found again — what an upload does for every row
+ * while it is read, for a row typed in, picked from the bank or re-tagged
+ * since. Answers the videos, or null once it has told the person why there
+ * are none: search not configured, nothing to search for, today's limit
+ * reached, or nothing found. A row keeps what it had unless this finds some.
+ */
+export async function findRowVideos(
+  req: Request,
+  res: Response,
+  args: {
+    board: Board;
+    grade: Grade;
+    subjectName: string;
+    concepts: readonly ConceptOption[];
+    item: CustomPaperItem;
+  },
+): Promise<VideoDTO[] | null> {
+  if (!isYouTubeConfigured()) {
+    fail(res, 503, 'Video search isn’t set up on this server yet.');
+    return null;
+  }
+  const tagged = args.concepts.find((c) => c.subtopicId === args.item.subtopicId);
+  const concept = (args.item.concept ?? '').trim();
+  if (!tagged && !concept) {
+    fail(
+      res,
+      400,
+      'Tag this question with its sub-topic first, so the search knows what to look for.',
+    );
+    return null;
+  }
+  const withinQuota = await consumeDailyQuota({
+    scope: 'paper-videos',
+    userId: req.user!.id,
+    dayKey: istDayKey(),
+    max: ROW_VIDEO_DAILY_LIMIT,
+  });
+  if (!withinQuota) {
+    fail(
+      res,
+      429,
+      'That’s the most video searches for today. Try again tomorrow, or paste a link.',
+    );
+    return null;
+  }
+  // No fallback topic: an untagged row's would be the paper's title.
+  const place = placeOf(args.board, args.grade, args.subjectName, '', tagged, concept);
+  const { videos } = await findQuestionVideos([questionVideoQueries(place, concept)], {
+    maxSearches: ROW_VIDEO_SEARCHES,
+  });
+  const found = videos[0] ?? [];
+  if (found.length === 0) {
+    fail(
+      res,
+      503,
+      'No videos found for this question right now. Try again later, or paste a link.',
+    );
+    return null;
+  }
+  return found;
+}
+
 /** "1st", "2nd" — which similar question of a row a message is about. */
 const ordinal = (n: number): string =>
   n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
-
-/** Where a tagged or untagged row sits, for its theory fallback and video search. */
-export function placeOf(
-  board: Board,
-  grade: Grade,
-  subjectName: string,
-  fallbackChapter: string,
-  tagged: ConceptOption | undefined,
-  concept: string,
-): QuestionPlace {
-  return {
-    boardLabel: board,
-    gradeLabel: gradeLabel(grade),
-    subjectName,
-    chapterName: tagged?.chapterName ?? fallbackChapter,
-    subtopicName: tagged?.name ?? concept,
-  };
-}
 
 /**
  * How an AI failure reads to a teacher. Never a 500, and never the provider's

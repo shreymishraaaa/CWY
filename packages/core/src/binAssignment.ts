@@ -55,7 +55,11 @@ export const SUPPORT_FIELDS: Record<SupportTier, readonly string[]> = {
   // Never `workedExamples` here. It is the question's own worked solution, and
   // CONTENT unlocks BEFORE the third try at that same question: the exam never
   // drew it, but it sat in the response for anyone reading the network tab.
-  CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'theoryRef'],
+  //
+  // `videos` — the two to five found for the question at upload — go with
+  // `videoRef`: watching is the help for try 3, and a video teaches the idea,
+  // not this question's answer.
+  CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'videos', 'theoryRef'],
 };
 
 export interface SupportUnlock {

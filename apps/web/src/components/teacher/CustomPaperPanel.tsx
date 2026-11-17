@@ -280,6 +280,24 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
+  // One row's YouTube videos, found again — what the upload found for every row.
+  const videos = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}/videos`, { index });
+    },
+    onSuccess: (found, index) => {
+      setItems(fromServer(found.items));
+      const count = found.items.find((item) => item.index === index)?.videos?.length ?? 0;
+      setMessage(
+        `Q${index}: found ${count} video${count === 1 ? '' : 's'}. Watch them before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -367,7 +385,12 @@ function CustomPaperReview({
   );
 
   const busy =
-    save.isPending || publish.isPending || generate.isPending || tag.isPending || similar.isPending;
+    save.isPending ||
+    publish.isPending ||
+    generate.isPending ||
+    tag.isPending ||
+    similar.isPending ||
+    videos.isPending;
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
@@ -550,6 +573,8 @@ function CustomPaperReview({
             onRemove={() => removeQuestion(item.index)}
             draftingSimilar={similar.isPending && similar.variables === item.index}
             onDraftSimilar={() => similar.mutate(item.index)}
+            findingVideos={videos.isPending && videos.variables === item.index}
+            onFindVideos={() => videos.mutate(item.index)}
           />
         ))
       )}

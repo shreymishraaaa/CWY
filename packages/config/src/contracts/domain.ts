@@ -135,6 +135,8 @@ export interface SupportPayload {
     strongHintText?: string | null;
     theoryRef?: string | null;
     videoRef?: string | null;
+    /** The videos found for the question at upload; the exam's player plays them. */
+    videos?: VideoDTO[];
     workedExamples?: WorkedExample[];
   };
 }
@@ -441,13 +443,18 @@ export interface TeacherPaperSummaryDTO {
   attempt: { studentPaperId: string; status: 'in_progress' | 'submitted' } | null;
 }
 
-/** One YouTube video the in-app player can show — `GET /videos/search`. */
+/**
+ * One YouTube video the in-app player can show — from `GET /videos/search`,
+ * and as stored on a question (`Question.videos`) and a paper row.
+ */
 export interface VideoDTO {
   /** The 11-character YouTube id; the player builds its embed URL from it. */
   id: string;
   title: string;
   channel: string;
   thumbnailUrl: string | null;
+  /** Length in seconds, when the Data API said; absent on older results. */
+  durationSeconds?: number | null;
 }
 
 /** `GET /videos/search`. `configured` is false when no YouTube key is set. */
@@ -542,6 +549,12 @@ export interface CustomPaperItem {
   wordLimit?: number | null;
   /** The video shown with the second try's help. Blank means a search for the sub-topic. */
   videoRef?: string | null;
+  /**
+   * The YouTube videos for this question — two to five, found while the upload
+   * is read, or by "Find videos" in the editor — played in the exam's own
+   * player with the help after try 2. Its similar questions carry the same.
+   */
+  videos?: VideoDTO[];
   /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
   subtopicId?: string | null;
   /** The bank question this row was copied from, so the picker can say "in this paper". */
@@ -760,7 +773,12 @@ export interface PracticeAttemptResult {
   isCorrect: boolean;
   bin: BinColor;
   /** Hint/re-teach material revealed ONLY after a wrong attempt. */
-  support?: { tipsText?: string; theoryRef?: string; videoRef?: string } | null;
+  support?: {
+    tipsText?: string;
+    theoryRef?: string;
+    videoRef?: string;
+    videos?: VideoDTO[];
+  } | null;
 }
 
 /** One topic in the proactive Scaffold Mode picker. */

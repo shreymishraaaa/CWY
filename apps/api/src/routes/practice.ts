@@ -297,6 +297,7 @@ practiceRouter.post(
           'tipsText',
           'theoryRef',
           'videoRef',
+          'videos',
         ]);
 
     ok(res, { isCorrect, bin, support });

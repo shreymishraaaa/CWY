@@ -44,6 +44,14 @@ row. `questionId` on an attempt, result or card is always the PAPER's question;
 `Attempt.servedQuestionId` is the question the answer answers. See
 `docs/attempt-journey`.
 
+**Each paper question carries two to five YouTube videos** (`Question.videos`),
+found while the upload is read (`withVideos` in the extraction worker,
+`findQuestionVideos` in `@cwy/utilities`), reviewed in the editor and shared by
+the question's similar questions. They unlock with the help after try 2 and play
+in `YouTubePlayer`, which stops before YouTube's end screen of recommendations —
+never a plain `<iframe>` embed. A sitting spends no YouTube quota. See
+`docs/YOUTUBE_VIDEOS.md`.
+
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
 Every node carries two dotted keys, and which one you want is the whole design:
@@ -103,7 +111,7 @@ future mobile          ─┤
                         ├──► Redis 7         rate limits, caches, pub/sub
                         └──► presigned S3 URLs ──► direct client upload/download
                         │
-                        └──► BullMQ / Redis ──► apps/worker ──► Gemini · Resend · PostgreSQL / S3
+                        └──► BullMQ / Redis ──► apps/worker ──► Gemini · YouTube · Resend · PostgreSQL / S3
 ```
 
 | Path                 | Role                                                                                                                                          |
@@ -125,7 +133,7 @@ Violating any of these has broken something real.
 1. **Never send answer keys to the client pre-submission.** `Question.options` is
    display text and ships by design; `correctOptionIdx` and `correctAnswer` are
    the answer key and are stripped on the way out. Exam delivery additionally
-   strips all eight learning-support fields (`ASSIST_FIELDS`) — hints and re-teach content appear
+   strips all nine learning-support fields (`ASSIST_FIELDS`) — hints and re-teach content appear
    only as the attempt ladder unlocks them. Use `stripQuestionForExam()` or
    `stripQuestionAnswerFields()` from `@cwy/core`.
 

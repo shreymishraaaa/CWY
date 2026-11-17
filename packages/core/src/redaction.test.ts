@@ -22,6 +22,7 @@ const question = {
   strongHintText: 'Write both prime decompositions and select their common factors.',
   theoryRef: 'Fundamental Theorem of Arithmetic',
   videoRef: 'https://example.test/v',
+  videos: [{ id: 'dQw4w9WgXcQ', title: 'HCF', channel: 'C', thumbnailUrl: null }],
   scaffoldSetRef: 'set-1',
   workedExamples: [{ step: 'Step 1', explanation: '…' }],
   markingScheme: 'One mark for the correct factorisation.',
@@ -87,6 +88,6 @@ describe('stripQuestionForExam', () => {
   });
 
   it('covers all assist fields', () => {
-    expect(ASSIST_FIELDS).toHaveLength(8);
+    expect(ASSIST_FIELDS).toHaveLength(9);
   });
 });

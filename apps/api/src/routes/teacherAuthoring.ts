@@ -230,6 +230,7 @@ teacherAuthoringRouter.get(
           markingScheme: true,
           commonErrors: true,
           videoRef: true,
+          videos: true,
           wordLimit: true,
           ownerTenantId: true,
           subtopic: {
@@ -390,6 +391,7 @@ teacherAuthoringRouter.post(
         options: fields.options as Prisma.InputJsonValue | undefined,
         workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
         commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
+        videos: fields.videos as unknown as Prisma.InputJsonValue[],
         id,
         subtopicId: sub.id,
         // Read from the subtopic rather than rebuilt from the request: the two

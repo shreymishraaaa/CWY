@@ -1221,6 +1221,11 @@ model Question {
   strongHintText String?
   theoryRef      String?
   videoRef       String?
+  // The YouTube videos found for this question when its paper was uploaded,
+  // as `VideoDTO`s: two to five, played in the exam's own player once the
+  // ladder opens the help after try 2. Empty for a question nobody searched
+  // for, which falls back to a live search on `videoRef`.
+  videos         Json[]  @default([])
   scaffoldSetRef String?
   workedExamples Json[]
   markingScheme  String?

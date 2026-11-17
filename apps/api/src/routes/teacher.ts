@@ -19,6 +19,7 @@ import {
   teacherPaperSimilarBody,
   teacherPaperTagBody,
   teacherPaperUploadBody,
+  teacherPaperVideosBody,
   teacherYearQuery,
   zBoard,
   zGrade,
@@ -60,6 +61,7 @@ import {
   draftRowSimilar,
   draftRowTeam,
   editorItems,
+  findRowVideos,
   placeOf,
   publishRowWithSimilar,
   publishableItems,
@@ -1050,6 +1052,74 @@ teacherRouter.post(
 );
 
 /**
+ * POST /api/v1/teacher/custom-papers/:id/videos — find one row's YouTube
+ * videos again. An upload finds two to five for every row while it is read;
+ * this is for a row typed in, picked from the bank or re-tagged since, and
+ * replaces what the row had only when it finds some.
+ */
+teacherRouter.post(
+  '/custom-papers/:id/videos',
+  requireCapability('create:paper'),
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'paper-videos', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperVideosBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true, archivedAt: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (paper.classroom?.archivedAt) return fail(res, 409, ARCHIVED_CLASS);
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+
+    const items = editorItems(paper.items);
+    const itemIndex = items.findIndex((item) => item.index === parsed.data.index);
+    if (itemIndex < 0) return fail(res, 404, 'Question not found in this paper.');
+    const item = items[itemIndex]!;
+
+    const [subjectNames, concepts] = await Promise.all([
+      subjectNameMap([paper.subjectId]),
+      paper.subjectId ? conceptsForSubject(req.tenant!.id, paper.subjectId) : Promise.resolve([]),
+    ]);
+    const subjectName = subjectNames.get(paper.subjectId ?? '') ?? '';
+    const videos = await findRowVideos(req, res, {
+      board: paper.board,
+      grade: paper.grade,
+      subjectName,
+      concepts,
+      item,
+    });
+    if (!videos) return;
+
+    items[itemIndex] = { ...item, videos };
+    const updated = await prisma.customPaper.update({
+      where: { id: paper.id },
+      data: { items: items as unknown as Prisma.InputJsonValue },
+      select: { items: true, updatedAt: true },
+    });
+    ok(res, customPaperDetail({ ...paper, ...updated, subjectName: subjectName || null }));
+  }),
+);
+
+/**
  * POST /api/v1/teacher/custom-papers/:id/similar — draft one row's similar
  * questions again: the questions a student meets at tries 2 and 3 instead of
  * this one. An upload drafts them for every row; this is for a row typed in
@@ -1242,6 +1312,7 @@ teacherRouter.post(
             options: fields.options as Prisma.InputJsonValue | undefined,
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
             commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
+            videos: fields.videos as unknown as Prisma.InputJsonValue[],
             subtopicId: anchor.id,
             conceptKey: anchor.conceptKey,
             // Teacher-authored, so TENANT-owned: visible only inside this

@@ -24,8 +24,10 @@
 
 import {
   blankTeamParts,
+  gradeLabel,
   questionSeconds,
   schemeTotal,
+  storedVideos,
   videoSearchFor,
   wordLimitFor,
   youTubeEmbedUrl,
@@ -38,6 +40,7 @@ import {
   type QuestionType,
   type SimilarQuestionItem,
   type TeamPart,
+  type VideoPlace,
 } from '@cwy/config/contracts';
 import { formatMarkingScheme, parseMarkingScheme } from './reports/markingScheme';
 import { toSourceNotation, usesLatex } from './ai/plainMath';
@@ -349,13 +352,28 @@ export function tagConcept(
 
 // ─────────────────────────── publish and author ───────────────────────────
 
-/** Where a question sits in the syllabus — for its theory fallback and its video search. */
-export interface QuestionPlace {
-  boardLabel: string;
-  gradeLabel: string;
-  subjectName: string;
-  chapterName: string;
-  subtopicName: string;
+/**
+ * Where a question sits in the syllabus — for its theory fallback, its video
+ * link and the searches that find its videos, which read the same place.
+ */
+export type QuestionPlace = VideoPlace;
+
+/** Where a tagged or untagged row sits: its tag's topic and sub-topic, or its concept label. */
+export function placeOf(
+  board: string,
+  grade: string,
+  subjectName: string,
+  fallbackChapter: string,
+  tagged: ConceptOption | undefined,
+  concept: string,
+): QuestionPlace {
+  return {
+    boardLabel: board,
+    gradeLabel: gradeLabel(grade),
+    subjectName,
+    chapterName: tagged?.chapterName ?? fallbackChapter,
+    subtopicName: tagged?.name ?? concept,
+  };
 }
 
 /**
@@ -401,6 +419,9 @@ export function questionFieldsFromItem(
     workedExamples: support.workedExamples,
     commonErrors: mistakesToCommonErrors(item.mistakes),
     videoRef: video,
+    // As found or kept in the editor, re-read so a row cannot store more than
+    // a question carries or a thumbnail from anywhere but YouTube.
+    videos: storedVideos(item.videos),
     ...(isMcq ? { options: item.options ?? [], correctOptionIdx: item.correctOptionIdx ?? 0 } : {}),
   };
 }
@@ -485,6 +506,7 @@ export interface BankRow {
   markingScheme: string | null;
   commonErrors: unknown[];
   videoRef: string | null;
+  videos: unknown[];
   wordLimit: number | null;
   ownerTenantId: string | null;
   subtopic: { id: string; name: string; topic: { id: string; name: string } };
@@ -518,6 +540,7 @@ export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
     // A generated search is the sub-topic's default, not anybody's pick; a new
     // paper regenerates it for wherever the question lands.
     videoRef: youTubeEmbedUrl(row.videoRef) ? row.videoRef : null,
+    videos: storedVideos(row.videos),
     authored: row.ownerTenantId !== null,
   };
 }
