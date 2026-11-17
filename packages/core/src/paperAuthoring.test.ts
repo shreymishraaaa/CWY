@@ -6,6 +6,7 @@ import {
   commonErrorsToMistakes,
   explanationToSupport,
   fitScheme,
+  itemInSourceNotation,
   partsToDraft,
   questionFieldsFromItem,
   supportToExplanation,
@@ -214,6 +215,62 @@ describe('explanation and mistakes, round trip', () => {
 
   it('reads the seed’s bare-string common errors and the object form alike', () => {
     expect(commonErrorsToMistakes(['a', { description: 'b', weight: 1 }, 7])).toEqual(['a', 'b']);
+  });
+});
+
+describe('a row in its question’s notation', () => {
+  // The row from the report: a plain-text paper whose similar question's
+  // explanation came back with "$32 - 22 = 10$".
+  const knockout: CustomPaperItem = {
+    index: 1,
+    type: 'MCQ',
+    question: 'Knockout tournament with 34 teams. Byes:',
+    options: ['30', '2', '14', '32'],
+    correctOptionIdx: 0,
+    answer: '$30$',
+    lightHint: 'Find the power of $2$ above the number of teams.',
+    explanation: 'Byes = next power of 2 − teams\n1. Subtract — $64 - 34 = 30$.',
+    mistakes: ['Using $2^5$ instead of $2^6$'],
+    similar: [
+      {
+        question: 'Knockout tournament with $22$ teams. Byes:',
+        options: ['$10$', '$12$', '$6$', '$22$'],
+        correctOptionIdx: 0,
+        answer: '$10$',
+        explanation:
+          'Calculating byes in a knockout tournament.\n1. Identify the next power of 2 greater than 22, which is 32.\n2. Subtract the number of teams from 32: $32 - 22 = 10$.',
+      },
+    ],
+  };
+
+  it('takes the $ signs out of every field of a plain-text row and its similar questions', () => {
+    const clean = itemInSourceNotation(knockout);
+    expect(clean.answer).toBe('30');
+    expect(clean.lightHint).toBe('Find the power of 2 above the number of teams.');
+    expect(clean.explanation).toBe('Byes = next power of 2 − teams\n1. Subtract — 64 - 34 = 30.');
+    expect(clean.mistakes).toEqual(['Using 2⁵ instead of 2⁶']);
+    const [similar] = clean.similar!;
+    expect(similar!.question).toBe('Knockout tournament with 22 teams. Byes:');
+    expect(similar!.options).toEqual(['10', '12', '6', '22']);
+    expect(similar!.explanation).toBe(
+      'Calculating byes in a knockout tournament.\n1. Identify the next power of 2 greater than 22, which is 32.\n2. Subtract the number of teams from 32: 32 - 22 = 10.',
+    );
+    expect(JSON.stringify(clean)).not.toContain('$');
+  });
+
+  it('never changes the question or its options — they are the source', () => {
+    const clean = itemInSourceNotation(knockout);
+    expect(clean.question).toBe(knockout.question);
+    expect(clean.options).toEqual(knockout.options);
+  });
+
+  it('keeps a LaTeX row’s maths, unwrapping only bare numbers', () => {
+    const clean = itemInSourceNotation({
+      ...knockout,
+      question: 'Solve $x^2 - 9 = 0$.',
+      explanation: 'Difference of squares: $a^2 - b^2$\n1. Roots — $x = 3$ or $-3$.',
+    });
+    expect(clean.explanation).toBe('Difference of squares: $a^2 - b^2$\n1. Roots — $x = 3$ or -3.');
   });
 });
 

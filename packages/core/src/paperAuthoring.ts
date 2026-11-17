@@ -40,6 +40,7 @@ import {
   type TeamPart,
 } from '@cwy/config/contracts';
 import { formatMarkingScheme, parseMarkingScheme } from './reports/markingScheme';
+import { toSourceNotation, usesLatex } from './ai/plainMath';
 
 // ─────────────────────────── explanation ───────────────────────────
 
@@ -401,6 +402,44 @@ export function questionFieldsFromItem(
     commonErrors: mistakesToCommonErrors(item.mistakes),
     videoRef: video,
     ...(isMcq ? { options: item.options ?? [], correctOptionIdx: item.correctOptionIdx ?? 0 } : {}),
+  };
+}
+
+/**
+ * A paper row's help, and its similar questions, in the notation of the row's
+ * own question. The model writes "$32 - 22 = 10$" into the explanation of a
+ * paper printed in plain text, and the editor, a printed paper and every plain
+ * view then show the dollar signs (`toSourceNotation` for the rules).
+ *
+ * Applied where a row is read for the editor and for publish (`editorItems` in
+ * the API), so a draft written before the rule is cleaned the same way. The
+ * question and its options are the source, and are never changed.
+ */
+export function itemInSourceNotation(item: CustomPaperItem): CustomPaperItem {
+  const latex = usesLatex([item.question, ...(item.options ?? [])].join(' '));
+  const text = (value: string): string => toSourceNotation(value, latex);
+  const maybe = (value: string | undefined): string | undefined =>
+    value === undefined ? undefined : text(value);
+  const steps = (scheme: { step: string; marks: number }[] | undefined) =>
+    scheme?.map((s) => ({ ...s, step: text(s.step) }));
+  return {
+    ...item,
+    answer: text(item.answer ?? ''),
+    lightHint: maybe(item.lightHint),
+    strongHint: maybe(item.strongHint),
+    explanation: maybe(item.explanation),
+    markingScheme: steps(item.markingScheme),
+    mistakes: item.mistakes?.map(text),
+    similar: item.similar?.map((s) => ({
+      ...s,
+      question: text(s.question ?? ''),
+      answer: text(s.answer ?? ''),
+      options: s.options ? s.options.map(text) : s.options,
+      lightHint: maybe(s.lightHint),
+      explanation: maybe(s.explanation),
+      markingScheme: steps(s.markingScheme),
+      mistakes: s.mistakes?.map(text),
+    })),
   };
 }
 

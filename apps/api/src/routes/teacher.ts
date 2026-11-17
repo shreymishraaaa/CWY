@@ -36,7 +36,6 @@ import {
   resolveStudentNames,
   tagConcept,
 } from '@cwy/core';
-import type { PaperSolveItem } from '@cwy/core/ai';
 import {
   enqueueCustomPaperExtract,
   getOrSetTeacherOverview,
@@ -679,14 +678,9 @@ type CustomPaperRecord = {
 
 /** Serialize a CustomPaper row for the teacher panel. */
 function customPaperDetail(paper: CustomPaperRecord) {
-  const storedItems = Array.isArray(paper.items)
-    ? (paper.items as unknown as Array<PaperSolveItem & { hint?: string }>)
-    : [];
-  const items = storedItems.map((item) => ({
-    ...item,
-    lightHint: item.lightHint || item.hint || '',
-    strongHint: item.strongHint || '',
-  }));
+  // The editor's one reading of stored rows — the same the per-row routes and
+  // publish use.
+  const items = editorItems(paper.items);
   return {
     id: paper.id,
     title: paper.title,
