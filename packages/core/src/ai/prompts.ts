@@ -87,6 +87,23 @@ const HINT_LADDER_RULES =
   '- A strong hint identifies the exact method or formula and states the next setup or operation. It must be materially more actionable than the light hint.\n' +
   '- Neither may reveal the final answer, the correct option, or any intermediate numeric result.';
 
+/**
+ * What a worked explanation says, for every prompt that writes one: the paper
+ * solve (each row), similar questions (each draft) and TEAM drafting (E). A
+ * student reads them side by side — the paper's question, then its similar
+ * ones — so they have to be built the same way, and the definition lives once.
+ *
+ * The opening line is stored as `theoryRef` (`explanationToSupport`), which the
+ * original ladder reveals before the third try at the same question: so it
+ * names the idea and its formula, and never this question's values or answer.
+ */
+const EXPLANATION_RULES =
+  'EXPLANATION:\n' +
+  '- Open with the idea the question tests and the main formula, law or rule needed to solve it, written out in full (for example "Discriminant: D = b² − 4ac" or "Byes = next power of 2 − number of teams"). When no formula applies, state the key definition or fact instead. The opening uses none of the question\'s own values and never gives its answer.\n' +
+  "- Then work the solution through in three to six steps. Each step says what is done and why, puts the question's own values into the formula, and shows the result of that step; the last step reaches the answer. For a multiple-choice question, the last step also says why the correct option is right, naming it by its value, never by a letter or number.\n" +
+  '- Write for a student who got it wrong: every step must be easy to follow, in at most 150 words in all.\n' +
+  '- Write maths the way the question does: plain text such as x², √2 and 3/4 unless the question itself uses $…$ LaTeX. Never put $ signs around a number.';
+
 const GRADING_HINT_ADDENDUM = `Also return a "hint" string in the JSON object.
 When the answer is correct, hint must be an empty string. When it is wrong, follow
 the HINT LEVEL in the user message:
@@ -308,11 +325,9 @@ STEP 3 — OUTPUT. For EVERY distinct question in the paper, in order, produce:
 4. "answer": the correct, exam-appropriate model answer from your worked
    solution at the ${board} Grade ${grade} level. Concise but complete (show key
    steps for numericals; give the precise answer for short/MCQ questions).
-5. "explanation": the explanation a student reads after answering — one line
-   naming the idea the question tests, then the worked solution as short
-   numbered steps, one per line (e.g. "1. Divide — 18 = 12 × 1 + 6"). At most
-   four steps and 70 words in all. For a multiple-choice question, say why the
-   correct option is right.
+5. "explanation": the explanation a student reads after answering, as the
+   EXPLANATION rules below say: the opening line first, then each worked step
+   on its own line, numbered (e.g. "1. Divide — 18 = 12 × 1 + 6").
 6. "concept": a 2–4 word syllabus concept label for the question (e.g.
    "Quadratic Formula", "Ohm's Law", "Photosynthesis"). Reuse the exact same
    label for questions that test the same concept.
@@ -325,6 +340,7 @@ STEP 3 — OUTPUT. For EVERY distinct question in the paper, in order, produce:
 Rules:
 - Ignore headers, instructions, page numbers and other non-question text.
 - If the text is unreadable or contains no questions, return an empty list.
+${EXPLANATION_RULES}
 ${HINT_LADDER_RULES}
 - Return ONLY a valid JSON object — no preamble, no markdown.
 Output schema:
@@ -358,13 +374,14 @@ const TEAM_DRAFT_SYSTEM_PROMPT = (board: string, grade: string): string =>
 Write only the parts listed under PARTS in the user message; return an empty string or an empty list for every other key.
 The parts:
 - T: "lightHint" and "strongHint", two progressive hints.
-- E: "theory", one line naming the idea the question tests, and "workedSteps", the worked solution as short ordered steps, each { "step": a 2-5 word label, "explanation": one sentence }.
+- E: "theory", the opening line of the explanation, and "workedSteps", its worked steps in order, each { "step": a 2-5 word label, "explanation": one or two sentences }, as the EXPLANATION rules below say.
 - A: "answer", the correct, exam-appropriate model answer, and "markingScheme", the steps an examiner awards marks for, each { "step": what earns the mark, "marks": number }, in whole or half marks, totalling exactly the question's MARKS.
 - M: "mistakes", two or three slips students commonly make on this question, most common first, each under 12 words.
 Rules:
 - Work out the question carefully before writing anything.
 - For a multiple-choice question, use the teacher-provided correct option index and do not change it.
 - Keep a model answer within the WORD LIMIT when one is given; a formula counts as one word.
+${EXPLANATION_RULES}
 ${HINT_LADDER_RULES}
 - Return ONLY a valid JSON object — no preamble, no markdown.
 Output schema: { "lightHint": string, "strongHint": string, "theory": string, "workedSteps": [ { "step": string, "explanation": string } ], "answer": string, "markingScheme": [ { "step": string, "marks": number } ], "mistakes": [ string ] }
@@ -709,18 +726,20 @@ For EACH source question, write exactly ${SIMILAR_PER_QUESTION} new questions. A
 - test the same idea with the same method, at the same difficulty and for the same MARKS as its source;
 - take the same time and the same number of steps to answer;
 - differ from the source and from each other in its numbers, example or context, so that remembering an earlier answer does not help;
-- stand on its own: never refer to a figure, a table, a passage or another question.
+- stand on its own: never refer to a figure, a table, a passage or another question;
+- write numbers, expressions and units exactly as its source does: plain text when the source is plain text, never a number, a word or a choice wrapped in $ signs, and $…$ LaTeX only where the source itself uses it.
 For each new question, work out its full solution and check it a second time BEFORE writing anything, then return:
 1. "question": the question text, in the style and notation of its source.
-2. "options": ONLY when the source is multiple-choice — the same number of choices as the source, without "A)"/"(b)" prefixes, none of them identical to a source choice. Exactly one choice is right; every other is an answer a student would reach through a real mistake. Return null when the source is not multiple-choice.
+2. "options": ONLY when the source is multiple-choice — the same number of choices as the source, in the source's notation, without "A)"/"(b)" prefixes, none of them identical to a source choice. Exactly one choice is right; every other is an answer a student would reach through a real mistake. Return null when the source is not multiple-choice.
 3. "correctOptionIdx": the 0-based index of the right choice, or null when the source is not multiple-choice.
 4. "answer": the correct, exam-appropriate model answer, concise but complete (show key steps for a numerical; for multiple choice, the right choice's text).
 5. "lightHint": ONE sentence a teacher would say to a student about to try it.
-6. "explanation": one line naming the idea the question tests, then the worked solution as short numbered steps, one per line (e.g. "1. Divide — 18 = 12 × 1 + 6"). At most four steps and 70 words in all.
+6. "explanation": as the EXPLANATION rules below say — the opening line first, then each worked step on its own line, numbered (e.g. "1. Divide — 18 = 12 × 1 + 6").
 7. "markingScheme": for a written-answer question, the steps an examiner awards marks for, each { "step": what earns the mark, "marks": number }, in whole or half marks, totalling exactly its MARKS. An empty list for multiple choice.
 8. "mistakes": two or three slips students commonly make on it, most common first, each under 12 words.
 SUBJECT GUIDANCE:
 ${guidance}
+${EXPLANATION_RULES}
 Rules:
 - Stay inside the ${board} Grade ${grade} syllabus.
 ${HINT_LADDER_RULES}

@@ -46,6 +46,7 @@ import {
 } from './prompts';
 import { screenInput, screenOutput } from './guardrails';
 import { subjectGuidanceFor } from './subject-prompts';
+import { toSourceNotation, usesLatex } from './plainMath';
 
 /** Questions per drafting call: small enough to finish well inside one attempt's timeout. */
 export const SIMILAR_CHUNK_SIZE = 6;
@@ -152,7 +153,7 @@ export const similarCheckJsonSchema = {
 } as const;
 
 const clamp = (s: string, n: number): string => s.replace(/\s+/g, ' ').trim().slice(0, n);
-const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const rawText = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** A paper row as drafting reads it. */
 export interface SimilarSource {
@@ -175,6 +176,10 @@ export function normalizeSimilarDraft(
   if (typeof raw !== 'object' || raw === null) return null;
   const record = raw as Record<string, unknown>;
   const isMcq = source.type === 'MCQ';
+  // Every field in the source's notation: plain text for a plain-text paper,
+  // whatever the model wrapped in $ signs (`toSourceNotation`).
+  const latex = usesLatex([source.question, ...(source.options ?? [])].join(' '));
+  const text = (v: unknown): string => toSourceNotation(rawText(v), latex);
 
   const options = isMcq && Array.isArray(record.options) ? record.options.map(text) : null;
   const idx = record.correctOptionIdx;

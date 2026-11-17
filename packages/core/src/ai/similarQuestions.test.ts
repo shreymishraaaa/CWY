@@ -113,6 +113,47 @@ describe('normalizeSimilarDraft', () => {
     ).toBeNull();
   });
 
+  it('writes a plain-text paper’s draft in plain text — no $ signs round its numbers', () => {
+    const knockout: SimilarSource = {
+      index: 7,
+      type: 'MCQ',
+      question: 'Knockout tournament with 34 teams. Byes:',
+      options: ['30', '2', '14', '32'],
+      answer: '30',
+      marks: 1,
+    };
+    const draft = normalizeSimilarDraft(
+      {
+        question: 'Knockout tournament with $40$ teams. Byes:',
+        options: ['$24$', '$8$', '$16$', '$32$'],
+        correctOptionIdx: 0,
+        answer: '$24$',
+        lightHint: 'Find the power of $2$ just above the number of teams.',
+        explanation:
+          'Byes = next power of 2 − number of teams.\n1. Next power of 2 above $40$ — $2^6 = 64$.\n2. Subtract — $64 - 40 = 24$.',
+        markingScheme: [],
+        mistakes: [],
+      },
+      knockout,
+    );
+    expect(draft?.question).toBe('Knockout tournament with 40 teams. Byes:');
+    expect(draft?.options).toEqual(['24', '8', '16', '32']);
+    expect(draft?.answer).toBe('24');
+    expect(draft?.lightHint).toBe('Find the power of 2 just above the number of teams.');
+    expect(draft?.explanation).toBe(
+      'Byes = next power of 2 − number of teams.\n1. Next power of 2 above 40 — 2⁶ = 64.\n2. Subtract — 64 - 40 = 24.',
+    );
+  });
+
+  it('keeps a LaTeX paper’s maths in LaTeX', () => {
+    const latex: SimilarSource = { ...mcq, question: 'Simplify $\\frac{96}{404}$:' };
+    const draft = normalizeSimilarDraft(
+      { ...mcqDraft, question: 'Simplify $\\frac{135}{225}$:' },
+      latex,
+    );
+    expect(draft?.question).toBe('Simplify $\\frac{135}{225}$:');
+  });
+
   it('drops anything that is not an object', () => {
     expect(normalizeSimilarDraft('a question', mcq)).toBeNull();
     expect(normalizeSimilarDraft(null, mcq)).toBeNull();
