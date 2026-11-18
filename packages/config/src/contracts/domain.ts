@@ -1149,8 +1149,24 @@ export interface MoveStudentsResultDTO {
   moved: number;
   /** Already in that class. */
   unchanged: number;
+  /**
+   * In a test of the class they are leaving: they move two minutes after they
+   * submit it (`ClassMoveHold`), not now, so the test is not cut short.
+   */
+  waiting: { membershipId: string; name: string; paperTitle: string }[];
   failed: { membershipId: string; name: string | null; error: string }[];
 }
+
+/**
+ * `GET /me/class-move` — a move staff made while the student was in a test.
+ * `waiting`: still in that test. `counting`: submitted; the move takes
+ * effect at `effectiveAt`. `applied`: done in the last few minutes.
+ */
+export type ClassMoveStatusDTO =
+  | { status: 'none' }
+  | { status: 'waiting'; classroomName: string }
+  | { status: 'counting'; classroomName: string; effectiveAt: string }
+  | { status: 'applied'; classroomName: string };
 
 /** One sitting of a paper set for a class, as Past records shows it. */
 export interface PastRecordSittingDTO {
@@ -1249,6 +1265,15 @@ export interface TenantStudentDTO {
   rollNumber: string | null;
   activatedAt: string | null;
   classrooms: { id: string; name: string }[];
+  /** A move waiting for them to finish a test; null when there is none. */
+  pendingMove: PendingClassMoveDTO | null;
+}
+
+/** A move that waits for the student to finish a test, as the roster shows it. */
+export interface PendingClassMoveDTO {
+  classroomName: string;
+  /** Null while they are still in the test. */
+  effectiveAt: string | null;
 }
 
 /** `GET /tenant-admin/students` — one page, newest first. */

@@ -135,7 +135,6 @@ platformRouter.get(
         signupPolicy: true,
         teachersMayCreateStudents: true,
         teachersMayResetStudents: true,
-        studentsMayEditOwnName: true,
         logoUrl: true,
         themeColor: true,
         createdAt: true,

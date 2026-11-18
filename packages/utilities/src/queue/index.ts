@@ -18,6 +18,7 @@
 import { Queue, type JobsOptions } from 'bullmq';
 import {
   AI_JOB_RETRY,
+  CLASS_MOVE_JOBS,
   COMMON_ERRORS_JOBS,
   JOB_RETENTION,
   NOTIFICATION_JOBS,
@@ -26,6 +27,8 @@ import {
   aiGradeJobSchema,
   answerReviewJobSchema,
   type AnswerReviewJobData,
+  classMoveJobSchema,
+  type ClassMoveJobData,
   customPaperExtractJobSchema,
   reportJobSchema,
   topicCommonErrorsJobSchema,
@@ -180,6 +183,31 @@ export async function enqueueTopicCommonErrors(data: TopicCommonErrorsJobData): 
 }
 
 /**
+ * Apply a held class move at the end of the student's countdown.
+ *
+ * Keyed by the hold AND its deadline: a retried submit or a double enqueue
+ * lands on the job already waiting, while a newer countdown for the same
+ * student gets its own. Missing it costs a minute, not the move — the sweep
+ * applies anything due.
+ */
+export async function enqueueClassMoveApply(
+  data: ClassMoveJobData,
+  effectiveAt: Date,
+): Promise<string> {
+  const payload = classMoveJobSchema.parse(data);
+  // BullMQ rejects most ids containing ':', so the parts are joined with '__'.
+  const jobId = ['class-move', payload.holdId, effectiveAt.getTime()].join('__');
+  await getQueue(QUEUE_NAMES.CLASS_MOVES).add(CLASS_MOVE_JOBS.APPLY, payload, {
+    jobId,
+    delay: Math.max(0, effectiveAt.getTime() - Date.now()),
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 5_000 },
+    ...JOB_RETENTION,
+  });
+  return jobId;
+}
+
+/**
  * Register the repeatable cron jobs. Called once at worker boot.
  *
  * All schedules run in Asia/Kolkata: these are student-facing nudges, so "18:00"
@@ -189,6 +217,7 @@ export async function scheduleRepeatableJobs(): Promise<void> {
   const notifications = getQueue(QUEUE_NAMES.NOTIFICATIONS);
   const studyPlan = getQueue(QUEUE_NAMES.STUDY_PLAN);
   const commonErrors = getQueue(QUEUE_NAMES.COMMON_ERRORS);
+  const classMoves = getQueue(QUEUE_NAMES.CLASS_MOVES);
 
   const cron = (pattern: string): JobsOptions => ({
     repeat: { pattern, tz: 'Asia/Kolkata' },
@@ -207,11 +236,14 @@ export async function scheduleRepeatableJobs(): Promise<void> {
   );
   await studyPlan.add(STUDY_PLAN_JOB, {}, cron(env.STUDY_PLAN_CRON));
   await commonErrors.add(COMMON_ERRORS_JOBS.SWEEP, {}, cron(env.COMMON_ERRORS_CRON));
+  // Every minute: the safety net under each move's own timed job, and what
+  // releases a move whose test was abandoned.
+  await classMoves.add(CLASS_MOVE_JOBS.SWEEP, {}, { repeat: { every: 60_000 }, ...JOB_RETENTION });
 
   logger.info('Repeatable jobs registered');
 }
 
-export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB, COMMON_ERRORS_JOBS };
+export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB, COMMON_ERRORS_JOBS, CLASS_MOVE_JOBS };
 export type {
   AiGradeJobData,
   ReportJobData,

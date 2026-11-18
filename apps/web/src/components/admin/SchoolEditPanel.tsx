@@ -53,7 +53,6 @@ interface TenantDetail {
   signupPolicy: SignupPolicy;
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
-  studentsMayEditOwnName: boolean;
   /** The boards CWY set it up to teach. */
   boards: Board[];
   staff: StaffMember[];
@@ -65,7 +64,6 @@ interface Draft {
   signupPolicy: SignupPolicy;
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
-  studentsMayEditOwnName: boolean;
   boards: Set<Board>;
 }
 
@@ -83,11 +81,6 @@ const TOGGLES: { key: keyof Draft & `${string}May${string}`; label: string; hint
     key: 'teachersMayResetStudents',
     label: 'Teachers may reset student passwords',
     hint: 'Again only their own classrooms. Admins always can.',
-  },
-  {
-    key: 'studentsMayEditOwnName',
-    label: 'Students may edit their own name',
-    hint: 'Leave off where the roster must match school records.',
   },
 ];
 
@@ -116,7 +109,6 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
         signupPolicy: detail.data.signupPolicy,
         teachersMayCreateStudents: detail.data.teachersMayCreateStudents,
         teachersMayResetStudents: detail.data.teachersMayResetStudents,
-        studentsMayEditOwnName: detail.data.studentsMayEditOwnName,
         boards: new Set(detail.data.boards),
       });
     }

@@ -248,6 +248,11 @@ export function SchoolRosterPage({
         ? `Moved ${result.moved} student${result.moved === 1 ? '' : 's'} to ${targetName(classroomId)}.`
         : '',
       result.unchanged > 0 ? `${result.unchanged} already there.` : '',
+      // Moved mid-test: they finish it first, then move two minutes after
+      // submitting while their report counts it down.
+      result.waiting.length > 0
+        ? `${result.waiting.map((w) => `${w.name} (in “${w.paperTitle}”)`).join(', ')} will move two minutes after finishing their test.`
+        : '',
     ].filter(Boolean);
     return parts.join(' ');
   };
@@ -774,6 +779,17 @@ export function SchoolRosterPage({
                           }}
                         >
                           Temporary password
+                        </span>
+                      )}
+                      {student.pendingMove && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
+                          style={{ background: 'var(--blue-bg)', color: 'var(--blue-deep)' }}
+                          title="Moved while taking a test: they finish it, then move two minutes after submitting."
+                        >
+                          {student.pendingMove.effectiveAt
+                            ? `Moving to ${student.pendingMove.classroomName} shortly`
+                            : `Moving to ${student.pendingMove.classroomName} after their test`}
                         </span>
                       )}
                       {student.credentialMode === 'SELF_MANAGED' && (

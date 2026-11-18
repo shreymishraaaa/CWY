@@ -552,6 +552,8 @@ model Tenant {
   teachersMayCreateStudents Boolean @default(false)
   teachersMayResetStudents  Boolean @default(false)
   // Whether a school-managed student may edit their own display name.
+  // Retired, awaiting a contract migration: a school student's name is fixed
+  // once entered, whatever the school would allow. Never read it again.
   studentsMayEditOwnName    Boolean @default(false)
 
   // Branding actually consumed by the login surface. Anything the UI does not
@@ -603,6 +605,7 @@ model Tenant {
   peerPairs         PeerPair[]
   homework          Homework[]
   ptmReports        PTMReport[]
+  classMoveHolds    ClassMoveHold[]
   customPapers      CustomPaper[]
   questionReports   QuestionReport[]
   resourcePicks     TeacherResourcePick[]
@@ -690,6 +693,7 @@ model TenantMembership {
   booksUploaded       ClassBook[]
   scopePeriods        StudentScopePeriod[]
   auditEvents         TenantAuditLog[]          @relation("AuditActorMembership")
+  classMoveHold       ClassMoveHold?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -772,6 +776,7 @@ model Classroom {
   enrollments  ClassroomEnrollment[]
   papers       Paper[]
   customPapers CustomPaper[]
+  moveHolds    ClassMoveHold[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1374,6 +1379,40 @@ model Paper {
 
 // ─────────────────────── Attempts & assessment ───────────────────────
 
+/// A class move waiting for the student to finish a test.
+///
+/// Staff moved the student while they were sitting a paper set for the class
+/// they are leaving. Moving them there and then would lock them out of the
+/// test half-way (a class's papers belong to the class), so the move waits:
+/// when that sitting is submitted, `effectiveAt` is set two minutes ahead —
+/// the student's report screen counts it down — and the move is applied then,
+/// by the worker or by the student's next request, whichever comes first. A
+/// sitting that is abandoned releases the move once its paper's time is up.
+///
+/// One row per student: a newer move replaces it, and a direct move cancels
+/// it. `appliedAt` is claimed before the move is written, so it is applied
+/// once however many callers race to it.
+model ClassMoveHold {
+  id                String    @id @default(cuid())
+  tenantId          String
+  membershipId      String    @unique
+  toClassroomId     String
+  studentPaperId    String
+  requestedByUserId String?
+  requestedAt       DateTime  @default(now())
+  effectiveAt       DateTime?
+  appliedAt         DateTime?
+
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership   TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  toClassroom  Classroom        @relation(fields: [toClassroomId], references: [id], onDelete: Cascade)
+  studentPaper StudentPaper     @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, appliedAt])
+  @@index([appliedAt, effectiveAt])
+  @@index([studentPaperId])
+}
+
 model StudentPaper {
   id          String    @id @default(cuid())
   // The workspace this sitting belongs to. Attempt, QuestionResult,
@@ -1403,6 +1442,7 @@ model StudentPaper {
   attempts        Attempt[]
   questionResults QuestionResult[]
   rungs           LadderRung[]
+  classMoveHolds  ClassMoveHold[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -10,7 +10,13 @@ import {
 } from '@cwy/config';
 import { fromNodeHeaders } from 'better-auth/node';
 import { academicScopeBody, profileBody } from '@cwy/config/contracts';
-import { capabilitiesFor, listMemberships, listStudentHomework } from '@cwy/core';
+import {
+  capabilitiesFor,
+  classMoveStatusFor,
+  listMemberships,
+  listStudentHomework,
+} from '@cwy/core';
+import type { ClassMoveStatusDTO } from '@cwy/config/contracts';
 import { auth } from '../auth';
 import { requireAuth, requireTenantContext, capabilityContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -33,6 +39,31 @@ import { fail, ok } from '../lib/envelope';
  */
 export const profileRouter: Router = Router();
 profileRouter.use(requireAuth);
+
+/**
+ * GET /api/v1/me/class-move — a move staff made while this student was in a
+ * test. Once that test is submitted, the report screen counts down to
+ * `effectiveAt`; asking again after it applies the move if nothing else has,
+ * so the countdown ending IS the move.
+ */
+profileRouter.get(
+  '/class-move',
+  requireTenantContext,
+  rateLimit({ windowMs: 60_000, max: 60, label: 'class-move-status', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const membership = req.membership;
+    if (!membership || membership.role !== 'STUDENT') {
+      return ok(res, { status: 'none' } satisfies ClassMoveStatusDTO);
+    }
+    const status = await classMoveStatusFor(req.tenant!.id, membership.id);
+    ok(
+      res,
+      (status.status === 'counting'
+        ? { ...status, effectiveAt: status.effectiveAt.toISOString() }
+        : status) satisfies ClassMoveStatusDTO,
+    );
+  }),
+);
 
 /**
  * Everything the sign-up questionnaire asks for.
@@ -95,9 +126,9 @@ profileRouter.get(
         onboardedAt: row?.onboardedAt ?? null,
       }),
       onboardedAt: row?.onboardedAt ?? null,
-      // The school's policy decides what a managed student may edit about
-      // themselves. A self-managed B2C student owns all of it.
-      canEditName: user.credentialMode === 'SELF_MANAGED' || req.tenant!.studentsMayEditOwnName,
+      // A school student's name is fixed once their school enters it; a
+      // self-managed B2C student owns theirs.
+      canEditName: user.credentialMode === 'SELF_MANAGED',
       canEditScope: user.credentialMode === 'SELF_MANAGED',
     });
   }),
@@ -119,15 +150,13 @@ profileRouter.put(
     const membership = req.membership!;
     const rest = parsed.data;
 
-    // A school-managed student's name belongs to the school's records unless the
-    // school says otherwise. They can still request a correction; they cannot
-    // silently rename themselves on a roster the school reads.
+    // A school-managed student's name is the school's record of them, fixed
+    // once entered — the roster cannot change it either.
     if (
       user.credentialMode === 'TENANT_MANAGED' &&
-      !req.tenant!.studentsMayEditOwnName &&
       (rest.firstName !== undefined || rest.lastName !== undefined)
     ) {
-      return fail(res, 403, 'Ask your school to update your name.');
+      return fail(res, 403, 'Your name is kept by your school and cannot be changed here.');
     }
 
     // Board and grade are answered here once, at onboarding, and are read-only

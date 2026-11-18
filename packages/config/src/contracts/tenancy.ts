@@ -124,7 +124,6 @@ export const updateTenantBody = z.object({
   signupPolicy: z.enum(SIGNUP_POLICIES).optional(),
   teachersMayCreateStudents: z.boolean().optional(),
   teachersMayResetStudents: z.boolean().optional(),
-  studentsMayEditOwnName: z.boolean().optional(),
   logoUrl: z.string().url().max(500).nullable().optional(),
   themeColor: z
     .string()
@@ -418,6 +417,13 @@ export const moveStudentsBody = z.object({
   classroomId: z.string().min(1).max(64),
 });
 export type MoveStudentsBody = z.infer<typeof moveStudentsBody>;
+
+/**
+ * How long a student who was moved mid-test keeps their old class after
+ * submitting: their report screen counts it down, so they read the report
+ * before the old class's papers stop being theirs.
+ */
+export const CLASS_MOVE_GRACE_SECONDS = 120;
 
 /** A teacher's Past records: former students, by name or admission number, in one class or all. */
 export const pastRecordsQuery = z.object({

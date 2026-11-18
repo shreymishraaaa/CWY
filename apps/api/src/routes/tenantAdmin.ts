@@ -39,7 +39,10 @@ import {
   can,
   classTeacherClassroomIds,
   createClassroom,
+  cancelClassMoveHold,
+  holdClassMove,
   isClassTeacherOfStudent,
+  liveSittingInClasses,
   placeStudentInClassroom,
   listClassrooms,
   mayTenantResetCredential,
@@ -182,7 +185,6 @@ tenantAdminRouter.get(
       signupPolicy: tenant.signupPolicy,
       teachersMayCreateStudents: tenant.teachersMayCreateStudents,
       teachersMayResetStudents: tenant.teachersMayResetStudents,
-      studentsMayEditOwnName: tenant.studentsMayEditOwnName,
       logoUrl: tenant.logoUrl,
       themeColor: tenant.themeColor,
     });
@@ -205,7 +207,6 @@ tenantAdminRouter.patch(
         signupPolicy: true,
         teachersMayCreateStudents: true,
         teachersMayResetStudents: true,
-        studentsMayEditOwnName: true,
         logoUrl: true,
         themeColor: true,
       },
@@ -708,6 +709,9 @@ tenantAdminRouter.get(
           where: { leftAt: null },
           select: { classroom: { select: { id: true, name: true } } },
         },
+        classMoveHold: {
+          select: { appliedAt: true, effectiveAt: true, toClassroom: { select: { name: true } } },
+        },
       },
     });
     const students = rows.slice(0, limit);
@@ -739,6 +743,13 @@ tenantAdminRouter.get(
         rollNumber: student.studentProfile?.rollNumber ?? null,
         activatedAt: student.studentProfile?.activatedAt ?? null,
         classrooms: student.classroomEnrollment.map((e) => e.classroom),
+        pendingMove:
+          student.classMoveHold && !student.classMoveHold.appliedAt
+            ? {
+                classroomName: student.classMoveHold.toClassroom.name,
+                effectiveAt: student.classMoveHold.effectiveAt?.toISOString() ?? null,
+              }
+            : null,
       })),
     });
   }),
@@ -1015,6 +1026,11 @@ tenantAdminRouter.patch(
  * Nothing is deleted: the old class's sittings stay with its teachers (Past
  * records), and the student starts afresh in the new one.
  *
+ * A student sitting a test of a class they are leaving is not moved now — it
+ * would lock them out of the test half-way. Their move is held
+ * (`ClassMoveHold`) and applied two minutes after they submit, while their
+ * report screen counts it down; everyone else moves at once.
+ *
  * Who may: a school admin, any student into any current class; a class
  * teacher, the students of their own class — into any current class, because
  * promoting their class means sending it to next year's room.
@@ -1051,7 +1067,7 @@ tenantAdminRouter.post(
     });
     const byId = new Map(students.map((student) => [student.id, student]));
 
-    const result: MoveStudentsResultDTO = { moved: 0, unchanged: 0, failed: [] };
+    const result: MoveStudentsResultDTO = { moved: 0, unchanged: 0, waiting: [], failed: [] };
     for (const membershipId of new Set(parsed.data.membershipIds)) {
       const student = byId.get(membershipId);
       if (!student) {
@@ -1067,9 +1083,42 @@ tenantAdminRouter.post(
         result.failed.push({ membershipId, name, error: 'Not in your class.' });
         continue;
       }
-      const placement = await prisma.$transaction((tx) =>
-        placeStudentInClassroom(tx, { tenantId, membershipId, classroom }),
-      );
+      // In a test of a class they are leaving? Then the move waits for it.
+      const leaving = await prisma.classroomEnrollment.findMany({
+        where: {
+          tenantId,
+          membershipId,
+          leftAt: null,
+          classroom: { archivedAt: null },
+          classroomId: { not: classroom.id },
+        },
+        select: { classroomId: true },
+      });
+      const inTest = await liveSittingInClasses(prisma, {
+        tenantId,
+        studentUserId: student.userId,
+        classroomIds: leaving.map((place) => place.classroomId),
+        now: new Date(),
+      });
+      if (inTest) {
+        await prisma.$transaction((tx) =>
+          holdClassMove(tx, {
+            tenantId,
+            membershipId,
+            toClassroomId: classroom.id,
+            studentPaperId: inTest.id,
+            requestedByUserId: req.user!.id,
+          }),
+        );
+        result.waiting.push({ membershipId, name, paperTitle: inTest.paperTitle });
+        continue;
+      }
+
+      // Moved now: any move still waiting for them is superseded.
+      const placement = await prisma.$transaction(async (tx) => {
+        await cancelClassMoveHold(tx, membershipId);
+        return placeStudentInClassroom(tx, { tenantId, membershipId, classroom });
+      });
       if (!placement.changed) {
         result.unchanged += 1;
         continue;
@@ -1094,7 +1143,9 @@ tenantAdminRouter.post(
     logger.info('Students moved', {
       tenantId,
       classroomId: classroom.id,
-      ...result,
+      moved: result.moved,
+      unchanged: result.unchanged,
+      waiting: result.waiting.length,
       failed: result.failed.length,
     });
     ok(res, result);
