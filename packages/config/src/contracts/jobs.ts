@@ -89,7 +89,18 @@ export const NOTIFICATION_JOBS = {
   FORMULA_BRUSHUP: 'formula-brushup',
   PARENT_DIGEST: 'parent-weekly-digest',
   WEEKLY_SHEET: 'weekly-sheet',
+  // Staff mail (apps/worker jobs/staffMail.ts). The first four are crons; a
+  // school created is enqueued by the platform route that created it.
+  REVIEW_DIGEST: 'staff-review-digest',
+  CLASS_WEEKLY: 'staff-class-weekly',
+  SCHOOL_WEEKLY: 'staff-school-weekly',
+  MAIL_HEALTH: 'platform-mail-health',
+  SCHOOL_CREATED: 'platform-school-created',
 } as const;
+
+/** `platform-school-created` — which school, so the alert can name it. */
+export const schoolCreatedJobSchema = z.object({ ...tenantScoped });
+export type SchoolCreatedJobData = z.infer<typeof schoolCreatedJobSchema>;
 
 export const STUDY_PLAN_JOB = 'daily-study-plan' as const;
 

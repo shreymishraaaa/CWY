@@ -3,6 +3,7 @@ export * from './roster';
 export * from './enrolment';
 export * from './classMoves';
 export * from './classrooms';
+export * from './staffScope';
 export * from './audit';
 export * from './tenants';
 export * from './credentials';

@@ -77,6 +77,11 @@ const schema = z.object({
   // 01:30 IST: after the evening's practice, clear of the 03:00 study plan, and
   // the summaries are fresh before anyone opens Practice in the morning.
   COMMON_ERRORS_CRON: z.string().default('30 1 * * *'),
+  // Staff mail. The review reminder lands before the school day ends; the
+  // weekly summaries are waiting on Monday morning, class before school.
+  REVIEW_DIGEST_CRON: z.string().default('0 16 * * 1-6'),
+  CLASS_WEEKLY_CRON: z.string().default('0 7 * * 1'),
+  SCHOOL_WEEKLY_CRON: z.string().default('30 7 * * 1'),
 
   // ── Bootstrap platform super admin ──
   //

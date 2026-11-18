@@ -1,11 +1,18 @@
 import { Resend } from 'resend';
-import { env, isProduction, logger } from '@cwy/config';
+import { env, isInternalEmail, isProduction, logger } from '@cwy/config';
+import { recordMailFailure } from '@cwy/utilities';
 
 /**
  * Transactional email through Resend.
  *
- * Better Auth calls into here for verification and password-reset mail; the
- * worker uses the same helpers for notification digests.
+ * Better Auth calls into here for verification and password-reset mail. The
+ * worker has its own sender for notifications and staff mail (apps/worker
+ * `lib/email.ts`); both count their failures in the same place
+ * (`recordMailFailure`), which is what the super admins' alert reads.
+ *
+ * Better Auth runs these sends in the background and swallows their errors, so
+ * a failed reset reaches nobody but this log and that count — the reason both
+ * exist.
  *
  * Without a `RESEND_API_KEY` outside production, the message is logged instead
  * of sent — including the action URL — so the whole signup/verify/reset flow is
@@ -51,6 +58,12 @@ export async function sendEmail({
   idempotencyKey,
   actionUrl,
 }: SendEmailArgs): Promise<void> {
+  // A school-issued account's address is a reserved `.invalid` placeholder
+  // (`internalEmailFor`) that no mail can reach — creating a student signs
+  // them up, and Better Auth would otherwise mail a verification link to it.
+  // Skipped quietly: there is no one to tell.
+  if (isInternalEmail(to)) return;
+
   if (!resend) {
     if (isProduction) {
       throw new Error('RESEND_API_KEY is required in production.');
@@ -68,10 +81,49 @@ export async function sendEmail({
 
   if (error) {
     logger.error('Resend delivery failed', { to: maskEmail(to), subject, error });
+    await recordMailFailure({ subject, error: error.message, source: 'api' });
     throw error;
   }
 
   logger.info('Email sent', { to: maskEmail(to), subject, id: data?.id });
+}
+
+/**
+ * Is `EMAIL_FROM` on a domain Resend will send from? Asked once at boot.
+ *
+ * Resend refuses every message from an unverified domain, and Better Auth hides
+ * that refusal — so a one-letter typo in the sender silently stops every
+ * password reset. This makes it a loud error at start-up instead. Never throws:
+ * a key without permission to list domains, or Resend being down, only skips
+ * the check.
+ */
+export async function checkMailSender(): Promise<void> {
+  if (!resend) return;
+  const domain = /@([^>s]+)>?s*$/.exec(env.EMAIL_FROM)?.[1]?.toLowerCase();
+  if (!domain) {
+    logger.error('EMAIL_FROM has no address in it — no email can be sent.', {
+      emailFrom: env.EMAIL_FROM,
+    });
+    return;
+  }
+  try {
+    const { data, error } = await resend.domains.list();
+    if (error || !data) {
+      logger.warn('Could not check the email sender with Resend', { err: error?.message });
+      return;
+    }
+    const verified = data.data.filter((row) => row.status === 'verified').map((row) => row.name);
+    if (!verified.includes(domain)) {
+      logger.error(
+        `EMAIL_FROM is on ${domain}, which is not a verified Resend domain — every email will be refused. Fix EMAIL_FROM or verify the domain in Resend.`,
+        { senderDomain: domain, verifiedDomains: verified },
+      );
+      return;
+    }
+    logger.info('Email sender verified', { senderDomain: domain });
+  } catch (err) {
+    logger.warn('Could not check the email sender with Resend', { err: (err as Error).message });
+  }
 }
 
 // ── Templates ───────────────────────────────────────────────────────────────
@@ -104,7 +156,13 @@ function button(url: string, label: string): string {
     </p>`;
 }
 
-export async function sendVerificationEmail({ to, url }: { to: string; url: string }): Promise<void> {
+export async function sendVerificationEmail({
+  to,
+  url,
+}: {
+  to: string;
+  url: string;
+}): Promise<void> {
   await sendEmail({
     to,
     actionUrl: url,

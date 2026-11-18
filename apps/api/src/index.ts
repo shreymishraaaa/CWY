@@ -2,6 +2,7 @@ import { env, logger } from '@cwy/config';
 import { createApp } from './app';
 import { ensureFirstPartyTenant } from '@cwy/core';
 import { ensureBootstrapSuperAdmin } from './lib/bootstrapAdmin';
+import { checkMailSender } from './lib/email';
 
 /**
  * Reconcile the two singletons this installation cannot run without, BEFORE
@@ -59,6 +60,9 @@ const app = createApp();
 
 const server = app.listen(env.API_PORT, () => {
   logger.info('CWY API listening', { port: env.API_PORT, env: env.NODE_ENV });
+  // After binding, and never awaited: a mail misconfiguration is worth a loud
+  // log line, not a refusal to serve.
+  void checkMailSender();
 });
 
 // Slightly above a typical 60s upstream idle timeout, so the proxy closes
