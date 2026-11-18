@@ -206,7 +206,12 @@ questionId)`, `Homework(tenantId, paperId, studentId)`,
    but it writes those into `ClassroomTeacherScope` and `Classroom.classTeacher`
    through the same normalization the classroom editor uses
    (`writeTeacherClasses` / `normalizeScopeRows` in `packages/core/src/tenancy`)
-   — there is still no school-wide record of what anyone teaches.
+   — there is still no school-wide record of what anyone teaches. The staff
+   form's **Subject teacher** / **Class teacher** ticks are the form's alone
+   (`apps/web/src/lib/teacherDuties.ts`): a subject teacher IS someone with scope
+   rows, a class teacher IS a classroom's `classTeacher`, and unticking one sends
+   it empty. Do not add a role column or flag for either — it would be a second
+   answer to "what may they read" that drifts from the rows.
 
    A paper is set FOR a classroom, and read by its author, that classroom's
    teachers of that subject, that classroom's **class teacher** (every subject —
