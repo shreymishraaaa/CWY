@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
-import type { BinColor, Question, WorkedExample } from '@/types';
+import type { BinColor, PracticeAttemptResult, Question, WorkedExample } from '@/types';
 import { BIN_LABEL } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
 import { MCQInput } from '@/components/exam/MCQInput';
@@ -14,7 +14,7 @@ import { WatchVideosButton } from '@/components/video/VideoLibrary';
 type SubmitResult = {
   isCorrect: boolean;
   bin?: BinColor;
-  support?: { tipsText?: string; theoryRef?: string; videoRef?: string } | null;
+  support?: PracticeAttemptResult['support'];
 };
 
 interface Props {
@@ -122,12 +122,12 @@ export function PracticeAnswerCard({
             <>
               {result.support?.tipsText && <p style={{ color: 'var(--text-body)' }}>💡 {result.support.tipsText}</p>}
               {result.support?.theoryRef && <p style={{ color: 'var(--ink-2)' }}>📖 Theory: {result.support.theoryRef}</p>}
-              {result.support?.videoRef && (
-                <WatchVideosButton source={{ videoRef: result.support.videoRef }} title="Concept videos" className="text-left underline">
+              {Boolean(result.support?.videoRef || result.support?.videos?.length) && (
+                <WatchVideosButton source={{ videoRef: result.support?.videoRef, videos: result.support?.videos }} title="Concept videos" className="text-left underline">
                   <span style={{ color: 'var(--info)' }}>📹 Watch concept videos</span>
                 </WatchVideosButton>
               )}
-              {!result.support?.tipsText && !result.support?.theoryRef && !result.support?.videoRef && (
+              {!result.support?.tipsText && !result.support?.theoryRef && !result.support?.videoRef && !result.support?.videos?.length && (
                 <p style={{ color: 'var(--ink-3)' }}>No extra helplines for this question.</p>
               )}
             </>

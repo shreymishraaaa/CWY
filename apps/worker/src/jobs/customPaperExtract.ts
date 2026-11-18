@@ -4,10 +4,13 @@ import { Prisma, prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   MAX_PDF_BYTES,
+  QUESTION_VIDEOS,
+  questionVideoQueries,
   type CustomPaperExtractJobData,
   type SimilarQuestionItem,
+  type VideoDTO,
 } from '@cwy/config/contracts';
-import { questionTypeFor, subjectConcepts } from '@cwy/core';
+import { placeOf, questionTypeFor, subjectConcepts } from '@cwy/core';
 import {
   AiContentRefused,
   AiNotConfigured,
@@ -21,7 +24,12 @@ import {
   tagQuestionsWithAi,
   type PaperSolveItem,
 } from '@cwy/core/ai';
-import { getObjectBytes, ObjectTooLargeError } from '@cwy/utilities';
+import {
+  findQuestionVideos,
+  getObjectBytes,
+  isYouTubeConfigured,
+  ObjectTooLargeError,
+} from '@cwy/utilities';
 
 /**
  * Custom-paper extraction, solving and tagging — a teacher's upload, or a
@@ -32,8 +40,8 @@ import { getObjectBytes, ObjectTooLargeError } from '@cwy/utilities';
  * sends the original bytes through OpenRouter, files each extracted question
  * under one of the subject's real sub-topics in a second, much smaller call,
  * drafts each row's similar questions — what a student meets at tries 2 and 3
- * instead of the same question again — and persists the rows for review.
- * Nothing is published from here.
+ * instead of the same question again — finds two to five YouTube videos for
+ * each, and persists the rows for review. Nothing is published from here.
  *
  * The byte hash is calculated before the paid model call, so re-uploading the
  * same PDF can reuse the prior result without any OCR or text-extraction pass.
@@ -113,7 +121,11 @@ async function tagRows(
   return tagged;
 }
 
-type DraftRow = PaperSolveItem & { similar?: SimilarQuestionItem[] };
+type DraftRow = PaperSolveItem & {
+  subtopicId?: string | null;
+  similar?: SimilarQuestionItem[];
+  videos?: VideoDTO[];
+};
 
 /**
  * Draft every row's similar questions, with the prompt for the paper's subject
@@ -163,6 +175,90 @@ async function withSimilarQuestions(
     );
   } catch (err) {
     logger.warn('custom-paper-extract: similar questions unavailable', {
+      customPaperId: paper.id,
+      err: err instanceof Error ? err.name : String(err),
+    });
+    return items;
+  }
+}
+
+/**
+ * Searches one upload may spend finding videos. Each is 100 of the project's
+ * 10,000 daily YouTube units, shared with every other upload and with the
+ * students' library, so a forty-question paper cannot spend the day alone. The
+ * sub-topics are searched first (`findQuestionVideos`), so even a paper that
+ * runs out gives every question its sub-topic's videos.
+ */
+const PAPER_VIDEO_SEARCHES = 20;
+/** No new search starts after this, whatever is left of the budget above. */
+const VIDEO_BUDGET_MS = 60_000;
+
+/**
+ * Find two to five YouTube videos for every row that has none — the help the
+ * exam plays after a student's second try. Here, before 'review', for the same
+ * reason as the similar questions: the editor saves rows whole.
+ *
+ * `focus` is what the reader called each question before tagging replaced it
+ * with the sub-topic's name; it is the most specific search there is.
+ *
+ * Never fails the extraction. With no YouTube key, a spent quota or nothing
+ * found, a row publishes without videos and the exam searches its sub-topic
+ * live, as it did before; the editor shows which rows are short.
+ */
+async function withVideos(
+  paper: {
+    id: string;
+    tenantId: string;
+    isGlobal: boolean;
+    board: string;
+    grade: string;
+    subjectId: string | null;
+  },
+  items: DraftRow[],
+  focus: ReadonlyMap<number, string> = new Map(),
+): Promise<DraftRow[]> {
+  const wanting = items.filter((item) => !item.videos?.length);
+  if (wanting.length === 0) return items;
+  if (!isYouTubeConfigured()) {
+    logger.info('custom-paper-extract: YOUTUBE_API_KEY is not set; rows have no videos', {
+      customPaperId: paper.id,
+    });
+    return items;
+  }
+  try {
+    const [concepts, subject] = paper.subjectId
+      ? await Promise.all([
+          subjectConcepts(
+            paper.subjectId,
+            paper.isGlobal ? 'GLOBAL' : { tenantId: paper.tenantId },
+          ),
+          prisma.subject.findUnique({ where: { id: paper.subjectId }, select: { name: true } }),
+        ])
+      : [[], null];
+    const searchable = wanting.flatMap((item) => {
+      const tagged = concepts.find((c) => c.subtopicId === item.subtopicId);
+      const concept = (item.concept ?? '').trim();
+      if (!tagged && !concept) return [];
+      // No fallback topic for an untagged row: there is none to name.
+      const place = placeOf(paper.board, paper.grade, subject?.name ?? '', '', tagged, concept);
+      return [{ index: item.index, queries: questionVideoQueries(place, focus.get(item.index)) }];
+    });
+    const { videos, searches } = await findQuestionVideos(
+      searchable.map((s) => s.queries),
+      { maxSearches: PAPER_VIDEO_SEARCHES, deadline: Date.now() + VIDEO_BUDGET_MS },
+    );
+    const found = new Map(searchable.map((s, i) => [s.index, videos[i] ?? []]));
+    logger.info('custom-paper-extract: videos found', {
+      customPaperId: paper.id,
+      rows: [...found.values()].filter((list) => list.length >= QUESTION_VIDEOS.min).length,
+      of: items.length,
+      searches,
+    });
+    return items.map((item) =>
+      found.get(item.index)?.length ? { ...item, videos: found.get(item.index) } : item,
+    );
+  } catch (err) {
+    logger.warn('custom-paper-extract: videos unavailable', {
       customPaperId: paper.id,
       err: err instanceof Error ? err.name : String(err),
     });
@@ -280,9 +376,11 @@ export async function processCustomPaperExtract(
       // A solve from before rows carried similar questions is copied, then
       // given them: drafting is far cheaper than reading the PDF again.
       const copied = alreadySolved.items as unknown as DraftRow[];
-      const rows = copied.some((row) => row.similar?.length)
+      const drafted = copied.some((row) => row.similar?.length)
         ? copied
         : await withSimilarQuestions(paper, copied);
+      // Likewise videos, for a row the earlier upload found none for.
+      const rows = await withVideos(paper, drafted);
       await prisma.customPaper.update({
         where: { id: paper.id },
         data: {
@@ -317,8 +415,12 @@ export async function processCustomPaperExtract(
       return;
     }
 
+    // The reader's own label for each question, before tagging replaces it
+    // with its sub-topic's name: the most specific video search there is.
+    const focus = new Map(solved.map((item) => [item.index, (item.concept ?? '').trim()]));
     const tagged = await tagRows(paper, solved, deadline);
-    const items = await withSimilarQuestions(paper, tagged);
+    const drafted = await withSimilarQuestions(paper, tagged);
+    const items = await withVideos(paper, drafted, focus);
 
     await prisma.customPaper.update({
       where: { id: paper.id },

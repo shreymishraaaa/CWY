@@ -212,6 +212,25 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
+  // One row's YouTube videos, found again — what the upload found for every row.
+  const videos = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<PlatformPaperDraftDTO>(`/platform/papers/drafts/${detail.id}/videos`, {
+        index,
+      });
+    },
+    onSuccess: (saved, index) => {
+      accept(saved);
+      const count = saved.items.find((item) => item.index === index)?.videos?.length ?? 0;
+      setMessage(
+        `Q${index}: found ${count} video${count === 1 ? '' : 's'}. Watch them before publishing.`,
+      );
+      setError('');
+    },
+    onError: fail,
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -250,7 +269,8 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     generate.isPending ||
     tag.isPending ||
     remove.isPending ||
-    similar.isPending;
+    similar.isPending ||
+    videos.isPending;
   const untagged = items.filter((i) => !concepts.some((c) => c.subtopicId === i.subtopicId));
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
 
@@ -417,6 +437,11 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
             onDraftSimilar={() => {
               if (!reviewable) return setError('Save the draft first.');
               similar.mutate(item.index);
+            }}
+            findingVideos={videos.isPending && videos.variables === item.index}
+            onFindVideos={() => {
+              if (!reviewable) return setError('Save the draft first.');
+              videos.mutate(item.index);
             }}
             onRemove={() => {
               setItems((current) =>

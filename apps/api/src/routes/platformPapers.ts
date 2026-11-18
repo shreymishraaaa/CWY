@@ -19,6 +19,7 @@ import {
   teacherPaperGenerateBody,
   teacherPaperSimilarBody,
   teacherPaperTagBody,
+  teacherPaperVideosBody,
   teamDraftBody,
   type ConceptOption,
   type CustomPaperItem,
@@ -65,6 +66,7 @@ import {
   draftRowSimilar,
   draftRowTeam,
   editorItems,
+  findRowVideos,
   normalizeMcqItem,
   placeOf,
   publishRowWithSimilar,
@@ -727,6 +729,41 @@ platformPapersRouter.post(
 );
 
 /**
+ * POST /api/v1/platform/papers/drafts/:id/videos — find one row's YouTube
+ * videos again (the teacher editor's route, for a past paper). Replaces them
+ * only when it finds some.
+ */
+platformPapersRouter.post(
+  '/drafts/:id/videos',
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 20, label: 'past-paper-videos', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = teacherPaperVideosBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+    const found = await draftRowFor(req, res, parsed.data.index);
+    if (!found) return;
+    const { row, items, at, subject } = found;
+    const item = items[at]!;
+
+    const videos = await findRowVideos(req, res, {
+      board: row.board,
+      grade: row.grade,
+      subjectName: subject.name,
+      concepts: await subjectConcepts(subject.id, 'GLOBAL'),
+      item,
+    });
+    if (!videos) return;
+    items[at] = { ...item, videos };
+    const saved = await prisma.customPaper.update({
+      where: { id: row.id },
+      data: { items: items as unknown as Prisma.InputJsonValue },
+      select: DRAFT_SELECT,
+    });
+    await sendDraft(res, saved);
+  }),
+);
+
+/**
  * POST /api/v1/platform/papers/drafts/:id/similar — draft one row's similar
  * questions again (the teacher editor's route, for a past paper). Replaces
  * them only when AI wrote some that passed.
@@ -855,6 +892,7 @@ platformPapersRouter.post(
             options: fields.options as Prisma.InputJsonValue | undefined,
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
             commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
+            videos: fields.videos as unknown as Prisma.InputJsonValue[],
             subtopicId: tagged.subtopicId,
             conceptKey: keys.get(tagged.subtopicId)!,
             // CWY's own content, for every school. The CHECK constraint
@@ -963,8 +1001,10 @@ const QUESTION_SELECT = {
   markingScheme: true,
   commonErrors: true,
   videoRef: true,
+  videos: true,
   wordLimit: true,
   ownerTenantId: true,
+  variantGroupId: true,
   subtopic: { select: { id: true, name: true, topic: { select: { id: true, name: true } } } },
 } satisfies Prisma.QuestionSelect;
 
@@ -996,6 +1036,7 @@ function itemFromQuestion(row: QuestionRow, index: number): PublishedPaperItem {
     allocatedSeconds: b.allocatedSeconds,
     wordLimit: b.wordLimit,
     videoRef: b.videoRef,
+    videos: b.videos,
     bankId: null,
     aiDrafted: [],
   };
@@ -1185,6 +1226,15 @@ platformPapersRouter.patch(
       data.videoRef = fields.videoRef;
       changed.push('video');
     }
+    // Written to the whole group, below: a similar question's try shows ITS
+    // help, and the videos are the row's, not one question's.
+    const videosChanged =
+      next.videos !== undefined &&
+      JSON.stringify(fields.videos) !== JSON.stringify(current.videos ?? []);
+    if (videosChanged) {
+      data.videos = fields.videos as unknown as Prisma.InputJsonValue[];
+      changed.push('videos');
+    }
 
     // ── The key ──
     const keyChanged =
@@ -1233,7 +1283,17 @@ platformPapersRouter.patch(
     }
 
     if (changed.length > 0) {
-      await prisma.question.update({ where: { id: questionId }, data });
+      await prisma.$transaction([
+        prisma.question.update({ where: { id: questionId }, data }),
+        ...(videosChanged && row.variantGroupId
+          ? [
+              prisma.question.updateMany({
+                where: { variantGroupId: row.variantGroupId, id: { not: questionId } },
+                data: { videos: data.videos as Prisma.InputJsonValue[] },
+              }),
+            ]
+          : []),
+      ]);
       logger.info('Published question edited', {
         paperId: paper.id,
         questionId,

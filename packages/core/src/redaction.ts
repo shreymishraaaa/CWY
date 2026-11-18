@@ -26,6 +26,7 @@ export const ASSIST_FIELDS = [
   'strongHintText',
   'theoryRef',
   'videoRef',
+  'videos',
   'workedExamples',
   'markingScheme',
   'commonErrors',

@@ -6,10 +6,12 @@
 // subjective question a word limit; a live maths preview;
 // TEAM (Tips, Explanation, Answer with its marking scheme, common Mistakes),
 // which AI can fill or rewrite part by part and which stays editable; the
-// third-attempt video; a concept tag that points at a real sub-topic; and,
-// in a paper, the similar questions a student meets at tries 2 and 3.
+// YouTube videos found for it, and a video of the teacher's own; a concept tag
+// that points at a real sub-topic; and, in a paper, the similar questions a
+// student meets at tries 2 and 3.
 import { useMemo, useState, type ReactNode } from 'react';
 import {
+  QUESTION_VIDEOS,
   TEAM_PART_LABEL,
   TEAM_PARTS,
   blankTeamParts,
@@ -24,6 +26,8 @@ import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 import { SimilarQuestionsEditor } from './SimilarQuestionsEditor';
+import { WatchVideosButton } from '@/components/video/VideoLibrary';
+import { formatDuration } from '@/components/video/YouTubePlayer';
 
 const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
@@ -61,6 +65,8 @@ export function PaperItemEditor({
   onRemove,
   draftingSimilar = false,
   onDraftSimilar,
+  findingVideos = false,
+  onFindVideos,
   lockKey = false,
   lockShape = false,
   retagLabel = '↻ Re-tag',
@@ -86,6 +92,13 @@ export function PaperItemEditor({
    * section is not shown.
    */
   onDraftSimilar?: () => void;
+  findingVideos?: boolean;
+  /**
+   * Find this row's YouTube videos again. Absent where there is no draft row
+   * to search for — the Author page, a published paper — and the videos a
+   * row has can then only be watched and removed.
+   */
+  onFindVideos?: () => void;
   /**
    * Hold the question, its options, the marked choice and the Answer part
    * still while the help stays editable — a published paper's key, which
@@ -290,12 +303,22 @@ export function PaperItemEditor({
         />
       )}
 
+      {(onFindVideos || (item.videos?.length ?? 0) > 0) && (
+        <QuestionVideos
+          item={item}
+          locked={locked}
+          finding={findingVideos}
+          onPatch={onPatch}
+          onFind={onFindVideos}
+        />
+      )}
+
       <label className="mt-3 block">
-        <span className={`${LABEL} text-slate-500`}>Video · the third-attempt lifeline</span>
+        <span className={`${LABEL} text-slate-500`}>Your own video · played first</span>
         <input
           value={item.videoRef ?? ''}
           disabled={locked}
-          placeholder="YouTube link — leave blank for a search on this sub-topic"
+          placeholder="A YouTube link — optional"
           onChange={(event) => onPatch(item.index, { videoRef: event.target.value })}
           className={INPUT}
         />
@@ -582,6 +605,113 @@ function TeamPartRow({
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The question's YouTube videos — found for every row while an upload is
+ * read, and played in the exam with the help after the second try. Watched
+ * here in the same player students get, removed one by one, or found again
+ * (after a re-tag, say). Its similar questions carry the same videos.
+ */
+function QuestionVideos({
+  item,
+  locked,
+  finding,
+  onPatch,
+  onFind,
+}: {
+  item: CustomPaperItem;
+  locked: boolean;
+  finding: boolean;
+  onPatch: PatchItem;
+  onFind?: () => void;
+}) {
+  const videos = item.videos ?? [];
+  return (
+    <div className="mt-3">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <span className={`${LABEL} mb-0 text-slate-500`}>
+          Videos · help after the second try
+          {videos.length > 0 ? ` · ${videos.length} of ${QUESTION_VIDEOS.max}` : ''}
+        </span>
+        <span className="flex items-center gap-3">
+          {videos.length > 0 && (
+            <WatchVideosButton
+              source={{ videos }}
+              title={`Q${item.index} videos`}
+              className="text-fs-11 font-semibold text-forest hover:underline"
+            >
+              ▶ Watch
+            </WatchVideosButton>
+          )}
+          {onFind && (
+            <button
+              type="button"
+              disabled={locked || finding}
+              onClick={onFind}
+              className="text-fs-11 font-semibold text-forest hover:underline disabled:cursor-wait disabled:opacity-50"
+            >
+              {finding ? 'Finding videos…' : videos.length ? '↻ Find again' : 'Find videos'}
+            </button>
+          )}
+        </span>
+      </div>
+      {videos.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {videos.map((video) => {
+            const meta = [video.channel, formatDuration(video.durationSeconds)].filter(Boolean);
+            return (
+              <li
+                key={video.id}
+                className="flex items-center gap-2.5 rounded-xl border border-line p-1.5"
+              >
+                {video.thumbnailUrl ? (
+                  <img
+                    src={video.thumbnailUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-9 w-16 flex-none rounded-md object-cover"
+                  />
+                ) : (
+                  <span className="flex h-9 w-16 flex-none items-center justify-center rounded-md bg-paper-sunk text-xs text-slate-400">
+                    ▶
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">
+                    {video.title}
+                  </span>
+                  {meta.length > 0 && (
+                    <span className="block truncate text-fs-11 text-slate-500">
+                      {meta.join(' · ')}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() =>
+                    onPatch(item.index, { videos: videos.filter((v) => v.id !== video.id) })
+                  }
+                  aria-label={`Remove ${video.title}`}
+                  className="rounded-lg px-2 py-1 text-base leading-none text-slate-400 transition-colors duration-150 hover:bg-paper-sunk hover:text-ink disabled:opacity-40"
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {videos.length < QUESTION_VIDEOS.min && (
+        <p className="mt-1 text-fs-11 text-bin-orange-text">
+          {videos.length === 0
+            ? 'No videos yet — students get a search on the sub-topic instead.'
+            : `Only one video — find again for at least ${QUESTION_VIDEOS.min}.`}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,18 +1,22 @@
 /**
  * The in-app video library — every "watch a video" in the student app.
  *
- * A video reference is one of three things, and each used to open a new tab:
+ * What a source can carry, and how each is shown — never in a new tab:
  *
- *   - ONE video a teacher chose        → played here, in an embedded player;
- *   - a YouTube SEARCH (the sub-topic  → run through `GET /videos/search`, and
- *     fallback, or the search aimed      the three to five videos it finds are
- *     at the student's mistake)          listed and played here;
+ *   - the VIDEOS found for a question  → listed and played here, with no
+ *     when its paper was uploaded        search at all, so a sitting spends
+ *                                        no YouTube quota;
+ *   - ONE video a teacher chose        → pinned first, and played here;
+ *   - a YouTube SEARCH (the sub-topic  → only when nothing is stored: run
+ *     fallback, or the search aimed      through `GET /videos/search`, and the
+ *     at the student's mistake)          videos it finds listed and played;
  *   - any other link                   → the one case that still opens outside,
  *                                        because nothing else can be framed.
  *
- * The player is YouTube's privacy-enhanced embed, and the dialog is portalled
- * to <body>: a task card is a dragged, transformed element, and a fixed overlay
- * inside one is positioned against the card instead of the screen.
+ * Every video plays in `YouTubePlayer`, which stops before YouTube's end
+ * screen of recommendations. The dialog is portalled to <body>: a task card is
+ * a dragged, transformed element, and a fixed overlay inside one is positioned
+ * against the card instead of the screen.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,28 +24,34 @@ import { useQuery } from '@tanstack/react-query';
 import { youTubeSearchQuery, youTubeVideoId } from '@cwy/config/contracts';
 import type { VideoDTO, VideoSearchResultDTO } from '@cwy/config/contracts';
 import { apiGet } from '@/lib/api';
+import { YouTubePlayer, formatDuration } from './YouTubePlayer';
 
 export interface VideoSource {
   /** A stored reference: one video's link, or a YouTube search link. */
   videoRef?: string | null;
   /** A search to run instead of (or as well as) the reference's own. */
   query?: string | null;
+  /** The videos stored on the question. When there are any, nothing is searched. */
+  videos?: VideoDTO[] | null;
 }
 
-/** What a source resolves to: a video to pin first, and a search for the rest. */
-function resolve({ videoRef, query }: VideoSource) {
+/** What a source resolves to: a video to pin first, the stored ones, and a search for the rest. */
+function resolve({ videoRef, query, videos }: VideoSource) {
   const pinnedId = youTubeVideoId(videoRef);
-  const search = query?.trim() || youTubeSearchQuery(videoRef);
+  const stored = (videos ?? []).filter((video) => /^[\w-]{11}$/.test(video.id));
+  const search = stored.length > 0 ? null : query?.trim() || youTubeSearchQuery(videoRef);
   // Anything else that is a web link cannot play here; it is the last resort.
   const external =
-    !pinnedId && !search && videoRef && /^https?:\/\//.test(videoRef) ? videoRef : null;
-  return { pinnedId, search: search || null, external };
+    !pinnedId && !search && stored.length === 0 && videoRef && /^https?:\/\//.test(videoRef)
+      ? videoRef
+      : null;
+  return { pinnedId, stored, search: search || null, external };
 }
 
 /** True when a source has anything to show at all. */
 export function hasVideo(source: VideoSource): boolean {
-  const { pinnedId, search, external } = resolve(source);
-  return Boolean(pinnedId || search || external);
+  const { pinnedId, stored, search, external } = resolve(source);
+  return Boolean(pinnedId || stored.length || search || external);
 }
 
 /**
@@ -65,7 +75,7 @@ export function WatchVideosButton({
 }) {
   const [open, setOpen] = useState(false);
   const resolved = resolve(source);
-  if (!resolved.pinnedId && !resolved.search && !resolved.external) return null;
+  if (!hasVideo(source)) return null;
 
   // A non-YouTube link is the one thing that cannot be played in place.
   if (resolved.external) {
@@ -90,6 +100,7 @@ export function WatchVideosButton({
         <VideoLibraryDialog
           title={title}
           pinnedId={resolved.pinnedId}
+          stored={resolved.stored}
           search={resolved.search}
           onClose={() => setOpenAndTell(false)}
         />
@@ -101,11 +112,13 @@ export function WatchVideosButton({
 function VideoLibraryDialog({
   title,
   pinnedId,
+  stored,
   search,
   onClose,
 }: {
   title: string;
   pinnedId: string | null;
+  stored: VideoDTO[];
   search: string | null;
   onClose: () => void;
 }) {
@@ -126,11 +139,16 @@ function VideoLibraryDialog({
     const pinned: VideoDTO[] = pinnedId
       ? [{ id: pinnedId, title: 'Your teacher’s video', channel: '', thumbnailUrl: null }]
       : [];
-    return [...pinned, ...found.filter((video) => video.id !== pinnedId)];
-  }, [results.data, pinnedId]);
+    const list: VideoDTO[] = [];
+    for (const video of [...pinned, ...stored, ...found]) {
+      if (!list.some((v) => v.id === video.id)) list.push(video);
+    }
+    return list;
+  }, [results.data, pinnedId, stored]);
 
   const [chosenId, setChosenId] = useState<string | null>(null);
   const playing = videos.find((video) => video.id === chosenId) ?? videos[0] ?? null;
+  const next = playing ? (videos[videos.indexOf(playing) + 1] ?? null) : null;
 
   // Escape closes, and focus starts on the close button — once, on open. The
   // latest `onClose` is read through a ref: the exam re-renders its parent
@@ -180,16 +198,12 @@ function VideoLibraryDialog({
 
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
           {playing && (
-            <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
-              <iframe
-                key={playing.id}
-                src={`https://www.youtube-nocookie.com/embed/${playing.id}?rel=0&modestbranding=1`}
-                title={playing.title}
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+            <YouTubePlayer
+              key={playing.id}
+              video={playing}
+              next={next}
+              onNext={next ? () => setChosenId(next.id) : undefined}
+            />
           )}
 
           {loading && (
@@ -238,9 +252,11 @@ function VideoLibraryDialog({
                         <span className="line-clamp-2 text-sm font-semibold text-ink">
                           {video.title}
                         </span>
-                        {video.channel && (
+                        {(video.channel || formatDuration(video.durationSeconds)) && (
                           <span className="mt-0.5 block truncate text-xs text-ink-soft">
-                            {video.channel}
+                            {[video.channel, formatDuration(video.durationSeconds)]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         )}
                       </span>

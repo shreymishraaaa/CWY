@@ -7,7 +7,7 @@
 // after try 3 — and tries 2 and 3 show a similar question the server chose.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { answerReviewMessage, wordLimitFor, youTubeEmbedUrl } from '@cwy/config/contracts';
+import { answerReviewMessage, wordLimitFor, youTubeVideoId } from '@cwy/config/contracts';
 import type { ExamTheoryDTO } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Attempt, BinColor, ExamRungDTO, Question, SupportPayload } from '@/types';
@@ -101,8 +101,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [scanMode, setScanMode] = useState<'typed' | 'scan'>('typed');
   const [theoryOpen, setTheoryOpen] = useState(false);
-  const [showVideo, setShowVideo] = useState(false);
-  // The video library is open — watching there is video effort too.
+  // The video library is open — the only place a video plays, so the effort timer's.
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
   // The help the latest graded try opened, with the try it belongs to: a
@@ -131,7 +130,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     startRef.current = Date.now();
     setScanMode('typed');
-    setShowVideo(false);
     setLibraryOpen(false);
     setSupport(null);
     setHelpStep(null);
@@ -334,7 +332,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   });
 
   useEffortTimer('hint', !result && (attemptIndex ?? 1) >= 2);
-  useEffortTimer('video', (showVideo || libraryOpen) && !result);
+  useEffortTimer('video', libraryOpen && !result);
   useEffortTimer('theory', theoryOpen);
 
   if (!question || !activeId || !spId) return null;
@@ -427,7 +425,14 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     activeSupport?.content.strongHintText?.trim() ||
     null;
   const videoRef = activeSupport?.content.videoRef ?? null;
-  const embed = youTubeEmbedUrl(videoRef);
+  // The question's own videos: the ones found when its paper was uploaded,
+  // and a single video its teacher chose. Both play in the library, which
+  // stops before YouTube's end screen; a plain embed here did not.
+  const questionVideos = activeSupport?.content.videos ?? [];
+  const pinnedVideoId = youTubeVideoId(videoRef);
+  const ownVideoCount =
+    questionVideos.length +
+    (pinnedVideoId && !questionVideos.some((video) => video.id === pinnedVideoId) ? 1 : 0);
   const mistakeVideo = videoHint.data?.video ?? null;
   // Only a limit the paper actually set. A bank question with none must not
   // suddenly tell a student "40 words" because that is the editor's default.
@@ -618,28 +623,20 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
 
             {idx >= 3 && (
               <div className="mb-4 space-y-3">
-                {embed &&
-                  (showVideo ? (
-                    <div className="aspect-video w-full overflow-hidden rounded-xl">
-                      <iframe
-                        src={embed}
-                        title="Concept video"
-                        className="h-full w-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setShowVideo(true)}
-                      className="w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      ▶ Watch concept video
-                    </button>
-                  ))}
+                {ownVideoCount > 0 && (
+                  <WatchVideosButton
+                    source={{ videoRef: pinnedVideoId ? videoRef : null, videos: questionVideos }}
+                    title="Videos for this question"
+                    onOpenChange={setLibraryOpen}
+                    className="block w-full rounded-xl border border-slate-200 bg-card px-4 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    ▶ Watch videos for this question
+                    {ownVideoCount > 1 ? ` · ${ownVideoCount}` : ''}
+                  </WatchVideosButton>
+                )}
                 {/* Videos on the student's own mistake, once the search for
-                    it is back. Alongside a video the teacher chose, never
-                    instead of it. */}
+                    it is back. Alongside the question's own videos, never
+                    instead of them. */}
                 {mistakeVideo && (
                   <div>
                     <WatchVideosButton
@@ -657,12 +654,11 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                     )}
                   </div>
                 )}
-                {/* A ref that names no single video — a search on the
-                    sub-topic, which is what publish sets when the teacher
-                    chose none — opens the video library, which finds the
-                    videos and plays them here. Without it the lifeline
-                    silently vanished. */}
-                {!embed && !mistakeVideo && videoRef && (
+                {/* A question with no videos of its own — published before
+                    they were found, or none were — keeps the sub-topic
+                    search publish wrote, which the library runs and plays
+                    here. Without it the lifeline silently vanished. */}
+                {ownVideoCount === 0 && !mistakeVideo && videoRef && (
                   <WatchVideosButton
                     source={{ videoRef }}
                     title="Videos on this sub-topic"

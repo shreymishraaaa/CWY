@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { storedVideos } from './api';
 import {
+  QUESTION_VIDEOS,
   blankTeamParts,
   defaultAllocatedSeconds,
   paperCodeFor,
   paperSeconds,
+  questionVideoQueries,
   similarQuestionProblem,
   wordCount,
   wordLimitFor,
@@ -75,6 +78,78 @@ describe('video', () => {
     expect(youTubeSearchQuery('https://m.youtube.com/results?search_query=hcf')).toBe('hcf');
     expect(youTubeSearchQuery('not a url')).toBeNull();
     expect(youTubeSearchQuery('https://www.youtube.com/results?search_query=%20')).toBeNull();
+  });
+});
+
+describe('a question’s video searches', () => {
+  const place = {
+    boardLabel: 'CBSE',
+    gradeLabel: '10',
+    subjectName: 'Mathematics',
+    chapterName: 'Real Numbers',
+    subtopicName: 'HCF and LCM',
+  };
+
+  it('runs from the question’s own focus, to its sub-topic, to its topic', () => {
+    expect(questionVideoQueries(place, 'HCF by prime  factorisation')).toEqual({
+      specific: 'CBSE Class 10 Mathematics HCF by prime factorisation',
+      general: 'CBSE Class 10 Mathematics HCF and LCM',
+      broad: 'CBSE Class 10 Mathematics Real Numbers',
+    });
+  });
+
+  it('spends no search on a focus that only repeats the sub-topic or topic', () => {
+    expect(questionVideoQueries(place, 'hcf and lcm').specific).toBeNull();
+    expect(questionVideoQueries(place, 'LCM').specific).toBeNull();
+    expect(questionVideoQueries(place, '  ').specific).toBeNull();
+    expect(questionVideoQueries(place).specific).toBeNull();
+  });
+
+  it('has no topic fallback for an untagged row, which has only its concept', () => {
+    const untagged = { ...place, chapterName: '', subtopicName: 'Byes in a knockout' };
+    expect(questionVideoQueries(untagged)).toEqual({
+      specific: null,
+      general: 'CBSE Class 10 Mathematics Byes in a knockout',
+      broad: null,
+    });
+  });
+});
+
+describe('stored videos', () => {
+  const video = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: `Video ${id}`,
+    channel: 'Maths',
+    thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+    durationSeconds: 420,
+    ...over,
+  });
+
+  it('keeps what parses, once each, in order, and no more than a question carries', () => {
+    const ids = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3', 'aaaaaaaaaa4', 'aaaaaaaaaa5'];
+    const read = storedVideos([
+      video('aaaaaaaaaa1'),
+      video('aaaaaaaaaa1'),
+      { id: 'short' },
+      ...ids.slice(1).map((id) => video(id)),
+      video('aaaaaaaaaa6'),
+    ]);
+    expect(read.map((v) => v.id)).toEqual(ids.slice(0, QUESTION_VIDEOS.max));
+    expect(read[0]).toEqual(video('aaaaaaaaaa1'));
+  });
+
+  it('refuses a thumbnail from anywhere but YouTube’s image host', () => {
+    expect(
+      storedVideos([video('aaaaaaaaaa1', { thumbnailUrl: 'https://evil.example/p.gif' })]),
+    ).toEqual([]);
+    expect(
+      storedVideos([video('aaaaaaaaaa1', { thumbnailUrl: null })])[0]?.thumbnailUrl,
+    ).toBeNull();
+  });
+
+  it('reads anything that is not a list as no videos', () => {
+    expect(storedVideos(undefined)).toEqual([]);
+    expect(storedVideos('nope')).toEqual([]);
   });
 });
 

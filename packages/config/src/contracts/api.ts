@@ -5,7 +5,8 @@
 
 import { z } from 'zod';
 import { BIN_COLORS, LEVEL_CODE_RE } from '../constants';
-import { SIMILAR_PER_QUESTION } from './authoring';
+import { QUESTION_VIDEOS, SIMILAR_PER_QUESTION } from './authoring';
+import type { VideoDTO } from './domain';
 
 export const resolveAnswerReviewBody = z.object({ bin: z.enum(BIN_COLORS) });
 export type ResolveAnswerReviewBody = z.infer<typeof resolveAnswerReviewBody>;
@@ -28,6 +29,41 @@ export const videoSearchQuery = z.object({
   q: z.string().trim().min(3).max(160),
 });
 export type VideoSearchQuery = z.infer<typeof videoSearchQuery>;
+
+/**
+ * One stored video, as a paper row saves it and `Question.videos` holds it.
+ * The thumbnail must be YouTube's own image host: a row is a teacher's to
+ * edit, and every student's browser loads what it names.
+ */
+export const videoBody = z.object({
+  id: z.string().regex(/^[\w-]{11}$/, { error: 'A video must be one YouTube video.' }),
+  title: z.string().trim().min(1).max(200),
+  channel: z.string().trim().max(120).default(''),
+  thumbnailUrl: z
+    .string()
+    .max(300)
+    .regex(/^https:\/\/i\d?\.ytimg\.com\//, { error: 'A video’s picture must come from YouTube.' })
+    .nullable()
+    .default(null),
+  durationSeconds: z.number().int().min(0).max(86_400).nullish(),
+});
+
+/**
+ * A stored list of videos, read back: what parses is kept, in order, once
+ * each and no more than a question carries. A row from before videos, or a
+ * malformed entry, reads as nothing rather than failing the read.
+ */
+export function storedVideos(raw: unknown): VideoDTO[] {
+  if (!Array.isArray(raw)) return [];
+  const videos: VideoDTO[] = [];
+  for (const entry of raw) {
+    const parsed = videoBody.safeParse(entry);
+    if (!parsed.success || videos.some((video) => video.id === parsed.data.id)) continue;
+    videos.push(parsed.data);
+    if (videos.length >= QUESTION_VIDEOS.max) break;
+  }
+  return videos;
+}
 
 export const boardGradeQuery = z.object({
   board: zBoard,
@@ -166,6 +202,14 @@ export const teacherPaperItemBody = z
     allocatedSeconds: z.number().int().min(15).max(3_600).nullish(),
     wordLimit: z.number().int().min(5).max(1_000).nullish(),
     videoRef: z.string().trim().max(500).nullish(),
+    // No default: a row sent without it — from a tab opened before videos —
+    // must not read as "remove them all" where only what changed is written.
+    videos: z
+      .array(videoBody)
+      .max(QUESTION_VIDEOS.max, {
+        error: `A question carries at most ${QUESTION_VIDEOS.max} videos.`,
+      })
+      .optional(),
     subtopicId: z.string().max(64).nullish(),
     bankId: z.string().max(64).nullish(),
     aiDrafted: z.array(zTeamPart).max(4).optional().default([]),
@@ -206,6 +250,11 @@ export const teacherPaperSimilarBody = z.object({
 
 /** Re-tag one row of a draft against the subject's real sub-topics. */
 export const teacherPaperTagBody = z.object({
+  index: z.number().int().min(1).max(60),
+});
+
+/** Find one row's YouTube videos again — what an upload finds for every row. */
+export const teacherPaperVideosBody = z.object({
   index: z.number().int().min(1).max(60),
 });
 
@@ -404,6 +453,7 @@ export type TeacherPaperEditBody = z.infer<typeof teacherPaperEditBody>;
 export type TeacherPaperGenerateBody = z.infer<typeof teacherPaperGenerateBody>;
 export type TeacherPaperTagBody = z.infer<typeof teacherPaperTagBody>;
 export type TeacherPaperSimilarBody = z.infer<typeof teacherPaperSimilarBody>;
+export type TeacherPaperVideosBody = z.infer<typeof teacherPaperVideosBody>;
 export type TeacherPaperCreateBody = z.infer<typeof teacherPaperCreateBody>;
 export type ConceptTagBody = z.infer<typeof conceptTagBody>;
 export type TeamDraftBody = z.infer<typeof teamDraftBody>;

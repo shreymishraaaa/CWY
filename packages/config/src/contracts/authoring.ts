@@ -8,7 +8,7 @@
  * change both" — which is the copy that drifts. One copy, here.
  */
 
-import type { CustomPaperItem, QuestionType, SimilarQuestionItem } from './domain';
+import type { CustomPaperItem, QuestionType, SimilarQuestionItem, VideoDTO } from './domain';
 
 /** A paper never carries an audio question; the editor's four types. */
 export type PaperQuestionType = Exclude<QuestionType, 'AUDIO'>;
@@ -248,6 +248,14 @@ export function youTubeSearchQuery(ref: string | null | undefined): string | nul
   }
 }
 
+/** Search terms from a syllabus path: the parts that are there, in order. */
+function searchTerms(...path: Array<string | null | undefined>): string {
+  return path
+    .map((p) => p?.trim().replace(/\s+/g, ' '))
+    .filter((p): p is string => Boolean(p))
+    .join(' ');
+}
+
 /**
  * The third-attempt video when nobody chose one: a search for the sub-topic.
  *
@@ -255,8 +263,56 @@ export function youTubeSearchQuery(ref: string | null | undefined): string | nul
  * and a search is honest about not being a vetted pick.
  */
 export function videoSearchFor(...path: Array<string | null | undefined>): string {
-  const terms = path.filter((p): p is string => Boolean(p?.trim())).join(' ');
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(terms)}`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(searchTerms(...path))}`;
+}
+
+/**
+ * How many videos a question carries: at least two, so a student who finds
+ * the first one unhelpful has another, and at most five, which is what the
+ * player's list shows. A question with fewer still publishes — the editor
+ * says so, and the exam falls back to a live search.
+ */
+export const QUESTION_VIDEOS = { min: 2, max: 5 } as const;
+
+/** Where a question sits, as its video search reads it. */
+export interface VideoPlace {
+  boardLabel: string;
+  gradeLabel: string;
+  subjectName: string;
+  chapterName: string;
+  subtopicName: string;
+}
+
+/**
+ * The YouTube searches for one question, from the most specific to the
+ * broadest. `focus` is what the question itself is about — the reader's
+ * concept label for it — and is searched first; the sub-topic is what every
+ * question in it shares; the topic (a Chapter in the schema) is the fallback
+ * when neither finds two.
+ *
+ * Every search opens with the board and class, which is what keeps Class 10
+ * CBSE trigonometry from returning a university lecture. A part that only
+ * repeats a broader one is dropped, so no search is spent twice.
+ */
+export function questionVideoQueries(
+  place: VideoPlace,
+  focus?: string | null,
+): { specific: string | null; general: string; broad: string | null } {
+  const lead = [place.boardLabel, `Class ${place.gradeLabel}`, place.subjectName] as const;
+  const general = searchTerms(...lead, place.subtopicName || place.chapterName);
+  const broad =
+    place.subtopicName && place.chapterName.trim() ? searchTerms(...lead, place.chapterName) : '';
+  const named = (part: string | null | undefined) => (part ?? '').trim().toLowerCase();
+  const sameAsPlace =
+    !named(focus) ||
+    named(place.subtopicName).includes(named(focus)) ||
+    named(place.chapterName).includes(named(focus));
+  const specific = sameAsPlace ? '' : searchTerms(...lead, focus);
+  return {
+    specific: specific && specific !== general ? specific : null,
+    general,
+    broad: broad && broad !== general ? broad : null,
+  };
 }
 
 // ─────────────────────────── the paper code ───────────────────────────
@@ -318,6 +374,8 @@ export interface BankQuestionDTO {
   wordLimit: number | null;
   /** Only a link someone chose; a generated search is not carried into a paper. */
   videoRef: string | null;
+  /** The videos found for it, carried into a paper with the question. */
+  videos: VideoDTO[];
   /** Written in this workspace, as opposed to CWY's shared bank. */
   authored: boolean;
 }

@@ -8,7 +8,9 @@ import {
   fitScheme,
   itemInSourceNotation,
   partsToDraft,
+  placeOf,
   questionFieldsFromItem,
+  similarAsItem,
   supportToExplanation,
   tagConcept,
   type BankRow,
@@ -318,6 +320,48 @@ describe('an editor row as a Question', () => {
     expect(fields.markingScheme).toBe('HCF = 6');
     expect(fields.videoRef).toContain('search_query=CBSE');
     expect(fields.allocatedSeconds).toBe(180);
+    expect(fields.videos).toEqual([]);
+  });
+
+  const found = {
+    id: 'dQw4w9WgXcQ',
+    title: 'HCF by prime factorisation',
+    channel: 'Maths',
+    thumbnailUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg',
+    durationSeconds: 512,
+  };
+
+  it('stores the row’s videos, read back through the same rule as a save', () => {
+    const fields = questionFieldsFromItem(
+      item({
+        answer: 'HCF = 6',
+        videos: [found, found, { ...found, id: 'abcdefghijk', thumbnailUrl: 'https://x.test/a' }],
+      }),
+      'SHORT_DESC',
+      place,
+    );
+    expect(fields.videos).toEqual([found]);
+  });
+
+  it('gives a similar question its row’s videos', () => {
+    const row = item({ answer: 'HCF = 6', videos: [found] });
+    const similar = similarAsItem(row, { question: 'Find the HCF of 8 and 20.', answer: '4' });
+    expect(questionFieldsFromItem(similar, 'SHORT_DESC', place).videos).toEqual([found]);
+  });
+
+  it('places a tagged row by its tag, and an untagged one by its concept', () => {
+    expect(placeOf('CBSE', 'TEN', 'Mathematics', 'Paper title', CONCEPTS[0], 'x')).toMatchObject({
+      gradeLabel: '10',
+      chapterName: CONCEPTS[0]!.chapterName,
+      subtopicName: CONCEPTS[0]!.name,
+    });
+    expect(placeOf('ICSE', 'G9', 'Mathematics', '', undefined, 'Byes')).toEqual({
+      boardLabel: 'ICSE',
+      gradeLabel: '9',
+      subjectName: 'Mathematics',
+      chapterName: '',
+      subtopicName: 'Byes',
+    });
   });
 });
 
@@ -338,6 +382,7 @@ describe('a bank question back in the editor', () => {
     markingScheme: 'M1: prime factors. A1: HCF = 6.',
     commonErrors: ['gives the LCM'],
     videoRef: 'https://www.youtube.com/results?search_query=hcf',
+    videos: [],
     wordLimit: null,
     ownerTenantId: null,
     subtopic: { id: 'st2', name: 'HCF and LCM', topic: { id: 'c1', name: 'Real numbers' } },
@@ -352,6 +397,7 @@ describe('a bank question back in the editor', () => {
     expect(b.explanation).toBe('HCF\n1. Solution — 12 = 2²·3 18 = 2·3²');
     expect(b.mistakes).toEqual(['gives the LCM']);
     expect(b.videoRef).toBeNull();
+    expect(b.videos).toEqual([]);
     expect(b.authored).toBe(false);
   });
 });
