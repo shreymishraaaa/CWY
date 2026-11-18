@@ -2,17 +2,20 @@ import { Worker, type Job } from 'bullmq';
 import { env, logger } from '@cwy/config';
 import {
   AI_JOB_RETRY,
+  CLASS_MOVE_JOBS,
   COMMON_ERRORS_JOBS,
   NOTIFICATION_JOBS,
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
   answerReviewJobSchema,
+  classMoveJobSchema,
   customPaperExtractJobSchema,
   reportJobSchema,
   topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
-import { processDailyStudyPlans } from '@cwy/core';
+import { applyClassMove, applyDueClassMoves, processDailyStudyPlans } from '@cwy/core';
+import { prisma } from '@cwy/db';
 import {
   closeQueues,
   closeRedis,
@@ -202,6 +205,36 @@ async function main(): Promise<void> {
       { connection, concurrency: 1 },
     ),
     'common-errors',
+  );
+
+  register(
+    new Worker(
+      QUEUE_NAMES.CLASS_MOVES,
+      async (job: Job) => {
+        switch (job.name) {
+          case CLASS_MOVE_JOBS.APPLY: {
+            job.data = classMoveJobSchema.parse(job.data);
+            const { tenantId, holdId } = job.data as { tenantId: string; holdId: string };
+            // A payload is data that sat in Redis: the hold must be this tenant's.
+            const hold = await prisma.classMoveHold.findUnique({
+              where: { id: holdId },
+              select: { tenantId: true },
+            });
+            if (hold && hold.tenantId !== tenantId) {
+              throw new Error('Tenant mismatch between class-move job and its hold');
+            }
+            return applyClassMove(holdId);
+          }
+          case CLASS_MOVE_JOBS.SWEEP:
+            return applyDueClassMoves();
+          default:
+            logger.warn('Unknown class-move job', { name: job.name });
+            return null;
+        }
+      },
+      { connection },
+    ),
+    'class-moves',
   );
 
   await scheduleRepeatableJobs();

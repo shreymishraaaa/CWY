@@ -10,6 +10,7 @@
 import { useParams } from 'react-router-dom';
 import { StudentPage, StudentPageHeader } from '@/components/ds';
 import { MasterySheet } from '@/components/reports/MasterySheet';
+import { ClassMoveNotice } from '@/components/reports/ClassMoveNotice';
 
 export function ReportPage() {
   const { spId = '' } = useParams();
@@ -31,6 +32,9 @@ export function ReportPage() {
           </button>
         }
       />
+
+      {/* A class move made during this test counts down here. */}
+      <ClassMoveNotice />
 
       <MasterySheet spId={spId} />
     </StudentPage>

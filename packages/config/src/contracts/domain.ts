@@ -1152,6 +1152,81 @@ export interface CreatedStudentDTO {
   temporaryPassword: string;
 }
 
+/** A current class a student can be moved into: `GET /tenant-admin/classrooms/move-targets`. */
+export interface ClassroomOptionDTO {
+  id: string;
+  name: string;
+  code: string;
+  board: Board;
+  grade: Grade;
+  section: string | null;
+}
+
+/** `POST /tenant-admin/students/move` — per-student outcome. */
+export interface MoveStudentsResultDTO {
+  moved: number;
+  /** Already in that class. */
+  unchanged: number;
+  /**
+   * In a test of the class they are leaving: they move two minutes after they
+   * submit it (`ClassMoveHold`), not now, so the test is not cut short.
+   */
+  waiting: { membershipId: string; name: string; paperTitle: string }[];
+  failed: { membershipId: string; name: string | null; error: string }[];
+}
+
+/**
+ * `GET /me/class-move` — a move staff made while the student was in a test.
+ * `waiting`: still in that test. `counting`: submitted; the move takes
+ * effect at `effectiveAt`. `applied`: done in the last few minutes.
+ */
+export type ClassMoveStatusDTO =
+  | { status: 'none' }
+  | { status: 'waiting'; classroomName: string }
+  | { status: 'counting'; classroomName: string; effectiveAt: string }
+  | { status: 'applied'; classroomName: string };
+
+/** One sitting of a paper set for a class, as Past records shows it. */
+export interface PastRecordSittingDTO {
+  studentPaperId: string;
+  paperTitle: string;
+  status: string;
+  submittedAt: string | null;
+  earnedMarks: number;
+  totalMarks: number;
+  /** How many questions closed in each bucket. */
+  bins: Record<BinColor, number>;
+}
+
+/** A class a former student was in with this teacher, and what they sat there. */
+export interface PastRecordClassDTO {
+  classroomId: string;
+  classroomName: string;
+  yearLabel: string | null;
+  /** The class's year is over. */
+  archived: boolean;
+  enrolledAt: string;
+  /** Null when only the year ended, not the student's place. */
+  leftAt: string | null;
+  sittings: PastRecordSittingDTO[];
+}
+
+export interface PastRecordStudentDTO {
+  userId: string;
+  name: string;
+  admissionNumber: string | null;
+  classes: PastRecordClassDTO[];
+}
+
+/** `GET /teacher/past-records` — the teacher's former students and their sittings. */
+export interface PastRecordsDTO {
+  students: PastRecordStudentDTO[];
+  /** Every class of this teacher's that a student has moved on from — the filter. */
+  classrooms: { id: string; name: string; yearLabel: string | null; archived: boolean }[];
+  /** More matched than are listed; search to narrow. */
+  truncated: boolean;
+}
+
 /** `POST /tenant-admin/students/import` — per-row outcome. */
 export interface RosterImportResultDTO {
   /** Successfully imported rows, including returning students. */
@@ -1208,6 +1283,15 @@ export interface TenantStudentDTO {
   rollNumber: string | null;
   activatedAt: string | null;
   classrooms: { id: string; name: string }[];
+  /** A move waiting for them to finish a test; null when there is none. */
+  pendingMove: PendingClassMoveDTO | null;
+}
+
+/** A move that waits for the student to finish a test, as the roster shows it. */
+export interface PendingClassMoveDTO {
+  classroomName: string;
+  /** Null while they are still in the test. */
+  effectiveAt: string | null;
 }
 
 /** `GET /tenant-admin/students` — one page, newest first. */

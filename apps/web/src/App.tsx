@@ -26,6 +26,7 @@ import { TeacherAnalyticsPage } from '@/pages/TeacherAnalyticsPage';
 import { PTMReportPage } from '@/pages/PTMReportPage';
 import { ReviewQueuePage } from '@/pages/ReviewQueuePage';
 import { AuthorQuestionPage } from '@/pages/AuthorQuestionPage';
+import { TeacherPastRecordsPage } from '@/pages/TeacherPastRecordsPage';
 import { PracticeModePage } from '@/pages/PracticeModePage';
 import { PastPapersPage } from '@/pages/PastPapersPage';
 import { AssignedPapersPage } from '@/pages/AssignedPapersPage';
@@ -326,6 +327,10 @@ export default function App() {
               <Route path="/teacher/ptm/:studentId" element={<PTMReportPage />} />
               <Route path="/teacher/reports" element={<ReviewQueuePage />} />
               <Route path="/teacher/author" element={<AuthorQuestionPage />} />
+              {/* A class teacher's own class: roll numbers, and moving students
+                  to another class or section. The server limits it to their class. */}
+              <Route path="/teacher/class" element={<SchoolRosterPage console="classTeacher" />} />
+              <Route path="/teacher/past-records" element={<TeacherPastRecordsPage />} />
             </Route>
           </Route>
         </Route>

@@ -124,7 +124,6 @@ export const updateTenantBody = z.object({
   signupPolicy: z.enum(SIGNUP_POLICIES).optional(),
   teachersMayCreateStudents: z.boolean().optional(),
   teachersMayResetStudents: z.boolean().optional(),
-  studentsMayEditOwnName: z.boolean().optional(),
   logoUrl: z.string().url().max(500).nullable().optional(),
   themeColor: z
     .string()
@@ -388,16 +387,50 @@ export const bulkImportStudentsBody = z.object({
 });
 export type BulkImportStudentsBody = z.infer<typeof bulkImportStudentsBody>;
 
-export const updateStudentBody = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  board: zBoard.optional(),
-  grade: zGrade.optional(),
-  section: z.string().trim().max(20).nullable().optional(),
-  admissionNumber: z.string().trim().max(64).nullable().optional(),
-  rollNumber: z.string().trim().max(64).nullable().optional(),
-  parentEmail: z.string().trim().email().max(255).nullable().optional(),
-});
+/**
+ * What a school may change about a student once they are added: their roll
+ * number, and a parent's email. Strict, so anything else is refused rather
+ * than quietly dropped:
+ *
+ *   - name and admission number are fixed once entered — the admission number
+ *     is how the student signs in, and every report and certificate must keep
+ *     naming the same child;
+ *   - class and section (and with them board and grade) change only by moving
+ *     the student to another class (`moveStudentsBody`), so the class, the
+ *     profile and the student's scope history can never disagree.
+ */
+export const updateStudentBody = z
+  .object({
+    rollNumber: z.string().trim().max(64).nullable().optional(),
+    parentEmail: z.string().trim().email().max(255).nullable().optional(),
+  })
+  .strict();
 export type UpdateStudentBody = z.infer<typeof updateStudentBody>;
+
+/**
+ * Move students to another class — a section change, or up a class at the end
+ * of the year. One student or a whole class at once: their place in their
+ * current class ends and the new one begins (`placeStudentInClassroom`).
+ */
+export const moveStudentsBody = z.object({
+  membershipIds: z.array(z.string().min(1).max(64)).min(1).max(200),
+  classroomId: z.string().min(1).max(64),
+});
+export type MoveStudentsBody = z.infer<typeof moveStudentsBody>;
+
+/**
+ * How long a student who was moved mid-test keeps their old class after
+ * submitting: their report screen counts it down, so they read the report
+ * before the old class's papers stop being theirs.
+ */
+export const CLASS_MOVE_GRACE_SECONDS = 120;
+
+/** A teacher's Past records: former students, by name or admission number, in one class or all. */
+export const pastRecordsQuery = z.object({
+  q: z.string().trim().max(80).optional(),
+  classroomId: z.string().max(64).optional(),
+});
+export type PastRecordsQuery = z.infer<typeof pastRecordsQuery>;
 
 /**
  * Suspend or restore one student. Its own body rather than a field on

@@ -28,7 +28,6 @@ export interface ResolvedTenant {
   signupPolicy: SignupPolicy;
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
-  studentsMayEditOwnName: boolean;
   logoUrl: string | null;
   themeColor: string | null;
   /**
@@ -58,7 +57,6 @@ const TENANT_SELECT = {
   signupPolicy: true,
   teachersMayCreateStudents: true,
   teachersMayResetStudents: true,
-  studentsMayEditOwnName: true,
   logoUrl: true,
   themeColor: true,
   currentAcademicYearId: true,

@@ -400,6 +400,38 @@ and reports only, never for signing in. A generated
 `<first>.<last>@<slug>_<roll>` form was built and then reverted at the user's
 request — do not reintroduce it.
 
+**A student's name and admission number are fixed once entered.** The roster edits
+only the roll number and a parent's email (`updateStudentBody` is strict), and a
+school student cannot rename themselves either (the Better Auth before-hook refuses
+`/update-user`). The school setting that once allowed it, `Tenant.studentsMayEditOwnName`,
+is retired: nothing reads or writes it, and its column awaits a contract migration.
+Class and section change only by **moving** the student to
+another class — `POST /tenant-admin/students/move`, written by
+`placeStudentInClassroom()` in core, which an import's re-enrolment uses too: the
+old place ends, board · grade · section follow the new class, and a grade change
+opens a `PROGRESSION` scope period. An admin moves anyone; a class teacher moves
+their own class's students, from **My class** in the teacher console.
+
+**A move waits for a test in progress.** Moving a student who is sitting a paper
+of the class they are leaving would lock them out of it half-way, so the route
+writes a `ClassMoveHold` instead (`holdClassMove()` in
+`packages/core/src/tenancy/classMoves.ts`) and moves everyone else at once.
+Submitting that paper starts `CLASS_MOVE_GRACE_SECONDS` (two minutes): the report
+screen shows the countdown, and a delayed `class-moves` job applies the move at
+`effectiveAt`, whether or not the screen is open. A once-a-minute sweep is the
+fallback, and also releases a hold whose test was abandoned. `applyClassMove()`
+claims `appliedAt` before writing, so the job, the sweep and the student's own
+`GET /me/class-move` cannot apply one move twice. While a hold is open the old
+class starts the student on nothing new. A later move that happens at once
+cancels the hold.
+
+**A class's papers are that class's record.** A student who has moved on can no
+longer open or list sittings of papers set for it (`studentInClassroomNow()`, read
+by `canAccessPaper` and the exam router's `loadOwnedSession`) and starts afresh in
+the new class; that class's teachers keep them (`staffTaughtStudentInClassroom()`)
+and find them in **Past records** (`GET /teacher/past-records`). Nothing is
+deleted.
+
 The super admin reaches the same four screens for any active school from the
 platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes
 render the school console's own pages; the API client attaches the school's slug

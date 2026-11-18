@@ -9,10 +9,11 @@ import {
   subtopicConcepts,
   visibleTo,
 } from '@cwy/db';
-import { logger } from '@cwy/config';
+import { BIN_COLORS, logger, normalizeLoginIdentifier } from '@cwy/config';
 import {
   ENABLED_QUESTION_TYPES,
   paperSeconds,
+  pastRecordsQuery,
   teacherPaperCreateBody,
   teacherPaperEditBody,
   teacherPaperGenerateBody,
@@ -26,6 +27,8 @@ import {
 } from '@cwy/config/contracts';
 import type {
   CustomPaperItem,
+  PastRecordStudentDTO,
+  PastRecordsDTO,
   TeacherClassroomDTO,
   TeacherPaperListItem,
   TeacherYearsDTO,
@@ -35,6 +38,7 @@ import {
   computeOverview,
   questionTypeFor,
   resolveStudentNames,
+  staffClassroomsWhere,
   tagConcept,
 } from '@cwy/core';
 import {
@@ -342,6 +346,192 @@ async function loadTeacherPaper(
  * classes come back `readOnly` — listed to open last year's papers, never to
  * set a new one (the create routes refuse them with 409 regardless).
  */
+/** Former students listed at once; a search narrows past it. */
+const PAST_RECORDS_LIMIT = 50;
+
+/**
+ * GET /api/v1/teacher/past-records?q=&classroomId=
+ *
+ * The caller's former students: everyone whose place in one of the caller's
+ * classes has ended — moved to another class or section, or the class's year
+ * is over — with what they sat there. A class's papers are its record and its
+ * teachers keep them after the students move on, while the students start
+ * afresh in their new class (`canAccessPaper` holds both halves).
+ *
+ * Only that class's sittings: whatever a student sits in their new class
+ * belongs to that class's teachers. Searched by name or admission number.
+ */
+teacherRouter.get(
+  '/past-records',
+  rateLimit({ windowMs: 60_000, max: 60, label: 'past-records', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = pastRecordsQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Invalid search.');
+    const { q, classroomId } = parsed.data;
+    const tenantId = req.tenant!.id;
+    const staffId = req.membership!.id;
+
+    // A place that has ended: the student left, or the class's year is over.
+    const ended = {
+      OR: [{ leftAt: { not: null } }, { classroom: { archivedAt: { not: null } } }],
+    } satisfies Prisma.ClassroomEnrollmentWhereInput;
+
+    const rooms = await prisma.classroom.findMany({
+      where: {
+        ...staffClassroomsWhere(tenantId, staffId),
+        enrollments: { some: { tenantId, ...ended } },
+      },
+      orderBy: [{ archivedAt: 'desc' }, { name: 'asc' }],
+      select: { id: true, name: true, archivedAt: true, academicYear: { select: { label: true } } },
+    });
+    const classrooms = rooms.map((room) => ({
+      id: room.id,
+      name: room.name,
+      yearLabel: room.academicYear?.label ?? null,
+      archived: room.archivedAt !== null,
+    }));
+    const roomIds = rooms.map((room) => room.id).filter((id) => !classroomId || id === classroomId);
+    if (roomIds.length === 0) {
+      return ok(res, { students: [], classrooms, truncated: false } satisfies PastRecordsDTO);
+    }
+
+    const needle = q?.trim() || null;
+    const asId = needle ? normalizeLoginIdentifier(needle) : null;
+    const places = await prisma.classroomEnrollment.findMany({
+      where: {
+        tenantId,
+        classroomId: { in: roomIds },
+        ...ended,
+        membership: {
+          tenantId,
+          role: 'STUDENT',
+          ...(needle
+            ? {
+                OR: [
+                  { user: { name: { contains: needle, mode: 'insensitive' as const } } },
+                  ...(asId
+                    ? [
+                        {
+                          studentProfile: {
+                            admissionNumber: { contains: asId, mode: 'insensitive' as const },
+                          },
+                        },
+                        {
+                          user: {
+                            loginIdentifiers: {
+                              some: { tenantId, identifierNormalized: { contains: asId } },
+                            },
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              }
+            : {}),
+        },
+      },
+      orderBy: [{ leftAt: 'desc' }, { enrolledAt: 'desc' }],
+      take: PAST_RECORDS_LIMIT * 4,
+      select: {
+        classroomId: true,
+        enrolledAt: true,
+        leftAt: true,
+        membership: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                loginIdentifiers: {
+                  where: { tenantId, active: true },
+                  orderBy: { createdAt: 'asc' },
+                  take: 1,
+                  select: { displayIdentifier: true },
+                },
+              },
+            },
+            studentProfile: { select: { admissionNumber: true } },
+          },
+        },
+      },
+    });
+
+    const roomById = new Map(classrooms.map((room) => [room.id, room]));
+    const students = new Map<string, PastRecordStudentDTO>();
+    let truncated = false;
+    for (const place of places) {
+      const user = place.membership.user;
+      let student = students.get(user.id);
+      if (!student) {
+        if (students.size >= PAST_RECORDS_LIMIT) {
+          truncated = true;
+          continue;
+        }
+        student = {
+          userId: user.id,
+          name: user.name,
+          admissionNumber:
+            place.membership.studentProfile?.admissionNumber ??
+            user.loginIdentifiers[0]?.displayIdentifier ??
+            null,
+          classes: [],
+        };
+        students.set(user.id, student);
+      }
+      const room = roomById.get(place.classroomId)!;
+      student.classes.push({
+        classroomId: room.id,
+        classroomName: room.name,
+        yearLabel: room.yearLabel,
+        archived: room.archived,
+        enrolledAt: place.enrolledAt.toISOString(),
+        leftAt: place.leftAt?.toISOString() ?? null,
+        sittings: [],
+      });
+    }
+
+    // What they sat in those classes: the papers set for them, and nothing else.
+    const sittings = await prisma.studentPaper.findMany({
+      where: {
+        tenantId,
+        studentId: { in: [...students.keys()] },
+        paper: { classroomId: { in: roomIds } },
+      },
+      orderBy: { startedAt: 'desc' },
+      select: {
+        id: true,
+        studentId: true,
+        status: true,
+        submittedAt: true,
+        paper: { select: { title: true, totalMarks: true, classroomId: true } },
+        questionResults: { select: { finalBin: true, earnedMarks: true } },
+      },
+    });
+    for (const sitting of sittings) {
+      const place = students
+        .get(sitting.studentId)
+        ?.classes.find((c) => c.classroomId === sitting.paper.classroomId);
+      if (!place) continue;
+      const bins = Object.fromEntries(BIN_COLORS.map((bin) => [bin, 0])) as Record<
+        (typeof BIN_COLORS)[number],
+        number
+      >;
+      for (const result of sitting.questionResults) bins[result.finalBin] += 1;
+      place.sittings.push({
+        studentPaperId: sitting.id,
+        paperTitle: sitting.paper.title,
+        status: sitting.status,
+        submittedAt: sitting.submittedAt?.toISOString() ?? null,
+        earnedMarks: sitting.questionResults.reduce((sum, result) => sum + result.earnedMarks, 0),
+        totalMarks: sitting.paper.totalMarks,
+        bins,
+      });
+    }
+
+    ok(res, { students: [...students.values()], classrooms, truncated } satisfies PastRecordsDTO);
+  }),
+);
+
 teacherRouter.get(
   '/classrooms',
   asyncHandler(async (req, res) => {

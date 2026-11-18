@@ -114,7 +114,12 @@ export async function isClassTeacherOf(
   classroomId: string,
 ): Promise<boolean> {
   const row = await prisma.classroom.findFirst({
-    where: { id: classroomId, tenantId, archivedAt: null, classTeacherMembershipId: staffMembershipId },
+    where: {
+      id: classroomId,
+      tenantId,
+      archivedAt: null,
+      classTeacherMembershipId: staffMembershipId,
+    },
     select: { id: true },
   });
   return row !== null;
@@ -148,4 +153,63 @@ export async function classTeacherClassroomIds(
     select: { id: true },
   });
   return rows.map((row) => row.id);
+}
+
+// ── A class's records, after a student moves on ─────────────────────────────
+//
+// A paper set for a class is that class's record. A student who moves to
+// another class (a section change, a promotion, a year archived) starts afresh
+// there: the old class's sittings stop being theirs to open or list. The
+// teachers of the old class keep them — their marks, their students — and read
+// them from Past records. Neither is a deletion: every sitting stays.
+
+/** Every class this staff member was ever on — any year, archived or not — as a Prisma filter. */
+export function staffClassroomsWhere(tenantId: string, staffMembershipId: string) {
+  return { tenantId, ...staffOnClassroom(tenantId, staffMembershipId) };
+}
+
+/**
+ * Is the student in this class NOW — enrolled, not left, in a class whose year
+ * is not archived? What decides whether a student may still open a sitting of
+ * a paper set for it.
+ */
+export async function studentInClassroomNow(
+  tenantId: string,
+  studentUserId: string,
+  classroomId: string,
+): Promise<boolean> {
+  const link = await prisma.classroomEnrollment.findFirst({
+    where: {
+      tenantId,
+      classroomId,
+      leftAt: null,
+      classroom: { tenantId, archivedAt: null },
+      membership: { tenantId, role: 'STUDENT', userId: studentUserId },
+    },
+    select: { id: true },
+  });
+  return link !== null;
+}
+
+/**
+ * Did this staff member teach this student in this class — at any time, in
+ * any year? What keeps a class's sittings with its teachers once the student
+ * has moved on. Only that class's: a student's new class is its own teachers'.
+ */
+export async function staffTaughtStudentInClassroom(
+  tenantId: string,
+  staffMembershipId: string,
+  studentUserId: string,
+  classroomId: string,
+): Promise<boolean> {
+  const link = await prisma.classroomEnrollment.findFirst({
+    where: {
+      tenantId,
+      classroomId,
+      classroom: { id: classroomId, ...staffClassroomsWhere(tenantId, staffMembershipId) },
+      membership: { tenantId, role: 'STUDENT', userId: studentUserId },
+    },
+    select: { id: true },
+  });
+  return link !== null;
 }

@@ -21,7 +21,6 @@ interface Settings {
   signupPolicy: SignupPolicy;
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
-  studentsMayEditOwnName: boolean;
 }
 
 const POLICY_LABEL: Record<SignupPolicy, string> = {
@@ -83,7 +82,6 @@ export function SchoolSettingsPage() {
         signupPolicy: next.signupPolicy,
         teachersMayCreateStudents: next.teachersMayCreateStudents,
         teachersMayResetStudents: next.teachersMayResetStudents,
-        studentsMayEditOwnName: next.studentsMayEditOwnName,
       }),
     onSuccess: () => {
       setSaved(true);
@@ -145,15 +143,6 @@ export function SchoolSettingsPage() {
             onChange={(next) => setDraft({ ...draft, teachersMayResetStudents: next })}
           />
         </div>
-      </Card>
-
-      <Card title="What students can do">
-        <Toggle
-          label="Students can change their own name"
-          hint="Off by default, so your roster keeps the names your school recorded. Students can still ask you to correct theirs."
-          checked={draft.studentsMayEditOwnName}
-          onChange={(next) => setDraft({ ...draft, studentsMayEditOwnName: next })}
-        />
       </Card>
 
       <div className="flex items-center gap-3">

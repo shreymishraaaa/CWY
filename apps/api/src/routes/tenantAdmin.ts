@@ -12,6 +12,7 @@ import {
   curriculumSelectionBody,
   createStaffBody,
   createStudentBody,
+  moveStudentsBody,
   resetStudentCredentialBody,
   studentStatusBody,
   teacherClassesBody,
@@ -21,8 +22,10 @@ import {
   updateTenantBody,
 } from '@cwy/config/contracts';
 import type {
+  ClassroomOptionDTO,
   ClassroomStudentDTO,
   CreatedStudentDTO,
+  MoveStudentsResultDTO,
   CurriculumSelectionDTO,
   RosterImportResultDTO,
   StaffImportResultDTO,
@@ -36,7 +39,11 @@ import {
   can,
   classTeacherClassroomIds,
   createClassroom,
+  cancelClassMoveHold,
+  holdClassMove,
   isClassTeacherOfStudent,
+  liveSittingInClasses,
+  placeStudentInClassroom,
   listClassrooms,
   mayTenantResetCredential,
   replaceClassroomTeacherScope,
@@ -178,7 +185,6 @@ tenantAdminRouter.get(
       signupPolicy: tenant.signupPolicy,
       teachersMayCreateStudents: tenant.teachersMayCreateStudents,
       teachersMayResetStudents: tenant.teachersMayResetStudents,
-      studentsMayEditOwnName: tenant.studentsMayEditOwnName,
       logoUrl: tenant.logoUrl,
       themeColor: tenant.themeColor,
     });
@@ -201,7 +207,6 @@ tenantAdminRouter.patch(
         signupPolicy: true,
         teachersMayCreateStudents: true,
         teachersMayResetStudents: true,
-        studentsMayEditOwnName: true,
         logoUrl: true,
         themeColor: true,
       },
@@ -704,6 +709,9 @@ tenantAdminRouter.get(
           where: { leftAt: null },
           select: { classroom: { select: { id: true, name: true } } },
         },
+        classMoveHold: {
+          select: { appliedAt: true, effectiveAt: true, toClassroom: { select: { name: true } } },
+        },
       },
     });
     const students = rows.slice(0, limit);
@@ -735,6 +743,13 @@ tenantAdminRouter.get(
         rollNumber: student.studentProfile?.rollNumber ?? null,
         activatedAt: student.studentProfile?.activatedAt ?? null,
         classrooms: student.classroomEnrollment.map((e) => e.classroom),
+        pendingMove:
+          student.classMoveHold && !student.classMoveHold.appliedAt
+            ? {
+                classroomName: student.classMoveHold.toClassroom.name,
+                effectiveAt: student.classMoveHold.effectiveAt?.toISOString() ?? null,
+              }
+            : null,
       })),
     });
   }),
@@ -913,62 +928,77 @@ tenantAdminRouter.post(
   }),
 );
 
-/** PATCH /api/v1/tenant-admin/students/:membershipId */
+/**
+ * Who may edit or move this student: a school admin (or a teacher the school
+ * lets edit students) for their own classes' students, and a class teacher for
+ * their own class's — the same two ways a student can be added.
+ */
+async function mayManageStudent(
+  req: Req,
+  studentUserId: string,
+  via: { policy: boolean; classTeacher: boolean },
+): Promise<boolean> {
+  if (via.policy && actsSchoolWide(req)) return true;
+  const tenantId = req.tenant!.id;
+  const staffId = req.membership?.id;
+  if (!staffId) return false;
+  return (
+    (via.policy && (await staffTeachesStudent(tenantId, staffId, studentUserId))) ||
+    (via.classTeacher && (await isClassTeacherOfStudent(tenantId, staffId, studentUserId)))
+  );
+}
+
+/**
+ * PATCH /api/v1/tenant-admin/students/:membershipId — roll number and parent
+ * email only. Name and admission number are fixed once entered, and class and
+ * section change by moving the student (`POST /students/move`).
+ */
 tenantAdminRouter.patch(
   '/students/:membershipId',
-  requireCapability('update:student'),
+  rateLimit({ windowMs: 60_000, max: 60, label: 'update-student', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
+    const ctx = capabilityContext(req);
+    const via = {
+      policy: can(ctx, 'update:student'),
+      classTeacher: can(ctx, 'manage:class-roster'),
+    };
+    if (!via.policy && !via.classTeacher) return fail(res, 403, 'Forbidden');
+
     const parsed = updateStudentBody.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, 'Invalid student details.');
+    if (!parsed.success) {
+      const fixedField = parsed.error.issues.some((issue) => issue.code === 'unrecognized_keys');
+      return fail(
+        res,
+        400,
+        fixedField
+          ? 'A student’s name and admission number cannot be changed. To change their class or section, move them to another class.'
+          : (parsed.error.issues[0]?.message ?? 'Invalid student details.'),
+      );
+    }
 
     const membershipId = param(req, 'membershipId');
     const target = await prisma.tenantMembership.findFirst({
       where: { id: membershipId, tenantId: req.tenant!.id, role: 'STUDENT' },
-      select: { id: true, userId: true, studentProfile: { select: { board: true, grade: true } } },
+      select: { id: true, userId: true },
     });
     if (!target) return fail(res, 404, 'Not found');
-
-    if (
-      !actsSchoolWide(req) &&
-      !(await staffTeachesStudent(req.tenant!.id, req.membership!.id, target.userId))
-    ) {
+    if (!(await mayManageStudent(req, target.userId, via))) {
       return fail(res, 403, 'You can only edit students in your own classes.');
     }
 
-    const { name, board, grade, ...profile } = parsed.data;
-
+    const { rollNumber, parentEmail } = parsed.data;
     await prisma.$transaction(async (tx) => {
-      if (name) await tx.user.update({ where: { id: target.userId }, data: { name } });
-
-      const changingScope =
-        (board && board !== target.studentProfile?.board) ||
-        (grade && grade !== target.studentProfile?.grade);
-
-      await tx.studentMembershipProfile.update({
-        where: { membershipId },
-        data: {
-          ...profile,
-          ...(board ? { board } : {}),
-          ...(grade ? { grade } : {}),
-        },
-      });
-
-      // A staff-driven promotion closes the old period and opens a new one, the
-      // same way a student's own scope change does — otherwise the student's
-      // academic history would show a single period that silently changed grade.
-      if (changingScope && board && grade) {
-        await tx.studentScopePeriod.updateMany({
-          where: { membershipId, endedAt: null },
-          data: { endedAt: new Date() },
+      if (rollNumber !== undefined) {
+        await tx.studentMembershipProfile.update({
+          where: { membershipId },
+          data: { rollNumber: rollNumber || null },
         });
-        await tx.studentScopePeriod.create({
-          data: {
-            tenantId: req.tenant!.id,
-            membershipId,
-            board,
-            grade,
-            reason: 'PROGRESSION',
-          },
+      }
+      // A parent's address belongs to the person, not to one school's profile.
+      if (parentEmail !== undefined) {
+        await tx.user.update({
+          where: { id: target.userId },
+          data: { parentEmail: parentEmail ? parentEmail.toLowerCase() : null },
         });
       }
     });
@@ -984,6 +1014,141 @@ tenantAdminRouter.patch(
     });
 
     ok(res, { updated: true });
+  }),
+);
+
+/**
+ * POST /api/v1/tenant-admin/students/move — move students to another class.
+ *
+ * A section change, or a whole class up a grade at the end of the year: each
+ * student's place in their current class ends and the new one begins, with
+ * board, grade and section taken from the new class (`placeStudentInClassroom`).
+ * Nothing is deleted: the old class's sittings stay with its teachers (Past
+ * records), and the student starts afresh in the new one.
+ *
+ * A student sitting a test of a class they are leaving is not moved now — it
+ * would lock them out of the test half-way. Their move is held
+ * (`ClassMoveHold`) and applied two minutes after they submit, while their
+ * report screen counts it down; everyone else moves at once.
+ *
+ * Who may: a school admin, any student into any current class; a class
+ * teacher, the students of their own class — into any current class, because
+ * promoting their class means sending it to next year's room.
+ * Per-student results, so one student who cannot move does not stop the class.
+ */
+tenantAdminRouter.post(
+  '/students/move',
+  rateLimit({ windowMs: 60_000, max: 20, label: 'move-students', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const ctx = capabilityContext(req);
+    const via = {
+      policy: can(ctx, 'manage:classrooms'),
+      classTeacher: can(ctx, 'manage:class-roster'),
+    };
+    if (!via.policy && !via.classTeacher) return fail(res, 403, 'Forbidden');
+
+    const parsed = moveStudentsBody.safeParse(req.body);
+    if (!parsed.success)
+      return fail(res, 400, 'Choose the students and the class to move them to.');
+
+    const tenantId = req.tenant!.id;
+    // A current class of this school: a class from another school, or one in a
+    // year that is over, is not found rather than moved into.
+    const year = await academicYearOfTenant(prisma, tenantId);
+    const classroom = await prisma.classroom.findFirst({
+      where: { id: parsed.data.classroomId, tenantId, academicYearId: year.id, archivedAt: null },
+      select: { id: true, name: true, board: true, grade: true, section: true },
+    });
+    if (!classroom) return fail(res, 404, 'That class is not one of this year’s.');
+
+    const students = await prisma.tenantMembership.findMany({
+      where: { id: { in: parsed.data.membershipIds }, tenantId, role: 'STUDENT' },
+      select: { id: true, userId: true, status: true, user: { select: { name: true } } },
+    });
+    const byId = new Map(students.map((student) => [student.id, student]));
+
+    const result: MoveStudentsResultDTO = { moved: 0, unchanged: 0, waiting: [], failed: [] };
+    for (const membershipId of new Set(parsed.data.membershipIds)) {
+      const student = byId.get(membershipId);
+      if (!student) {
+        result.failed.push({ membershipId, name: null, error: 'Not a student of this school.' });
+        continue;
+      }
+      const name = student.user.name;
+      if (student.status !== 'ACTIVE') {
+        result.failed.push({ membershipId, name, error: 'Restore their access first.' });
+        continue;
+      }
+      if (!(await mayManageStudent(req, student.userId, via))) {
+        result.failed.push({ membershipId, name, error: 'Not in your class.' });
+        continue;
+      }
+      // In a test of a class they are leaving? Then the move waits for it.
+      const leaving = await prisma.classroomEnrollment.findMany({
+        where: {
+          tenantId,
+          membershipId,
+          leftAt: null,
+          classroom: { archivedAt: null },
+          classroomId: { not: classroom.id },
+        },
+        select: { classroomId: true },
+      });
+      const inTest = await liveSittingInClasses(prisma, {
+        tenantId,
+        studentUserId: student.userId,
+        classroomIds: leaving.map((place) => place.classroomId),
+        now: new Date(),
+      });
+      if (inTest) {
+        await prisma.$transaction((tx) =>
+          holdClassMove(tx, {
+            tenantId,
+            membershipId,
+            toClassroomId: classroom.id,
+            studentPaperId: inTest.id,
+            requestedByUserId: req.user!.id,
+          }),
+        );
+        result.waiting.push({ membershipId, name, paperTitle: inTest.paperTitle });
+        continue;
+      }
+
+      // Moved now: any move still waiting for them is superseded.
+      const placement = await prisma.$transaction(async (tx) => {
+        await cancelClassMoveHold(tx, membershipId);
+        return placeStudentInClassroom(tx, { tenantId, membershipId, classroom });
+      });
+      if (!placement.changed) {
+        result.unchanged += 1;
+        continue;
+      }
+      result.moved += 1;
+      await writeAudit({
+        action: 'CLASSROOM_ENROLLED',
+        tenantId,
+        actorUserId: req.user!.id,
+        actorMembershipId: req.membership?.id ?? null,
+        targetUserId: student.userId,
+        targetMembershipId: membershipId,
+        targetResourceId: classroom.id,
+        metadata: {
+          source: 'MOVE',
+          from: placement.leftClassroomIds,
+          scopeChanged: placement.scopeChanged,
+        },
+      });
+    }
+
+    logger.info('Students moved', {
+      tenantId,
+      classroomId: classroom.id,
+      moved: result.moved,
+      unchanged: result.unchanged,
+      waiting: result.waiting.length,
+      failed: result.failed.length,
+    });
+    ok(res, result);
   }),
 );
 
@@ -1513,6 +1678,30 @@ tenantAdminRouter.put(
       if (err instanceof ClassroomError) return fail(res, err.status, err.message);
       throw err;
     }
+  }),
+);
+
+/**
+ * GET /api/v1/tenant-admin/classrooms/move-targets — every current class a
+ * student can be moved into. Every class, not only the caller's: a class
+ * teacher promoting their class sends it to a room someone else looks after.
+ * Names and codes only.
+ */
+tenantAdminRouter.get(
+  '/classrooms/move-targets',
+  asyncHandler(async (req, res) => {
+    const ctx = capabilityContext(req);
+    if (!can(ctx, 'manage:classrooms') && !can(ctx, 'manage:class-roster')) {
+      return fail(res, 403, 'Forbidden');
+    }
+    const tenantId = req.tenant!.id;
+    const year = await academicYearOfTenant(prisma, tenantId);
+    const rooms = await prisma.classroom.findMany({
+      where: { tenantId, academicYearId: year.id, archivedAt: null },
+      orderBy: [{ grade: 'asc' }, { section: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, code: true, board: true, grade: true, section: true },
+    });
+    ok(res, rooms satisfies ClassroomOptionDTO[]);
   }),
 );
 

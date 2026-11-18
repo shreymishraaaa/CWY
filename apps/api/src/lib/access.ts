@@ -1,6 +1,12 @@
 import type { Request } from 'express';
 import { prisma, type Prisma } from '@cwy/db';
-import { can, staffTeachesStudent, scopeOfStudentInTenant } from '@cwy/core';
+import {
+  can,
+  scopeOfStudentInTenant,
+  staffTaughtStudentInClassroom,
+  staffTeachesStudent,
+  studentInClassroomNow,
+} from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
 
@@ -54,7 +60,17 @@ export async function canAccessStudent(req: Request, studentId: string): Promise
   return false;
 }
 
-/** May the caller see this exam session's reports? */
+/**
+ * May the caller see this exam session's reports?
+ *
+ * A sitting of a paper set for a class is that class's record:
+ *   - its student reads it while they are in the class, and not after they
+ *     move on — they start afresh in the new class;
+ *   - a teacher of the class keeps it after the student moves on, which is
+ *     what Past records opens.
+ * A paper set for nobody in particular (CWY's own, practice) stays the
+ * student's wherever they go.
+ */
 export async function canAccessPaper(req: Request, studentPaperId: string): Promise<boolean> {
   const tenant = req.tenant;
   if (!tenant) return false;
@@ -64,11 +80,23 @@ export async function canAccessPaper(req: Request, studentPaperId: string): Prom
   // would be evaluating a row the caller was never entitled to know exists.
   const session = await prisma.studentPaper.findFirst({
     where: { id: studentPaperId, tenantId: tenant.id },
-    select: { studentId: true },
+    select: { studentId: true, paper: { select: { classroomId: true } } },
   });
   if (!session) return false;
+  const classroomId = session.paper.classroomId;
 
-  return canAccessStudent(req, session.studentId);
+  if (req.user?.id === session.studentId) {
+    return !classroomId || studentInClassroomNow(tenant.id, session.studentId, classroomId);
+  }
+  if (await canAccessStudent(req, session.studentId)) return true;
+
+  const membership = req.membership;
+  return Boolean(
+    classroomId &&
+    membership &&
+    can(capabilityContext(req), 'read:assigned-students') &&
+    (await staffTaughtStudentInClassroom(tenant.id, membership.id, session.studentId, classroomId)),
+  );
 }
 
 /**

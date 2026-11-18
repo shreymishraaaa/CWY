@@ -16,6 +16,7 @@ export const QUEUE_NAMES = {
   NOTIFICATIONS: 'notifications',
   STUDY_PLAN: 'study-plan',
   COMMON_ERRORS: 'common-errors',
+  CLASS_MOVES: 'class-moves',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -108,6 +109,23 @@ export const topicCommonErrorsJobSchema = z.object({
   conceptKey: z.string().min(1).max(400),
 });
 export type TopicCommonErrorsJobData = z.infer<typeof topicCommonErrorsJobSchema>;
+
+/**
+ * Class moves held for a student in a test (`ClassMoveHold`). APPLY runs once
+ * per hold, timed for the end of the student's two-minute countdown; SWEEP is
+ * the cron that applies anything due that APPLY missed, and the moves whose
+ * test was abandoned.
+ */
+export const CLASS_MOVE_JOBS = {
+  APPLY: 'apply-class-move',
+  SWEEP: 'sweep-class-moves',
+} as const;
+
+export const classMoveJobSchema = z.object({
+  ...tenantScoped,
+  holdId: z.string().min(1).max(64),
+});
+export type ClassMoveJobData = z.infer<typeof classMoveJobSchema>;
 
 /** Discriminator for `Job` rows, mirroring the queue that produced them. */
 export const JOB_TYPES = ['AI_GRADE', 'REPORT_GENERATION', 'CUSTOM_PAPER_EXTRACT'] as const;

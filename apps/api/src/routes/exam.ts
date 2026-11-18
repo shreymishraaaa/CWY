@@ -18,7 +18,9 @@ import {
   questionAskedAgain,
   recomputeConfidenceBands,
   servedQuestionIdFor,
+  startClassMoveCountdown,
   stripQuestionForExam,
+  studentInClassroomNow,
   supportAfterAttempt,
   supportPayloadFor,
   theoryForSubtopic,
@@ -30,6 +32,7 @@ import {
   getOrSetScaffoldSteps,
   getOrSetTheoryHint,
   getOrSetVideoHint,
+  enqueueClassMoveApply,
   enqueueReportGeneration,
   invalidateTeacherOverview,
   isKeyOwnedBy,
@@ -56,7 +59,12 @@ import { fail, ok } from '../lib/envelope';
  */
 export const examRouter: Router = Router();
 
-/** Load a StudentPaper and assert it belongs to the calling student. */
+/**
+ * Load a StudentPaper and assert it belongs to the calling student — and, for
+ * a paper set for a class, that they are still in that class. A student who
+ * has moved on starts afresh in the new class; the old class's sittings stay
+ * with its teachers (`canAccessPaper` reads them the same way).
+ */
 async function loadOwnedSession(spId: string, tenantId: string, studentId: string) {
   // Tenant is part of the LOOKUP, not a check applied afterwards. Finding the
   // row first and comparing second would mean the row had already been read out
@@ -65,6 +73,16 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
   // 404, never 403: the existence of another student's session is not ours to
   // confirm.
   if (!session || session.studentId !== studentId) return null;
+  const paper = await prisma.paper.findUnique({
+    where: { id: session.paperId },
+    select: { classroomId: true },
+  });
+  if (
+    paper?.classroomId &&
+    !(await studentInClassroomNow(tenantId, studentId, paper.classroomId))
+  ) {
+    return null;
+  }
   return session;
 }
 
@@ -202,6 +220,23 @@ examRouter.post(
     if (existing) {
       logger.info('StudentPaper resumed', { studentPaperId: existing.id, paperId: paper.id });
       return ok(res, existing, 200);
+    }
+
+    // A move to another class is waiting for this student: the class they are
+    // leaving sets them nothing new. Checked after the resume above, so the
+    // test the move is waiting for can still be finished.
+    if (paper.classroomId) {
+      const hold = await prisma.classMoveHold.findFirst({
+        where: { tenantId: req.tenant!.id, membershipId: req.membership!.id, appliedAt: null },
+        select: { toClassroomId: true, toClassroom: { select: { name: true } } },
+      });
+      if (hold && hold.toClassroomId !== paper.classroomId) {
+        return fail(
+          res,
+          409,
+          `You are moving to ${hold.toClassroom.name}. Its papers open for you once the move is done.`,
+        );
+      }
     }
 
     // A withdrawn paper cannot be started. Checked after the resume above, so
@@ -916,6 +951,22 @@ examRouter.post(
       studentPaperId: session.id,
       studentId: req.user!.id,
     });
+
+    // A class move staff made during this test: the report screen now counts
+    // down two minutes, and the move is timed for the end of it. If the timed
+    // job cannot be queued, the worker's sweep applies the move a minute late.
+    const countdowns = await startClassMoveCountdown(session.tenantId, session.id);
+    for (const hold of countdowns) {
+      await enqueueClassMoveApply(
+        { tenantId: session.tenantId, holdId: hold.id },
+        hold.effectiveAt,
+      ).catch((err) =>
+        logger.warn('Class move could not be timed; the sweep will apply it', {
+          holdId: hold.id,
+          err: (err as Error).message,
+        }),
+      );
+    }
 
     // A new submission changes class-wide stats.
     void invalidateTeacherOverview(session.tenantId, session.paperId);
