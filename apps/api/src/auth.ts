@@ -1,5 +1,5 @@
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, bearer } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
@@ -166,6 +166,27 @@ export const auth = betterAuth({
       // or changing their own — meets the rule every form shows. `newPassword`
       // wherever it appears; `password` only where it is new, because sign-in
       // and account deletion send the CURRENT one, which is not ours to judge.
+      // A school student's name is their school's record of them, fixed once
+      // entered — the roster refuses to change it, and so does their own
+      // account. Read fresh: the session's cached copy can be five minutes old.
+      if (
+        ctx.request &&
+        ctx.path === '/update-user' &&
+        (ctx.body as { name?: unknown } | undefined)?.name !== undefined
+      ) {
+        const session = await getSessionFromCtx(ctx);
+        const owner = session
+          ? await prisma.user.findUnique({
+              where: { id: session.user.id },
+              select: { credentialMode: true },
+            })
+          : null;
+        if (owner?.credentialMode === 'TENANT_MANAGED') {
+          throw new APIError('FORBIDDEN', {
+            message: 'Your name is kept by your school and cannot be changed here.',
+          });
+        }
+      }
       if (ctx.request) {
         const body = (ctx.body ?? {}) as { password?: unknown; newPassword?: unknown };
         const chosen = body.newPassword ?? (ctx.path === '/sign-up/email' ? body.password : null);

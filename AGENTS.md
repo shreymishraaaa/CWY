@@ -392,6 +392,23 @@ and reports only, never for signing in. A generated
 `<first>.<last>@<slug>_<roll>` form was built and then reverted at the user's
 request — do not reintroduce it.
 
+**A student's name and admission number are fixed once entered.** The roster edits
+only the roll number and a parent's email (`updateStudentBody` is strict), and a
+school student cannot rename themselves either (the Better Auth before-hook refuses
+`/update-user`). Class and section change only by **moving** the student to
+another class — `POST /tenant-admin/students/move`, written by
+`placeStudentInClassroom()` in core, which an import's re-enrolment uses too: the
+old place ends, board · grade · section follow the new class, and a grade change
+opens a `PROGRESSION` scope period. An admin moves anyone; a class teacher moves
+their own class's students, from **My class** in the teacher console.
+
+**A class's papers are that class's record.** A student who has moved on can no
+longer open or list sittings of papers set for it (`studentInClassroomNow()`, read
+by `canAccessPaper` and the exam router's `loadOwnedSession`) and starts afresh in
+the new class; that class's teachers keep them (`staffTaughtStudentInClassroom()`)
+and find them in **Past records** (`GET /teacher/past-records`). Nothing is
+deleted.
+
 The super admin reaches the same four screens for any active school from the
 platform console — **Schools → Manage** (`/admin/schools/:slug/*`). Those routes
 render the school console's own pages; the API client attaches the school's slug

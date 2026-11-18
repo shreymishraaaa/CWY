@@ -5,9 +5,9 @@ const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   classroom: { findFirst: vi.fn() },
   tenantMembership: { findFirst: vi.fn() },
-  studentMembershipProfile: { update: vi.fn() },
+  studentMembershipProfile: { update: vi.fn(), findUnique: vi.fn() },
   studentScopePeriod: { updateMany: vi.fn(), create: vi.fn() },
-  classroomEnrollment: { upsert: vi.fn() },
+  classroomEnrollment: { upsert: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
 }));
 const create = vi.hoisted(() => vi.fn());
 const audit = vi.hoisted(() => vi.fn());
@@ -15,7 +15,14 @@ vi.mock('@cwy/db', () => ({
   prisma: { ...db, $transaction: (fn: (tx: typeof db) => unknown) => fn(db) },
   academicYearOfTenant: async () => ({ id: 'new-year' }),
 }));
-vi.mock('@cwy/core', () => ({ writeAudit: audit }));
+// The real placement: the profile, scope-period and enrolment writes asserted
+// below are its, run against this file's mock transaction.
+vi.mock('@cwy/core', async () => {
+  const { placeStudentInClassroom } = await vi.importActual<
+    typeof import('../../../../packages/core/src/tenancy/enrolment')
+  >('../../../../packages/core/src/tenancy/enrolment');
+  return { writeAudit: audit, placeStudentInClassroom };
+});
 vi.mock('@cwy/config', () => ({
   normalizeLoginIdentifier: (id: string) => id.trim().toLowerCase(),
 }));
@@ -58,6 +65,12 @@ beforeEach(() => {
     section: 'A',
   });
   db.tenantMembership.findFirst.mockResolvedValue(member());
+  db.classroomEnrollment.findMany.mockResolvedValue([]);
+  db.studentMembershipProfile.findUnique.mockResolvedValue({
+    board: 'CBSE',
+    grade: 'TEN',
+    section: null,
+  });
 });
 
 describe('returning student imports', () => {

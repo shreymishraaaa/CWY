@@ -1,6 +1,6 @@
 import { academicYearOfTenant, prisma } from '@cwy/db';
 import { normalizeLoginIdentifier } from '@cwy/config';
-import { writeAudit } from '@cwy/core';
+import { placeStudentInClassroom, writeAudit } from '@cwy/core';
 import { createStudent, ProvisioningError, type CreateStudentInput } from './provisioning';
 
 /** Existing IDs identify people across years; an import never resets their credentials. */
@@ -74,35 +74,8 @@ export async function importStudent(input: CreateStudentInput, canReenroll: bool
         409,
       );
     }
-    const now = new Date();
-    if (
-      member.studentProfile.board !== classroom.board ||
-      member.studentProfile.grade !== classroom.grade
-    ) {
-      await tx.studentScopePeriod.updateMany({
-        where: { tenantId, membershipId: member.id, endedAt: null },
-        data: { endedAt: now },
-      });
-      await tx.studentScopePeriod.create({
-        data: {
-          tenantId,
-          membershipId: member.id,
-          board: classroom.board,
-          grade: classroom.grade,
-          reason: 'PROGRESSION',
-          startedAt: now,
-        },
-      });
-    }
-    await tx.studentMembershipProfile.update({
-      where: { membershipId: member.id },
-      data: { board: classroom.board, grade: classroom.grade, section: classroom.section },
-    });
-    await tx.classroomEnrollment.upsert({
-      where: { classroomId_membershipId: { classroomId: classroom.id, membershipId: member.id } },
-      create: { tenantId, classroomId: classroom.id, membershipId: member.id },
-      update: { leftAt: null, enrolledAt: now },
-    });
+    // The same placement a class move writes: profile, scope period and place.
+    await placeStudentInClassroom(tx, { tenantId, membershipId: member.id, classroom });
     await writeAudit(
       {
         action: 'CLASSROOM_ENROLLED',

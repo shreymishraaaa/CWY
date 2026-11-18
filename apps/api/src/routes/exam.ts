@@ -19,6 +19,7 @@ import {
   recomputeConfidenceBands,
   servedQuestionIdFor,
   stripQuestionForExam,
+  studentInClassroomNow,
   supportAfterAttempt,
   supportPayloadFor,
   theoryForSubtopic,
@@ -56,7 +57,12 @@ import { fail, ok } from '../lib/envelope';
  */
 export const examRouter: Router = Router();
 
-/** Load a StudentPaper and assert it belongs to the calling student. */
+/**
+ * Load a StudentPaper and assert it belongs to the calling student — and, for
+ * a paper set for a class, that they are still in that class. A student who
+ * has moved on starts afresh in the new class; the old class's sittings stay
+ * with its teachers (`canAccessPaper` reads them the same way).
+ */
 async function loadOwnedSession(spId: string, tenantId: string, studentId: string) {
   // Tenant is part of the LOOKUP, not a check applied afterwards. Finding the
   // row first and comparing second would mean the row had already been read out
@@ -65,6 +71,16 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
   // 404, never 403: the existence of another student's session is not ours to
   // confirm.
   if (!session || session.studentId !== studentId) return null;
+  const paper = await prisma.paper.findUnique({
+    where: { id: session.paperId },
+    select: { classroomId: true },
+  });
+  if (
+    paper?.classroomId &&
+    !(await studentInClassroomNow(tenantId, studentId, paper.classroomId))
+  ) {
+    return null;
+  }
   return session;
 }
 

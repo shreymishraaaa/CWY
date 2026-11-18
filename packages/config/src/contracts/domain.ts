@@ -1134,6 +1134,65 @@ export interface CreatedStudentDTO {
   temporaryPassword: string;
 }
 
+/** A current class a student can be moved into: `GET /tenant-admin/classrooms/move-targets`. */
+export interface ClassroomOptionDTO {
+  id: string;
+  name: string;
+  code: string;
+  board: Board;
+  grade: Grade;
+  section: string | null;
+}
+
+/** `POST /tenant-admin/students/move` — per-student outcome. */
+export interface MoveStudentsResultDTO {
+  moved: number;
+  /** Already in that class. */
+  unchanged: number;
+  failed: { membershipId: string; name: string | null; error: string }[];
+}
+
+/** One sitting of a paper set for a class, as Past records shows it. */
+export interface PastRecordSittingDTO {
+  studentPaperId: string;
+  paperTitle: string;
+  status: string;
+  submittedAt: string | null;
+  earnedMarks: number;
+  totalMarks: number;
+  /** How many questions closed in each bucket. */
+  bins: Record<BinColor, number>;
+}
+
+/** A class a former student was in with this teacher, and what they sat there. */
+export interface PastRecordClassDTO {
+  classroomId: string;
+  classroomName: string;
+  yearLabel: string | null;
+  /** The class's year is over. */
+  archived: boolean;
+  enrolledAt: string;
+  /** Null when only the year ended, not the student's place. */
+  leftAt: string | null;
+  sittings: PastRecordSittingDTO[];
+}
+
+export interface PastRecordStudentDTO {
+  userId: string;
+  name: string;
+  admissionNumber: string | null;
+  classes: PastRecordClassDTO[];
+}
+
+/** `GET /teacher/past-records` — the teacher's former students and their sittings. */
+export interface PastRecordsDTO {
+  students: PastRecordStudentDTO[];
+  /** Every class of this teacher's that a student has moved on from — the filter. */
+  classrooms: { id: string; name: string; yearLabel: string | null; archived: boolean }[];
+  /** More matched than are listed; search to narrow. */
+  truncated: boolean;
+}
+
 /** `POST /tenant-admin/students/import` — per-row outcome. */
 export interface RosterImportResultDTO {
   /** Successfully imported rows, including returning students. */
