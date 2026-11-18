@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { BIN_COLORS, LEVEL_CODE_RE } from '../constants';
 import { QUESTION_VIDEOS, SIMILAR_PER_QUESTION } from './authoring';
-import type { VideoDTO } from './domain';
+import type { PaperFigureRef, QuestionImageItem, VideoDTO } from './domain';
 
 export const resolveAnswerReviewBody = z.object({ bin: z.enum(BIN_COLORS) });
 export type ResolveAnswerReviewBody = z.infer<typeof resolveAnswerReviewBody>;
@@ -142,6 +142,169 @@ export const paperPresignBody = z.object({
   sizeBytes: z.number().int().positive().max(MAX_PDF_BYTES),
 });
 
+// ── Question images ─────────────────────────────────────────────────────────
+
+/**
+ * The pictures a question can carry: what every browser displays. Not HEIC,
+ * which most cannot, and never SVG, which can carry script. Drawn from the
+ * one upload allowlist, so an accepted type always has an extension.
+ */
+export const QUESTION_IMAGE_CONTENT_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+] as const satisfies readonly (keyof typeof UPLOAD_CONTENT_TYPES)[];
+
+/** 5 MB: a figure or a phone photo of one, never a whole scanned paper. */
+export const MAX_QUESTION_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Pictures on the question itself. A paper's figure, or a few, never a gallery. */
+export const MAX_QUESTION_IMAGES = 4;
+
+/** The most options a question has, and so the most option pictures: one each. */
+export const MAX_OPTIONS = 6;
+
+/** Everything one row can carry: its own pictures and one per option. */
+export const MAX_ROW_IMAGES = MAX_QUESTION_IMAGES + MAX_OPTIONS;
+
+/** A PUT URL for a picture a teacher adds to a question. The API chooses the key. */
+export const questionImagePresignBody = z.object({
+  contentType: z.enum(QUESTION_IMAGE_CONTENT_TYPES),
+  sizeBytes: z.number().int().positive().max(MAX_QUESTION_IMAGE_BYTES),
+});
+
+/** A box on a picture or a page: [ymin, xmin, ymax, xmax], each 0–1000 of it. */
+const boxBody = z.tuple([
+  z.number().min(0).max(1000),
+  z.number().min(0).max(1000),
+  z.number().min(0).max(1000),
+  z.number().min(0).max(1000),
+]);
+
+/** A box with a real area and its corners in order, or null. */
+function realBox(box: readonly number[]): [number, number, number, number] | null {
+  const [ymin, xmin, ymax, xmax] = box as [number, number, number, number];
+  return ymax - ymin >= 10 && xmax - xmin >= 10 ? [ymin, xmin, ymax, xmax] : null;
+}
+
+/**
+ * A question's picture as a row saves it. Only keys are kept — the URL an
+ * editor was shown expires — and every key is checked against the workspace
+ * before it is accepted.
+ *
+ * `option` says which choice the picture IS (0-based), for a question whose
+ * choices are pictures; absent, it is the question's own.
+ *
+ * `source` is what the picture was cut from — the page of the uploaded paper,
+ * or the photo a teacher added — with the box and turn that cut it, so the
+ * crop can be redrawn wider as well as tighter. A draft keeps it; a published
+ * question does not, because the whole page is never a student's to see.
+ */
+export const questionImageBody = z.object({
+  key: z.string().min(1).max(400),
+  width: z.number().int().positive().max(20_000).nullish(),
+  height: z.number().int().positive().max(20_000).nullish(),
+  alt: z.string().trim().max(300).nullish(),
+  option: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_OPTIONS - 1)
+    .nullish(),
+  source: z
+    .object({
+      key: z.string().min(1).max(400),
+      box: boxBody,
+      rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+    })
+    .nullish(),
+});
+
+/** Where a figure was seen on a page of the uploaded PDF, and whose it is. */
+export const paperFigureBody = z.object({
+  page: z.number().int().min(1).max(1_000),
+  box: boxBody,
+  option: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_OPTIONS - 1)
+    .nullish(),
+});
+
+/**
+ * A row's pictures as a draft keeps them: what parses is kept, in order, once
+ * each, no more than four of the question's own and one per option — with the
+ * source each was cut from, and never a URL, which is signed afresh per read.
+ */
+export function draftQuestionImages(raw: unknown): QuestionImageItem[] {
+  if (!Array.isArray(raw)) return [];
+  const images: QuestionImageItem[] = [];
+  for (const entry of raw) {
+    const parsed = questionImageBody.safeParse(entry);
+    if (!parsed.success || images.some((image) => image.key === parsed.data.key)) continue;
+    const { key, width, height, alt, option, source } = parsed.data;
+    const own = option === null || option === undefined;
+    if (own && images.filter((image) => image.option == null).length >= MAX_QUESTION_IMAGES) {
+      continue;
+    }
+    if (!own && images.some((image) => image.option === option)) continue;
+    const box = source ? realBox(source.box) : null;
+    images.push({
+      key,
+      width: width ?? null,
+      height: height ?? null,
+      alt: alt || null,
+      ...(own ? {} : { option }),
+      ...(source && box ? { source: { key: source.key, box, rotate: source.rotate ?? 0 } } : {}),
+    });
+  }
+  return images;
+}
+
+/**
+ * A row's pictures as a published question stores them: the draft's rule,
+ * without the source — a student's question carries the cut, never the page.
+ */
+export function storedQuestionImages(raw: unknown): QuestionImageItem[] {
+  return draftQuestionImages(raw).map(({ source: _source, ...image }) => image);
+}
+
+/** Every object key a row's pictures name — each picture and what it was cut from. */
+export function questionImageKeys(
+  images: readonly QuestionImageItem[] | null | undefined,
+): string[] {
+  return [
+    ...new Set(
+      (images ?? []).flatMap((image) => [image.key, ...(image.source ? [image.source.key] : [])]),
+    ),
+  ];
+}
+
+/**
+ * Figure boxes, read back: well-formed ones only — a box with a real area,
+ * corners in order — and no more than a row carries.
+ */
+export function paperFigureRefs(raw: unknown): PaperFigureRef[] {
+  if (!Array.isArray(raw)) return [];
+  const figures: PaperFigureRef[] = [];
+  for (const entry of raw) {
+    const parsed = paperFigureBody.safeParse(entry);
+    if (!parsed.success) continue;
+    const box = realBox(parsed.data.box);
+    if (!box) continue;
+    const option = parsed.data.option;
+    figures.push({ page: parsed.data.page, box, ...(option == null ? {} : { option }) });
+    if (figures.length >= MAX_ROW_IMAGES) break;
+  }
+  return figures;
+}
+
+/** Signed URLs for the pictures an editor shows. Keys only; the API checks each. */
+export const questionImageUrlsBody = z.object({
+  keys: z.array(z.string().min(1).max(400)).min(1).max(60),
+});
+
 // ── Teacher papers ─────────────────────────────────────────────────────────
 
 /** The audience is chosen before either manual entry or PDF extraction. */
@@ -210,6 +373,15 @@ export const teacherPaperItemBody = z
         error: `A question carries at most ${QUESTION_VIDEOS.max} videos.`,
       })
       .optional(),
+    // No default: a row from a tab opened before images must not read as
+    // "remove them all" where only what changed is written.
+    images: z
+      .array(questionImageBody)
+      .max(MAX_ROW_IMAGES, {
+        error: `A question carries at most ${MAX_QUESTION_IMAGES} pictures, and one per option.`,
+      })
+      .optional(),
+    figures: z.array(paperFigureBody).max(MAX_ROW_IMAGES).optional(),
     subtopicId: z.string().max(64).nullish(),
     bankId: z.string().max(64).nullish(),
     aiDrafted: z.array(zTeamPart).max(4).optional().default([]),

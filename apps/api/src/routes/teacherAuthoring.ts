@@ -30,12 +30,8 @@ import { capabilityContext, requireCapability, requireVerified } from '../middle
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
-import {
-  aiFailure,
-  conceptsForSubject,
-  draftRowTeam,
-  placeOf,
-} from '../lib/paperAuthoring';
+import { pictureTenants, rowWithForeignPicture } from '../lib/questionImages';
+import { aiFailure, conceptsForSubject, draftRowTeam, placeOf } from '../lib/paperAuthoring';
 
 /**
  * Setting questions outside one paper: the syllabus a question is tagged
@@ -231,6 +227,7 @@ teacherAuthoringRouter.get(
           commonErrors: true,
           videoRef: true,
           videos: true,
+          images: true,
           wordLimit: true,
           ownerTenantId: true,
           subtopic: {
@@ -340,6 +337,9 @@ teacherAuthoringRouter.post(
     }
     const { item, subtopicId, board, grade, difficulty, tags } = parsed.data;
     const tenantId = req.tenant!.id;
+    if (rowWithForeignPicture([item], await pictureTenants(tenantId)) !== null) {
+      return fail(res, 400, 'That picture cannot be used here.');
+    }
 
     // The sub-topic is a candidate from the body; the relation decides. It must
     // be in the named cohort, visible here, and in a subject the caller teaches.
@@ -392,6 +392,8 @@ teacherAuthoringRouter.post(
         workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
         commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
         videos: fields.videos as unknown as Prisma.InputJsonValue[],
+
+        images: fields.images as unknown as Prisma.InputJsonValue[],
         id,
         subtopicId: sub.id,
         // Read from the subtopic rather than rebuilt from the request: the two

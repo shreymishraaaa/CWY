@@ -63,6 +63,8 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
     wordLimit: item.wordLimit ?? null,
     videoRef: item.videoRef ?? null,
     videos: item.videos ?? [],
+    images: item.images ?? [],
+    figures: item.figures ?? [],
     subtopicId: item.subtopicId ?? null,
     bankId: item.bankId ?? null,
     aiDrafted: item.aiDrafted ?? [],
@@ -182,6 +184,8 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
       wordLimit: b.wordLimit,
       videoRef: b.videoRef,
       videos: b.videos ?? [],
+      // Its pictures come with it: the figure is part of the question.
+      images: b.images ?? [],
       bankId: b.id,
       aiDrafted: [],
     },

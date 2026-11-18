@@ -97,9 +97,12 @@ function SheetHeader({ header, what }: { header: PrintHeader; what: string }) {
 export function PrintablePaper({
   header,
   items,
+  pictureUrls,
 }: {
   header: PrintHeader;
   items: CustomPaperItem[];
+  /** A row's picture URLs by key; a picture without one is left off the sheet. */
+  pictureUrls?: (item: CustomPaperItem) => Record<string, string>;
 }) {
   const totalMarks = items.reduce((s, i) => s + (i.marks ?? 0), 0);
   // The same figure as the on-screen paper's clock and the editor's "about N min".
@@ -139,6 +142,11 @@ export function PrintablePaper({
           <ol className="flex flex-col gap-3">
             {section.rows.map((item) => {
               const limit = wordLimitFor(item);
+              const urls = pictureUrls?.(item) ?? {};
+              const pictureOf = (option: number | null) =>
+                (item.images ?? []).filter(
+                  (image) => (image.option ?? null) === option && urls[image.key],
+                );
               return (
                 <li
                   key={item.index}
@@ -148,11 +156,29 @@ export function PrintablePaper({
                   <span className="w-7 flex-none font-bold">{item.index}.</span>
                   <div className="flex-1">
                     <MathText>{item.question}</MathText>
+                    {pictureOf(null).map((image) => (
+                      <img
+                        key={image.key}
+                        src={urls[image.key]}
+                        alt=""
+                        crossOrigin="anonymous"
+                        className="my-1.5 block max-h-64 max-w-full object-contain"
+                      />
+                    ))}
                     {item.type === 'MCQ' && (
                       <div className="mt-1 grid grid-cols-2 gap-x-6 gap-y-0.5">
                         {(item.options ?? []).map((o, i) => (
                           <span key={i}>
                             ({String.fromCharCode(97 + i)}) <MathText>{o}</MathText>
+                            {pictureOf(i).map((image) => (
+                              <img
+                                key={image.key}
+                                src={urls[image.key]}
+                                alt=""
+                                crossOrigin="anonymous"
+                                className="mt-0.5 block max-h-32 max-w-full object-contain"
+                              />
+                            ))}
                           </span>
                         ))}
                       </div>

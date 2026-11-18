@@ -8,6 +8,7 @@ import { apiGet } from '@/lib/api';
 import type { BinColor, PracticeAttemptResult, Question, WorkedExample } from '@/types';
 import { BIN_LABEL } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
+import { QuestionFigures } from '@/components/exam/QuestionFigures';
 import { MCQInput } from '@/components/exam/MCQInput';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
@@ -93,6 +94,7 @@ export function PracticeAnswerCard({
       <div className="text-fs-19 font-bold leading-snug tracking-tight" style={{ color: 'var(--text-strong)' }}>
         <MathText>{question.text || 'Question'}</MathText>
       </div>
+      <QuestionFigures images={question.images} />
 
       {/* Helplines are GATED: the hint unlocks only after a wrong attempt. */}
       <div className="mt-4 flex gap-2 text-sm">
@@ -198,7 +200,7 @@ export function PracticeAnswerCard({
             </div>
           </div>
         ) : (
-          <MCQInput options={question.options ?? []} submitting={submitting} onSubmit={handleSubmit} />
+          <MCQInput options={question.options ?? []} images={question.images} submitting={submitting} onSubmit={handleSubmit} />
         )}
       </div>
     </div>

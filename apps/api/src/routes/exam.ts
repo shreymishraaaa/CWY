@@ -45,6 +45,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { teacherSetPaperWhere } from '../lib/access';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 /**
  * Exam Mode: sessions, the attempt ladder, integrity signals and submission.
@@ -360,7 +361,12 @@ examRouter.get(
     const questions = await prisma.question.findMany({
       where: { id: { in: rungs.map((rung) => rung.servedQuestionId) } },
     });
-    const byId = new Map(questions.map((q) => [q.id, q]));
+    // Each served question with its pictures signed: a similar question asks
+    // about its row's figure, and is unanswerable without it.
+    const pictured = await withPictures(
+      questions.map((q) => stripQuestionForExam(q as unknown as Record<string, unknown>)),
+    );
+    const byId = new Map(pictured.map((q) => [q.id as string, q]));
     const out: ExamRungDTO[] = rungs.flatMap((rung) => {
       const question = byId.get(rung.servedQuestionId);
       if (!question) return [];
@@ -368,9 +374,7 @@ examRouter.get(
         {
           attemptIndex: rung.attemptIndex,
           similar: rung.servedQuestionId !== questionId,
-          question: stripQuestionForExam(
-            question as unknown as Record<string, unknown>,
-          ) as unknown as QuestionDTO,
+          question: question as unknown as QuestionDTO,
         },
       ];
     });

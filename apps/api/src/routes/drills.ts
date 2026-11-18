@@ -7,6 +7,7 @@ import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
 import { DRILL_PAPER_PREFIX, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 export const drillsRouter: Router = Router();
 drillsRouter.use(requireAuth, requireTenantContext);
@@ -144,6 +145,7 @@ drillsRouter.post(
 
     // Reuses POST /practice/sessions/:sessionId/attempts for grading, which
     // reveals the hint after a wrong attempt — so strip assist fields here too.
-    return ok(res, { session, tags, questions: chosen.map(stripQuestionForExam) }, 201);
+    const questions = await withPictures(chosen.map(stripQuestionForExam));
+    return ok(res, { session, tags, questions }, 201);
   }),
 );

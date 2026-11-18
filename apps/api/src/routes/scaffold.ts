@@ -16,6 +16,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 /**
  * Scaffold Path engine. Content (ScaffoldLevel) is authored per board+grade and
@@ -186,8 +187,8 @@ scaffoldRouter.get(
       workedExamples: sl.workedExamples,
       // The scaffold's own theoryNote/workedExamples above ARE the re-teach
       // content; the questions themselves still keep their hints gated.
-      practiceQuestions: practiceQuestions.map(stripQuestionForExam),
-      sidebranchQuestions: sidebranch.map(stripQuestionForExam),
+      practiceQuestions: await withPictures(practiceQuestions.map(stripQuestionForExam)),
+      sidebranchQuestions: await withPictures(sidebranch.map(stripQuestionForExam)),
     });
   }),
 );

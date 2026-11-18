@@ -28,6 +28,7 @@ import {
   questionSeconds,
   schemeTotal,
   storedVideos,
+  storedQuestionImages,
   videoSearchFor,
   wordLimitFor,
   youTubeEmbedUrl,
@@ -422,6 +423,12 @@ export function questionFieldsFromItem(
     // As found or kept in the editor, re-read so a row cannot store more than
     // a question carries or a thumbnail from anywhere but YouTube.
     videos: storedVideos(item.videos),
+    // Keys only, re-read through the save rule: a URL an editor was shown
+    // expires, and is signed afresh on every read, and what a picture was cut
+    // from stays in the draft. A choice's picture goes only with that choice.
+    images: storedQuestionImages(item.images).filter(
+      (image) => image.option == null || (isMcq && image.option < (item.options?.length ?? 0)),
+    ),
     ...(isMcq ? { options: item.options ?? [], correctOptionIdx: item.correctOptionIdx ?? 0 } : {}),
   };
 }
@@ -465,11 +472,25 @@ export function itemInSourceNotation(item: CustomPaperItem): CustomPaperItem {
 }
 
 /**
+ * Whether a question's text points at a figure it is shown with. A similar
+ * question is drafted to ask about its row's figure, but the model often
+ * writes a self-contained one instead — a new triangle, with its own lengths —
+ * and showing it the row's figure, labelled with other lengths, would contradict
+ * it. A question about a figure says so.
+ */
+export function refersToFigure(question: string): boolean {
+  return /\b(figures?|fig\.|diagrams?|graphs?|pictures?|(shown|given|drawn) (below|above|alongside|here)|adjoining)\b/i.test(
+    question,
+  );
+}
+
+/**
  * A row's similar question as a row of its own, ready for
  * `questionFieldsFromItem`. Everything that must MATCH — type, marks, time,
- * word limit, sub-topic, video — is the row's, taken from it rather than
- * copied, so a similar question cannot drift from its row; only the text,
- * choices, answer and TEAM are its own.
+ * word limit, sub-topic, video, pictures — is the row's, taken from it rather
+ * than copied, so a similar question cannot drift from its row; only the text,
+ * choices, answer and TEAM are its own. A similar question to one with a
+ * figure asks about that same figure.
  */
 export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem): CustomPaperItem {
   return {
@@ -483,6 +504,11 @@ export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem
     explanation: similar.explanation ?? '',
     markingScheme: similar.markingScheme ?? [],
     mistakes: similar.mistakes ?? [],
+    // The row's figure, when the similar question asks about a figure; never
+    // the row's option pictures, because a similar question's choices are its own.
+    images: refersToFigure(similar.question)
+      ? (row.images ?? []).filter((image) => image.option == null)
+      : [],
     similar: undefined,
     aiDrafted: undefined,
     bankId: null,
@@ -507,6 +533,7 @@ export interface BankRow {
   commonErrors: unknown[];
   videoRef: string | null;
   videos: unknown[];
+  images: unknown[];
   wordLimit: number | null;
   ownerTenantId: string | null;
   subtopic: { id: string; name: string; topic: { id: string; name: string } };
@@ -541,6 +568,7 @@ export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
     // paper regenerates it for wherever the question lands.
     videoRef: youTubeEmbedUrl(row.videoRef) ? row.videoRef : null,
     videos: storedVideos(row.videos),
+    images: storedQuestionImages(row.images),
     authored: row.ownerTenantId !== null,
   };
 }

@@ -22,6 +22,7 @@
  */
 
 import { logger, type Board, type Grade } from '@cwy/config';
+import { paperFigureRefs } from '@cwy/config/contracts';
 import {
   PAPER_BUDGET_MS,
   PAPER_MAX_OUTPUT_TOKENS,
@@ -90,6 +91,12 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
     concept: String(record.concept ?? '').trim(),
     options,
     correctOptionIdx,
+    // Boxes that are not a real rectangle on a real page are dropped: a crop of
+    // nothing is worse than no picture, which the editor at least points out.
+    // A picture said to be a choice the row does not have is the question's.
+    figures: paperFigureRefs(record.figures).map(({ page, box, option }) =>
+      option != null && options && option < options.length ? { page, box, option } : { page, box },
+    ),
   };
 }
 

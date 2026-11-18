@@ -28,6 +28,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 /**
  * Practice Mode.
@@ -204,8 +205,8 @@ practiceRouter.post(
       {
         session,
         topic,
-        questions: questions.map((q) =>
-          stripQuestionForExam(q as unknown as Record<string, unknown>),
+        questions: await withPictures(
+          questions.map((q) => stripQuestionForExam(q as unknown as Record<string, unknown>)),
         ),
       },
       201,

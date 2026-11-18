@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
+import { TEACHER_PICTURES } from '@/lib/questionPictures';
 import { useAccount } from '@/hooks/useSession';
 import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
 import { isFirstParty } from '@/lib/tenant';
@@ -290,6 +291,7 @@ export function AuthorQuestionPage() {
       ) : (
         <>
           <PaperItemEditor
+            pictures={TEACHER_PICTURES}
             idPrefix="author"
             item={item}
             concepts={concepts}

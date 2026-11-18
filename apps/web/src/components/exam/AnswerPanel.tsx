@@ -684,6 +684,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               <MCQInput
                 key={`${shown.id}-${idx}`}
                 options={shown.options ?? []}
+                images={shown.images}
                 submitting={submitting}
                 onSubmit={(selectedIdx) =>
                   submit({ answer: String(selectedIdx), answerMethod: 'OPTION' })

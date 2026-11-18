@@ -7,10 +7,12 @@ import {
   QUESTION_VIDEOS,
   questionVideoQueries,
   type CustomPaperExtractJobData,
+  type PaperFigureRef,
+  type QuestionImageItem,
   type SimilarQuestionItem,
   type VideoDTO,
 } from '@cwy/config/contracts';
-import { placeOf, questionTypeFor, subjectConcepts } from '@cwy/core';
+import { figureMediaFor, placeOf, questionTypeFor, subjectConcepts } from '@cwy/core';
 import {
   AiContentRefused,
   AiNotConfigured,
@@ -22,6 +24,7 @@ import {
   draftSimilarQuestions,
   solvePaper,
   tagQuestionsWithAi,
+  type AiMedia,
   type PaperSolveItem,
 } from '@cwy/core/ai';
 import {
@@ -121,10 +124,12 @@ async function tagRows(
   return tagged;
 }
 
-type DraftRow = PaperSolveItem & {
+type DraftRow = Omit<PaperSolveItem, 'figures'> & {
   subtopicId?: string | null;
   similar?: SimilarQuestionItem[];
   videos?: VideoDTO[];
+  images?: QuestionImageItem[];
+  figures?: PaperFigureRef[];
 };
 
 /**
@@ -140,6 +145,8 @@ type DraftRow = PaperSolveItem & {
 async function withSimilarQuestions(
   paper: { id: string; board: string; grade: string; subjectId: string | null },
   items: DraftRow[],
+  /** The uploaded paper, for the rows whose figure is still only a place on a page. */
+  pdf: AiMedia,
 ): Promise<DraftRow[]> {
   if (items.length === 0) return items;
   try {
@@ -154,14 +161,19 @@ async function withSimilarQuestions(
       grade: paper.grade,
       subjectSlug: subject?.slug ?? null,
       subjectName: subject?.name ?? '',
-      sources: items.map((item) => ({
-        index: item.index,
-        type: questionTypeFor(item),
-        question: item.question,
-        options: item.options ?? null,
-        answer: item.answer,
-        marks: item.marks ?? null,
-      })),
+      // A question with a figure is drafted looking at it: its similar
+      // questions are shown with the same figure.
+      sources: await Promise.all(
+        items.map(async (item) => ({
+          index: item.index,
+          type: questionTypeFor(item),
+          question: item.question,
+          options: item.options ?? null,
+          answer: item.answer,
+          marks: item.marks ?? null,
+          ...(await figureMediaFor(item, { pdf })),
+        })),
+      ),
       deadline: Date.now() + SIMILAR_BUDGET_MS,
     });
     logger.info('custom-paper-extract: similar questions drafted', {
@@ -343,6 +355,7 @@ export async function processCustomPaperExtract(
     // subject and the same kind of paper, because the copied rows carry tags
     // that only mean something in that subject's tree.
     const contentHash = crypto.createHash('sha256').update(bytes).digest('hex');
+    const pdf: AiMedia = { data: bytes, mimeType: 'application/pdf' };
     const alreadySolved = await prisma.customPaper.findFirst({
       where: {
         teacherId: paper.teacherId,
@@ -378,7 +391,7 @@ export async function processCustomPaperExtract(
       const copied = alreadySolved.items as unknown as DraftRow[];
       const drafted = copied.some((row) => row.similar?.length)
         ? copied
-        : await withSimilarQuestions(paper, copied);
+        : await withSimilarQuestions(paper, copied, pdf);
       // Likewise videos, for a row the earlier upload found none for.
       const rows = await withVideos(paper, drafted);
       await prisma.customPaper.update({
@@ -403,7 +416,7 @@ export async function processCustomPaperExtract(
 
     solving = true;
     const { items: solved } = await solvePaper({
-      pdf: { data: bytes, mimeType: 'application/pdf' },
+      pdf,
       board: paper.board,
       grade: paper.grade,
       deadline,
@@ -419,7 +432,7 @@ export async function processCustomPaperExtract(
     // with its sub-topic's name: the most specific video search there is.
     const focus = new Map(solved.map((item) => [item.index, (item.concept ?? '').trim()]));
     const tagged = await tagRows(paper, solved, deadline);
-    const drafted = await withSimilarQuestions(paper, tagged);
+    const drafted = await withSimilarQuestions(paper, tagged, pdf);
     const items = await withVideos(paper, drafted, focus);
 
     await prisma.customPaper.update({

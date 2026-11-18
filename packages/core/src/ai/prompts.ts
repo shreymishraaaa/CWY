@@ -337,6 +337,17 @@ STEP 3 — OUTPUT. For EVERY distinct question in the paper, in order, produce:
    in their printed order WITHOUT any "A)"/"(b)"/"iii." prefixes — and
    "correctOptionIdx" — the 0-based index of the correct choice. Omit both keys
    for non-MCQ questions.
+9. "figures": every picture the question cannot be answered without — a
+   diagram, graph, geometric figure, circuit, map, photograph, or a table
+   printed as a picture. For each: "page", the 1-based page of the PDF it is
+   printed on, and "box", [ymin, xmin, ymax, xmax] around that figure ONLY,
+   each a whole number from 0 to 1000 measured from the top-left corner of the
+   page, and "option": null. Include the figure's own labels and caption;
+   leave out the question's text. If the CHOICES of a multiple-choice question
+   are pictures, give each its own figure with "option" set to the 0-based
+   index of that choice, its box around that choice's picture only, and write
+   that option's text as its printed label, e.g. "Figure (a)". An empty list
+   when the question has no figure.
 Rules:
 - Ignore headers, instructions, page numbers and other non-question text.
 - If the text is unreadable or contains no questions, return an empty list.
@@ -346,7 +357,7 @@ ${HINT_LADDER_RULES}
 Output schema:
 { "items": [ { "index": number, "question": string, "lightHint": string, "strongHint": string, "answer": string,
 "explanation": string, "marks": number | null, "concept": string, "options": [string, ...] | omitted,
-"correctOptionIdx": number | omitted } ] }
+"correctOptionIdx": number | omitted, "figures": [ { "page": number, "box": [number, number, number, number], "option": number | null } ] } ] }
 `;
 
 const PAPER_INJECTION_GUARD = injectionGuard(
@@ -407,6 +418,9 @@ export function teamDraftHumanPrompt(args: {
   options?: string[] | null;
   correctOptionIdx?: number | null;
   teacherAnswer?: string | null;
+  /** The question's figures are attached to the call. */
+  figure?: boolean;
+  figurePages?: number[];
 }): string {
   return (
     `PARTS: ${args.parts.join(', ')}\n` +
@@ -418,6 +432,9 @@ export function teamDraftHumanPrompt(args: {
       ? `Options: ${JSON.stringify(args.options)}\nCorrect option index (teacher-only): ${args.correctOptionIdx}\n`
       : '') +
     (args.teacherAnswer ? `Teacher's model answer (reference): ${args.teacherAnswer}\n` : '') +
+    (args.figure
+      ? `Figure: this question's figure is ${figureLocation(args.figurePages)}.\n`
+      : '') +
     `</question_content>`
   );
 }
@@ -768,6 +785,29 @@ export interface SimilarPromptQuestion {
   text: string;
   options: string[];
   answer: string;
+  /** The question has a figure, attached to the call. */
+  figure?: boolean;
+  /** When what is attached is the whole paper: the pages the figure is printed on. */
+  figurePages?: number[];
+}
+
+/**
+ * Where a question's figure is, in what is attached: the picture itself, or —
+ * before it has been cropped — the pages of the uploaded paper it is printed on.
+ */
+export function figureLocation(pages?: readonly number[]): string {
+  return pages?.length
+    ? `printed on page ${pages.join(', ')} of the attached paper`
+    : 'the attached image';
+}
+
+/**
+ * What a question with a figure asks of its similar questions. They are shown
+ * with the SAME figure — it is the row's, not theirs — so a sibling that
+ * changes a length printed in it would be answered from the wrong picture.
+ */
+function similarFigureNote(pages?: readonly number[]): string {
+  return `Figure: this question's figure is ${figureLocation(pages)}. Every similar question is shown with this same figure, so it must be answerable from it: ask for a different quantity or relationship the figure shows, or change values given only in the text, never a value printed in the figure.`;
 }
 
 export function similarQuestionsHumanPrompt(args: {
@@ -780,7 +820,8 @@ export function similarQuestionsHumanPrompt(args: {
       const options = q.options.length
         ? `\n  Options: ${q.options.map((o, i) => `(${i + 1}) ${o}`).join('; ')}`
         : '';
-      return `${q.ref} [${kind}, MARKS ${q.marks}]: ${q.text}${options}\n  Answer: ${q.answer}`;
+      const figure = q.figure ? `\n  ${similarFigureNote(q.figurePages)}` : '';
+      return `${q.ref} [${kind}, MARKS ${q.marks}]: ${q.text}${options}\n  Answer: ${q.answer}${figure}`;
     })
     .join('\n');
   return `<source_questions>\nSubject: ${args.subject}\n\n${questions}\n</source_questions>`;
@@ -816,11 +857,17 @@ export function similarCheckSystemPrompt(board: Board, grade: Grade): string {
 
 export function similarCheckHumanPrompt(args: {
   questions: { ref: string; text: string; options: string[] }[];
+  /** Every question here refers to the attached figure. */
+  figure?: boolean;
+  figurePages?: number[];
 }): string {
   const questions = args.questions
     .map(
       (q) => `${q.ref}: ${q.text}\n  Options: ${q.options.map((o, i) => `(${i}) ${o}`).join('; ')}`,
     )
     .join('\n');
-  return `<check_questions>\n${questions}\n</check_questions>`;
+  const figure = args.figure
+    ? `Every question below refers to the figure ${figureLocation(args.figurePages)}.\n`
+    : '';
+  return `<check_questions>\n${figure}${questions}\n</check_questions>`;
 }

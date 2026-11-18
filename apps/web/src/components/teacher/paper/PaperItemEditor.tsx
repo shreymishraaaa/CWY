@@ -27,6 +27,8 @@ import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 import { SimilarQuestionsEditor } from './SimilarQuestionsEditor';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
+import type { PictureEndpoints } from '@/lib/questionPictures';
+import { OptionPicture, QuestionPictureList, useQuestionPictures } from './QuestionPictures';
 import { formatDuration } from '@/components/video/YouTubePlayer';
 
 const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
@@ -70,6 +72,7 @@ export function PaperItemEditor({
   lockKey = false,
   lockShape = false,
   retagLabel = '↻ Re-tag',
+  pictures,
 }: {
   /** Keeps radio-group names unique when several editors share a page. */
   idPrefix: string;
@@ -109,6 +112,12 @@ export function PaperItemEditor({
   lockShape?: boolean;
   /** The re-tag button's words, where tagging is the model's rather than the word-match. */
   retagLabel?: string;
+  /**
+   * Where this editor uploads a question's pictures and fetches their URLs —
+   * the workspace's, or CWY's in the platform console. Absent, pictures are
+   * neither shown nor edited.
+   */
+  pictures?: PictureEndpoints;
 }) {
   const type = item.type ?? 'SHORT_DESC';
   const marks = item.marks ?? 1;
@@ -120,6 +129,13 @@ export function PaperItemEditor({
   const defaultSeconds = defaultAllocatedSeconds(type, marks);
   const seconds = item.allocatedSeconds ?? defaultSeconds;
   const limit = wordLimitFor({ type, wordLimit: item.wordLimit });
+  // Part of the question, so held still with it once a published key is locked.
+  const pictureApi = useQuestionPictures({
+    item,
+    endpoints: pictures,
+    locked: keyLocked,
+    onPatch,
+  });
 
   return (
     <div className="rounded-2xl border border-line bg-card p-4">
@@ -234,6 +250,8 @@ export function PaperItemEditor({
         className="mt-3 w-full resize-y rounded-xl border border-line px-3 py-2 text-sm text-ink outline-none focus:border-forest disabled:bg-paper-sunk"
       />
       <MathPreview text={item.question} />
+      {pictures && <QuestionPictureList pictures={pictureApi} />}
+      {pictures && pictureApi.chrome}
 
       {type === 'MCQ' && (
         <div className="mt-3 rounded-xl bg-paper-sunk p-3">
@@ -242,28 +260,32 @@ export function PaperItemEditor({
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, optionIndex) => (
-              <div
-                key={`${idPrefix}-${item.index}-${optionIndex}`}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="radio"
-                  name={`correct-${idPrefix}-${item.index}`}
-                  checked={item.correctOptionIdx === optionIndex}
-                  disabled={keyLocked || !option.trim()}
-                  onChange={() => onPatch(item.index, { correctOptionIdx: optionIndex })}
-                />
-                <input
-                  value={option}
-                  disabled={keyLocked}
-                  placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
-                  onChange={(event) => {
-                    const next = [...options];
-                    next[optionIndex] = event.target.value;
-                    onPatch(item.index, { options: next });
-                  }}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
-                />
+              <div key={`${idPrefix}-${item.index}-${optionIndex}`}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`correct-${idPrefix}-${item.index}`}
+                    checked={item.correctOptionIdx === optionIndex}
+                    disabled={keyLocked || !option.trim()}
+                    onChange={() => onPatch(item.index, { correctOptionIdx: optionIndex })}
+                  />
+                  <input
+                    value={option}
+                    disabled={keyLocked}
+                    placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
+                    onChange={(event) => {
+                      const next = [...options];
+                      next[optionIndex] = event.target.value;
+                      onPatch(item.index, { options: next });
+                    }}
+                    className="min-w-0 flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-paper-sunk"
+                  />
+                </div>
+                {pictures && (
+                  <div className="mt-1 pl-6">
+                    <OptionPicture pictures={pictureApi} option={optionIndex} />
+                  </div>
+                )}
               </div>
             ))}
           </div>

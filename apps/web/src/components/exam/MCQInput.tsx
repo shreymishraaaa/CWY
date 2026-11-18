@@ -3,17 +3,21 @@
 // submission. Shared by Practice, Scaffold, and the exam AnswerPanel.
 import { useState } from 'react';
 import { MathText } from '@/components/exam/MathText';
+import type { QuestionImageDTO } from '@/types';
 
 interface MCQInputProps {
   options: string[];
+  /** The question's pictures; those with an `option` are shown in that choice. */
+  images?: QuestionImageDTO[] | null;
   disabled?: boolean;
   submitting?: boolean;
   onSubmit: (selectedIdx: number) => void;
 }
 
-export function MCQInput({ options, disabled, submitting, onSubmit }: MCQInputProps) {
+export function MCQInput({ options, images, disabled, submitting, onSubmit }: MCQInputProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const canSubmit = !disabled && !submitting && selected !== null;
+  const pictureOf = (idx: number) => images?.find((image) => image.option === idx);
 
   return (
     <div>
@@ -52,6 +56,14 @@ export function MCQInput({ options, disabled, submitting, onSubmit }: MCQInputPr
               </span>
               <span className="flex-1 text-fs-15 font-medium" style={{ color: 'var(--text-body)' }}>
                 <MathText>{opt}</MathText>
+                {/* A tap on a choice's picture chooses it, like a tap on its text. */}
+                {pictureOf(idx) && (
+                  <img
+                    src={pictureOf(idx)!.url}
+                    alt={pictureOf(idx)!.alt || `Option ${'ABCDEF'[idx] ?? idx + 1}`}
+                    className="mt-2 block h-auto max-h-40 w-auto max-w-full rounded-xl border border-line bg-white p-1.5 object-contain"
+                  />
+                )}
               </span>
             </label>
           );

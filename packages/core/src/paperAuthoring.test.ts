@@ -349,6 +349,75 @@ describe('an editor row as a Question', () => {
     expect(questionFieldsFromItem(similar, 'SHORT_DESC', place).videos).toEqual([found]);
   });
 
+  const pic = (n: number, extra: object = {}) => ({
+    key: `local/tenants/t1/question-images/u1/${n}.png`,
+    width: 400,
+    height: 300,
+    alt: null,
+    ...extra,
+  });
+
+  it('publishes the row’s pictures without what they were cut from', () => {
+    const fields = questionFieldsFromItem(
+      item({
+        answer: '42 cm²',
+        images: [pic(1, { source: { key: 'page.png', box: [0, 0, 500, 500], rotate: 0 } })],
+      }),
+      'SHORT_DESC',
+      place,
+    );
+    expect(fields.images).toEqual([pic(1)]);
+  });
+
+  it('publishes an option’s picture only with an MCQ that still has that option', () => {
+    const row = item({
+      type: 'MCQ',
+      answer: 'B',
+      options: ['A', 'B'],
+      correctOptionIdx: 1,
+      images: [pic(1), pic(2, { option: 1 }), pic(3, { option: 3 })],
+    });
+    expect(questionFieldsFromItem(row, 'MCQ', place).images).toEqual([
+      pic(1),
+      pic(2, { option: 1 }),
+    ]);
+    expect(questionFieldsFromItem(row, 'SHORT_DESC', place).images).toEqual([pic(1)]);
+  });
+
+  it('gives a similar question its row’s figure, never its option pictures', () => {
+    const row = item({
+      type: 'MCQ',
+      answer: 'B',
+      options: ['A', 'B'],
+      correctOptionIdx: 1,
+      images: [pic(1), pic(2, { option: 0 })],
+    });
+    const similar = similarAsItem(row, {
+      question: 'In the same figure, find angle Q.',
+      answer: '40°',
+      options: ['40°', '50°'],
+      correctOptionIdx: 0,
+    });
+    expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual([pic(1)]);
+  });
+
+  // As a live upload drafted them: a new triangle with its own lengths, which
+  // the row's figure (labelled 6 cm and 8 cm) would only contradict.
+  it('shows a self-contained similar question no figure', () => {
+    const row = item({ answer: 'AC = 10 cm', images: [pic(1)] });
+    const similar = similarAsItem(row, {
+      question: 'In a right triangle PQR, right-angled at Q, PQ = 9 cm and QR = 12 cm. Find PR.',
+      answer: '15 cm',
+    });
+    expect(similar.images).toEqual([]);
+    expect(
+      similarAsItem(row, {
+        question: 'In the figure shown above, find the area of ΔABC.',
+        answer: '24',
+      }).images,
+    ).toEqual([pic(1)]);
+  });
+
   it('places a tagged row by its tag, and an untagged one by its concept', () => {
     expect(placeOf('CBSE', 'TEN', 'Mathematics', 'Paper title', CONCEPTS[0], 'x')).toMatchObject({
       gradeLabel: '10',
@@ -383,6 +452,7 @@ describe('a bank question back in the editor', () => {
     commonErrors: ['gives the LCM'],
     videoRef: 'https://www.youtube.com/results?search_query=hcf',
     videos: [],
+    images: [],
     wordLimit: null,
     ownerTenantId: null,
     subtopic: { id: 'st2', name: 'HCF and LCM', topic: { id: 'c1', name: 'Real numbers' } },

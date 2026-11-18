@@ -59,6 +59,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
+import { pictureTenants, rowWithForeignPicture, withStoredPictures } from '../lib/questionImages';
 import {
   aiFailure,
   conceptsForSubject,
@@ -1044,13 +1045,18 @@ teacherRouter.patch(
     }
     if (!parsed.data.title && !parsed.data.items) return fail(res, 400, 'Nothing to update.');
 
+    // Every picture a row names must be this workspace's, or CWY's shared bank's.
+    const items = parsed.data.items ? withStoredPictures(parsed.data.items, paper.items) : null;
+    if (items) {
+      const foreign = rowWithForeignPicture(items, await pictureTenants(req.tenant!.id));
+      if (foreign !== null) return fail(res, 400, `Q${foreign}: that picture cannot be used here.`);
+    }
+
     const updated = await prisma.customPaper.update({
       where: { id: paper.id },
       data: {
         ...(parsed.data.title ? { title: parsed.data.title } : {}),
-        ...(parsed.data.items
-          ? { items: parsed.data.items as unknown as Prisma.InputJsonValue }
-          : {}),
+        ...(items ? { items: items as unknown as Prisma.InputJsonValue } : {}),
       },
     });
     const detail = await prisma.customPaper.findFirst({
@@ -1132,6 +1138,7 @@ teacherRouter.post(
         parts: parsed.data.parts,
         mode: parsed.data.mode,
         concepts,
+        pdfKey: paper.s3Key,
       });
     } catch (err) {
       return aiFailure(req, res, err, 'team');
@@ -1364,6 +1371,7 @@ teacherRouter.post(
         grade: paper.grade,
         subjectId: paper.subjectId,
         item,
+        pdfKey: paper.s3Key,
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');
@@ -1503,6 +1511,8 @@ teacherRouter.post(
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
             commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
             videos: fields.videos as unknown as Prisma.InputJsonValue[],
+
+            images: fields.images as unknown as Prisma.InputJsonValue[],
             subtopicId: anchor.id,
             conceptKey: anchor.conceptKey,
             // Teacher-authored, so TENANT-owned: visible only inside this
