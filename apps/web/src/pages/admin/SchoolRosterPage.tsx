@@ -7,18 +7,17 @@
  * the server decides which, so this component does not branch on role for
  * anything that matters.
  *
- * The password is always the school's own — typed on the single form, pasted in
- * the fourth column of an import. Nothing here generates one: the staff member
- * issuing the account is the one writing it on the slip they hand over. A reset
- * is the exception, and that one IS generated, shown once through SecretReveal
- * with no path back to it: the server hashed it and kept no plaintext.
+ * A student signs in with their admission number, and their first password is
+ * that same number: nothing is typed, generated or handed over on a slip. They
+ * choose their own at first sign-in. A reset sets it back to the admission
+ * number, with the same forced change.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
-import { gradeLabel, PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
 import type {
   ClassroomDTO,
   CreatedStudentDTO,
@@ -110,9 +109,9 @@ export function SchoolRosterPage() {
   // stating a cohort that disagreed with their own class would need a rule for
   // which one wins, and nobody writes that rule down.
   const [name, setName] = useState('');
-  const [loginId, setLoginId] = useState('');
+  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [rollNumber, setRollNumber] = useState('');
   const [classroomId, setClassroomId] = useState('');
-  const [password, setPassword] = useState('');
 
   // Bulk
   const [paste, setPaste] = useState('');
@@ -123,19 +122,16 @@ export function SchoolRosterPage() {
     mutationFn: () =>
       apiPost<CreatedStudentDTO>('/tenant-admin/students', {
         name: name.trim(),
-        loginId: loginId.trim(),
+        admissionNumber: admissionNumber.trim(),
         classroomId,
-        password,
-        // The single form asks for one number and it is the admission number as
-        // well as the login ID — a student has the one their school gave them.
-        ...(loginId.trim() ? { admissionNumber: loginId.trim() } : {}),
+        ...(rollNumber.trim() ? { rollNumber: rollNumber.trim() } : {}),
       }),
     onSuccess: (result) => {
       setReveal({ identifier: result.loginId, secret: result.temporaryPassword });
       setMode('none');
       setName('');
-      setLoginId('');
-      setPassword('');
+      setAdmissionNumber('');
+      setRollNumber('');
       void queryClient.invalidateQueries({ queryKey: ['tenant-admin', 'students'] });
     },
     onError: (err: Error) => setError(err.message),
@@ -176,19 +172,17 @@ export function SchoolRosterPage() {
     onError: (err: Error) => setError(err.message),
   });
 
-  const passwordValid = password.length >= PASSWORD_MIN_LENGTH;
-
   const submitOne = (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    if (name.trim() && loginId.trim() && classroomId && passwordValid) createStudent.mutate();
+    if (name.trim() && admissionNumber.trim() && classroomId) createStudent.mutate();
   };
 
   return (
     <StudentPage>
       <StudentPageHeader
         title="Students"
-        subtitle="Your school roster. Students sign in with the ID you give them here."
+        subtitle="Your school roster. Students sign in with their admission number, which is also their first password."
         action={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setMode(mode === 'many' ? 'none' : 'many')}>
@@ -201,9 +195,10 @@ export function SchoolRosterPage() {
 
       {reveal && (
         <SecretReveal
-          title="Give these sign-in details to the student"
+          title="Sign-in details for the student"
           identifier={reveal.identifier}
           secret={reveal.secret}
+          note="Their first password is their admission number. They will be asked to choose their own, at least 12 characters with a special character, as soon as they sign in."
           onDismiss={() => setReveal(null)}
         />
       )}
@@ -231,16 +226,16 @@ export function SchoolRosterPage() {
           {importResult.created.length > 0 && (
             <>
               <p className="mb-2 text-sm text-ink-soft">
-                New students use the password in your import and change it at first sign-in.
-                Returning students keep their existing password and history; the imported password
-                is ignored.
+                New students sign in with their admission number as both ID and password, and choose
+                their own password at first sign-in. Returning students keep their existing password
+                and history.
               </p>
               <div style={{ overflowX: 'auto' }}>
                 <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-default)' }}>
                       <th className="py-1.5 text-left font-semibold">Name</th>
-                      <th className="py-1.5 text-left font-semibold">Sign-in ID</th>
+                      <th className="py-1.5 text-left font-semibold">Admission number</th>
                       <th className="py-1.5 text-left font-semibold">Class</th>
                       <th className="py-1.5 text-left font-semibold">Account</th>
                     </tr>
@@ -293,18 +288,33 @@ export function SchoolRosterPage() {
                 )}
               </Field>
               <Field
-                label="Permanent student ID"
+                label="Admission number"
                 className="min-w-[160px] flex-1"
                 required
-                hint="Their school sign-in ID, such as an admission number. Keep it the same each year and never reuse it for another student."
+                hint="What they sign in with, and their first password. The same every year, and never reused for another student."
               >
                 {({ id }) => (
                   <Input
                     id={id}
-                    value={loginId}
+                    value={admissionNumber}
                     maxLength={128}
-                    placeholder="e.g. 1234"
-                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="e.g. 2026001"
+                    onChange={(e) => setAdmissionNumber(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field
+                label="Roll number"
+                className="min-w-[120px] max-w-[160px]"
+                hint="Optional. For class lists — not used to sign in."
+              >
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    value={rollNumber}
+                    maxLength={64}
+                    placeholder="e.g. 12"
+                    onChange={(e) => setRollNumber(e.target.value)}
                   />
                 )}
               </Field>
@@ -331,37 +341,18 @@ export function SchoolRosterPage() {
               )}
             </Field>
 
-            {/* The same field the import's fourth column is. Set by the school,
-                not generated — see the note at the top of this file. */}
-            <Field
-              label="Password"
-              required
-              hint={`At least ${PASSWORD_MIN_LENGTH} characters. Hand this to the student; they are asked to choose their own at first sign-in.`}
-            >
-              {({ id }) => (
-                <Input
-                  id={id}
-                  value={password}
-                  maxLength={200}
-                  autoComplete="new-password"
-                  invalid={password.length > 0 && !passwordValid}
-                  placeholder="first-term-2026"
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              )}
-            </Field>
-
             <div>
               <Button
                 type="submit"
                 disabled={
-                  !passwordValid || !loginId.trim() || !classroomId || createStudent.isPending
+                  !name.trim() || !admissionNumber.trim() || !classroomId || createStudent.isPending
                 }
               >
                 {createStudent.isPending ? 'Adding…' : 'Add student'}
               </Button>
               <p className="mt-2 text-xs text-ink-soft">
-                Their sign-in ID is the permanent student ID you entered.
+                They sign in with their admission number, use it as their first password, and choose
+                their own straight after.
               </p>
             </div>
           </form>
@@ -371,10 +362,10 @@ export function SchoolRosterPage() {
       {mode === 'many' && (
         <Card title="Import a list of students">
           <p className="mb-4 text-sm text-ink-soft">
-            Use a permanent ID unique to each student in this school. After starting a new year, a
-            school admin can import returning students with the same ID and name into their new
-            class. Their login, password and history stay the same. Do not reuse an ID for another
-            student.
+            One row per student: their admission number is their sign-in ID and their first
+            password. After starting a new year, a school admin can import returning students with
+            the same admission number and name into their new class; their password and history stay
+            the same. Never reuse an admission number for another student.
           </p>
           <div className="flex flex-col gap-4">
             <ImportFormatGuide
@@ -416,7 +407,7 @@ export function SchoolRosterPage() {
 
             <Field
               label="Or paste one student per line"
-              hint="Name, class code, student ID, password — one student per line, separated by commas or tabs. Keep the student ID the same each year. For new students, hand out the password; they change it at first sign-in. Existing passwords are unchanged."
+              hint="Name, class code, admission number, and optionally roll number — one student per line, separated by commas or tabs. A new student’s first password is their admission number; existing passwords are unchanged."
             >
               {({ id }) => (
                 <textarea
@@ -425,9 +416,9 @@ export function SchoolRosterPage() {
                   rows={8}
                   value={paste}
                   placeholder={
-                    'Aarav Sharma, cbse-grade-10_a, 01, first-term-2026\n' +
-                    'Diya Nair, cbse-grade-10_a, 02, first-term-2026\n' +
-                    'Kabir Singh, cbse-grade-10_b, 01, first-term-2026'
+                    'Aarav Sharma, cbse-grade-10_a, 2026001, 1\n' +
+                    'Diya Nair, cbse-grade-10_a, 2026002, 2\n' +
+                    'Kabir Singh, cbse-grade-10_b, 2026003'
                   }
                   onChange={(e) => setPaste(e.target.value)}
                   style={{
@@ -613,7 +604,7 @@ export function SchoolRosterPage() {
                       onClick={() => {
                         if (
                           window.confirm(
-                            `Give ${student.name} a new temporary password? They will be signed out everywhere and must choose a new password to continue.`,
+                            `Reset ${student.name}'s password to their admission number? They will be signed out everywhere and must choose a new password to continue.`,
                           )
                         ) {
                           setError('');

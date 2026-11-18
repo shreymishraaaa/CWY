@@ -16,7 +16,7 @@ import type { Request } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
 import { prisma } from '@cwy/db';
 import { env, logger, normalizeLoginIdentifier } from '@cwy/config';
-import { writeAudit } from '@cwy/core';
+import { studentTemporaryPassword, writeAudit } from '@cwy/core';
 import { auth } from '../auth';
 
 /**
@@ -235,13 +235,24 @@ export async function schoolLogin(
       role: membership.role,
     });
   } else {
-    const result = await auth.api
-      .signInEmail({
-        body: { email: user.email, password },
-        headers: fromNodeHeaders(req.headers),
-        returnHeaders: true,
-      })
-      .catch(() => null);
+    const signIn = (candidate: string) =>
+      auth.api
+        .signInEmail({
+          body: { email: user.email, password: candidate },
+          headers: fromNodeHeaders(req.headers),
+          returnHeaders: true,
+        })
+        .catch(() => null);
+    let result = await signIn(password);
+    // While the temporary password — the admission number — is still in use,
+    // it is accepted as the sign-in ID is: whatever its case or spacing. It was
+    // stored normalised (`studentTemporaryPassword`), and a student typing
+    // "AB123" from their admission card must not be refused on day one. A
+    // password the student chose is never normalised.
+    const asTemporary = studentTemporaryPassword(password);
+    if (!result && user.mustChangePassword && asTemporary && asTemporary !== password) {
+      result = await signIn(asTemporary);
+    }
 
     if (!result) {
       logger.warn('School login: bad password', { tenantId, userId });

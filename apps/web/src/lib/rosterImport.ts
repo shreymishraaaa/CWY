@@ -1,12 +1,19 @@
 import {
   importStaffRow,
   importStudentRow,
-  PASSWORD_MIN_LENGTH,
   type ImportStaffRow,
   type ImportStudentRow,
 } from '@cwy/config/contracts';
 
-export const ROSTER_COLUMNS = ['Name', 'Class code', 'Student ID', 'Password'] as const;
+/**
+ * A student list: name, class, admission number, and — optionally — roll
+ * number. There is no password column: a new student's first password is their
+ * admission number, and they choose their own at first sign-in.
+ */
+export const ROSTER_COLUMNS = ['Name', 'Class code', 'Admission number', 'Roll number'] as const;
+
+/** The columns every student row must have; the roll number may be left off. */
+const REQUIRED_ROSTER_COLUMNS = 3;
 
 export const STAFF_COLUMNS = [
   'Name',
@@ -39,15 +46,15 @@ export const ROSTER_COLUMN_GUIDE: Record<(typeof ROSTER_COLUMNS)[number], Import
     example: 'cbse-grade-10_a',
     help: 'The class they join. Every class’s code is listed below the paste box, and on Classrooms.',
   },
-  'Student ID': {
+  'Admission number': {
     required: true,
     example: '2026001',
-    help: 'Their sign-in ID — a roll or admission number, unique in your school. Keep it the same every year.',
+    help: 'What they sign in with, and a new student’s first password — they choose their own at first sign-in. Unique in your school, and the same every year.',
   },
-  Password: {
-    required: true,
-    example: 'first-term-2026',
-    help: `At least ${PASSWORD_MIN_LENGTH} characters. New students change it at first sign-in; a returning student keeps their own.`,
+  'Roll number': {
+    required: false,
+    example: '12',
+    help: 'Their roll number in the class, for class lists and reports. Not used to sign in.',
   },
 };
 
@@ -96,7 +103,7 @@ export function studentSample(classCodes: readonly string[]): string[][] {
       name,
       codes[index % Math.min(codes.length, 2)]!,
       `202600${index + 1}`,
-      'first-term-2026',
+      String(index + 1),
     ]),
   ];
 }
@@ -218,13 +225,25 @@ export function parseRoster(text: string): { students: ImportStudentRow[]; error
       index === 0 &&
       /^(name|student|full name)$/i.test(cells[0]!) &&
       /^class(?: code)?$/i.test(cells[1] ?? '');
-    if (header) continue;
-    if (cells.length !== ROSTER_COLUMNS.length) {
-      errors.push(`Row ${line}: expected four columns (name, class code, student ID, password).`);
+    if (header) {
+      // A file made for the old import, whose fourth column was a password.
+      // Read as it stands, every password would become a roll number.
+      if (cells.some((cell) => /^password$/i.test(cell))) {
+        errors.push(
+          'This file has a Password column. Remove it: a new student’s first password is their admission number.',
+        );
+        return { students: [], errors };
+      }
       continue;
     }
-    const [name, classroomCode, loginId, password] = cells;
-    const parsed = importStudentRow.safeParse({ name, classroomCode, loginId, password });
+    if (cells.length < REQUIRED_ROSTER_COLUMNS || cells.length > ROSTER_COLUMNS.length) {
+      errors.push(
+        `Row ${line}: expected name, class code and admission number, and optionally a roll number.`,
+      );
+      continue;
+    }
+    const [name, classroomCode, admissionNumber, rollNumber] = cells;
+    const parsed = importStudentRow.safeParse({ name, classroomCode, admissionNumber, rollNumber });
     if (parsed.success) students.push(parsed.data);
     else errors.push(issueOf(line, parsed.error));
   }

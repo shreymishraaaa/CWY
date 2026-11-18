@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
-import { logger, isWellFormedTenantSlug, PASSWORD_MIN_LENGTH, type LoginSurface } from '@cwy/config';
+import { logger, isWellFormedTenantSlug, type LoginSurface } from '@cwy/config';
 import {
   activateStudentBody,
   changePasswordBody,
@@ -130,7 +130,15 @@ tenantAuthRouter.post(
   asyncHandler(async (req, res) => {
     const parsed = changePasswordBody.safeParse(req.body);
     if (!parsed.success) {
-      return fail(res, 400, `Choose a password of at least ${PASSWORD_MIN_LENGTH} characters.`);
+      // The rule the password broke, worded as the form's checklist words it.
+      const issue = parsed.error.issues.find((i) => i.path[0] === 'newPassword');
+      return fail(res, 400, issue?.message ?? 'Enter your current password and a new one.');
+    }
+    // A school student's temporary password is their admission number, which
+    // passes no rule a chosen one must — but the same string typed twice is
+    // not a change, whatever it is.
+    if (parsed.data.newPassword === parsed.data.currentPassword) {
+      return fail(res, 400, 'Choose a new password, different from the one you signed in with.');
     }
 
     const user = req.user!;

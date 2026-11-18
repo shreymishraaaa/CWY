@@ -74,7 +74,7 @@ function copyFor(box: LoginBox, useLocalId: boolean, schoolName: string | null):
     return {
       title: `Sign in to ${schoolName}`,
       blurb: useLocalId
-        ? 'Use the ID and password your school gave you.'
+        ? 'Use your admission number. The first time, your password is your admission number too.'
         : 'Use your email address.',
     };
   }
@@ -198,14 +198,14 @@ export function LoginPage({ box }: { box: LoginBox }) {
         <AuthError>{error}</AuthError>
 
         <TextField
-          label={useLocalId ? 'Roll or admission number' : 'Email address'}
+          label={useLocalId ? 'Admission number' : 'Email address'}
           type={useLocalId ? 'text' : 'email'}
           name={useLocalId ? 'username' : 'email'}
           autoComplete={useLocalId ? 'username' : 'email'}
           inputMode={useLocalId ? 'text' : 'email'}
           autoFocus
           required
-          placeholder={useLocalId ? 'e.g. 1234' : 'you@example.com'}
+          placeholder={useLocalId ? 'e.g. 2026001' : 'you@example.com'}
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           disabled={busy}
@@ -228,7 +228,8 @@ export function LoginPage({ box }: { box: LoginBox }) {
               "forgot password" link would send them to a page that cannot help. */}
           {useLocalId ? (
             <p className="mt-2 text-sm text-ink-soft">
-              Forgotten your password? Ask your class teacher to reset it.
+              First time here? Type your admission number as the password; you will choose your own
+              next. Forgotten it since? Ask your class teacher to reset it.
             </p>
           ) : (
             <div className="mt-2 text-right text-sm">

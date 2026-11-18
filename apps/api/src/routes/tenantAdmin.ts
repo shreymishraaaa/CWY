@@ -43,6 +43,7 @@ import {
   resolveTeacherClasses,
   setClassTeacher,
   staffTeachesStudent,
+  studentTemporaryPassword,
   writeAudit,
   writeTeacherClasses,
 } from '@cwy/core';
@@ -772,10 +773,14 @@ tenantAdminRouter.post(
     }
 
     try {
+      const { admissionNumber, ...details } = parsed.data;
       const created = await createStudent({
         tenantId: req.tenant!.id,
         actor: actorOf(req),
-        ...parsed.data,
+        ...details,
+        // The admission number is the sign-in ID, and the first password.
+        loginId: admissionNumber,
+        admissionNumber,
         board: classroom.board,
         grade: classroom.grade,
         section: classroom.section ?? undefined,
@@ -833,7 +838,7 @@ tenantAdminRouter.post(
 
     for (const [index, student] of parsed.data.students.entries()) {
       const row = index + 1;
-      const who = { row, name: student.name, loginId: student.loginId };
+      const who = { row, name: student.name, loginId: student.admissionNumber };
       const classroom = byCode.get(normalizeClassroomCode(student.classroomCode));
       if (!classroom) {
         failed.push({ ...who, error: 'No class with that code.' });
@@ -851,17 +856,17 @@ tenantAdminRouter.post(
             tenantId,
             actor: actorOf(req),
             name: student.name,
-            loginId: student.loginId,
-            password: student.password,
+            // The admission number: the sign-in ID, and a new student's first
+            // password (`createStudent`).
+            loginId: student.admissionNumber,
+            admissionNumber: student.admissionNumber,
+            rollNumber: student.rollNumber,
             // Read from the classroom, never from the row. The classroom is the
             // one place a student's cohort is stated, so it is the only place it
             // can be wrong.
             board: classroom.board,
             grade: classroom.grade,
             section: classroom.section ?? undefined,
-            // The third column is the school's own number for the student. It is
-            // the login ID, and stored as the roll number too.
-            rollNumber: student.loginId,
             classroomId: classroom.id,
           },
           actsSchoolWide(req),
@@ -1158,6 +1163,13 @@ tenantAdminRouter.post(
       select: { id: true, userId: true },
     });
     if (!target) return fail(res, 404, 'Not found');
+    // Their sign-in ID here — the admission number — which a reset makes their
+    // password again, exactly as when they were added.
+    const signIn = await prisma.tenantLoginIdentifier.findFirst({
+      where: { tenantId, userId: target.userId, active: true },
+      orderBy: { createdAt: 'asc' },
+      select: { displayIdentifier: true },
+    });
 
     if (!(viaPolicy && actsSchoolWide(req))) {
       const staffId = req.membership?.id;
@@ -1191,9 +1203,13 @@ tenantAdminRouter.post(
       actor: actorOf(req),
       targetUserId: target.userId,
       reason: parsed.data.reason,
+      temporaryPassword: signIn
+        ? (studentTemporaryPassword(signIn.displayIdentifier) ?? undefined)
+        : undefined,
     });
 
-    // Returned once. Never stored in plaintext, never re-readable.
+    // Returned once: the admission number for a school student, so staff can
+    // say what it is; never stored in plaintext beyond the hash.
     ok(res, result);
   }),
 );
