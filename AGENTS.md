@@ -386,11 +386,17 @@ console's year switcher (`?year=`).
 The school console is ordered the way a school is actually set up, because each
 step reads the one above it: **Curriculum** (untick what you skip) → **Staff** (add
 the people) → **Classrooms** (board · grade · section, and which subjects each
-teacher takes here) → **Students** (import `name, class code, roll number,
-password`). The class _code_ — `cbse-grade-10_a` — is what an import names; it
-carries the board because a workspace can run two. The third column is the
-student's sign-in ID, typed by the school (a roll or admission number) and
-unique within the school under `normalizeLoginIdentifier()`. A generated
+teacher takes here) → **Students** (import `name, class code, admission number`
+and, optionally, a roll number). The class _code_ — `cbse-grade-10_a` — is what
+an import names; it carries the board because a workspace can run two. The
+third column is the student's **admission number**: their sign-in ID, unique
+within the school under `normalizeLoginIdentifier()`, and their **first
+password** (`studentTemporaryPassword()`), which a reset sets again. Nobody
+types or generates a student password. At first sign-in `mustChangePassword`
+makes them choose their own, held to `PASSWORD_RULES` — at least 12 characters
+with a special character — with a strength bar beside it; the same rule and bar
+apply wherever anyone chooses a password. The roll number is for class lists
+and reports only, never for signing in. A generated
 `<first>.<last>@<slug>_<roll>` form was built and then reverted at the user's
 request — do not reintroduce it.
 

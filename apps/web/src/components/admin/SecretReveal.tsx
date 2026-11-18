@@ -17,13 +17,18 @@ import { fontPx } from '@/lib/fontSize';
 
 export interface SecretRevealProps {
   title: string;
-  /** What the person signs in with — an email, or a roll number. */
+  /** What the person signs in with — an email, or an admission number. */
   identifier?: string | null;
   secret: string;
+  /**
+   * Replaces the "shown once" warning where it is not true: a school student's
+   * temporary password is their admission number, which nobody can lose.
+   */
+  note?: string;
   onDismiss: () => void;
 }
 
-export function SecretReveal({ title, identifier, secret, onDismiss }: SecretRevealProps) {
+export function SecretReveal({ title, identifier, secret, note, onDismiss }: SecretRevealProps) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -59,8 +64,8 @@ export function SecretReveal({ title, identifier, secret, onDismiss }: SecretRev
       </h3>
 
       <p className="mt-1 text-sm" style={{ color: 'var(--bin-green-deep)' }}>
-        Write this down or print it now. It is shown once and cannot be recovered — you would have
-        to issue a new one.
+        {note ??
+          'Write this down or print it now. It is shown once and cannot be recovered — you would have to issue a new one.'}
       </p>
 
       <div className="mt-3 flex flex-col gap-1.5">

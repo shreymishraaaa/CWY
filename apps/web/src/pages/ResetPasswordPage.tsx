@@ -8,7 +8,9 @@ import {
   AuthLayout,
   TextField,
 } from '@/components/auth/AuthLayout';
-import { MIN_PASSWORD_LENGTH, resetPassword } from '@/lib/session';
+import { passwordProblem } from '@cwy/config/contracts';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
+import { resetPassword } from '@/lib/session';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -21,13 +23,10 @@ export function ResetPasswordPage() {
   const [complete, setComplete] = useState(false);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
-  const passwordError =
-    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-      ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
-      : '';
+  const problem = passwordProblem(password);
+  const passwordError = password.length > 0 && problem ? problem : '';
   const confirmError = confirm.length > 0 && confirm !== password ? 'Passwords do not match.' : '';
-  const canSubmit =
-    Boolean(token) && password.length >= MIN_PASSWORD_LENGTH && confirm === password && !busy;
+  const canSubmit = Boolean(token) && !problem && confirm === password && !busy;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,24 +84,27 @@ export function ResetPasswordPage() {
     <AuthLayout>
       <form className="flex flex-col gap-5" onSubmit={submit} noValidate>
         <AuthHeading title="Choose a new password">
-          Use at least {MIN_PASSWORD_LENGTH} characters.
+          Something only you know — the checklist below shows what it needs.
         </AuthHeading>
 
         <AuthError>{error}</AuthError>
 
-        <TextField
-          label="New password"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          autoFocus
-          required
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          disabled={busy}
-          error={showFieldErrors ? passwordError : ''}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <TextField
+            label="New password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            autoFocus
+            required
+            placeholder="Choose a password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={busy}
+            error={showFieldErrors ? passwordError : ''}
+          />
+          <PasswordStrengthMeter password={password} />
+        </div>
 
         <TextField
           label="Confirm new password"

@@ -5,7 +5,8 @@ import { admin, bearer } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { prisma } from '@cwy/db';
-import { env, isProduction, logger, PASSWORD_MIN_LENGTH } from '@cwy/config';
+import { env, isProduction, logger } from '@cwy/config';
+import { passwordProblem } from '@cwy/config/contracts';
 import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
 
 /**
@@ -79,7 +80,12 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: PASSWORD_MIN_LENGTH,
+    // Better Auth's own floor is only that a password exists. The rule for one
+    // a person CHOOSES (`PASSWORD_RULES`) is enforced for every HTTP request
+    // that sets one by the before-hook below, and by `zPassword` on our own
+    // routes. It cannot live here: a school student's temporary password is
+    // their admission number, set in-process at creation and often a few digits.
+    minPasswordLength: 1,
     maxPasswordLength: 128,
     // Students cannot reach the app until they verify (the web AuthGate holds
     // them at /verify-email), but sign-in itself must succeed so the client has
@@ -155,6 +161,18 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.request && ctx.path?.startsWith('/admin/')) {
         throw new APIError('NOT_FOUND');
+      }
+      // A password someone chooses over HTTP — at sign-up, from a reset link,
+      // or changing their own — meets the rule every form shows. `newPassword`
+      // wherever it appears; `password` only where it is new, because sign-in
+      // and account deletion send the CURRENT one, which is not ours to judge.
+      if (ctx.request) {
+        const body = (ctx.body ?? {}) as { password?: unknown; newPassword?: unknown };
+        const chosen = body.newPassword ?? (ctx.path === '/sign-up/email' ? body.password : null);
+        if (typeof chosen === 'string') {
+          const problem = passwordProblem(chosen);
+          if (problem) throw new APIError('BAD_REQUEST', { message: problem });
+        }
       }
     }),
   },

@@ -10,51 +10,61 @@ import {
   studentSample,
   toCsv,
 } from './rosterImport';
-const row = 'Aarav Sharma,cbse-grade-10_a,001,FirstTerm123!';
+const row = 'Aarav Sharma,cbse-grade-10_a,2026001,12';
 describe('roster CSV import', () => {
   it('accepts a BOM, header, CRLF, blank lines and leading zeros in IDs', () => {
-    const parsed = parseRoster(`\uFEFFName,Class code,Roll number,Password\r\n\r\n${row}\r\n`);
+    const parsed = parseRoster(
+      `\uFEFFName,Class code,Admission number,Roll number\r\n\r\nAarav,cbse-grade-10_a,001,7\r\n`,
+    );
     expect(parsed.errors).toEqual([]);
     expect(parsed.students).toHaveLength(1);
-    expect(parsed.students[0]?.loginId).toBe('001');
+    expect(parsed.students[0]).toMatchObject({ admissionNumber: '001', rollNumber: '7' });
+  });
+  it('takes the admission number alone — the roll number is optional', () => {
+    const parsed = parseRoster(
+      'Aarav Sharma,cbse-grade-10_a,2026001\nDiya,cbse-grade-10_a,2026002,',
+    );
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.students.map((s) => [s.admissionNumber, s.rollNumber])).toEqual([
+      ['2026001', undefined],
+      ['2026002', undefined],
+    ]);
   });
   it('preserves commas and escaped quotes inside quoted fields', () => {
-    const parsed = parseRoster('"Sharma, Aarav ""AJ""",cbse-grade-10_a,001,"First,Term123!"');
+    const parsed = parseRoster('"Sharma, Aarav ""AJ""",cbse-grade-10_a,"A/2026,01"');
     expect(parsed.errors).toEqual([]);
     expect(parsed.students[0]).toMatchObject({
       name: 'Sharma, Aarav "AJ"',
-      password: 'First,Term123!',
+      admissionNumber: 'a/2026,01',
     });
   });
   it('accepts a spreadsheet paste with commas inside tab-separated fields', () => {
-    const parsed = parseRoster('\nSharma, Aarav\tcbse-grade-10_a\t001\tFirst,Term123!');
+    const parsed = parseRoster('\nSharma, Aarav\tcbse-grade-10_a\t2026001\t12');
     expect(parsed.errors).toEqual([]);
-    expect(parsed.students[0]).toMatchObject({ name: 'Sharma, Aarav', password: 'First,Term123!' });
+    expect(parsed.students[0]).toMatchObject({ name: 'Sharma, Aarav', rollNumber: '12' });
   });
   it('reports missing columns instead of silently dropping the student', () => {
-    const parsed = parseRoster(`${row}\nStudent two,cbse-grade-10_a,002`);
+    const parsed = parseRoster(`${row}\nStudent two,cbse-grade-10_a`);
     expect(parsed.students).toHaveLength(1);
-    expect(parsed.errors[0]).toContain('Row 2: expected four columns');
+    expect(parsed.errors[0]).toContain('Row 2: expected name, class code and admission number');
   });
-  it('refuses extra columns rather than truncating a password', () => {
+  it('refuses extra columns rather than guessing what they are', () => {
     expect(parseRoster(`${row},extra`).errors).toHaveLength(1);
   });
-  it('uses the shared API contract for invalid fields without echoing credentials', () => {
-    const parsed = parseRoster('Aarav,cbse-grade-10_a,001,secret');
-    expect(parsed.errors[0]).toContain('password');
-    expect(parsed.errors.join(' ')).not.toContain('secret');
+  it('refuses a file made for the old import, whose fourth column was a password', () => {
+    const parsed = parseRoster(
+      'Name,Class code,Student ID,Password\nAarav,cbse-grade-10_a,001,secret-2026',
+    );
     expect(parsed.students).toHaveLength(0);
+    expect(parsed.errors[0]).toContain('Password column');
+    expect(parsed.errors.join(' ')).not.toContain('secret-2026');
   });
   it('rejects unclosed quotes and trailing characters outside quotes', () => {
-    expect(parseRoster('"Aarav,cbse-grade-10_a,001,FirstTerm123!').errors[0]).toContain(
-      'not closed',
-    );
-    expect(parseRoster('"Aarav"oops,cbse-grade-10_a,001,FirstTerm123!').errors[0]).toContain(
-      'unexpected',
-    );
+    expect(parseRoster('"Aarav,cbse-grade-10_a,001').errors[0]).toContain('not closed');
+    expect(parseRoster('"Aarav"oops,cbse-grade-10_a,001').errors[0]).toContain('unexpected');
   });
   it('keeps a valid student whose name happens to be Name', () => {
-    expect(parseRoster('Name,cbse-grade-10_a,001,FirstTerm123!').students).toHaveLength(1);
+    expect(parseRoster('Name,cbse-grade-10_a,001').students).toHaveLength(1);
   });
 });
 

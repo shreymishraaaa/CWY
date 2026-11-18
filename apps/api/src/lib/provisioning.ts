@@ -26,6 +26,7 @@ import {
 import {
   ClassroomError,
   generateTemporaryPassword,
+  studentTemporaryPassword,
   internalEmailFor,
   resolveTeacherClasses,
   writeAudit,
@@ -84,16 +85,6 @@ export interface CreateStudentInput {
   rollNumber?: string;
   classroomId?: string;
   parentEmail?: string;
-  /**
-   * The password the school issues — always the school's own, never generated.
-   * An admin adding one student and an admin pasting 400 rows are doing the same
-   * job: writing the credential on the slip they are about to hand over, and a
-   * generated one they must transcribe back is the step that does not happen.
-   *
-   * The student must replace it at first sign-in either way: it is only as
-   * private as the slip it is written on.
-   */
-  password: string;
 }
 
 /**
@@ -122,7 +113,7 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedS
   const loginId = input.loginId.trim();
 
   const normalized = normalizeLoginIdentifier(loginId);
-  if (!normalized) throw new ProvisioningError('Enter a valid login ID.');
+  if (!normalized) throw new ProvisioningError('Enter a valid admission number.');
 
   // Checked before creating anything, so the common case fails with a message a
   // staff member can act on rather than through a constraint violation halfway
@@ -133,10 +124,17 @@ export async function createStudent(input: CreateStudentInput): Promise<CreatedS
     select: { id: true },
   });
   if (clash) {
-    throw new ProvisioningError(`The ID "${loginId}" is already in use at this school.`, 409);
+    throw new ProvisioningError(
+      `The admission number "${loginId}" is already in use at this school.`,
+      409,
+    );
   }
 
-  const temporaryPassword = input.password.trim();
+  // The admission number is the first password (`studentTemporaryPassword`).
+  // Nobody has to write a password on a slip, and the student must replace it
+  // at first sign-in: it is as private as the number itself, which is not.
+  const temporaryPassword = studentTemporaryPassword(loginId);
+  if (!temporaryPassword) throw new ProvisioningError('Enter a valid admission number.');
   // A real address when the school has one, otherwise a reserved `.invalid`
   // synthetic that can never receive mail. Either way it is never shown to the
   // student as "their email".
@@ -467,14 +465,20 @@ export async function resetCredential({
   actor,
   targetUserId,
   reason,
+  temporaryPassword: issued,
 }: {
   /** Null for a platform-level reset, which happens outside any workspace. */
   tenantId: string | null;
   actor: ActorContext;
   targetUserId: string;
   reason?: string;
+  /**
+   * The password to issue. A school student's is their admission number
+   * (`studentTemporaryPassword`); everyone else gets a generated one.
+   */
+  temporaryPassword?: string;
 }): Promise<{ temporaryPassword: string }> {
-  const temporaryPassword = generateTemporaryPassword();
+  const temporaryPassword = issued ?? generateTemporaryPassword();
 
   await setUserPassword(targetUserId, temporaryPassword);
 

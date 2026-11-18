@@ -55,7 +55,7 @@ export function ClassStudentsPanel({ classroom }: { classroom: ClassroomDTO }) {
               <tr style={{ borderBottom: '1px solid var(--border-default)' }}>
                 <th className="py-1.5 pr-3 text-left font-semibold">Roll</th>
                 <th className="py-1.5 pr-3 text-left font-semibold">Name</th>
-                <th className="py-1.5 text-left font-semibold">Sign-in ID</th>
+                <th className="py-1.5 text-left font-semibold">Admission number</th>
               </tr>
             </thead>
             <tbody>

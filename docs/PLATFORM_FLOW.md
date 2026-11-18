@@ -147,8 +147,9 @@ flowchart TB
 | Students   | Which child belongs to which class                | School login IDs, assigned papers and student records |
 
 CWY assigns a school's boards. The school chooses within its offered curriculum.
-Student sign-in IDs are generated during provisioning; roll numbers are unique within
-each class. Class books can also be attached to classrooms for enrolled students.
+A student signs in with their admission number, which is also their first password;
+they choose their own — at least 12 characters with a special character — at first
+sign-in. Roll numbers are for class lists and reports, not for signing in. Class books can also be attached to classrooms for enrolled students.
 
 The platform operator can open **Schools → Manage** to use the school's setup screens
 through the audited support path. Platform status alone does not grant access to all

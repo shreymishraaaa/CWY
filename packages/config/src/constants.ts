@@ -59,13 +59,15 @@ export type TenantStatus = (typeof TENANT_STATUSES)[number];
  * The shortest password anyone may choose, everywhere.
  *
  * One number, because the places that enforce it are not one place: the Zod
- * contract, Better Auth's own check, and the copy on three different forms. When
- * the B2C sign-up said eight and the staff and roster flows said ten, a school
- * admin could hand out a password their own student could not have chosen.
+ * contract, Better Auth's before-hook, the strength bar and the copy on every
+ * form. When the B2C sign-up said eight and the staff and roster flows said
+ * ten, a person could be shown one rule and refused by another.
  *
- * Length only — see `zPassword` for why composition rules are not added on top.
+ * Twelve, with a special character (`PASSWORD_RULES` in contracts/password):
+ * the school's temporary password is now the student's admission number, which
+ * anyone who knows them can type, so what replaces it has to be strong.
  */
-export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MIN_LENGTH = 12;
 
 export const CREDENTIAL_MODES = ['SELF_MANAGED', 'TENANT_MANAGED'] as const;
 export type CredentialMode = (typeof CREDENTIAL_MODES)[number];

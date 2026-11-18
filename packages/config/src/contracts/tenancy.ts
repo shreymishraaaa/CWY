@@ -14,9 +14,9 @@
 
 import { z } from 'zod';
 import { zBoard, zGrade } from './api';
+import { passwordProblem } from './password';
 import {
   LEVEL_CODE_RE,
-  PASSWORD_MIN_LENGTH,
   SIGNUP_POLICIES,
   isValidTenantSlug,
   isWellFormedTenantSlug,
@@ -64,13 +64,22 @@ export const zLoginIdentifier = z
   });
 
 /**
- * A password chosen by a person.
- *
- * Length only. Composition rules (an uppercase, a digit, a symbol) push people
- * toward shorter passwords that satisfy a checklist, and a school student
- * typing on a shared machine is exactly who they hurt most.
+ * A password chosen by a person: `PASSWORD_RULES` — at least
+ * `PASSWORD_MIN_LENGTH` characters with a special character — and the
+ * message is the first rule it breaks, worded for the person who typed it.
  */
-export const zPassword = z.string().min(PASSWORD_MIN_LENGTH).max(200);
+export const zPassword = z
+  .string()
+  .max(200)
+  .superRefine((password, ctx) => {
+    const problem = passwordProblem(password);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
+
+/** A student's admission number — their sign-in ID — named as such when it is missing. */
+const zAdmissionNumber = z
+  .string({ error: 'Enter the student’s admission number.' })
+  .pipe(zLoginIdentifier);
 
 // ── Public tenant resolution ────────────────────────────────────────────────
 
@@ -327,35 +336,34 @@ export type UpdateMembershipBody = z.infer<typeof updateMembershipBody>;
 export const createStudentBody = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(255).optional(),
-  loginId: zLoginIdentifier,
+  // The student's admission number: their sign-in ID, and their first password
+  // too. No password is sent — it is the admission number, and the student
+  // replaces it at first sign-in.
+  admissionNumber: zAdmissionNumber,
   // The classroom states the cohort. Board, grade and section are read from it
   // rather than sent alongside, because two statements of the same fact in one
   // request need a rule for which wins, and nobody writes that rule down.
   classroomId: z.string().min(1),
-  admissionNumber: z.string().trim().max(64).optional(),
   rollNumber: z.string().trim().max(64).optional(),
   parentEmail: z.string().trim().email().max(255).optional(),
-  // Required, exactly as in the import. The staff member issuing the account is
-  // the one writing it on the slip they hand over, and a generated password
-  // they then have to transcribe back is the step that does not happen.
-  password: zPassword,
 });
 export type CreateStudentBody = z.infer<typeof createStudentBody>;
 
 /**
- * Roster import — one line per student, four comma-separated fields:
+ * Roster import — one line per student, three comma-separated fields and an
+ * optional fourth, the roll number:
  *
- *   Aarav Sharma, cbse-grade-10_a, 01, first-pass-2026
+ *   Aarav Sharma, cbse-grade-10_a, 2026001, 12
  *
  * The classroom CODE, not an id: an admin is retyping from a spreadsheet, and a
  * cuid is not something anyone types. Board, grade and section are read from the
  * classroom the code names rather than repeated per row — a row that disagreed
  * with its own classroom would have to be resolved by a rule nobody wrote down.
  *
- * The school supplies a permanent sign-in ID. Returning students keep their
- * existing account and password. For new students the supplied password is
- * temporary in the only sense that matters — `mustChangePassword` is set, and
- * the student replaces it at first sign-in.
+ * The third field is the student's admission number: their permanent sign-in
+ * ID, and the first password of a new student, who must replace it at first
+ * sign-in (`mustChangePassword`). Returning students keep their existing
+ * account and password.
  *
  * New students run through the same domain service as single creation. Existing
  * IDs are matched within the school and re-enrolled without recreating people.
@@ -364,8 +372,14 @@ export type CreateStudentBody = z.infer<typeof createStudentBody>;
 export const importStudentRow = z.object({
   name: z.string().trim().min(1).max(120),
   classroomCode: z.string().trim().min(1).max(80),
-  loginId: zLoginIdentifier,
-  password: zPassword,
+  admissionNumber: zAdmissionNumber,
+  // Optional, and never a sign-in ID: the number reports and class lists sort by.
+  rollNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .transform((value) => value || undefined),
 });
 export type ImportStudentRow = z.infer<typeof importStudentRow>;
 
@@ -483,7 +497,8 @@ export type ResetStudentCredentialBody = z.infer<typeof resetStudentCredentialBo
 /** Roster activation: a student claims their account with the issued code. */
 export const activateStudentBody = z.object({
   loginId: zLoginIdentifier,
-  activationCode: z.string().trim().min(6).max(64),
+  // The current, temporary password — the admission number, however short.
+  activationCode: z.string().trim().min(1).max(64),
   newPassword: zPassword,
 });
 export type ActivateStudentBody = z.infer<typeof activateStudentBody>;

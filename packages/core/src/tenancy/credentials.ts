@@ -9,7 +9,7 @@
 
 import { randomBytes, randomInt } from 'node:crypto';
 import { prisma } from '@cwy/db';
-import { INTERNAL_EMAIL_DOMAIN } from '@cwy/config';
+import { INTERNAL_EMAIL_DOMAIN, normalizeLoginIdentifier } from '@cwy/config';
 
 /**
  * A temporary password a staff member reads out or prints.
@@ -37,6 +37,22 @@ export function generateTemporaryPassword(): string {
   return groups.join('-');
 }
 
+/**
+ * A school student's temporary password: their admission number.
+ *
+ * Set when the student is created and again whenever staff reset it, and
+ * replaced by one the student chooses at first sign-in (`mustChangePassword`).
+ * Normalised exactly as the sign-in ID is (`normalizeLoginIdentifier`), so the
+ * two can never disagree about what "their admission number" is: "AB 123" and
+ * "ab 123" are one number. Sign-in applies the same normalisation to a typed
+ * password while the temporary one is still in use, so case does not lock a
+ * student out on day one.
+ *
+ * Null when the admission number is empty after normalising.
+ */
+export function studentTemporaryPassword(admissionNumber: string): string | null {
+  return normalizeLoginIdentifier(admissionNumber);
+}
 
 /**
  * A synthetic address for a student who has no email.
@@ -61,7 +77,6 @@ export function internalEmailFor(tenantId: string, normalizedIdentifier: string)
     .replace(/\.+$/, '');
   return `${local}.${suffix}@${INTERNAL_EMAIL_DOMAIN}`.toLowerCase();
 }
-
 
 /**
  * May staff of `tenantId` issue a new password for this user?

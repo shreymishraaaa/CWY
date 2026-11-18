@@ -2,6 +2,7 @@ export * from './domain';
 export * from './jobs';
 export * from './api';
 export * from './tenancy';
+export * from './password';
 export * from './reports';
 export * from './theory';
 export * from './authoring';

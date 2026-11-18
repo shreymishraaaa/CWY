@@ -20,7 +20,9 @@ import {
   AuthLayout,
   TextField,
 } from '@/components/auth/AuthLayout';
-import { MIN_PASSWORD_LENGTH, signUp } from '@/lib/session';
+import { passwordProblem } from '@cwy/config/contracts';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
+import { signUp } from '@/lib/session';
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -33,16 +35,10 @@ export function SignupPage() {
   // someone is still typing is just nagging.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
-  const passwordError =
-    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-      ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
-      : '';
+  const problem = passwordProblem(password);
+  const passwordError = password.length > 0 && problem ? problem : '';
   const confirmError = confirm.length > 0 && confirm !== password ? 'Passwords do not match.' : '';
-  const canSubmit =
-    email.trim().length > 3 &&
-    password.length >= MIN_PASSWORD_LENGTH &&
-    confirm === password &&
-    !busy;
+  const canSubmit = email.trim().length > 3 && !problem && confirm === password && !busy;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -83,19 +79,22 @@ export function SignupPage() {
           hint="We'll send a link here to confirm it's yours."
         />
 
-        <TextField
-          label="Password"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          required
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          disabled={busy}
-          error={showFieldErrors ? passwordError : ''}
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters, and not your email address.`}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <TextField
+            label="Password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            required
+            placeholder="Choose a password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={busy}
+            error={showFieldErrors ? passwordError : ''}
+            hint="Not your email address. A few words with a symbol are easy to remember."
+          />
+          <PasswordStrengthMeter password={password} avoid={[email.split('@')[0] ?? '']} />
+        </div>
 
         <TextField
           label="Confirm password"

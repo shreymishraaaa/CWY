@@ -1146,9 +1146,9 @@ export interface TenantStaffMemberDTO {
 /** `POST /tenant-admin/students` — the student just created. */
 export interface CreatedStudentDTO {
   userId: string;
-  /** The sign-in ID as the school typed it — what goes on the slip. */
+  /** The admission number, as stored — the student's sign-in ID. */
   loginId: string;
-  /** The school's own password, echoed once so the slip can be printed. */
+  /** Their first password: the admission number itself, until they change it. */
   temporaryPassword: string;
 }
 
