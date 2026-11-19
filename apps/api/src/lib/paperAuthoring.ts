@@ -17,7 +17,6 @@ import {
 import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
   applyTeamDraft,
-  figureMediaFor,
   itemInSourceNotation,
   partsToDraft,
   placeOf,
@@ -26,6 +25,7 @@ import {
   similarAsItem,
   subjectConcepts,
   tagConcept,
+  figureMediaFor,
   type QuestionPlace,
 } from '@cwy/core';
 import {
