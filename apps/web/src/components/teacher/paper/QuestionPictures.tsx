@@ -284,8 +284,9 @@ export function QuestionPictureList({ pictures }: { pictures: QuestionPicturesAp
                 : `page ${figure.page}`,
             )
             .join(', ')}
-          . Add {pending.length === 1 ? 'it' : 'them'} here as a picture so students can see{' '}
-          {pending.length === 1 ? 'it' : 'them'}: a screenshot of that part of the page, then crop.
+          , not yet cut out. Use <strong>Find pictures in the paper</strong> at the top to cut{' '}
+          {pending.length === 1 ? 'it' : 'them'} out, or add a screenshot of that part of the page
+          here and crop it.
         </p>
       )}
       {own.length > 0 && (

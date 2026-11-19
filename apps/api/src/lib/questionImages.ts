@@ -6,7 +6,14 @@ import {
   type QuestionImageItem,
 } from '@cwy/config/contracts';
 import { findFirstPartyTenant } from '@cwy/core';
-import { isQuestionImageKeyOf, questionImageUrl, withSignedImages } from '@cwy/utilities';
+import { prisma } from '@cwy/db';
+import {
+  enqueuePaperFigures,
+  isQuestionImageKeyOf,
+  questionImageUrl,
+  recordJobQueued,
+  withSignedImages,
+} from '@cwy/utilities';
 
 /**
  * Question pictures, as the API checks, stores and signs them.
@@ -89,4 +96,41 @@ export function withPictures<T extends Record<string, unknown>>(
   questions: readonly T[],
 ): Promise<(T & { images: Awaited<ReturnType<typeof withSignedImages>>['images'] })[]> {
   return Promise.all(questions.map((question) => withSignedImages(question)));
+}
+
+/** A search that has not started in this long is taken as lost, and a new one queued. */
+const FIGURE_SEARCH_STALE_MS = 10 * 60_000;
+
+/**
+ * Start finding and cutting a paper's figures (`processPaperFigures` in the
+ * worker), or hand back the search already under way for it — a double click,
+ * or a second tab, waits on the same job. The id is the Job row the editor
+ * polls through `GET /jobs/:id`, owned by the person who asked.
+ */
+export async function startFigureSearch(args: {
+  customPaperId: string;
+  tenantId: string;
+  userId: string;
+}): Promise<string> {
+  const prefix = `figures-${args.customPaperId}-`;
+  const running = await prisma.job.findFirst({
+    where: {
+      id: { startsWith: prefix },
+      tenantId: args.tenantId,
+      studentId: args.userId,
+      state: { in: ['waiting', 'active'] },
+      createdAt: { gte: new Date(Date.now() - FIGURE_SEARCH_STALE_MS) },
+    },
+    select: { id: true },
+  });
+  if (running) return running.id;
+  const jobId = `${prefix}${Date.now().toString(36)}`;
+  await recordJobQueued({
+    id: jobId,
+    type: 'CUSTOM_PAPER_EXTRACT',
+    tenantId: args.tenantId,
+    studentId: args.userId,
+  });
+  await enqueuePaperFigures({ tenantId: args.tenantId, customPaperId: args.customPaperId }, jobId);
+  return jobId;
 }

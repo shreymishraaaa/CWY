@@ -68,8 +68,14 @@ box), and the extraction worker cuts each one out of the rendered page
 reader's box is only a hint: the cut is built from the shapes mostly inside it
 (`figureBounds`), so a clipped outline comes back whole and a line of text the
 box grazed stays out. What could not be cut stays in `figures`, and the editor
-names its page. A similar question shows its row's figure only when its text
-refers to one (`refersToFigure`).
+names its page. A paper read before figures were cut — or whose figures could
+not be cut then — gets them from **Find pictures in the paper** in the editor
+(`POST …/figures`, a `find-figures` job on the custom-paper queue,
+`processPaperFigures`): rows with no picture and no figure noted are shown to the
+finder (`findPaperFigures`, the reader's own figure rules, `FIGURE_RULES`), then
+everything known is cut, and only pictures are written back onto the rows as
+they stand. A similar question shows its row's figure only when its text refers
+to one (`refersToFigure`).
 
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.

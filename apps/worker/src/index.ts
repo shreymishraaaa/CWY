@@ -10,6 +10,7 @@ import {
   aiGradeJobSchema,
   answerReviewJobSchema,
   classMoveJobSchema,
+  CUSTOM_PAPER_JOBS,
   customPaperExtractJobSchema,
   reportJobSchema,
   schoolCreatedJobSchema,
@@ -30,6 +31,7 @@ import { processAiGrade } from './jobs/aiGrade';
 import { processAnswerReview } from './jobs/answerReview';
 import { processReportGeneration } from './jobs/reportGeneration';
 import { processCustomPaperExtract } from './jobs/customPaperExtract';
+import { processPaperFigures } from './jobs/paperFigures';
 import {
   processDailyDueCards,
   processFormulaBrushup,
@@ -147,7 +149,10 @@ async function main(): Promise<void> {
       QUEUE_NAMES.CUSTOM_PAPER_EXTRACT,
       tracked(async (job) => {
         job.data = customPaperExtractJobSchema.parse(job.data);
-        return processCustomPaperExtract(job);
+        // One queue, one job at a time: a paper is never read and searched at once.
+        return job.name === CUSTOM_PAPER_JOBS.FIND_FIGURES
+          ? processPaperFigures(job)
+          : processCustomPaperExtract(job);
       }),
       // Serial: a paper solve can write 64k tokens over ten minutes, and two at
       // once mostly buys rate-limit errors.

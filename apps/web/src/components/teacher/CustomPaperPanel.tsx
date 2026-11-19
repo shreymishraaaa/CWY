@@ -5,7 +5,7 @@
 // window, word limit, maths preview, video and a concept tag — shared with the
 // Author page; questions can be pulled from the bank; and the paper prints as a
 // question paper or an OMR sheet.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +32,7 @@ import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
 import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 import { QuestionBankPicker } from '@/components/teacher/paper/QuestionBankPicker';
 import { OmrSheet, PrintablePaper, type PrintHeader } from '@/components/teacher/paper/PrintSheets';
+import { FindPicturesButton, useFindPictures } from '@/components/teacher/paper/FindPicturesButton';
 import {
   bankToItem,
   defaultItem,
@@ -399,13 +400,34 @@ function CustomPaperReview({
     [items],
   );
 
+  // The paper's figures, found in its PDF and cut into their questions and
+  // options. Every field is held still until it ends (`busy`).
+  const findPictures = useFindPictures({
+    endpoint: `/teacher/custom-papers/${detail.id}/figures`,
+    beforeStart: flush,
+    onDone: useCallback(
+      ({ message: said, failed }: { message: string; failed: boolean }) => {
+        if (failed) {
+          setError(said);
+          setMessage('');
+        } else {
+          setMessage(said);
+          setError('');
+        }
+        void queryClient.invalidateQueries({ queryKey: ['custom-paper', detail.id] });
+      },
+      [queryClient, detail.id],
+    ),
+  });
+
   const busy =
     save.isPending ||
     publish.isPending ||
     generate.isPending ||
     tag.isPending ||
     similar.isPending ||
-    videos.isPending;
+    videos.isPending ||
+    findPictures.running;
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
@@ -461,6 +483,14 @@ function CustomPaperReview({
           {detail.hasOriginal && (
             <OriginalPdfButton
               customPaperId={detail.id}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
+          {detail.hasOriginal && editable && (
+            <FindPicturesButton
+              running={findPictures.running}
+              disabled={busy}
+              onClick={findPictures.start}
               className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
             />
           )}

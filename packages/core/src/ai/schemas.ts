@@ -217,6 +217,38 @@ export const tutorResponseJsonSchema = {
 
 // ──────────────────────────── Paper solve ────────────────────────────
 
+/**
+ * A question's figures as a model reports them — read loosely: a malformed
+ * figure is a picture the teacher adds by hand, never a failed paper, and
+ * `figuresForRow` keeps only the well-formed boxes. Shared by the paper reader
+ * and the figure finder, with the JSON Schema that asks for them.
+ */
+const figuresSchema = z
+  .array(
+    z.object({
+      page: z.number(),
+      box: z.array(z.number()),
+      option: z.number().nullish(),
+    }),
+  )
+  .catch([])
+  .default([]);
+
+const figuresJsonSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      page: { type: 'integer' },
+      box: { type: 'array', items: { type: 'integer' } },
+      // Which choice the picture is; null for the question's own figure.
+      option: { type: ['integer', 'null'] },
+    },
+    required: ['page', 'box', 'option'],
+  },
+} as const;
+
 export const paperSolveItemSchema = z.object({
   index: z.number(),
   type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).optional(),
@@ -234,16 +266,7 @@ export const paperSolveItemSchema = z.object({
    * loosely — `normalizePaperItem` keeps only the well-formed boxes — because a
    * malformed figure is a picture the teacher adds by hand, never a failed paper.
    */
-  figures: z
-    .array(
-      z.object({
-        page: z.number(),
-        box: z.array(z.number()),
-        option: z.number().nullish(),
-      }),
-    )
-    .catch([])
-    .default([]),
+  figures: figuresSchema,
 });
 // The figures as `normalizePaperItem` leaves them: real boxes, four corners each.
 export type PaperSolveItem = Omit<z.infer<typeof paperSolveItemSchema>, 'figures'> & {
@@ -282,20 +305,7 @@ export const paperSolveResponseJsonSchema = {
           options: { type: ['array', 'null'], items: { type: 'string' } },
           correctOptionIdx: { type: ['integer', 'null'] },
           // Required for the same reason; an empty list when there is none.
-          figures: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                page: { type: 'integer' },
-                box: { type: 'array', items: { type: 'integer' } },
-                // Which choice the picture is; null for the question's own figure.
-                option: { type: ['integer', 'null'] },
-              },
-              required: ['page', 'box', 'option'],
-            },
-          },
+          figures: figuresJsonSchema,
         },
         required: [
           'index',
@@ -310,6 +320,33 @@ export const paperSolveResponseJsonSchema = {
           'correctOptionIdx',
           'figures',
         ],
+      },
+    },
+  },
+  required: ['items'],
+} as const;
+
+// ─────────────────────── Figures of a paper already read ───────────────────────
+
+export const figureFindResponseSchema = z.object({
+  items: z
+    .array(z.object({ index: z.number(), figures: figuresSchema }))
+    .catch([])
+    .default([]),
+});
+export type FigureFindResponse = z.infer<typeof figureFindResponseSchema>;
+
+export const figureFindJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { index: { type: 'integer' }, figures: figuresJsonSchema },
+        required: ['index', 'figures'],
       },
     },
   },

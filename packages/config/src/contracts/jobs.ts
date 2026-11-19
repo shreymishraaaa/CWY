@@ -81,6 +81,33 @@ export const customPaperExtractJobSchema = z.object({
 });
 export type CustomPaperExtractJobData = z.infer<typeof customPaperExtractJobSchema>;
 
+/**
+ * The jobs on the custom-paper queue, by name. One queue, so a paper is never
+ * read and searched for figures at once: it runs one job at a time.
+ */
+export const CUSTOM_PAPER_JOBS = {
+  /** Read an uploaded paper: questions, answers, help, figures and their cuts. */
+  EXTRACT: 'extract-questions',
+  /** Find and cut the figures of a paper already read (same payload). */
+  FIND_FIGURES: 'find-figures',
+} as const;
+
+/** What a figure search reports, as its Job row's result. */
+export interface PaperFiguresResult {
+  /** Figures the finder located in rows that had none noted. */
+  found: number;
+  /** Pictures cut out and added to the paper's rows. */
+  cut: number;
+  /** Figures known but not cut out, which the editor names by page. */
+  left: number;
+  /** The rows that gained a picture. */
+  rows: number[];
+  /** Set when the search could not run, in words for the teacher. */
+  error?: string;
+  /** Set when the figures already noted were cut but the rest could not be searched. */
+  note?: string;
+}
+
 /** Cron-driven jobs carry no payload; the job *name* selects the processor. */
 export const emptyJobSchema = z.object({}).passthrough();
 
