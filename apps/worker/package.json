@@ -17,10 +17,12 @@
     "@cwy/core": "workspace:*",
     "@cwy/db": "workspace:*",
     "@cwy/utilities": "workspace:*",
+    "@napi-rs/canvas": "1.0.13",
     "@prisma/client": "6.19.3",
     "bullmq": "^5.81.3",
     "dotenv": "^17.4.2",
     "ioredis": "^5.11.1",
+    "pdfjs-dist": "6.5.438",
     "resend": "^6.20.0",
     "winston": "^3.19.0",
     "zod": "^4.4.3"
