@@ -1,12 +1,15 @@
 /**
  * School admin → Staff.
  *
- * Adds admins and teachers, and — for a teacher — optionally what they take
- * and which class they look after, in the same breath. That is still stored
- * where it always was, per classroom (ClassroomTeacherScope, and the class
- * teacher on the classroom): this page and the classroom card are two views of
- * the same rows, and each teacher's "Classes" editor writes them through the
- * same server-side rules.
+ * Adds admins and teachers, and — for a teacher — what they are: a subject
+ * teacher, a class teacher, or both, ticked rather than inferred. A subject
+ * teacher takes subjects class by class and section by section; a class
+ * teacher looks after one class. That is still stored where it always was,
+ * per classroom (ClassroomTeacherScope, and the class teacher on the
+ * classroom): this page and the classroom card are two views of the same rows,
+ * and each teacher's "Classes" editor writes them through the same server-side
+ * rules. The ticks are only the form's — what a teacher may do follows from
+ * the rows, so there is no third record of it to drift.
  *
  * Accounts CWY added — the school's first admin, or one CWY put in later — are
  * marked "Added by CWY" and offer no suspend or reset: only CWY can change
@@ -16,7 +19,7 @@
  * Staff credentials are self-managed. A school admin may issue a teacher a new
  * temporary password (and is audited doing it), never a fellow admin.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
@@ -25,7 +28,6 @@ import type {
   ClassroomDTO,
   CurriculumSelectionDTO,
   StaffImportResultDTO,
-  TeacherAssignment,
   TenantStaffMemberDTO,
 } from '@cwy/config/contracts';
 import {
@@ -45,6 +47,18 @@ import {
   isCompleteSubjectUnits,
   useOfferedSubjects,
 } from '@/components/admin/ClassroomsManager';
+import {
+  cohortKey,
+  cohortsOf,
+  dutiesOf,
+  dutiesPayload,
+  NEW_LINE,
+  NO_DUTIES,
+  sectionLabel,
+  subjectSummary,
+  type DutiesValue,
+  type SubjectLine,
+} from '@/lib/teacherDuties';
 
 interface CreatedStaff {
   userId: string;
@@ -57,44 +71,13 @@ interface CreatedStaff {
 // role just has no console of its own yet, so nobody makes a new one.
 const STAFF_ROLES = ['TEACHER', 'SCHOOL_ADMIN'] as const;
 
-/** A teacher's classes as the form holds them. */
-interface ClassesValue {
-  assignments: TeacherAssignment[];
-  classTeacherOf: string | null;
-}
+const lineComplete = (line: SubjectLine) =>
+  line.classroomIds.length > 0 && isCompleteSubjectUnits(line);
 
-const NO_CLASSES: ClassesValue = { assignments: [], classTeacherOf: null };
-
-/** The server's scope rows, regrouped into the form's one-row-per-subject shape. */
-function classesOf(member: TenantStaffMemberDTO): ClassesValue {
-  const grouped = new Map<string, TeacherAssignment>();
-  for (const row of member.assignments) {
-    const key = `${row.classroomId}:${row.subjectId}`;
-    const held = grouped.get(key);
-    if (!held) {
-      grouped.set(key, {
-        classroomId: row.classroomId,
-        subjectId: row.subjectId,
-        unitIds: row.unitId === null ? null : [row.unitId],
-      });
-    } else if (held.unitIds !== null) {
-      held.unitIds = row.unitId === null ? null : [...held.unitIds, row.unitId];
-    }
-  }
-  return {
-    assignments: [...grouped.values()],
-    classTeacherOf: member.classTeacherOf[0]?.id ?? null,
-  };
-}
-
-const classesComplete = (value: ClassesValue) =>
-  value.assignments.every((row) => Boolean(row.classroomId) && isCompleteSubjectUnits(row));
-
-/** What the request carries — only the rows that say something. */
-const classesPayload = (value: ClassesValue) => ({
-  assignments: value.assignments.filter((row) => row.classroomId && row.subjectId),
-  classTeacherOf: value.classTeacherOf,
-});
+/** A ticked duty must say what it is; an unticked one says nothing. */
+const dutiesComplete = (value: DutiesValue) =>
+  (!value.subjectTeacher || (value.lines.length > 0 && value.lines.every(lineComplete))) &&
+  (!value.classTeacher || Boolean(value.classTeacherOf));
 
 export function SchoolStaffPage() {
   const staff = useQuery({
@@ -118,7 +101,7 @@ export function SchoolStaffPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<(typeof STAFF_ROLES)[number]>('TEACHER');
-  const [classes, setClasses] = useState<ClassesValue>(NO_CLASSES);
+  const [duties, setDuties] = useState<DutiesValue>(NO_DUTIES);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [created, setCreated] = useState<{ result: CreatedStaff; email: string } | null>(null);
@@ -135,14 +118,14 @@ export function SchoolStaffPage() {
         name: name.trim(),
         email: email.trim(),
         role,
-        ...(role === 'TEACHER' ? classesPayload(classes) : {}),
+        ...(role === 'TEACHER' ? dutiesPayload(duties) : {}),
       }),
     onSuccess: (result) => {
       setCreated({ result, email: email.trim() });
       setShowForm(false);
       setName('');
       setEmail('');
-      setClasses(NO_CLASSES);
+      setDuties(NO_DUTIES);
       invalidate();
     },
     onError: (err: Error) => setError(err.message),
@@ -171,7 +154,7 @@ export function SchoolStaffPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError('');
-    if (name.trim() && email.trim() && (role !== 'TEACHER' || classesComplete(classes))) {
+    if (name.trim() && email.trim() && (role !== 'TEACHER' || dutiesComplete(duties))) {
       createStaff.mutate();
     }
   };
@@ -302,16 +285,16 @@ export function SchoolStaffPage() {
 
             {role === 'TEACHER' && (
               <div className="rounded-lg border border-line px-3 py-3">
-                <p className="text-sm font-semibold text-ink">Classes (optional)</p>
+                <p className="text-sm font-semibold text-ink">What they teach</p>
                 <p className="mb-3 text-xs text-ink-soft">
-                  What they take, class by class. You can also do this later — here, or on each
-                  classroom.
+                  Tick subject teacher, class teacher, or both. You can also leave this for later —
+                  and change it here or on each classroom.
                 </p>
-                <ClassesFields
+                <TeacherDutiesFields
                   rooms={rooms}
                   offered={offered}
-                  value={classes}
-                  onChange={setClasses}
+                  value={duties}
+                  onChange={setDuties}
                 />
               </div>
             )}
@@ -319,9 +302,7 @@ export function SchoolStaffPage() {
             <div>
               <Button
                 type="submit"
-                disabled={
-                  createStaff.isPending || (role === 'TEACHER' && !classesComplete(classes))
-                }
+                disabled={createStaff.isPending || (role === 'TEACHER' && !dutiesComplete(duties))}
               >
                 {createStaff.isPending ? 'Adding…' : 'Add staff member'}
               </Button>
@@ -342,12 +323,23 @@ export function SchoolStaffPage() {
             return (
               <Card key={member.membershipId} padding="13px 16px">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-[1_1_280px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-bold text-ink">{member.name}</span>
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-fs-11 font-semibold text-ink-soft">
                         {MEMBERSHIP_ROLE_LABEL[member.role]}
                       </span>
+                      {member.assignments.length > 0 && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-fs-11 font-semibold"
+                          style={{
+                            background: 'var(--bin-blue-bg)',
+                            color: 'var(--bin-blue-deep)',
+                          }}
+                        >
+                          Subject teacher
+                        </span>
+                      )}
                       {member.classTeacherOf.map((room) => (
                         <span
                           key={room.id}
@@ -393,14 +385,16 @@ export function SchoolStaffPage() {
                     </div>
                     <p className="mt-0.5 truncate text-xs text-ink-soft">
                       {member.email}
-                      {member.subjects.length > 0
-                        ? ` · Subject teacher: ${member.subjects.join(', ')}`
-                        : member.role === 'TEACHER' && member.classTeacherOf.length === 0
-                          ? ' · no classes yet'
-                          : ''}
-                      {member.classroomCount > 0 &&
-                        ` · ${member.classroomCount} ${member.classroomCount === 1 ? 'class' : 'classes'}`}
+                      {member.role === 'TEACHER' &&
+                        member.assignments.length === 0 &&
+                        member.classTeacherOf.length === 0 &&
+                        ' · no classes yet'}
                     </p>
+                    {member.assignments.length > 0 && (
+                      <p className="mt-0.5 text-xs text-ink-soft">
+                        {subjectSummary(member.assignments)}
+                      </p>
+                    )}
                     {member.provisionedByPlatform && !member.manageable && (
                       <p className="mt-0.5 text-xs text-ink-faint">
                         Added by CWY — only CWY can suspend, remove or reset this account.
@@ -462,19 +456,24 @@ export function SchoolStaffPage() {
                   </div>
                 </div>
 
-                {editing === member.membershipId && (
-                  <TeacherClassesEditor
-                    key={member.membershipId}
-                    member={member}
-                    rooms={rooms}
-                    offered={offered}
-                    onSaved={() => {
-                      setEditing(null);
-                      invalidate();
-                    }}
-                    onError={setError}
-                  />
-                )}
+                {editing === member.membershipId &&
+                  // The editor folds rows into lines by class, which needs the
+                  // classrooms — so it waits for them rather than guessing.
+                  (classrooms.data ? (
+                    <TeacherClassesEditor
+                      key={member.membershipId}
+                      member={member}
+                      rooms={rooms}
+                      offered={offered}
+                      onSaved={() => {
+                        setEditing(null);
+                        invalidate();
+                      }}
+                      onError={setError}
+                    />
+                  ) : (
+                    <p className="mt-4 text-sm text-ink-soft">Loading classes…</p>
+                  ))}
               </Card>
             );
           })}
@@ -485,7 +484,7 @@ export function SchoolStaffPage() {
 }
 
 /**
- * One teacher's classes, from their side — replace-in-full, like the classroom
+ * One teacher's duties, from their side — replace-in-full, like the classroom
  * card: what is on screen when they press Save is the whole answer.
  */
 function TeacherClassesEditor({
@@ -501,37 +500,43 @@ function TeacherClassesEditor({
   onSaved: () => void;
   onError: (message: string) => void;
 }) {
-  const [value, setValue] = useState<ClassesValue>(() => classesOf(member));
+  const [value, setValue] = useState<DutiesValue>(() => dutiesOf(member, rooms));
+  // A counsellor cannot be a class teacher; the server refuses it, so the form
+  // neither offers nor sends one.
+  const mayLeadClass = member.role === 'TEACHER';
   const save = useMutation({
     mutationFn: () =>
-      apiPut(`/tenant-admin/staff/${member.membershipId}/classes`, {
-        ...classesPayload(value),
-        // A counsellor cannot be a class teacher; the server refuses it, so the
-        // form never sends one.
-        classTeacherOf: member.role === 'TEACHER' ? value.classTeacherOf : null,
-      }),
+      apiPut(
+        `/tenant-admin/staff/${member.membershipId}/classes`,
+        dutiesPayload(mayLeadClass ? value : { ...value, classTeacher: false }),
+      ),
     onSuccess: onSaved,
     onError: (err: Error) => onError(err.message),
   });
 
   return (
     <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
-      <ClassesFields
+      <TeacherDutiesFields
         rooms={rooms}
         offered={offered}
         value={value}
         onChange={setValue}
-        allowClassTeacher={member.role === 'TEACHER'}
+        allowClassTeacher={mayLeadClass}
+        self={member.membershipId}
+        held={{
+          subjects: member.assignments.length > 0,
+          classTeacher: member.classTeacherOf.length > 0,
+        }}
       />
       <div>
         <Button
-          disabled={save.isPending || !classesComplete(value)}
+          disabled={save.isPending || !dutiesComplete(value)}
           onClick={() => {
             onError('');
             save.mutate();
           }}
         >
-          {save.isPending ? 'Saving…' : 'Save classes'}
+          {save.isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </div>
@@ -539,21 +544,34 @@ function TeacherClassesEditor({
 }
 
 /**
- * Rows of classroom · subject · units, and "class teacher of". Controlled —
- * the create form and the per-teacher editor both own the value.
+ * Subject teacher, class teacher, or both — ticked. Each tick opens what that
+ * duty needs: a subject teacher's subjects, class by class and section by
+ * section; a class teacher's one class. Controlled — the create form and the
+ * per-teacher editor both own the value.
+ *
+ * What each tick grants is the server's, not this form's: a subject teacher
+ * reads and sets papers in the subjects they hold, where they hold them; a
+ * class teacher reads every subject in their class and looks after its roster.
+ * The descriptions below say so because the admin choosing should know.
  */
-function ClassesFields({
+function TeacherDutiesFields({
   rooms,
   offered,
   value,
   onChange,
   allowClassTeacher = true,
+  self = null,
+  held,
 }: {
   rooms: ClassroomDTO[];
   offered: ReadonlySet<string>;
-  value: ClassesValue;
-  onChange: (next: ClassesValue) => void;
+  value: DutiesValue;
+  onChange: (next: DutiesValue) => void;
   allowClassTeacher?: boolean;
+  /** The teacher being edited, so their own class is not "taken from" them. */
+  self?: string | null;
+  /** What they hold now — unticking it is a removal, and the form says so. */
+  held?: { subjects: boolean; classTeacher: boolean };
 }) {
   if (rooms.length === 0) {
     return (
@@ -563,72 +581,127 @@ function ClassesFields({
     );
   }
 
-  const setRow = (index: number, row: TeacherAssignment) =>
-    onChange({
-      ...value,
-      assignments: value.assignments.map((each, i) => (i === index ? row : each)),
-    });
+  const setLine = (index: number, line: SubjectLine) =>
+    onChange({ ...value, lines: value.lines.map((each, i) => (i === index ? line : each)) });
+  const classRoom = rooms.find((room) => room.id === value.classTeacherOf) ?? null;
+  const takingFrom =
+    classRoom?.classTeacher && classRoom.classTeacher.membershipId !== self
+      ? classRoom.classTeacher.name
+      : null;
 
   return (
     <div className="flex flex-col gap-3">
-      {value.assignments.map((row, index) => (
-        <AssignmentRow
-          // Index keys are right here: rows have no identity until saved.
-          key={index}
-          rooms={rooms}
-          offered={offered}
-          value={row}
-          onChange={(next) => setRow(index, next)}
-          onRemove={() =>
-            onChange({ ...value, assignments: value.assignments.filter((_, i) => i !== index) })
-          }
-        />
-      ))}
-      <div>
-        <Button
-          variant="secondary"
-          onClick={() =>
-            onChange({
-              ...value,
-              assignments: [
-                ...value.assignments,
-                { classroomId: '', subjectId: '', unitIds: null },
-              ],
-            })
-          }
-        >
-          Add a class
-        </Button>
-      </div>
+      <DutyToggle
+        label="Subject teacher"
+        detail="Sets and reads papers in the subjects they take — only in those classes and sections."
+        checked={value.subjectTeacher}
+        onChange={(on) =>
+          onChange({
+            ...value,
+            subjectTeacher: on,
+            lines: on && value.lines.length === 0 ? [NEW_LINE] : value.lines,
+          })
+        }
+      >
+        {value.lines.map((line, index) => (
+          <SubjectLineRow
+            // Index keys are right here: lines hold no state of their own.
+            key={index}
+            rooms={rooms}
+            offered={offered}
+            value={line}
+            onChange={(next) => setLine(index, next)}
+            onRemove={
+              value.lines.length > 1
+                ? () => onChange({ ...value, lines: value.lines.filter((_, i) => i !== index) })
+                : undefined
+            }
+          />
+        ))}
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => onChange({ ...value, lines: [...value.lines, NEW_LINE] })}
+          >
+            Add another class or subject
+          </Button>
+        </div>
+      </DutyToggle>
+      {held?.subjects && !value.subjectTeacher && (
+        <p className="text-xs text-danger">Saving takes away every subject they teach now.</p>
+      )}
 
       {allowClassTeacher && (
-        <Field
-          label="Class teacher of"
-          className="max-w-[360px]"
-          hint="A class teacher reads every subject in their class and looks after its roster."
+        <DutyToggle
+          label="Class teacher"
+          detail="Looks after one class: reads every subject’s work in it, adds its students, resets their passwords and moves them to another class."
+          checked={value.classTeacher}
+          onChange={(on) => onChange({ ...value, classTeacher: on })}
         >
-          {({ id }) => (
-            <Select
-              id={id}
-              value={value.classTeacherOf ?? ''}
-              onChange={(e) => onChange({ ...value, classTeacherOf: e.target.value || null })}
-            >
-              <option value="">No class</option>
-              {rooms.map((room) => (
-                <option key={room.id} value={room.id}>
-                  {room.name}
-                  {room.classTeacher ? ` — now ${room.classTeacher.name}` : ''}
-                </option>
-              ))}
-            </Select>
+          <div className="flex flex-wrap items-start gap-2.5">
+            <ClassSectionSelect
+              rooms={rooms}
+              cohort={value.classTeacherCohort}
+              classroomId={value.classTeacherOf ?? ''}
+              self={self}
+              onChange={(next) =>
+                onChange({
+                  ...value,
+                  classTeacherCohort: next.cohort,
+                  classTeacherOf: next.classroomId || null,
+                })
+              }
+            />
+          </div>
+          {takingFrom && (
+            <p className="text-xs text-ink-soft">
+              {takingFrom} is this class’s class teacher now. A class has one, so saving hands it
+              over.
+            </p>
           )}
-        </Field>
+        </DutyToggle>
+      )}
+      {held?.classTeacher && !value.classTeacher && (
+        <p className="text-xs text-danger">Saving means they no longer look after their class.</p>
       )}
     </div>
   );
 }
 
-function AssignmentRow({
+function DutyToggle({
+  label,
+  detail,
+  checked,
+  onChange,
+  children,
+}: {
+  label: string;
+  detail: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-line px-3 py-2.5">
+      <label className="flex cursor-pointer items-start gap-2.5">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span>
+          <span className="block text-sm font-semibold text-ink">{label}</span>
+          <span className="block text-xs text-ink-soft">{detail}</span>
+        </span>
+      </label>
+      {checked && <div className="mt-3 flex flex-col gap-3">{children}</div>}
+    </div>
+  );
+}
+
+/** One subject, in one or more sections of one class. */
+function SubjectLineRow({
   rooms,
   offered,
   value,
@@ -637,51 +710,167 @@ function AssignmentRow({
 }: {
   rooms: ClassroomDTO[];
   offered: ReadonlySet<string>;
-  value: TeacherAssignment;
-  onChange: (next: TeacherAssignment) => void;
-  onRemove: () => void;
+  value: SubjectLine;
+  onChange: (next: SubjectLine) => void;
+  onRemove?: () => void;
 }) {
-  const room = rooms.find((each) => each.id === value.classroomId) ?? null;
+  const sections = rooms.filter((room) => cohortKey(room) === value.cohort);
+  // Any section names the subjects: every section of a class runs its year's
+  // syllabus, so the subject list does not wait for a section to be picked.
+  const sample = sections[0] ?? null;
   const { subjects } = useOfferedSubjects(
-    room?.board ?? null,
-    room?.grade ?? null,
+    sample?.board ?? null,
+    sample?.grade ?? null,
     offered,
-    room?.academicYear?.id ?? null,
+    sample?.academicYear?.id ?? null,
   );
+  const chosen = new Set(value.classroomIds);
 
   return (
-    <div className="flex flex-wrap items-start gap-2.5 rounded-lg border border-line px-3 py-2.5">
+    <div className="flex flex-col gap-2.5 rounded-lg border border-line px-3 py-2.5">
+      <div className="flex flex-wrap items-start gap-2.5">
+        <Field label="Class" className="min-w-[180px] flex-1">
+          {({ id }) => (
+            <Select
+              id={id}
+              value={value.cohort}
+              onChange={(e) => {
+                const cohort = e.target.value;
+                const inClass = rooms.filter((room) => cohortKey(room) === cohort);
+                onChange({
+                  cohort,
+                  // A class with one section leaves nothing to choose.
+                  classroomIds: inClass.length === 1 ? [inClass[0]!.id] : [],
+                  subjectId: '',
+                  unitIds: null,
+                });
+              }}
+            >
+              <option value="">Choose…</option>
+              {cohortsOf(rooms).map((cohort) => (
+                <option key={cohort.key} value={cohort.key}>
+                  {cohort.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <fieldset className="min-w-[180px] flex-1" disabled={!sample}>
+          <legend className="mb-1.5 text-fs-13 font-semibold text-ink">Sections</legend>
+          {sample ? (
+            <div className="flex flex-wrap gap-1.5">
+              {sections.map((room) => {
+                const on = chosen.has(room.id);
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      onChange({
+                        ...value,
+                        // Kept in the classroom list's order, not click order.
+                        classroomIds: sections
+                          .filter((each) => (each.id === room.id ? !on : chosen.has(each.id)))
+                          .map((each) => each.id),
+                      })
+                    }
+                    className="rounded-full px-3 py-1 text-fs-13 font-semibold transition-colors"
+                    style={{
+                      background: on ? 'var(--brand-ink)' : 'var(--surface-card)',
+                      color: on ? 'var(--paper)' : 'var(--ink)',
+                      border: `1px solid ${on ? 'var(--brand-ink)' : 'var(--border-default)'}`,
+                    }}
+                  >
+                    {sectionLabel(room)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-ink-soft">Choose the class first.</p>
+          )}
+          {sample && chosen.size === 0 && (
+            <p className="mt-1 text-xs text-ink-soft">Tick at least one section.</p>
+          )}
+        </fieldset>
+        {onRemove && (
+          <button
+            type="button"
+            className="mt-7 shrink-0 text-xs font-semibold text-danger"
+            onClick={onRemove}
+          >
+            Remove
+          </button>
+        )}
+      </div>
+      <SubjectUnitsPicker
+        subjects={subjects}
+        disabled={!sample}
+        value={{ subjectId: value.subjectId, unitIds: value.unitIds }}
+        onChange={(next) => onChange({ ...value, ...next })}
+      />
+    </div>
+  );
+}
+
+/** A class, then one of its sections — the class teacher's single class. */
+function ClassSectionSelect({
+  rooms,
+  cohort,
+  classroomId,
+  self,
+  onChange,
+}: {
+  rooms: ClassroomDTO[];
+  cohort: string;
+  classroomId: string;
+  self: string | null;
+  onChange: (next: { cohort: string; classroomId: string }) => void;
+}) {
+  const sections = rooms.filter((room) => cohortKey(room) === cohort);
+  return (
+    <>
       <Field label="Class" className="min-w-[180px] flex-1">
         {({ id }) => (
           <Select
             id={id}
-            value={value.classroomId}
-            onChange={(e) =>
-              onChange({ classroomId: e.target.value, subjectId: '', unitIds: null })
-            }
+            value={cohort}
+            onChange={(e) => {
+              const next = e.target.value;
+              const inClass = rooms.filter((room) => cohortKey(room) === next);
+              onChange({ cohort: next, classroomId: inClass.length === 1 ? inClass[0]!.id : '' });
+            }}
           >
             <option value="">Choose…</option>
-            {rooms.map((each) => (
-              <option key={each.id} value={each.id}>
-                {each.name}
+            {cohortsOf(rooms).map((each) => (
+              <option key={each.key} value={each.key}>
+                {each.label}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      <SubjectUnitsPicker
-        subjects={subjects}
-        disabled={!room}
-        value={{ subjectId: value.subjectId, unitIds: value.unitIds }}
-        onChange={(next) => onChange({ classroomId: value.classroomId, ...next })}
-      />
-      <button
-        type="button"
-        className="mt-7 shrink-0 text-xs font-semibold text-danger"
-        onClick={onRemove}
-      >
-        Remove
-      </button>
-    </div>
+      <Field label="Section" className="min-w-[160px] flex-1">
+        {({ id }) => (
+          <Select
+            id={id}
+            value={classroomId}
+            disabled={!cohort}
+            onChange={(e) => onChange({ cohort, classroomId: e.target.value })}
+          >
+            <option value="">Choose…</option>
+            {sections.map((room) => (
+              <option key={room.id} value={room.id}>
+                {sectionLabel(room)}
+                {room.classTeacher && room.classTeacher.membershipId !== self
+                  ? ` — taken by ${room.classTeacher.name}`
+                  : ''}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+    </>
   );
 }
