@@ -1247,6 +1247,11 @@ model Question {
   // ladder opens the help after try 2. Empty for a question nobody searched
   // for, which falls back to a live search on `videoRef`.
   videos         Json[]  @default([])
+  // The pictures that are part of the question, as `QuestionImageItem`s
+  // ({ key, width, height, alt } — never a URL, which is signed per read): a
+  // figure cropped from its paper, or one its teacher added. Shipped with the
+  // question from the first try, unlike the help fields around it.
+  images         Json[]  @default([])
   scaffoldSetRef String?
   workedExamples Json[]
   markingScheme  String?

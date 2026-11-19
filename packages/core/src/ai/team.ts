@@ -18,6 +18,7 @@ import {
   generateJson,
   isOpenRouterConfigured,
   OpenRouterNotConfigured,
+  type AiMedia,
 } from './providers/openrouter';
 import { teamDraftHumanPrompt, teamDraftSystemPrompt } from './prompts';
 import { teamDraftJsonSchema, teamDraftSchema } from './schemas';
@@ -57,6 +58,10 @@ export async function draftTeamParts(args: {
   correctOptionIdx?: number | null;
   /** The teacher's own model answer, as context when A is not being drafted. */
   teacherAnswer?: string | null;
+  /** The question's figures: a question about a diagram cannot be solved without it. */
+  figures?: AiMedia[];
+  /** When `figures` is the whole uploaded paper: the pages the figure is on. */
+  figurePages?: number[];
 }): Promise<TeamDraft> {
   // Fail fast. Without a key the provider would throw on every attempt, and
   // each throw looks transient to the retry ladder.
@@ -85,7 +90,10 @@ export async function draftTeamParts(args: {
       question,
       options: options.length ? options : null,
       teacherAnswer,
+      figure: Boolean(args.figures?.length),
+      figurePages: args.figures?.length ? args.figurePages : undefined,
     }),
+    ...(args.figures?.length ? { images: args.figures } : {}),
     schema: teamDraftSchema,
     responseJsonSchema: teamDraftJsonSchema,
     maxOutputTokens: TEAM_MAX_OUTPUT_TOKENS,

@@ -36,6 +36,7 @@ import {
   OpenRouterNotConfigured,
   generateJson,
   isOpenRouterConfigured,
+  type AiMedia,
 } from './providers/openrouter';
 import {
   similarCheckHumanPrompt,
@@ -163,6 +164,17 @@ export interface SimilarSource {
   options?: string[] | null;
   answer: string;
   marks: number | null;
+  /**
+   * The question's figures. A row with any is drafted on its own call with
+   * them attached, because its similar questions are shown with the same
+   * figure and have to be written — and checked — looking at it.
+   */
+  figures?: AiMedia[];
+  /**
+   * When `figures` is the whole uploaded paper rather than a crop: the pages
+   * the figure is printed on, so the model knows where to look.
+   */
+  figurePages?: number[];
 }
 
 /**
@@ -249,6 +261,9 @@ async function keepCheckedDrafts(args: {
   drafts: Map<number, SimilarQuestionItem[]>;
   sources: Map<number, SimilarSource>;
   deadline: number;
+  /** The figure every question in this check refers to, when the chunk had one. */
+  figures?: AiMedia[];
+  figurePages?: number[];
 }): Promise<void> {
   const refs = new Map<string, { index: number; draft: SimilarQuestionItem }>();
   const questions: { ref: string; text: string; options: string[] }[] = [];
@@ -270,7 +285,12 @@ async function keepCheckedDrafts(args: {
   try {
     checked = await generateJson({
       system: similarCheckSystemPrompt(args.board, args.grade),
-      user: similarCheckHumanPrompt({ questions }),
+      user: similarCheckHumanPrompt({
+        questions,
+        figure: Boolean(args.figures?.length),
+        figurePages: args.figurePages,
+      }),
+      ...(args.figures?.length ? { images: args.figures } : {}),
       schema: similarCheckResponseSchema,
       responseJsonSchema: similarCheckJsonSchema,
       maxOutputTokens: SIMILAR_CHECK_MAX_OUTPUT_TOKENS,
@@ -329,12 +349,19 @@ export async function draftSimilarQuestions(args: {
     const body = [source.question, ...(source.options ?? []), source.answer].join('\n');
     return source.question.trim() && !screenInput(body, { surface: 'similar_questions' }).tripped;
   });
-  const chunks: SimilarSource[][] = [];
-  for (let i = 0; i < sources.length; i += SIMILAR_CHUNK_SIZE) {
-    chunks.push(sources.slice(i, i + SIMILAR_CHUNK_SIZE));
+  // A row with a figure is a chunk of its own: its figure goes with the call,
+  // and one call's images must all belong to one question.
+  const plain = sources.filter((source) => !source.figures?.length);
+  const chunks: SimilarSource[][] = sources
+    .filter((source) => source.figures?.length)
+    .map((source) => [source]);
+  for (let i = 0; i < plain.length; i += SIMILAR_CHUNK_SIZE) {
+    chunks.push(plain.slice(i, i + SIMILAR_CHUNK_SIZE));
   }
 
   await inPool(chunks, SIMILAR_CONCURRENCY, async (chunk) => {
+    const figures = chunk.length === 1 ? chunk[0]!.figures : undefined;
+    const figurePages = figures?.length ? chunk[0]!.figurePages : undefined;
     const byRef = new Map<string, SimilarSource>();
     const questions: SimilarPromptQuestion[] = chunk.map((source, i) => {
       const ref = `Q${i + 1}`;
@@ -349,6 +376,8 @@ export async function draftSimilarQuestions(args: {
             ? (source.options ?? []).slice(0, MAX_OPTIONS).map((o) => clamp(o, OPTION_CHARS))
             : [],
         answer: clamp(source.answer, ANSWER_CHARS),
+        figure: Boolean(source.figures?.length),
+        figurePages: source.figures?.length ? source.figurePages : undefined,
       };
     });
 
@@ -357,6 +386,7 @@ export async function draftSimilarQuestions(args: {
       response = await generateJson({
         system,
         user: similarQuestionsHumanPrompt({ subject, questions }),
+        ...(figures?.length ? { images: figures } : {}),
         schema: similarQuestionsResponseSchema,
         responseJsonSchema: similarQuestionsJsonSchema,
         maxOutputTokens: SIMILAR_MAX_OUTPUT_TOKENS,
@@ -394,6 +424,8 @@ export async function draftSimilarQuestions(args: {
       drafts,
       sources: sourceByIndex,
       deadline: args.deadline,
+      figures,
+      figurePages,
     });
     for (const [index, kept] of drafts) if (kept.length) out.set(index, kept);
   });

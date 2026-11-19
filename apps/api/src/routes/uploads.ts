@@ -1,13 +1,18 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma } from '@cwy/db';
 import {
   MAX_PDF_BYTES,
+  MAX_QUESTION_IMAGE_BYTES,
   doubtPresignBody,
   paperPresignBody,
+  questionImagePresignBody,
+  questionImageUrlsBody,
   scanPresignBody,
 } from '@cwy/config/contracts';
-import { doubtKey, paperKey, presignPut, scanKey } from '@cwy/utilities';
+import { can } from '@cwy/core';
+import { doubtKey, paperKey, presignPut, questionImageKey, scanKey } from '@cwy/utilities';
 import {
+  capabilityContext,
   requireAuth,
   requireTenantContext,
   requireCapability,
@@ -16,6 +21,7 @@ import {
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
+import { pictureTenants, pictureUrls } from '../lib/questionImages';
 
 /**
  * Presigned uploads.
@@ -134,5 +140,64 @@ uploadsRouter.post(
     });
 
     ok(res, { uploadUrl, s3Key });
+  }),
+);
+
+/**
+ * Whoever writes questions here: a teacher setting a paper, or anyone writing
+ * into a bank from the Author page. The same people the editor serves.
+ */
+function requireQuestionWriter(req: Request, res: Response, next: NextFunction) {
+  const ctx = capabilityContext(req);
+  if (can(ctx, 'create:paper') || can(ctx, 'author:tenant-content') || can(ctx, 'author:content')) {
+    return next();
+  }
+  return fail(res, 403, 'Forbidden');
+}
+
+/**
+ * POST /api/v1/uploads/question-image-presign — a PUT URL for a picture that is
+ * part of a question: one a teacher adds, or a crop she draws. The key is the
+ * workspace's and hers; a draft row then names it, and its save checks it.
+ */
+uploadsRouter.post(
+  '/question-image-presign',
+  requireQuestionWriter,
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 60, label: 'question-image-presign', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = questionImagePresignBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        `A PNG, JPEG or WEBP picture up to ${Math.floor(MAX_QUESTION_IMAGE_BYTES / 1024 / 1024)} MB is required.`,
+      );
+    }
+    const s3Key = questionImageKey({
+      tenantId: req.tenant!.id,
+      userId: req.user!.id,
+      contentType: parsed.data.contentType,
+    });
+    const uploadUrl = await presignPut(s3Key, parsed.data.contentType, {
+      contentLength: parsed.data.sizeBytes,
+    });
+    ok(res, { uploadUrl, s3Key });
+  }),
+);
+
+/**
+ * POST /api/v1/uploads/question-image-urls — URLs for the pictures an editor
+ * shows: a draft's, or a bank question's it was picked from. Keys this
+ * workspace (or CWY's shared bank) does not hold are left out, never signed.
+ */
+uploadsRouter.post(
+  '/question-image-urls',
+  requireQuestionWriter,
+  rateLimit({ windowMs: 60_000, max: 120, label: 'question-image-urls', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = questionImageUrlsBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Picture keys are required.');
+    ok(res, { urls: await pictureUrls(parsed.data.keys, await pictureTenants(req.tenant!.id)) });
   }),
 );

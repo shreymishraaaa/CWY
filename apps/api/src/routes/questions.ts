@@ -18,6 +18,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { questionInOpenSitting } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 /**
  * Curriculum and paper reads.
@@ -146,7 +147,10 @@ questionsRouter.get(
       where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
     });
     if (!question) return fail(res, 404, 'Question not found.');
-    ok(res, stripQuestionForExam(question as unknown as Record<string, unknown>));
+    const [pictured] = await withPictures([
+      stripQuestionForExam(question as unknown as Record<string, unknown>),
+    ]);
+    ok(res, pictured);
   }),
 );
 
@@ -581,6 +585,6 @@ questionsRouter.get(
       .filter((q): q is NonNullable<typeof q> => Boolean(q))
       .map((q) => stripQuestionForExam(q as unknown as Record<string, unknown>));
 
-    ok(res, { paper, questions: ordered });
+    ok(res, { paper, questions: await withPictures(ordered) });
   }),
 );

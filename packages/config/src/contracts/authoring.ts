@@ -8,7 +8,13 @@
  * change both" — which is the copy that drifts. One copy, here.
  */
 
-import type { CustomPaperItem, QuestionType, SimilarQuestionItem, VideoDTO } from './domain';
+import type {
+  CustomPaperItem,
+  QuestionImageItem,
+  QuestionType,
+  SimilarQuestionItem,
+  VideoDTO,
+} from './domain';
 
 /** A paper never carries an audio question; the editor's four types. */
 export type PaperQuestionType = Exclude<QuestionType, 'AUDIO'>;
@@ -376,6 +382,8 @@ export interface BankQuestionDTO {
   videoRef: string | null;
   /** The videos found for it, carried into a paper with the question. */
   videos: VideoDTO[];
+  /** Its pictures, which a paper row picked from the bank keeps. */
+  images: QuestionImageItem[];
   /** Written in this workspace, as opposed to CWY's shared bank. */
   authored: boolean;
 }

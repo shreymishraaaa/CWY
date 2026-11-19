@@ -29,3 +29,4 @@ export * from './mcqChoices';
 export * from './contentIngest';
 export * from './commonErrors';
 export * from './subjectConcepts';
+export * from './questionFigures';

@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import type { PaperFigureRef } from '@cwy/config/contracts';
 // One definition of a board or grade code, shared with every request contract.
 export { zBoard, zGrade } from '@cwy/config/contracts';
 export const zBin = z.enum(['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK']);
@@ -228,8 +229,26 @@ export const paperSolveItemSchema = z.object({
   concept: z.string().default(''),
   options: z.array(z.string()).nullish(),
   correctOptionIdx: z.number().nullish(),
+  /**
+   * Where the question's figures are printed, for the worker to cut out. Read
+   * loosely — `normalizePaperItem` keeps only the well-formed boxes — because a
+   * malformed figure is a picture the teacher adds by hand, never a failed paper.
+   */
+  figures: z
+    .array(
+      z.object({
+        page: z.number(),
+        box: z.array(z.number()),
+        option: z.number().nullish(),
+      }),
+    )
+    .catch([])
+    .default([]),
 });
-export type PaperSolveItem = z.infer<typeof paperSolveItemSchema>;
+// The figures as `normalizePaperItem` leaves them: real boxes, four corners each.
+export type PaperSolveItem = Omit<z.infer<typeof paperSolveItemSchema>, 'figures'> & {
+  figures: PaperFigureRef[];
+};
 
 /**
  * Deliberately permissive: a single malformed item must not discard a
@@ -262,6 +281,21 @@ export const paperSolveResponseJsonSchema = {
           // PDF tests. Require every field, using null for non-MCQ questions.
           options: { type: ['array', 'null'], items: { type: 'string' } },
           correctOptionIdx: { type: ['integer', 'null'] },
+          // Required for the same reason; an empty list when there is none.
+          figures: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                page: { type: 'integer' },
+                box: { type: 'array', items: { type: 'integer' } },
+                // Which choice the picture is; null for the question's own figure.
+                option: { type: ['integer', 'null'] },
+              },
+              required: ['page', 'box', 'option'],
+            },
+          },
         },
         required: [
           'index',
@@ -274,6 +308,7 @@ export const paperSolveResponseJsonSchema = {
           'concept',
           'options',
           'correctOptionIdx',
+          'figures',
         ],
       },
     },

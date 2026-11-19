@@ -61,6 +61,62 @@ export interface Question {
    * answer, not what): "answer in ≤ N words". Null means none.
    */
   wordLimit?: number | null;
+  /**
+   * The pictures that are part of the question — a figure cut from its paper,
+   * or one its teacher added — shown with the text, and, for a question whose
+   * choices are pictures, one with each choice (`option`). Part of the
+   * question, not help: they ship with it from the first try.
+   */
+  images?: QuestionImageDTO[];
+}
+
+/** A question's picture, as a browser loads it. */
+export interface QuestionImageDTO {
+  /** A signed, expiring URL straight to storage. Never stored. */
+  url: string;
+  width?: number | null;
+  height?: number | null;
+  alt?: string | null;
+  /** The choice (0-based) this picture is. Absent: the question's own. */
+  option?: number | null;
+}
+
+/** What a picture was cut from, and how, so the cut can be redrawn. Drafts only. */
+export interface QuestionImageSource {
+  key: string;
+  /** Filled in for an editor; never stored. */
+  url?: string;
+  /** The cut, [ymin, xmin, ymax, xmax], each 0–1000 of the source after `rotate`. */
+  box: [number, number, number, number];
+  /** Quarter turns clockwise applied to the source before the cut. */
+  rotate?: 0 | 90 | 180 | 270;
+}
+
+/**
+ * A question's picture as a draft row and `Question.images` hold it: object
+ * keys, which only the server turns into URLs. A published question keeps
+ * no `source`.
+ */
+export interface QuestionImageItem {
+  key: string;
+  url?: string;
+  width?: number | null;
+  height?: number | null;
+  alt?: string | null;
+  /** The choice (0-based) this picture is. Absent: the question's own. */
+  option?: number | null;
+  source?: QuestionImageSource | null;
+}
+
+/**
+ * Where the reader of an uploaded paper saw a figure: the 1-based page and the
+ * box around it, [ymin, xmin, ymax, xmax], each 0–1000 of the page — and, when
+ * the figure is one of the choices, which. What the figure is cut from.
+ */
+export interface PaperFigureRef {
+  page: number;
+  box: [number, number, number, number];
+  option?: number | null;
 }
 
 export interface Attempt {
@@ -555,6 +611,17 @@ export interface CustomPaperItem {
    * player with the help after try 2. Its similar questions carry the same.
    */
   videos?: VideoDTO[];
+  /**
+   * The pictures that are part of the question, shown with it everywhere a
+   * student or a printed paper meets it: figures cropped from the uploaded
+   * paper, and images the teacher added. Its similar questions show the same.
+   */
+  images?: QuestionImageItem[];
+  /**
+   * Figures the reader saw in the uploaded PDF that are not yet in `images` —
+   * the editor points the teacher at the page. Never published.
+   */
+  figures?: PaperFigureRef[];
   /** The real sub-topic `concept` names. Null publishes `concept` as an upload sub-topic. */
   subtopicId?: string | null;
   /** The bank question this row was copied from, so the picker can say "in this paper". */

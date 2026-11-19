@@ -26,6 +26,7 @@ import {
   similarAsItem,
   subjectConcepts,
   tagConcept,
+  figureMediaFor,
   type QuestionPlace,
 } from '@cwy/core';
 import {
@@ -91,6 +92,8 @@ export async function draftRowTeam(args: {
   parts: readonly TeamPart[];
   mode: 'fill' | 'rewrite';
   concepts: readonly ConceptOption[];
+  /** The uploaded paper, read only when the row's figure is not yet a picture. */
+  pdfKey?: string | null;
 }): Promise<CustomPaperItem> {
   const { item } = args;
   const want = partsToDraft(item, args.parts, args.mode);
@@ -98,6 +101,8 @@ export async function draftRowTeam(args: {
   if (want.length > 0) {
     const type = item.type ?? 'SHORT_DESC';
     const draft = await draftTeamParts({
+      // A question about a figure is drafted looking at it.
+      ...(await figureMediaFor(item, { pdfKey: args.pdfKey })),
       board: args.board,
       grade: args.grade,
       parts: want,
@@ -269,6 +274,8 @@ export async function draftRowSimilar(args: {
   grade: Grade;
   subjectId: string | null;
   item: CustomPaperItem;
+  /** The uploaded paper, read only when the row's figure is not yet a picture. */
+  pdfKey?: string | null;
 }): Promise<CustomPaperItem | null> {
   const { item } = args;
   const subject = args.subjectId
@@ -290,6 +297,8 @@ export async function draftRowSimilar(args: {
         options: item.options ?? null,
         answer: item.answer,
         marks: item.marks ?? null,
+        // Its similar questions are shown with the same figure.
+        ...(await figureMediaFor(item, { pdfKey: args.pdfKey })),
       },
     ],
     deadline: Date.now() + SIMILAR_ROW_BUDGET_MS,

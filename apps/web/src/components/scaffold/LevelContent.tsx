@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
 import type { Question, ScaffoldAttemptResult, ScaffoldLevelDetail } from '@/types';
 import { MathText } from '@/components/exam/MathText';
+import { QuestionFigures } from '@/components/exam/QuestionFigures';
 import { MCQInput } from '@/components/exam/MCQInput';
 
 interface Props {
@@ -119,7 +120,8 @@ export function LevelContent({ subtopicId, level, onAdvance, onSidebranch, onRea
                 <div className="mb-2" style={{ color: 'var(--text-strong)' }}>
                   <MathText>{q.text || 'Question'}</MathText>
                 </div>
-                <MCQInput options={q.options ?? []} onSubmit={(idx) => void submit(q, idx)} />
+                <QuestionFigures images={q.images} />
+                <MCQInput options={q.options ?? []} images={q.images} onSubmit={(idx) => void submit(q, idx)} />
               </div>
             ))}
           </div>

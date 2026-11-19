@@ -35,6 +35,7 @@ import {
   type TeamPart,
 } from '@cwy/config/contracts';
 import { apiDelete, apiErrorMessage, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
+import { PLATFORM_PICTURES } from '@/lib/questionPictures';
 import { queryClient } from '@/lib/queryClient';
 import { Button, Card, Field, Input, StudentPage, StudentPageHeader } from '@/components/ds';
 import { QueryState } from '@/components/admin/QueryState';
@@ -408,6 +409,7 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
       {editable &&
         items.map((item) => (
           <PaperItemEditor
+            pictures={PLATFORM_PICTURES}
             key={item.index}
             idPrefix={detail.id}
             item={item}
@@ -716,6 +718,7 @@ function PublishedReview({ paper }: { paper: PublishedPaperDTO }) {
         return (
           <div key={item.questionId} className="flex flex-col gap-2">
             <PaperItemEditor
+              pictures={PLATFORM_PICTURES}
               idPrefix={paper.id}
               item={item}
               concepts={concepts}

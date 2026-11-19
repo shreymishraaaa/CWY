@@ -173,6 +173,38 @@ describe('normalizePaperItem', () => {
     });
   });
 
+  describe('figures', () => {
+    it('keeps real boxes, and an option figure only on an MCQ with that option', () => {
+      const item = normalizePaperItem(
+        {
+          ...base,
+          options: ['Figure (a)', 'Figure (b)'],
+          correctOptionIdx: 0,
+          figures: [
+            { page: 1, box: [100, 100, 300, 500], option: null },
+            { page: 1, box: [320, 100, 450, 300], option: 1 },
+            { page: 1, box: [320, 400, 450, 600], option: 4 },
+            { page: 1, box: [600, 600, 100, 100], option: null },
+          ],
+        },
+        1,
+      );
+      expect(item?.figures).toEqual([
+        { page: 1, box: [100, 100, 300, 500] },
+        { page: 1, box: [320, 100, 450, 300], option: 1 },
+        { page: 1, box: [320, 400, 450, 600] },
+      ]);
+    });
+
+    it('reads a descriptive row’s option figures as the question’s, and none as none', () => {
+      expect(
+        normalizePaperItem({ ...base, figures: [{ page: 2, box: [0, 0, 500, 500], option: 0 }] }, 1)
+          ?.figures,
+      ).toEqual([{ page: 2, box: [0, 0, 500, 500] }]);
+      expect(normalizePaperItem(base, 1)?.figures).toEqual([]);
+    });
+  });
+
   it('keeps the output cap from the Python chain', () => {
     expect(MAX_ITEMS).toBe(60);
   });

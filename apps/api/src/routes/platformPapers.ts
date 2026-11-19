@@ -3,6 +3,7 @@ import { prisma, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
   MAX_PDF_BYTES,
+  MAX_QUESTION_IMAGE_BYTES,
   PAPER_HELP_FORMAT,
   PAPER_HELP_MAX_BYTES,
   describeTheoryNoteErrors,
@@ -16,6 +17,8 @@ import {
   platformPaperUploadBody,
   platformTagBody,
   publishedQuestionEditBody,
+  questionImagePresignBody,
+  questionImageUrlsBody,
   teacherPaperGenerateBody,
   teacherPaperSimilarBody,
   teacherPaperTagBody,
@@ -49,6 +52,7 @@ import {
   isKeyOwnedBy,
   pastPaperKey,
   presignPut,
+  questionImageKey,
   recordJobQueued,
 } from '@cwy/utilities';
 import {
@@ -61,6 +65,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
+import { pictureUrls, rowWithForeignPicture, withStoredPictures } from '../lib/questionImages';
 import {
   aiFailure,
   draftRowSimilar,
@@ -507,6 +512,51 @@ platformPapersRouter.post(
 );
 
 /**
+ * POST /api/v1/platform/papers/image-presign — a PUT URL for a picture in one
+ * of CWY's papers: one an operator adds, or a crop drawn in the editor. Kept
+ * with the first-party workspace, like everything CWY publishes.
+ */
+platformPapersRouter.post(
+  '/image-presign',
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 60, label: 'platform-image-presign', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = questionImagePresignBody.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        `A PNG, JPEG or WEBP picture up to ${Math.floor(MAX_QUESTION_IMAGE_BYTES / 1024 / 1024)} MB is required.`,
+      );
+    }
+    const tenantId = await firstPartyId(res);
+    if (!tenantId) return;
+    const s3Key = questionImageKey({
+      tenantId,
+      userId: req.user!.id,
+      contentType: parsed.data.contentType,
+    });
+    const uploadUrl = await presignPut(s3Key, parsed.data.contentType, {
+      contentLength: parsed.data.sizeBytes,
+    });
+    ok(res, { uploadUrl, s3Key });
+  }),
+);
+
+/** POST /api/v1/platform/papers/image-urls — URLs for the pictures the editor shows. CWY's only. */
+platformPapersRouter.post(
+  '/image-urls',
+  rateLimit({ windowMs: 60_000, max: 120, label: 'platform-image-urls', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = questionImageUrlsBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Picture keys are required.');
+    const tenantId = await firstPartyId(res);
+    if (!tenantId) return;
+    ok(res, { urls: await pictureUrls(parsed.data.keys, [tenantId]) });
+  }),
+);
+
+/**
  * POST /api/v1/platform/papers/drafts/from-pdf — register an uploaded PDF and
  * queue the read: extract, solve, then file every row under a sub-topic.
  */
@@ -598,8 +648,16 @@ platformPapersRouter.patch(
     if (!parsed.success) {
       return fail(res, 400, parsed.error.issues.map((issue) => issue.message).join('; '));
     }
-    const { title, examYear, items } = parsed.data;
-    if (!title && examYear === undefined && !items) return fail(res, 400, 'Nothing to update.');
+    const { title, examYear } = parsed.data;
+    if (!title && examYear === undefined && !parsed.data.items) {
+      return fail(res, 400, 'Nothing to update.');
+    }
+    // A past paper's pictures are CWY's own: nothing from a school's prefix.
+    const items = parsed.data.items ? withStoredPictures(parsed.data.items, row.items) : null;
+    if (items) {
+      const foreign = rowWithForeignPicture(items, [tenantId]);
+      if (foreign !== null) return fail(res, 400, `Q${foreign}: that picture cannot be used here.`);
+    }
 
     const saved = await prisma.customPaper.update({
       where: { id: row.id },
@@ -715,6 +773,7 @@ platformPapersRouter.post(
         parts: parsed.data.parts,
         mode: parsed.data.mode,
         concepts: await subjectConcepts(subject.id, 'GLOBAL'),
+        pdfKey: row.s3Key,
       });
     } catch (err) {
       return aiFailure(req, res, err, 'team');
@@ -790,6 +849,7 @@ platformPapersRouter.post(
         grade: row.grade,
         subjectId: subject.id,
         item,
+        pdfKey: row.s3Key,
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');
@@ -893,6 +953,8 @@ platformPapersRouter.post(
             workedExamples: fields.workedExamples as unknown as Prisma.InputJsonValue[],
             commonErrors: fields.commonErrors as unknown as Prisma.InputJsonValue[],
             videos: fields.videos as unknown as Prisma.InputJsonValue[],
+
+            images: fields.images as unknown as Prisma.InputJsonValue[],
             subtopicId: tagged.subtopicId,
             conceptKey: keys.get(tagged.subtopicId)!,
             // CWY's own content, for every school. The CHECK constraint
@@ -1002,6 +1064,7 @@ const QUESTION_SELECT = {
   commonErrors: true,
   videoRef: true,
   videos: true,
+  images: true,
   wordLimit: true,
   ownerTenantId: true,
   variantGroupId: true,

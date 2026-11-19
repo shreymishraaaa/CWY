@@ -17,6 +17,7 @@ import {
   schemeTotal,
 } from '@cwy/config/contracts';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
+import { TEACHER_PICTURES, pictureKeys } from '@/lib/questionPictures';
 import { useAccount } from '@/hooks/useSession';
 import type {
   ConceptOption,
@@ -373,8 +374,22 @@ function CustomPaperReview({
     // carries — so a scanned sheet and its report agree.
     paperCode: paperCodeFor(detail.publishedPaperId ?? detail.id),
   };
-  const print = (kind: 'paper' | 'omr') => {
+  // The editor's own URLs for each row's pictures, so the printed paper loads
+  // what the screen already has.
+  const printUrls = (item: CustomPaperItem) =>
+    queryClient.getQueryData<Record<string, string>>([
+      'question-picture-urls',
+      TEACHER_PICTURES.urls,
+      pictureKeys(item.images),
+    ]) ?? {};
+  const print = async (kind: 'paper' | 'omr') => {
     flushSync(() => setPrinting(kind));
+    // A figure still loading prints as a blank: wait for them, a few seconds at most.
+    const figures = [...document.querySelectorAll<HTMLImageElement>('#cwy-print-paper img')];
+    await Promise.race([
+      Promise.all(figures.map((img) => img.decode().catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
     window.print();
     setPrinting(null);
   };
@@ -454,7 +469,7 @@ function CustomPaperReview({
               key={kind}
               type="button"
               disabled={items.length === 0}
-              onClick={() => print(kind)}
+              onClick={() => void print(kind)}
               className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
             >
               {kind === 'paper' ? 'Print paper' : 'Print OMR sheet'}
@@ -558,6 +573,7 @@ function CustomPaperReview({
       ) : (
         items.map((item) => (
           <PaperItemEditor
+            pictures={TEACHER_PICTURES}
             key={item.index}
             idPrefix={detail.id}
             item={item}
@@ -582,7 +598,10 @@ function CustomPaperReview({
       {/* Outside #root, so the print rules can drop the whole app from the
           page flow — see the @media print block in globals.css. */}
       {printing === 'paper' &&
-        createPortal(<PrintablePaper header={printHeader} items={items} />, document.body)}
+        createPortal(
+          <PrintablePaper header={printHeader} items={items} pictureUrls={printUrls} />,
+          document.body,
+        )}
       {printing === 'omr' &&
         createPortal(<OmrSheet header={printHeader} items={items} />, document.body)}
 

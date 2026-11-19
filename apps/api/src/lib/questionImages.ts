@@ -1,0 +1,92 @@
+import {
+  draftQuestionImages,
+  paperFigureRefs,
+  questionImageKeys,
+  type PaperFigureRef,
+  type QuestionImageItem,
+} from '@cwy/config/contracts';
+import { findFirstPartyTenant } from '@cwy/core';
+import { isQuestionImageKeyOf, questionImageUrl, withSignedImages } from '@cwy/utilities';
+
+/**
+ * Question pictures, as the API checks, stores and signs them.
+ *
+ * A picture is an object key the API chose (`questionImageKey`) under one
+ * workspace's `question-images` prefix. Two workspaces' pictures can appear in
+ * a row: its own, and CWY's — a question picked from CWY's shared bank brings
+ * its figure, which lives with the first-party workspace that published it.
+ * Nothing else is accepted, so a key from another school is never signed here.
+ */
+
+/** The workspaces whose pictures a row in `tenantId` may carry: its own, then CWY's. */
+export async function pictureTenants(tenantId: string): Promise<string[]> {
+  const firstParty = await findFirstPartyTenant();
+  return firstParty && firstParty.id !== tenantId ? [tenantId, firstParty.id] : [tenantId];
+}
+
+/** True when `key` is a picture one of these workspaces holds. */
+export function isPictureKeyOf(key: string, tenants: readonly string[]): boolean {
+  return tenants.some((tenantId) => isQuestionImageKeyOf(key, tenantId));
+}
+
+/**
+ * The rows' pictures, each checked: the 1-based index of the first row naming
+ * a key none of `tenants` holds, or null when every key is theirs.
+ */
+export function rowWithForeignPicture(
+  rows: readonly { index: number; images?: QuestionImageItem[] | null }[],
+  tenants: readonly string[],
+): number | null {
+  for (const row of rows) {
+    if (questionImageKeys(row.images).some((key) => !isPictureKeyOf(key, tenants))) {
+      return row.index;
+    }
+  }
+  return null;
+}
+
+/**
+ * Rows as a draft keeps them. A row sent without `images` (or `figures`) — from
+ * a tab opened before pictures existed — keeps what the stored row of that
+ * index had: the whole list is written on every save, and a missing field must
+ * not read as "remove them all". A row that sends them is stored as sent,
+ * through the draft rule, so no URL is ever kept.
+ */
+export function withStoredPictures<
+  T extends { index: number; images?: QuestionImageItem[]; figures?: unknown },
+>(rows: T[], stored: unknown): (T & { images: QuestionImageItem[]; figures: PaperFigureRef[] })[] {
+  const before = new Map<number, { images?: unknown; figures?: unknown }>();
+  if (Array.isArray(stored)) {
+    for (const row of stored as { index?: unknown; images?: unknown; figures?: unknown }[]) {
+      if (typeof row?.index === 'number') before.set(row.index, row);
+    }
+  }
+  return rows.map((row) => {
+    const old = before.get(row.index);
+    const images = draftQuestionImages(row.images === undefined ? old?.images : row.images);
+    const figures = paperFigureRefs(row.figures === undefined ? old?.figures : row.figures);
+    return { ...row, images, figures };
+  });
+}
+
+/** Signed URLs for the keys an editor shows, keyed by key. Only these workspaces' keys. */
+export async function pictureUrls(
+  keys: readonly string[],
+  tenants: readonly string[],
+): Promise<Record<string, string>> {
+  const allowed = [...new Set(keys)].filter((key) => isPictureKeyOf(key, tenants));
+  const urls = await Promise.all(allowed.map((key) => questionImageUrl(key)));
+  return Object.fromEntries(allowed.map((key, i) => [key, urls[i]!]));
+}
+
+/**
+ * Questions as a student's browser receives them: each one's pictures signed.
+ * Every route that serves a question to a student maps its stripped questions
+ * through here — a stored key shows nothing, and a question whose figure is
+ * missing cannot be answered.
+ */
+export function withPictures<T extends Record<string, unknown>>(
+  questions: readonly T[],
+): Promise<(T & { images: Awaited<ReturnType<typeof withSignedImages>>['images'] })[]> {
+  return Promise.all(questions.map((question) => withSignedImages(question)));
+}

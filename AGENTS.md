@@ -52,6 +52,22 @@ in `YouTubePlayer`, which stops before YouTube's end screen of recommendations �
 never a plain `<iframe>` embed. A sitting spends no YouTube quota. See
 `docs/YOUTUBE_VIDEOS.md`.
 
+**A question can carry pictures** (`Question.images`): the figures it cannot be
+answered without, and — when its choices are pictures — one per option
+(`option`). They are part of the question, not help, so they ship from the
+first try. A row stores object keys under `question-images/`, never URLs: the
+editor asks for URLs (`/uploads/question-image-urls`, or the platform's own),
+and every route that serves a question to a student passes it through
+`withPictures` (`apps/api/src/lib/questionImages.ts`) after stripping it. A save
+accepts only the workspace's keys and CWY's (a bank question's figure). A draft
+keeps what each picture was cut from (`source`), so a crop can be drawn wider
+again; publishing drops it, because a whole page is never a student's to see.
+The paper reader reports where each figure is printed (`figures`: page and
+box); cutting those out in the worker needs a PDF renderer that is not
+installed yet, so until then the editor names the page and the teacher adds
+the picture and crops it in the browser. A similar question shows its row's
+figure only when its text refers to one (`refersToFigure`).
+
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.
 Every node carries two dotted keys, and which one you want is the whole design:

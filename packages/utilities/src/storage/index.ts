@@ -23,7 +23,11 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '@cwy/config';
-import { UPLOAD_CONTENT_TYPES } from '@cwy/config/contracts';
+import {
+  UPLOAD_CONTENT_TYPES,
+  storedQuestionImages,
+  type QuestionImageDTO,
+} from '@cwy/config/contracts';
 
 export const S3_BUCKET = env.S3_BUCKET;
 export const S3_ENV = env.S3_ENV;
@@ -222,8 +226,20 @@ function extensionFor(contentType: string): string {
  * belongs to the class it was given to, not to whichever admin uploaded it, so
  * the owner segment is the classroom id and the prefix check answers "this
  * tenant, this class".
+ *
+ * `question-images` are the pictures that are part of a question: a figure the
+ * worker cropped from an uploaded paper, or an image a teacher added. Owned by
+ * the person who put it there, and readable by the whole WORKSPACE: a draft is
+ * shared by everyone who may edit it, so a picture is checked against the
+ * tenant (`isQuestionImageKeyOf`), not the uploader.
  */
-export type ObjectCategory = 'scans' | 'doubts' | 'papers' | 'past-papers' | 'books';
+export type ObjectCategory =
+  'scans' | 'doubts' | 'papers' | 'past-papers' | 'books' | 'question-images';
+
+/** Everything one workspace holds in one category. */
+function categoryPrefix(tenantId: string, category: ObjectCategory): string {
+  return `${S3_ENV}/tenants/${tenantId}/${category}/`;
+}
 
 /**
  * The one place a key prefix is constructed.
@@ -234,7 +250,7 @@ export type ObjectCategory = 'scans' | 'doubts' | 'papers' | 'past-papers' | 'bo
  * succeeds and then can never be read back.
  */
 function ownerPrefix(tenantId: string, category: ObjectCategory, userId: string): string {
-  return `${S3_ENV}/tenants/${tenantId}/${category}/${userId}/`;
+  return `${categoryPrefix(tenantId, category)}${userId}/`;
 }
 
 /** `{env}/tenants/{tenantId}/scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
@@ -269,13 +285,7 @@ export function doubtKey({
 }
 
 /** `{env}/tenants/{tenantId}/papers/{teacherId}/{uuid}.pdf` — teacher paper uploads. */
-export function paperKey({
-  tenantId,
-  teacherId,
-}: {
-  tenantId: string;
-  teacherId: string;
-}): string {
+export function paperKey({ tenantId, teacherId }: { tenantId: string; teacherId: string }): string {
   return `${ownerPrefix(tenantId, 'papers', teacherId)}${randomUUID()}.pdf`;
 }
 
@@ -320,6 +330,75 @@ export function isKeyOwnedBy(
 ): boolean {
   if (!key || key.includes('..') || key.startsWith('/')) return false;
   return key.startsWith(ownerPrefix(tenantId, category, userId));
+}
+
+/**
+ * `{env}/tenants/{tenantId}/question-images/{userId}/{uuid}.{ext}` — a picture
+ * that is part of a question, put there by `userId`: a teacher's upload, or the
+ * figures the worker crops from a paper that teacher uploaded.
+ */
+export function questionImageKey({
+  tenantId,
+  userId,
+  contentType,
+}: {
+  tenantId: string;
+  userId: string;
+  contentType: string;
+}): string {
+  return `${ownerPrefix(tenantId, 'question-images', userId)}${randomUUID()}.${extensionFor(contentType)}`;
+}
+
+/**
+ * True when `key` is a question picture held by this WORKSPACE — anyone's in
+ * it, because a draft is edited by more than its author. A row's pictures are
+ * checked with this before they are saved: a key from another school is never
+ * accepted, so it can never be signed for this one.
+ */
+export function isQuestionImageKeyOf(key: string, tenantId: string): boolean {
+  if (!key || key.includes('..') || key.startsWith('/')) return false;
+  return key.startsWith(categoryPrefix(tenantId, 'question-images'));
+}
+
+/**
+ * How long a question picture's URL lasts. Longer than other reads: a paper is
+ * opened once and sat for up to three hours, and a figure that expires before
+ * its question is reached is a question the student cannot answer.
+ */
+const QUESTION_IMAGE_URL_TTL_SECONDS = 4 * 60 * 60;
+
+/**
+ * A question's stored pictures as a browser loads them — the student's shape:
+ * a URL, the size and which choice it is, no key. What does not parse is
+ * dropped, so a malformed entry is a missing picture, never a failed paper.
+ */
+export async function signedQuestionImages(raw: unknown): Promise<QuestionImageDTO[]> {
+  return Promise.all(
+    storedQuestionImages(raw).map(async ({ key, width, height, alt, option }) => ({
+      url: await presignGet(key, QUESTION_IMAGE_URL_TTL_SECONDS),
+      width,
+      height,
+      alt,
+      ...(option == null ? {} : { option }),
+    })),
+  );
+}
+
+/** A URL an editor shows a question picture (or what it was cut from) by. */
+export function questionImageUrl(key: string): Promise<string> {
+  return presignGet(key, QUESTION_IMAGE_URL_TTL_SECONDS);
+}
+
+/**
+ * A question as a student's browser receives it: its pictures signed. Every
+ * route that sends a question to a student passes it through here, after
+ * `stripQuestionForExam` — the stored keys must never reach a client as the
+ * pictures, because a key alone shows nothing.
+ */
+export async function withSignedImages<T extends Record<string, unknown>>(
+  question: T,
+): Promise<T & { images: QuestionImageDTO[] }> {
+  return { ...question, images: await signedQuestionImages(question.images) };
 }
 
 /** Throwing variant, for use directly in a route guard. */
