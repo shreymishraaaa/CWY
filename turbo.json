@@ -35,7 +35,10 @@
     "PARENT_DIGEST_CRON",
     "WEEKLY_SHEET_CRON",
     "STUDY_PLAN_CRON",
-    "COMMON_ERRORS_CRON"
+    "COMMON_ERRORS_CRON",
+    "REVIEW_DIGEST_CRON",
+    "CLASS_WEEKLY_CRON",
+    "SCHOOL_WEEKLY_CRON"
   ],
   "tasks": {
     "dev": {

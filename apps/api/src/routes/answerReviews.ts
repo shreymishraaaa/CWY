@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { prisma, type Prisma } from '@cwy/db';
 import { resolveAnswerReviewBody, type AnswerReviewDTO } from '@cwy/config/contracts';
-import { resolveStudentNames } from '@cwy/core';
+import { answerReviewWhere, resolveStudentNames } from '@cwy/core';
 import { answerReviewJobId, enqueueAnswerReview, isKeyOwnedBy, presignGet } from '@cwy/utilities';
 import { requireCapability, requireVerified } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -15,14 +15,8 @@ async function answerReviewScope(req: Request): Promise<Prisma.StudentPaperWhere
   const tenantId = req.tenant!.id;
   if (readsWholeTenant(req)) return { tenantId };
   const [rooms, targets] = await Promise.all([heldClassrooms(req, {}), readableTargets(req, {})]);
-  const students = new Map(rooms.map((room) => [room.id, room.studentIds]));
-  return {
-    tenantId,
-    OR: targets.map((target) => ({
-      paperId: target.paperId,
-      studentId: { in: students.get(target.classroomId) ?? [] },
-    })),
-  };
+  // Built by the one definition the worker's review email uses too.
+  return answerReviewWhere(tenantId, rooms, targets);
 }
 
 export const answerReviewsRouter: Router = Router();
@@ -49,7 +43,9 @@ answerReviewsRouter.get(
       resolveStudentNames(reviews.map((review) => review.studentPaper.studentId)),
       // The question the flagged answer ANSWERS — a similar one at a later try.
       prisma.question.findMany({
-        where: { id: { in: reviews.map((review) => review.servedQuestionId ?? review.questionId) } },
+        where: {
+          id: { in: reviews.map((review) => review.servedQuestionId ?? review.questionId) },
+        },
         select: { id: true, prompt: true, maxMarks: true },
       }),
       prisma.job.findMany({

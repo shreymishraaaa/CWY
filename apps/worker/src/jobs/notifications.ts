@@ -96,6 +96,7 @@ async function deliver(
     channels.push('EMAIL');
     try {
       await sendNotificationEmail({
+        claimId,
         to: student.email,
         firstName: student.firstName,
         subject: title,
@@ -231,14 +232,12 @@ export async function processFormulaBrushup(db: PrismaClient = prisma): Promise<
     const { tenantId, studentId } = result.studentPaper;
     const subtopic = result.question.subtopic;
     const inner = byStudent.get(`${tenantId}::${studentId}`) ?? new Map<string, Miss>();
-    const current =
-      inner.get(subtopic.id) ??
-      {
-        name: subtopic.name,
-        count: 0,
-        board: result.question.board,
-        grade: result.question.grade,
-      };
+    const current = inner.get(subtopic.id) ?? {
+      name: subtopic.name,
+      count: 0,
+      board: result.question.board,
+      grade: result.question.grade,
+    };
     current.count += 1;
     inner.set(subtopic.id, current);
     byStudent.set(`${tenantId}::${studentId}`, inner);
@@ -609,6 +608,7 @@ export async function processParentDigest(db: PrismaClient = prisma): Promise<nu
     let failed = false;
     try {
       await sendParentDigestEmail({
+        claimId: claim.id,
         to: parentEmail,
         studentFirstName: who,
         lines: lines.slice(1),

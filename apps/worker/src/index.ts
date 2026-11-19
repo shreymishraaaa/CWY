@@ -12,6 +12,7 @@ import {
   classMoveJobSchema,
   customPaperExtractJobSchema,
   reportJobSchema,
+  schoolCreatedJobSchema,
   topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
 import { applyClassMove, applyDueClassMoves, processDailyStudyPlans } from '@cwy/core';
@@ -36,6 +37,13 @@ import {
   processWeeklySheets,
 } from './jobs/notifications';
 import { processCommonErrorsSweep, processTopicCommonErrors } from './jobs/commonErrors';
+import {
+  processClassWeekly,
+  processMailHealth,
+  processReviewDigest,
+  processSchoolCreated,
+  processSchoolWeekly,
+} from './jobs/staffMail';
 
 /**
  * The background worker: every BullMQ consumer plus the repeatable cron
@@ -161,6 +169,16 @@ async function main(): Promise<void> {
             return processParentDigest();
           case NOTIFICATION_JOBS.WEEKLY_SHEET:
             return processWeeklySheets();
+          case NOTIFICATION_JOBS.REVIEW_DIGEST:
+            return processReviewDigest();
+          case NOTIFICATION_JOBS.CLASS_WEEKLY:
+            return processClassWeekly();
+          case NOTIFICATION_JOBS.SCHOOL_WEEKLY:
+            return processSchoolWeekly();
+          case NOTIFICATION_JOBS.MAIL_HEALTH:
+            return processMailHealth();
+          case NOTIFICATION_JOBS.SCHOOL_CREATED:
+            return processSchoolCreated(schoolCreatedJobSchema.parse(job.data).tenantId);
           default:
             logger.warn('Unknown notification job', { name: job.name });
             return null;

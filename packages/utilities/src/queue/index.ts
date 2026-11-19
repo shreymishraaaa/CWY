@@ -31,6 +31,8 @@ import {
   type ClassMoveJobData,
   customPaperExtractJobSchema,
   reportJobSchema,
+  schoolCreatedJobSchema,
+  type SchoolCreatedJobData,
   topicCommonErrorsJobSchema,
   type AiGradeJobData,
   type CustomPaperExtractJobData,
@@ -208,6 +210,22 @@ export async function enqueueClassMoveApply(
 }
 
 /**
+ * Tell the platform super admins a school was created. Keyed on the school, so
+ * a retried request cannot announce it twice.
+ */
+export async function enqueueSchoolCreatedMail(data: SchoolCreatedJobData): Promise<string> {
+  const payload = schoolCreatedJobSchema.parse(data);
+  const jobId = `school-created__${payload.tenantId}`;
+  await getQueue(QUEUE_NAMES.NOTIFICATIONS).add(NOTIFICATION_JOBS.SCHOOL_CREATED, payload, {
+    jobId,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 10_000 },
+    ...JOB_RETENTION,
+  });
+  return jobId;
+}
+
+/**
  * Register the repeatable cron jobs. Called once at worker boot.
  *
  * All schedules run in Asia/Kolkata: these are student-facing nudges, so "18:00"
@@ -233,6 +251,18 @@ export async function scheduleRepeatableJobs(): Promise<void> {
     NOTIFICATION_JOBS.FORMULA_BRUSHUP,
     {},
     { repeat: { every: 90 * 86_400_000 }, ...JOB_RETENTION },
+  );
+  // Staff mail: a teacher's review reminder, and the Monday class and school
+  // summaries — in school hours, which are also IST.
+  await notifications.add(NOTIFICATION_JOBS.REVIEW_DIGEST, {}, cron(env.REVIEW_DIGEST_CRON));
+  await notifications.add(NOTIFICATION_JOBS.CLASS_WEEKLY, {}, cron(env.CLASS_WEEKLY_CRON));
+  await notifications.add(NOTIFICATION_JOBS.SCHOOL_WEEKLY, {}, cron(env.SCHOOL_WEEKLY_CRON));
+  // Every quarter hour: failed mail reaches the super admins within fifteen
+  // minutes, and at most once for each hour it happened in.
+  await notifications.add(
+    NOTIFICATION_JOBS.MAIL_HEALTH,
+    {},
+    { repeat: { every: 15 * 60_000 }, ...JOB_RETENTION },
   );
   await studyPlan.add(STUDY_PLAN_JOB, {}, cron(env.STUDY_PLAN_CRON));
   await commonErrors.add(COMMON_ERRORS_JOBS.SWEEP, {}, cron(env.COMMON_ERRORS_CRON));

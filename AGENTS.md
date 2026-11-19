@@ -513,6 +513,19 @@ the browser's request timeout covers the server's full retry budget.
 Do not add direct provider clients or fall back to legacy Gemini/OpenAI keys.
 The OpenAI SDK is the compatible HTTP client; all requests go to OpenRouter.
 
+**One mail service: Resend**, for password resets and verification (the API's
+`lib/email.ts`), student and parent notifications, and staff mail (the
+worker's). Staff mail is a teacher's daily review reminder, a class teacher's
+and a principal's Monday summaries, and the super admins' alerts (mail that
+failed; a school created) — `jobs/staffMail.ts`, claimed on
+`StaffEmail.dedupeKey` before sending exactly as `Notification` is. The review
+reminder counts with `answerReviewScopeFor` in core, the same rule as the review
+queue's screen. A school-issued placeholder address (`isInternalEmail`) is never
+mailed. Better Auth swallows send failures, so both senders count them
+(`recordMailFailure`), and the API checks at start-up that `EMAIL_FROM` is on a
+verified Resend domain (`checkMailSender`) — a one-letter typo there once
+silently stopped every reset.
+
 ## Working with the old repository
 
 `../CWY` is the pre-migration source. It is **read-only** — never modify it. It is

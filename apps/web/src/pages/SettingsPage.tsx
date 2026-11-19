@@ -11,11 +11,19 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { decodeClaims, roleLabel } from '@/lib/auth';
 import { apiGet, apiPatch, apiPut } from '@/lib/api';
 import { requestPasswordReset, signOut } from '@/lib/session';
-import { useSession } from '@/hooks/useSession';
+import { useAccount, useSession } from '@/hooks/useSession';
 import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
 import { gradeLabel } from '@cwy/config/contracts';
 import type { Board, Grade, UserProfileDTO } from '@/types';
-import { Button, Card, Field, Input, Select, StudentPage, StudentPageHeader } from '@/components/ds';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 
 /**
  * Shape returned by GET /me/profile.
@@ -216,8 +224,23 @@ function ProfileCard({
 // — there is no external console to open in a new tab.
 function PasswordCard() {
   const { data: session } = useSession();
+  // A school-issued account has no mailbox: `/me` reports its email as null,
+  // and the session's placeholder address would swallow the link while this
+  // card said "check your inbox". Its password is reset by the school.
+  const account = useAccount(Boolean(session?.user));
   const [resetSent, setResetSent] = useState(false);
   const [resetError, setResetError] = useState('');
+
+  if (account.data && account.data.email === null) {
+    return (
+      <Card title="Password & security" hint="Managed by your school">
+        <div className="text-sm font-semibold text-ink">Change your password</div>
+        <div className="text-xs text-ink-soft">
+          Forgotten it? Ask your class teacher — they can reset it for you.
+        </div>
+      </Card>
+    );
+  }
 
   const handlePasswordReset = async () => {
     const email = session?.user.email;
@@ -264,7 +287,13 @@ function PasswordCard() {
 interface ScopeInfo {
   board: Board;
   grade: Grade;
-  periods: { board: Board; grade: Grade; reason: string; startedAt: string; endedAt: string | null }[];
+  periods: {
+    board: Board;
+    grade: Grade;
+    reason: string;
+    startedAt: string;
+    endedAt: string | null;
+  }[];
   current: { submittedPapers: number; practiceAnswers: number };
 }
 
@@ -272,7 +301,13 @@ function scopeLabel(board: Board, grade: Grade): string {
   return `${gradeName(grade)} · ${board}`;
 }
 
-function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Partial<Account>) => void }) {
+function AdvancedCard({
+  user,
+  onUpdated,
+}: {
+  user: Account;
+  onUpdated: (u: Partial<Account>) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [board, setBoard] = useState<Board>(user.board!);
   const [grade, setGrade] = useState<Grade>(user.grade!);
@@ -443,8 +478,9 @@ function AdvancedCard({ user, onUpdated }: { user: Account; onUpdated: (u: Parti
               <ul className="mt-3 flex flex-col gap-2 text-sm text-ink-soft">
                 {hasWork ? (
                   <li>
-                    Your {scopeLabel(user.board!, user.grade!)} work — {info!.current.submittedPapers}{' '}
-                    paper{info!.current.submittedPapers === 1 ? '' : 's'} and{' '}
+                    Your {scopeLabel(user.board!, user.grade!)} work —{' '}
+                    {info!.current.submittedPapers} paper
+                    {info!.current.submittedPapers === 1 ? '' : 's'} and{' '}
                     {info!.current.practiceAnswers} practice answer
                     {info!.current.practiceAnswers === 1 ? '' : 's'} — stays saved to your account,
                     but stops appearing in your dashboards, reports and review queue.

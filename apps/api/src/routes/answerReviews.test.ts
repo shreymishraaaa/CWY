@@ -12,7 +12,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@cwy/db', () => ({
   prisma: { attempt: { findFirst: mocks.find, updateMany: mocks.update } },
 }));
-vi.mock('@cwy/core', () => ({ resolveStudentNames: vi.fn() }));
+vi.mock('@cwy/core', async () => ({
+  resolveStudentNames: vi.fn(),
+  // The real clause builder: it is pure, and the scope is what these tests check.
+  answerReviewWhere: (
+    await vi.importActual<typeof import('../../../../packages/core/src/tenancy/staffScope')>(
+      '../../../../packages/core/src/tenancy/staffScope',
+    )
+  ).answerReviewWhere,
+}));
 vi.mock('@cwy/utilities', () => ({
   answerReviewJobId: (id: string) => `review-${id}`,
   enqueueAnswerReview: mocks.enqueue,

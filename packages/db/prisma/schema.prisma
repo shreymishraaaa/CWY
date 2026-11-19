@@ -290,6 +290,20 @@ enum NotificationType {
   PARENT_DIGEST
 }
 
+/// What a staff email is about. See `StaffEmail`.
+enum StaffEmailKind {
+  /// A teacher's daily: answers waiting in their review queue.
+  REVIEW_WAITING
+  /// A class teacher's weekly: who sat the week's papers, who did not, who is in Pink.
+  CLASS_WEEKLY
+  /// A school admin's weekly: papers, sittings, and classes falling behind.
+  SCHOOL_WEEKLY
+  /// A platform super admin's alert: email that failed to send.
+  MAIL_FAILURE
+  /// A platform super admin's alert: a school was created.
+  SCHOOL_CREATED
+}
+
 enum HomeworkStatus {
   PREVIEW
   SENT
@@ -407,6 +421,7 @@ model User {
   gardenStates      GardenState[]
   practiceResults   PracticeResult[]
   notifications     Notification[]
+  staffEmails       StaffEmail[]
   questionReports   QuestionReport[]
   dailyStudyPlans   DailyStudyPlan[]
   weeklySheets      WeeklySheet[]
@@ -599,6 +614,7 @@ model Tenant {
   practiceResults   PracticeResult[]
   jobs              Job[]
   notifications     Notification[]
+  staffEmails       StaffEmail[]
   gardenStates      GardenState[]
   dailyStudyPlans   DailyStudyPlan[]
   weeklySheets      WeeklySheet[]
@@ -1746,6 +1762,36 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([tenantId, studentId, createdAt])
+}
+
+/// An email to a member of staff: a teacher's review reminder, the weekly class
+/// and school summaries, and the platform's own alerts.
+///
+/// Apart from `Notification`, which is a student's — it carries their board
+/// and grade and is shown in their app. Staff mail is about a class, a school or
+/// the platform, and is only ever an email. What it shares is the rule that
+/// matters: the row is CLAIMED on its unique `dedupeKey` before anything is
+/// sent, so a cron re-run, a worker retry or a second worker loses the race and
+/// sends nothing.
+model StaffEmail {
+  id        String             @id @default(cuid())
+  /// Null for a platform alert, which belongs to no workspace.
+  tenantId  String?
+  userId    String
+  kind      StaffEmailKind
+  subject   String
+  status    NotificationStatus @default(PENDING)
+  /// Leads with the tenant (or `platform`), then what the email is about and
+  /// its day or week — never when it was attempted.
+  dedupeKey String             @unique
+  createdAt DateTime           @default(now())
+  sentAt    DateTime?
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, kind, createdAt])
+  @@index([userId, createdAt])
 }
 
 // Daily Garden gamification — one row per student. Tracks the streak loop and

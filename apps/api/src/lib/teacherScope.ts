@@ -1,6 +1,16 @@
 import type { Request } from 'express';
 import { academicYearOfTenant, prisma } from '@cwy/db';
-import { can, isClassTeacherOfStudent, type SittingTarget } from '@cwy/core';
+import {
+  can,
+  classroomsOfYear,
+  heldClassroomsFor,
+  isClassTeacherOfStudent,
+  readableTargetsFor,
+  type HeldClassroom,
+  type SittingTarget,
+  type StaffReader,
+  type TeacherYear,
+} from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
 
@@ -25,7 +35,13 @@ import { capabilityContext } from '../middleware/tenant';
  * not a role: the class teacher of 10-A reads every subject's work in 10-A —
  * at a parents' evening they answer for all of it — and in 10-B, where they may
  * take Mathematics only, they read Mathematics only.
+ *
+ * The class and paper rules themselves live in @cwy/core (`staffScope.ts`),
+ * where the worker's review email reads them too; this file turns a request
+ * into a reader and a year, and keeps the checks only a request asks.
  */
+
+export { classroomsOfYear, type HeldClassroom, type TeacherYear };
 
 export function readsWholeTenant(req: Request): boolean {
   return can(capabilityContext(req), 'read:tenant-students');
@@ -43,12 +59,6 @@ export function readsWholeTenant(req: Request): boolean {
  * and their enrolments ended when the school started the next one; reading
  * them is how a teacher goes back for last year's papers.
  */
-export interface TeacherYear {
-  id: string;
-  label: string;
-  current: boolean;
-}
-
 export async function teacherYear(
   req: Request,
   query: { year?: string; classroomId?: string } = {},
@@ -73,181 +83,39 @@ export async function teacherYear(
   return year ? { ...year, current: false } : null;
 }
 
-/**
- * The classroom filter for one year: the year's rooms, and — in the current
- * year only — just the live ones. Last year's are all archived by then, and
- * reading them is the point.
- */
-export function classroomsOfYear(year: TeacherYear) {
-  return { academicYearId: year.id, ...(year.current ? { archivedAt: null } : {}) };
-}
-
-export interface HeldClassroom {
-  id: string;
-  name: string;
-  board: Board;
-  grade: Grade;
-  /** Null for a whole-tenant reader or this room's class teacher: every subject. */
-  subjectIds: Set<string> | null;
-  subjectNames: Set<string> | null;
-  studentIds: string[];
+/** The request's reader: who is asking, in which workspace, and how widely. */
+export function readerOf(req: Request): StaffReader {
+  return {
+    tenantId: req.tenant!.id,
+    // A whole-tenant reader acting through support has no membership here;
+    // it reads every room regardless, so an empty id simply matches nothing.
+    membershipId: req.membership?.id ?? '',
+    userId: req.user!.id,
+    wholeTenant: readsWholeTenant(req),
+  };
 }
 
 /**
- * The classrooms this caller may read in a cohort, with what they hold in each.
- *
- * One academic year at a time — the school's current one unless `year` says
- * otherwise. In a previous year the enrolments have all ended (`leftAt`), so
- * "who was in the class" reads every enrolment rather than the open ones.
+ * The classrooms this caller may read in a cohort — the school's current year
+ * unless `year` says otherwise. See `heldClassroomsFor` in @cwy/core.
  */
 export async function heldClassrooms(
   req: Request,
   filter: { board?: Board; grade?: Grade; year?: TeacherYear } = {},
 ): Promise<HeldClassroom[]> {
-  const tenantId = req.tenant!.id;
-  const whole = readsWholeTenant(req);
   const year = filter.year ?? (await teacherYear(req));
   if (!year) return [];
-  const rooms = await prisma.classroom.findMany({
-    where: {
-      tenantId,
-      ...classroomsOfYear(year),
-      ...(filter.board ? { board: filter.board } : {}),
-      ...(filter.grade ? { grade: filter.grade } : {}),
-      ...(whole
-        ? {}
-        : {
-            OR: [
-              { teacherScope: { some: { tenantId, membershipId: req.membership!.id } } },
-              { classTeacherMembershipId: req.membership!.id },
-            ],
-          }),
-    },
-    orderBy: [{ grade: 'asc' }, { code: 'asc' }],
-    select: {
-      id: true,
-      name: true,
-      board: true,
-      grade: true,
-      classTeacherMembershipId: true,
-      teacherScope: {
-        where: { tenantId, membershipId: req.membership!.id },
-        select: { subjectId: true, subject: { select: { name: true } } },
-      },
-      enrollments: {
-        where: {
-          tenantId,
-          ...(year.current ? { leftAt: null } : {}),
-          membership: { tenantId, status: 'ACTIVE', role: 'STUDENT' },
-        },
-        select: { membership: { select: { userId: true } } },
-      },
-    },
-  });
-  return rooms.map((room) => {
-    const everySubject = whole || room.classTeacherMembershipId === req.membership!.id;
-    return {
-      id: room.id,
-      name: room.name,
-      board: room.board,
-      grade: room.grade,
-      subjectIds: everySubject ? null : new Set(room.teacherScope.map((s) => s.subjectId)),
-      subjectNames: everySubject ? null : new Set(room.teacherScope.map((s) => s.subject.name)),
-      studentIds: room.enrollments.map((e) => e.membership.userId),
-    };
-  });
+  return heldClassroomsFor(readerOf(req), { ...filter, year });
 }
 
-const holds = (room: HeldClassroom, subject: { id: string; name: string }) =>
-  room.subjectIds === null ||
-  room.subjectIds.has(subject.id) ||
-  room.subjectNames!.has(subject.name);
-
-/**
- * Every (paper × classroom) this caller may read in a cohort.
- *
- * A class paper is listed for its own class even before anyone sits it — the
- * teacher set it and wants to see it fill up. A seeded board paper reaches a
- * cohort rather than a class, so it is listed for a class only once someone in
- * that class has started it.
- */
+/** Every (paper × classroom) this caller may read. See `readableTargetsFor` in @cwy/core. */
 export async function readableTargets(
   req: Request,
   filter: { board?: Board; grade?: Grade; classroomId?: string; year?: TeacherYear },
 ): Promise<(SittingTarget & { classroomId: string })[]> {
-  const tenantId = req.tenant!.id;
-  const { classroomId, year, ...cohort } = filter;
-  const rooms = (await heldClassrooms(req, { ...cohort, year })).filter(
-    (room) => !classroomId || room.id === classroomId,
-  );
-  if (rooms.length === 0) return [];
-
-  const enrolled = [...new Set(rooms.flatMap((r) => r.studentIds))];
-  const [setForClass, sat] = await Promise.all([
-    prisma.paper.findMany({
-      where: { ownerTenantId: tenantId, classroomId: { in: rooms.map((r) => r.id) } },
-      select: {
-        id: true,
-        classroomId: true,
-        createdBy: true,
-        subjectId: true,
-        subject: { select: { name: true } },
-      },
-    }),
-    enrolled.length
-      ? prisma.studentPaper.findMany({
-          where: {
-            tenantId,
-            studentId: { in: enrolled },
-            paper: {
-              ...cohort,
-              classroomId: null,
-              OR: [{ visibility: 'GLOBAL' }, { ownerTenantId: tenantId }],
-            },
-          },
-          distinct: ['paperId', 'studentId'],
-          select: {
-            studentId: true,
-            paper: {
-              select: {
-                id: true,
-                board: true,
-                grade: true,
-                subjectId: true,
-                subject: { select: { name: true } },
-              },
-            },
-          },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const out = new Map<string, SittingTarget & { classroomId: string }>();
-  const add = (paperId: string, room: HeldClassroom) =>
-    out.set(`${paperId}:${room.id}`, { paperId, classroomId: room.id });
-
-  for (const paper of setForClass) {
-    const room = rooms.find((r) => r.id === paper.classroomId);
-    if (!room) continue;
-    if (
-      paper.createdBy === req.user!.id ||
-      holds(room, { id: paper.subjectId, name: paper.subject.name })
-    ) {
-      add(paper.id, room);
-    }
-  }
-  for (const sp of sat) {
-    for (const room of rooms) {
-      if (!room.studentIds.includes(sp.studentId)) continue;
-      // A board paper reaches a cohort; it is this class's only if it is this
-      // class's cohort — a child who also sat a Grade 12 paper does not put it
-      // on the Grade 10 class's list.
-      if (sp.paper.board !== room.board || sp.paper.grade !== room.grade) continue;
-      if (holds(room, { id: sp.paper.subjectId, name: sp.paper.subject.name }))
-        add(sp.paper.id, room);
-    }
-  }
-  return [...out.values()];
+  const year = filter.year ?? (await teacherYear(req));
+  if (!year) return [];
+  return readableTargetsFor(readerOf(req), { ...filter, year });
 }
 
 /**

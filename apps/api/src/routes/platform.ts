@@ -21,6 +21,7 @@ import {
   replaceClassroomTeacherScope,
   writeAudit,
 } from '@cwy/core';
+import { enqueueSchoolCreatedMail } from '@cwy/utilities';
 import { auth } from '../auth';
 import { requireAuth, requirePlatformOperator, requirePlatformRole } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
@@ -183,6 +184,14 @@ platformRouter.post(
         actor: { userId: req.user!.id, requestId: req.headers['x-request-id'] as string },
         ...parsed.data,
       });
+      // The other super admins hear about it by email. Never in the way of the
+      // school itself: a queue that is down costs the alert, not the school.
+      await enqueueSchoolCreatedMail({ tenantId: created.tenantId }).catch((err) =>
+        logger.warn('School-created alert could not be queued', {
+          tenantId: created.tenantId,
+          err: (err as Error).message,
+        }),
+      );
       // The admin's temporary password is returned ONCE, here, and never stored
       // in plaintext. The console shows it and tells the operator to pass it on.
       ok(res, created, 201);
