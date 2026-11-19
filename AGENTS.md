@@ -63,10 +63,13 @@ accepts only the workspace's keys and CWY's (a bank question's figure). A draft
 keeps what each picture was cut from (`source`), so a crop can be drawn wider
 again; publishing drops it, because a whole page is never a student's to see.
 The paper reader reports where each figure is printed (`figures`: page and
-box); cutting those out in the worker needs a PDF renderer that is not
-installed yet, so until then the editor names the page and the teacher adds
-the picture and crops it in the browser. A similar question shows its row's
-figure only when its text refers to one (`refersToFigure`).
+box), and the extraction worker cuts each one out of the rendered page
+(`withFigureCrops`; pdfjs-dist on @napi-rs/canvas, loaded on first use). The
+reader's box is only a hint: the cut is built from the shapes mostly inside it
+(`figureBounds`), so a clipped outline comes back whole and a line of text the
+box grazed stays out. What could not be cut stays in `figures`, and the editor
+names its page. A similar question shows its row's figure only when its text
+refers to one (`refersToFigure`).
 
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.

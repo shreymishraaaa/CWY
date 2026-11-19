@@ -33,6 +33,7 @@ import {
   isYouTubeConfigured,
   ObjectTooLargeError,
 } from '@cwy/utilities';
+import { withFigureCrops } from '../lib/figureCrops';
 
 /**
  * Custom-paper extraction, solving and tagging — a teacher's upload, or a
@@ -204,6 +205,9 @@ async function withSimilarQuestions(
 const PAPER_VIDEO_SEARCHES = 20;
 /** No new search starts after this, whatever is left of the budget above. */
 const VIDEO_BUDGET_MS = 60_000;
+
+/** Cutting figures out: a few hundred milliseconds a page, so a minute is many pages. */
+const CROP_BUDGET_MS = 60_000;
 
 /**
  * Find two to five YouTube videos for every row that has none — the help the
@@ -388,7 +392,13 @@ export async function processCustomPaperExtract(
       });
       // A solve from before rows carried similar questions is copied, then
       // given them: drafting is far cheaper than reading the PDF again.
-      const copied = alreadySolved.items as unknown as DraftRow[];
+      // Rows from before figures were cut have them cut now, from this copy.
+      const copied = await withFigureCrops(
+        alreadySolved.items as unknown as DraftRow[],
+        bytes,
+        { tenantId: paper.tenantId, userId: paper.teacherId },
+        Date.now() + CROP_BUDGET_MS,
+      );
       const drafted = copied.some((row) => row.similar?.length)
         ? copied
         : await withSimilarQuestions(paper, copied, pdf);
@@ -431,7 +441,15 @@ export async function processCustomPaperExtract(
     // The reader's own label for each question, before tagging replaces it
     // with its sub-topic's name: the most specific video search there is.
     const focus = new Map(solved.map((item) => [item.index, (item.concept ?? '').trim()]));
-    const tagged = await tagRows(paper, solved, deadline);
+    // Each figure the reader saw, cut out of the page and made the question's
+    // picture — before similar questions are drafted, which then see the cut.
+    const cut = await withFigureCrops(
+      solved,
+      bytes,
+      { tenantId: paper.tenantId, userId: paper.teacherId },
+      Date.now() + CROP_BUDGET_MS,
+    );
+    const tagged = await tagRows(paper, cut, deadline);
     const drafted = await withSimilarQuestions(paper, tagged, pdf);
     const items = await withVideos(paper, drafted, focus);
 
