@@ -308,6 +308,25 @@ describe('OpenRouter multimodal and gateway failures', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  // As a local key answered once it had spent its cap: every AI surface then
+  // failed as if it might work in a few minutes.
+  it('does not retry a key that has spent its OpenRouter limit (403)', async () => {
+    create.mockRejectedValue(
+      httpError(403, {
+        message: 'Key limit exceeded (total limit). $52.13 of $50.00 used; does not reset.',
+      }),
+    );
+    expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(AiQuotaExhausted);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read any other 403 as a spent limit', async () => {
+    create.mockRejectedValue(httpError(403, { message: 'Input flagged by moderation' }));
+    const { error } = await settle(generateOpenRouterJson(args));
+    expect(error).toBeInstanceOf(APIError);
+    expect(error).not.toBeInstanceOf(AiQuotaExhausted);
+  });
+
   it('classifies a quota error inside HTTP 200 without retrying', async () => {
     create.mockResolvedValue({ error: { code: 402, message: 'Insufficient credits' } });
     expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(AiQuotaExhausted);
