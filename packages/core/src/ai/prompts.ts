@@ -317,7 +317,10 @@ Grade ${grade} interpretation.
 
 STEP 3 — OUTPUT. For EVERY distinct question in the paper, in order, produce:
 1. "question": the question text, preserving the original wording as closely as
-   possible.
+   possible. For a multiple-choice question, stop before its choices: they go
+   ONLY in "options", never also at the end of "question". Statements the
+   choices refer to (e.g. "I: …", "II: …", "Assertion (A): …", "Reason (R): …")
+   are part of the question and stay in it.
 2. "lightHint": ONE sentence a teacher would say to a student who just got the
    question wrong on their first try.
 3. "strongHint": ONE more-specific sentence for a student who is still wrong

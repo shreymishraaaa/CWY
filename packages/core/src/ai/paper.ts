@@ -32,6 +32,7 @@ import { paperHumanPrompt, paperSystemPrompt } from './prompts';
 import { paperSolveResponseJsonSchema, paperSolveResponseSchema } from './schemas';
 import type { PaperSolveItem } from './schemas';
 import { screenOutput } from './guardrails';
+import { questionWithoutChoices } from '../mcqChoices';
 
 /** Hard cap so a malformed or huge upload cannot produce an unbounded answer set. */
 export const MAX_ITEMS = 60;
@@ -50,8 +51,8 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
   if (typeof entry !== 'object' || entry === null) return null;
   const record = entry as Record<string, unknown>;
 
-  const question = String(record.question ?? '').trim();
-  if (!question) return null;
+  const printed = String(record.question ?? '').trim();
+  if (!printed) return null;
 
   const marksRaw = record.marks;
   const marksNumber = marksRaw === null || marksRaw === undefined ? null : Number(marksRaw);
@@ -77,6 +78,10 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
       correctOptionIdx = idx;
     }
   }
+
+  // The reader often prints an MCQ's choices into its question as well as its
+  // options; the question keeps only its own words (`questionWithoutChoices`).
+  const question = options ? questionWithoutChoices(printed, options) : printed;
 
   const indexRaw = Number(record.index);
   return {

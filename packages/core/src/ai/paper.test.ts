@@ -145,6 +145,32 @@ describe('normalizePaperItem', () => {
         normalizePaperItem({ ...base, options: 'a, b, c', correctOptionIdx: 0 }, 1)?.options,
       ).toBeNull();
     });
+
+    // As a CBSE sample paper came back: the choices in both places. The
+    // editor and every student's paper showed them twice.
+    it('takes the choices off the question when they are printed in it too', () => {
+      const item = normalizePaperItem(
+        {
+          ...base,
+          question:
+            'The middle term of the A.P.: 10, 7, 4, …, – 62 is:\n(A) – 26 (B) – 29 (C) – 32 (D) – 35',
+          options: ['– 26', '– 29', '– 32', '– 35'],
+          correctOptionIdx: 2,
+        },
+        1,
+      );
+      expect(item?.question).toBe('The middle term of the A.P.: 10, 7, 4, …, – 62 is:');
+      expect(item?.options).toEqual(['– 26', '– 29', '– 32', '– 35']);
+      expect(item?.correctOptionIdx).toBe(2);
+    });
+
+    it('leaves the question of a row that degraded to descriptive as it was printed', () => {
+      const question = 'Which divides both? (A) 13 (B) 26';
+      expect(
+        normalizePaperItem({ ...base, question, options: ['13', '26'], correctOptionIdx: 5 }, 1)
+          ?.question,
+      ).toBe(question);
+    });
   });
 
   it('keeps the output cap from the Python chain', () => {

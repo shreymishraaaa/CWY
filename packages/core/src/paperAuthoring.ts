@@ -42,6 +42,7 @@ import {
   type TeamPart,
   type VideoPlace,
 } from '@cwy/config/contracts';
+import { questionWithoutChoices } from './mcqChoices';
 import { formatMarkingScheme, parseMarkingScheme } from './reports/markingScheme';
 import { toSourceNotation, usesLatex } from './ai/plainMath';
 
@@ -408,7 +409,12 @@ export function questionFieldsFromItem(
     // The resolved limit, not null-for-default: the student's card shows what
     // the teacher saw, and a later change to the defaults must not move it.
     wordLimit: wordLimitFor({ type, wordLimit: item.wordLimit }),
-    prompt: item.question.trim(),
+    // An MCQ's choices are its options, never also the end of its text — a
+    // row typed on the Author page does not pass through `editorItems`.
+    prompt: (isMcq
+      ? questionWithoutChoices(item.question, item.options ?? [])
+      : item.question
+    ).trim(),
     correctAnswer: answer,
     // The board's step notation when the teacher wrote steps; otherwise the
     // model answer, which is what descriptive grading marked against before.

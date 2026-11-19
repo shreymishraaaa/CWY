@@ -17,6 +17,7 @@ import {
 import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
   applyTeamDraft,
+  choicesApart,
   itemInSourceNotation,
   partsToDraft,
   placeOf,
@@ -124,18 +125,24 @@ export async function draftRowTeam(args: {
  * A draft's stored rows, in the editor's shape — read this way for the editor,
  * for every per-row action and for publish. Old extractions stored one `hint`.
  * Each row's help is put in its question's notation (`itemInSourceNotation`),
- * so a draft written before that rule shows and publishes without stray `$`s.
+ * so a draft written before that rule shows and publishes without stray `$`s;
+ * and an MCQ's question, and each similar question's, loses the choices the
+ * reader printed into it as well as into its options (`choicesApart`), so a
+ * draft extracted before that rule reaches no student with them twice.
  */
 export function editorItems(raw: unknown): CustomPaperItem[] {
   const stored = Array.isArray(raw)
     ? (raw as unknown as Array<CustomPaperItem & { hint?: string }>)
     : [];
   return stored.map(({ hint, ...item }) =>
-    itemInSourceNotation({
-      ...item,
-      lightHint: item.lightHint || hint || '',
-      strongHint: item.strongHint || '',
-    }),
+    itemInSourceNotation(
+      choicesApart({
+        ...item,
+        lightHint: item.lightHint || hint || '',
+        strongHint: item.strongHint || '',
+        similar: item.similar?.map((similar) => choicesApart(similar)),
+      }),
+    ),
   );
 }
 
