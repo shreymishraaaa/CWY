@@ -54,7 +54,7 @@ import {
 const NOT_CONFIGURED_MESSAGE =
   'AI is not configured, so this PDF could not be read. Type the questions in manually instead.';
 const QUOTA_MESSAGE =
-  'AI reading has hit its daily limit. Try the upload again tomorrow, or type the questions in manually.';
+  'AI reading has reached its usage limit. Type the questions in manually, or try the upload again later.';
 const GENERIC_MESSAGE =
   'The AI could not read this paper. Try the upload again in a few minutes, or type the questions in manually.';
 

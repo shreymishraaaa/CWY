@@ -107,7 +107,12 @@ function isQuotaError(error: unknown): boolean {
     if (error.code === 'insufficient_quota' || error.type === 'insufficient_quota') return true;
   }
   const message = error instanceof Error ? error.message : String(error);
-  return /insufficient_quota|insufficient_credits|PerDay|free_tier_requests/.test(message);
+  // "Key limit exceeded (total limit)" is OpenRouter's 403 for a key that has
+  // spent the cap set on it. Matched on its words, not its status: a 403 is
+  // also a moderation refusal, which is not a spent budget.
+  return /insufficient_quota|insufficient_credits|PerDay|free_tier_requests|key limit exceeded/i.test(
+    message,
+  );
 }
 
 function isRetryable(error: unknown): boolean {
