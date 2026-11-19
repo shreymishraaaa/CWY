@@ -84,6 +84,52 @@ describe('where a figure is cut', () => {
     });
   });
 
+  // As the reference Class 2 paper came back: option (A)'s box reached up into
+  // "1. Which of the following machine…" far enough that every letter it
+  // covered was mostly inside it. The line runs on well past the box.
+  it('leaves out a line of question text even where the box covers its letters', () => {
+    const line: [number, number, number, number][] = [];
+    for (let x = 5; x < 395; x += 14) line.push([x, 20, x + 10, 34]); // 16 px above the frame
+    const mask = page(400, 200, ...line, ...outline(60, 50, 160, 150));
+    expect(figureBounds(mask, { x0: 55, y0: 22, x1: 165, y1: 155 }, { ...opts, near: 16 })).toEqual(
+      {
+        x0: 60,
+        y0: 50,
+        x1: 160,
+        y1: 150,
+      },
+    );
+  });
+
+  it('is not pulled up over a line of text by the dot of an "i" in it', () => {
+    const line: [number, number, number, number][] = [];
+    for (let x = 5; x < 395; x += 14) line.push([x, 20, x + 10, 34]);
+    // The dot sits above the letters and touches none of them.
+    const mask = page(400, 200, ...line, [120, 14, 123, 17], ...outline(60, 50, 160, 150));
+    // The box takes in the whole height of the line this time.
+    expect(figureBounds(mask, { x0: 55, y0: 10, x1: 165, y1: 155 }, { ...opts, near: 16 })).toEqual(
+      {
+        x0: 60,
+        y0: 50,
+        x1: 160,
+        y1: 150,
+      },
+    );
+  });
+
+  it('keeps a measurement written under the figure inside the box, a line away from it', () => {
+    // "12 cm": three glyphs, 20 px below the base — further than `near`.
+    const mask = page(
+      200,
+      200,
+      ...outline(40, 30, 160, 110),
+      [80, 130, 88, 142],
+      [90, 130, 98, 142],
+      [106, 133, 114, 142],
+    );
+    expect(figureBounds(mask, { x0: 35, y0: 25, x1: 165, y1: 150 }, opts)?.y1).toBe(142);
+  });
+
   it('does not take in something large as a label', () => {
     const mask = page(200, 200, ...outline(60, 60, 120, 110), [124, 60, 190, 110]);
     expect(figureBounds(mask, { x0: 58, y0: 58, x1: 122, y1: 112 }, opts)?.x1).toBe(120);

@@ -36,8 +36,8 @@ import { figureBounds, inkMask, type Rect } from './figureBounds';
 /** A page is drawn this wide: about 190 dpi on A4, sharp for a diagram's labels. */
 const PAGE_WIDTH_PX = 1600;
 /**
- * How much of the page round the reader's box is read, as a share of it: room
- * for the rest of a shape the box clipped, and for a label beside it.
+ * How far above and below the reader's box the page is read, as a share of its
+ * height: room for the rest of a shape the box clipped, and a label beside it.
  */
 const MAX_GROW = 0.08;
 /** How close a label sits to its figure, as a share of the page's width. */
@@ -280,11 +280,13 @@ async function cutFigure(
   figure: PaperFigureRef,
 ): Promise<Omit<Cut, 'row' | 'figure'> | null> {
   const [ymin, xmin, ymax, xmax] = figure.box;
-  // Only the neighbourhood of the box is read: a figure grows at most this far.
+  // The page's whole width, and a band above and below the box: room for the
+  // rest of a shape the box clipped, and every line of text the box reached
+  // into at its full length — a fragment of a line can look like a label.
   const region: Rect = {
-    x0: Math.max(0, Math.floor((xmin / 1000 - MAX_GROW) * W)),
+    x0: 0,
     y0: Math.max(0, Math.floor((ymin / 1000 - MAX_GROW) * H)),
-    x1: Math.min(W, Math.ceil((xmax / 1000 + MAX_GROW) * W)),
+    x1: W,
     y1: Math.min(H, Math.ceil((ymax / 1000 + MAX_GROW) * H)),
   };
   const rw = region.x1 - region.x0;

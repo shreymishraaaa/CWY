@@ -9,8 +9,9 @@
  *
  *   1. A shape at least half inside the box is part of the figure — the whole
  *      of it, so a clipped square comes back square.
- *   2. A shape the box only grazes (a line of question text it reached into)
- *      is left out.
+ *   2. A shape the box only grazes is left out — and so is every letter of a
+ *      line of question text the box reached into, even the letters it covered,
+ *      because the line as a whole lies outside it.
  *   3. A small shape right next to the figure — a vertex label, a tick value —
  *      is taken in, once: never a neighbour's neighbour, so a cut cannot creep
  *      along a line of text, word by word.
@@ -117,12 +118,64 @@ function distance(a: Rect, b: Rect): number {
   return Math.max(dx, dy);
 }
 
+/** A shape no bigger than a label either way: a glyph, a tick value, a vertex letter. */
+function isSmall(shape: Shape, label: number): boolean {
+  return shape.rect.x1 - shape.rect.x0 <= label && shape.rect.y1 - shape.rect.y0 <= label;
+}
+
+/**
+ * The small shapes set out as lines of text: glyphs side by side, overlapping
+ * in height, no more than `word` apart. Returns each small shape's line, as
+ * its index into the returned lines.
+ */
+function linesOf(
+  small: Shape[],
+  word: number,
+): { lineOf: Map<Shape, number>; lines: { rect: Rect; pixels: number; inside: number }[] } {
+  const parent = small.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  const byX = small
+    .map((shape, i) => ({ shape, i }))
+    .sort((a, b) => a.shape.rect.x0 - b.shape.rect.x0);
+  for (let a = 0; a < byX.length; a++) {
+    const A = byX[a]!.shape.rect;
+    for (let b = a + 1; b < byX.length; b++) {
+      const B = byX[b]!.shape.rect;
+      if (B.x0 - A.x1 > word) break;
+      const overlap = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0);
+      const shorter = Math.min(A.y1 - A.y0, B.y1 - B.y0);
+      if (overlap > 0 && overlap * 5 >= shorter * 2) parent[find(byX[a]!.i)] = find(byX[b]!.i);
+    }
+  }
+  const roots = new Map<number, number>();
+  const lines: { rect: Rect; pixels: number; inside: number }[] = [];
+  const lineOf = new Map<Shape, number>();
+  small.forEach((shape, i) => {
+    const root = find(i);
+    let at = roots.get(root);
+    if (at === undefined) {
+      at = lines.push({ rect: { ...shape.rect }, pixels: 0, inside: 0 }) - 1;
+      roots.set(root, at);
+    }
+    const line = lines[at]!;
+    line.rect = union([line.rect, shape.rect]);
+    line.pixels += shape.pixels;
+    line.inside += shape.inside;
+    lineOf.set(shape, at);
+  });
+  return { lineOf, lines };
+}
+
 /**
  * The figure's rectangle in the mask, or null when no shape is in `box`.
  *
  * @param box    The reader's box, in the mask's pixels.
  * @param near   How close a small shape must be to the figure to be its label.
- * @param label  The largest a label may be, either way, in pixels.
+ * @param label  The largest a label may be, either way, in pixels; anything
+ *               bigger is drawing, not lettering.
  * @param pad    White kept around the figure, inside the mask.
  */
 export function figureBounds(
@@ -131,17 +184,41 @@ export function figureBounds(
   options: { near: number; label: number; pad: number },
 ): Rect | null {
   const shapes = shapesOf(mask, box);
-  const inFigure = shapes.filter((shape) => shape.inside * 2 >= shape.pixels);
+  const small = shapes.filter((shape) => isSmall(shape, options.label));
+  const { lineOf, lines } = linesOf(small, options.near);
+
+  // A run of words wider than any label that lies mostly outside the box is
+  // the question's text, which the box reached into. Measured as a line, not
+  // glyph by glyph: each letter the box covered can be mostly inside it, the
+  // line it belongs to is not. On a real paper the reader's box for a picture
+  // option reached 30 px up into "1. Which of the following machine…".
+  const prose = (shape: Shape): boolean => {
+    const at = lineOf.get(shape);
+    if (at === undefined) return false;
+    const line = lines[at]!;
+    return line.rect.x1 - line.rect.x0 > options.label * 3 && line.inside * 2 < line.pixels;
+  };
+
+  // A speck — the dot of an "i", a full stop, noise in a scan — never widens a
+  // cut: the cut is a rectangle, and on a real paper one "i" dot just above
+  // the box's question line pulled the whole line in. A dot that belongs to a
+  // figure (a circle's centre) is inside the figure's rectangle anyway.
+  const speck = (shape: Shape): boolean =>
+    shape.rect.x1 - shape.rect.x0 <= options.near / 2 &&
+    shape.rect.y1 - shape.rect.y0 <= options.near / 2;
+  const candidates = shapes.filter((shape) => shape.inside * 2 >= shape.pixels && !prose(shape));
+  const solid = candidates.filter((shape) => !speck(shape));
+  const inFigure = solid.length ? solid : candidates;
   if (inFigure.length === 0) return null;
   const core = union(inFigure.map((shape) => shape.rect));
 
   // Labels next to the figure, measured from the figure alone — never from a
   // label just added, which is what keeps a cut off a line of text.
-  const labels = shapes.filter(
+  const labels = small.filter(
     (shape) =>
       shape.inside * 2 < shape.pixels &&
-      shape.rect.x1 - shape.rect.x0 <= options.label &&
-      shape.rect.y1 - shape.rect.y0 <= options.label &&
+      !prose(shape) &&
+      !speck(shape) &&
       distance(shape.rect, core) <= options.near,
   );
   const figure = labels.length ? union([core, ...labels.map((shape) => shape.rect)]) : core;
