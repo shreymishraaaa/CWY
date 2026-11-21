@@ -109,14 +109,36 @@ const sameChoice = (option: string): string =>
  * same" is checked where it can be checked mechanically: a question that
  * repeats the row's wording, or an MCQ with the row's very option set, would
  * let a student carry the answer over from memory.
+ *
+ * Unless it shows a picture its row does not: "Identify the asana" about
+ * another asana is a different question in the same words, and the same four
+ * names with another one right carry nothing over. And choices that are
+ * pictures are told apart by their pictures — their text is only a label, the
+ * row's "Figure (a)" again — so their labels are not compared; the row's own
+ * pictures under the row's own question still are the same question.
+ *
+ * `row.images` is what tells the row's pictures from new ones. `toDraw` is for
+ * the drafting step, whose pictures are still to be drawn when it checks.
  */
 export function similarQuestionProblem(
-  row: { type: QuestionType; question: string; options?: string[] | null },
+  row: {
+    type: QuestionType;
+    question: string;
+    options?: string[] | null;
+    images?: readonly QuestionImageItem[] | null;
+  },
   similar: SimilarQuestionItem,
+  toDraw: { picture?: boolean; choices?: boolean } = {},
 ): string | null {
   const question = similar.question?.trim() ?? '';
   if (!question) return 'has no question text';
-  if (sameChoice(question) === sameChoice(row.question)) return 'repeats the original question';
+  const rowKeys = new Set((row.images ?? []).map((image) => image.key));
+  const images = similar.images ?? [];
+  const newPicture =
+    toDraw.picture || toDraw.choices || images.some((image) => !rowKeys.has(image.key));
+  if (!newPicture && sameChoice(question) === sameChoice(row.question)) {
+    return 'repeats the original question';
+  }
   if (row.type === 'MCQ') {
     const raw = similar.options ?? [];
     const options = raw.map((o) => o.trim()).filter(Boolean);
@@ -127,8 +149,16 @@ export function similarQuestionProblem(
     if (idx === null || idx === undefined || !Number.isInteger(idx) || !raw[idx]?.trim()) {
       return 'needs a correct choice';
     }
+    const pictureChoices =
+      toDraw.choices ||
+      raw.every((o, i) => !o.trim() || images.some((image) => image.option === i));
     const original = new Set((row.options ?? []).map(sameChoice));
-    if (original.size > 0 && options.every((o) => original.has(sameChoice(o)))) {
+    if (
+      !newPicture &&
+      !pictureChoices &&
+      original.size > 0 &&
+      options.every((o) => original.has(sameChoice(o)))
+    ) {
       return 'reuses the original options';
     }
     return null;
@@ -273,12 +303,15 @@ export function videoSearchFor(...path: Array<string | null | undefined>): strin
 }
 
 /**
- * How many videos a question carries: at least two, so a student who finds
- * the first one unhelpful has another, and at most five, which is what the
- * player's list shows. A question with fewer still publishes — the editor
- * says so, and the exam falls back to a live search.
+ * How many videos a question carries: three — the most watched of the
+ * relevant ones, the newest still widely watched, and the best of both
+ * (`pickVideos` in @cwy/utilities) — so a student who finds one unhelpful has
+ * two more. `min` is what a question should have: fewer makes the finder try
+ * the topic and the editor say so. `max` is what one may carry; a row stored
+ * when it was five reads back as its first three (`storedVideos`). A question
+ * with fewer still publishes, and the exam falls back to a live search.
  */
-export const QUESTION_VIDEOS = { min: 2, max: 5 } as const;
+export const QUESTION_VIDEOS = { min: 3, max: 3 } as const;
 
 /** Where a question sits, as its video search reads it. */
 export interface VideoPlace {

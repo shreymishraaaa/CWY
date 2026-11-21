@@ -5,6 +5,7 @@ import {
   isEnabledQuestionType,
   questionVideoQueries,
   similarQuestionProblem,
+  storedVideos,
   wordLimitFor,
   type Board,
   type ConceptOption,
@@ -16,6 +17,7 @@ import {
 } from '@cwy/config/contracts';
 import { linkSimilarQuestions, prisma, type Prisma } from '@cwy/db';
 import {
+  allFigures,
   applyTeamDraft,
   choicesApart,
   itemInSourceNotation,
@@ -27,6 +29,7 @@ import {
   subjectConcepts,
   tagConcept,
   figureMediaFor,
+  questionPictureStore,
   type QuestionPlace,
 } from '@cwy/core';
 import {
@@ -101,8 +104,9 @@ export async function draftRowTeam(args: {
   if (want.length > 0) {
     const type = item.type ?? 'SHORT_DESC';
     const draft = await draftTeamParts({
-      // A question about a figure is drafted looking at it.
-      ...(await figureMediaFor(item, { pdfKey: args.pdfKey })),
+      // A question about a figure is drafted looking at it, and at its
+      // choices when they are pictures.
+      ...allFigures(await figureMediaFor(item, { pdfKey: args.pdfKey })),
       board: args.board,
       grade: args.grade,
       parts: want,
@@ -145,6 +149,9 @@ export function editorItems(raw: unknown): CustomPaperItem[] {
         ...item,
         lightHint: item.lightHint || hint || '',
         strongHint: item.strongHint || '',
+        // Read through the stored rule, so a row found when a question carried
+        // five comes back as the three it may carry now and still saves.
+        ...(item.videos === undefined ? {} : { videos: storedVideos(item.videos) }),
         similar: item.similar?.map((similar) => choicesApart(similar)),
       }),
     ),
@@ -245,7 +252,7 @@ export function publishableItems(
     const type = questionTypeFor(item);
     return (item.similar ?? []).flatMap((similar, i) => {
       const problem = similarQuestionProblem(
-        { type, question: item.question, options: item.options ?? null },
+        { type, question: item.question, options: item.options ?? null, images: item.images },
         similar,
       );
       return problem ? [`Q${item.index} (${ordinal(i + 1)}) ${problem}`] : [];
@@ -276,6 +283,11 @@ export async function draftRowSimilar(args: {
   item: CustomPaperItem;
   /** The uploaded paper, read only when the row's figure is not yet a picture. */
   pdfKey?: string | null;
+  /**
+   * Whose pictures a similar question drawn for this row become: the paper's
+   * workspace, and the person asking — the owner its uploaded pictures have.
+   */
+  owner: { tenantId: string; userId: string };
 }): Promise<CustomPaperItem | null> {
   const { item } = args;
   const subject = args.subjectId
@@ -297,11 +309,13 @@ export async function draftRowSimilar(args: {
         options: item.options ?? null,
         answer: item.answer,
         marks: item.marks ?? null,
-        // Its similar questions are shown with the same figure.
+        // Its similar questions are shown with the same figure, or one drawn
+        // from it, and with picture choices when its choices are pictures.
         ...(await figureMediaFor(item, { pdfKey: args.pdfKey })),
       },
     ],
     deadline: Date.now() + SIMILAR_ROW_BUDGET_MS,
+    storePicture: questionPictureStore(args.owner),
   });
   const similar = drafted.get(item.index);
   return similar?.length ? { ...item, similar } : null;

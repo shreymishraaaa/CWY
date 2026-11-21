@@ -16,7 +16,7 @@
  * Each question is the teacher's own `PaperItemEditor`, so a row means the same
  * thing in every console.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -40,6 +40,7 @@ import { queryClient } from '@/lib/queryClient';
 import { Button, Card, Field, Input, StudentPage, StudentPageHeader } from '@/components/ds';
 import { QueryState } from '@/components/admin/QueryState';
 import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { FindPicturesButton, useFindPictures } from '@/components/teacher/paper/FindPicturesButton';
 import {
   defaultItem,
   fromServer,
@@ -264,6 +265,26 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     setMessage('');
   };
 
+  // The paper's figures, found in its PDF and cut into their questions and
+  // options. Every field is held still until it ends (`busy`).
+  const findPictures = useFindPictures({
+    endpoint: `/platform/papers/drafts/${detail.id}/figures`,
+    beforeStart: flush,
+    onDone: useCallback(
+      ({ message: said, failed }: { message: string; failed: boolean }) => {
+        if (failed) {
+          setError(said);
+          setMessage('');
+        } else {
+          setMessage(said);
+          setError('');
+        }
+        void queryClient.invalidateQueries({ queryKey: ['platform', 'paper-draft', detail.id] });
+      },
+      [detail.id],
+    ),
+  });
+
   const busy =
     save.isPending ||
     publish.isPending ||
@@ -271,7 +292,8 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     tag.isPending ||
     remove.isPending ||
     similar.isPending ||
-    videos.isPending;
+    videos.isPending ||
+    findPictures.running;
   const untagged = items.filter((i) => !concepts.some((c) => c.subtopicId === i.subtopicId));
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
 
@@ -363,6 +385,14 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
             >
               Add question
             </Button>
+            {detail.source === 'UPLOAD' && reviewable && (
+              <FindPicturesButton
+                running={findPictures.running}
+                disabled={busy}
+                onClick={findPictures.start}
+                className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+              />
+            )}
             <Button
               size="sm"
               variant="secondary"

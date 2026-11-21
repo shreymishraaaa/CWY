@@ -44,10 +44,13 @@ row. `questionId` on an attempt, result or card is always the PAPER's question;
 `Attempt.servedQuestionId` is the question the answer answers. See
 `docs/attempt-journey`.
 
-**Each paper question carries two to five YouTube videos** (`Question.videos`),
-found while the upload is read (`withVideos` in the extraction worker,
-`findQuestionVideos` in `@cwy/utilities`), reviewed in the editor and shared by
-the question's similar questions. They unlock with the help after try 2 and play
+**Each paper question carries three YouTube videos** (`Question.videos`,
+`QUESTION_VIDEOS`), found while the upload is read (`withVideos` in the
+extraction worker, `findQuestionVideos` in `@cwy/utilities`), reviewed in the
+editor and shared by the question's similar questions. Of a search's relevant
+candidates, `pickVideos` keeps the most watched, the newest still widely
+watched, and the best of both — from one `search.list`, so three cost the
+quota that five did. They unlock with the help after try 2 and play
 in `YouTubePlayer`, which stops before YouTube's end screen of recommendations —
 never a plain `<iframe>` embed. A sitting spends no YouTube quota. See
 `docs/YOUTUBE_VIDEOS.md`.
@@ -68,8 +71,30 @@ box), and the extraction worker cuts each one out of the rendered page
 reader's box is only a hint: the cut is built from the shapes mostly inside it
 (`figureBounds`), so a clipped outline comes back whole and a line of text the
 box grazed stays out. What could not be cut stays in `figures`, and the editor
-names its page. A similar question shows its row's figure only when its text
-refers to one (`refersToFigure`).
+names its page. A paper read before figures were cut — or whose figures could
+not be cut then — gets them from **Find pictures in the paper** in the editor
+(`POST …/figures`, a `find-figures` job on the custom-paper queue,
+`processPaperFigures`): rows with no picture and no figure noted are shown to the
+finder (`findPaperFigures`, the reader's own figure rules, `FIGURE_RULES`), then
+everything known is cut, and only pictures are written back onto the rows as
+they stand. A similar question shows its row's figure only when its text refers
+to one (`refersToFigure`) — unless it has a picture of its own
+(`SimilarQuestionItem.images`). A question whose task is to recognise what its
+picture shows ("identify the asana") cannot be asked again with that picture,
+so drafting may describe a new one (`pictureBrief`), which
+`drawSimilarPicture` draws with `OPENROUTER_IMAGE_MODEL` in the figure's style,
+stored as the workspace's own key (`questionPictureStore`). An MCQ is then
+answer-checked looking at the drawn picture; one whose picture cannot be drawn
+or whose check disagrees is dropped, and a picture is stored only once its
+draft has passed. Never for a diagram whose numbers or labels decide the
+answer — a drawn picture cannot be trusted to print a length. With a picture of
+its own a similar question may share its row's words and options
+(`similarQuestionProblem`). When every choice of a row is a picture
+(`FigureMedia.choicePictures`), its similar questions' choices are pictures
+too, under the row's own labels: the row's pictures asked about another way,
+or — for a question that asks which picture shows a named thing — one new
+picture per choice (`choiceBriefs`), drawn and answer-checked the same way. A
+choice's text is then never the model's, which would name the answer.
 
 The curriculum is a six-level tree — **Board · Academic year · Grade · Subject ·
 Unit · Chapter · SubTopic** — owned by CWY and _selected from_ by each school.

@@ -29,6 +29,7 @@ import {
   type AnswerReviewJobData,
   classMoveJobSchema,
   type ClassMoveJobData,
+  CUSTOM_PAPER_JOBS,
   customPaperExtractJobSchema,
   reportJobSchema,
   schoolCreatedJobSchema,
@@ -155,12 +156,32 @@ export async function enqueueReportGeneration(data: ReportJobData): Promise<stri
 /** Enqueue PDF extraction and AI solving for an uploaded teacher paper. */
 export async function enqueueCustomPaperExtract(data: CustomPaperExtractJobData): Promise<string> {
   const payload = customPaperExtractJobSchema.parse(data);
-  await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add('extract-questions', payload, {
+  await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add(CUSTOM_PAPER_JOBS.EXTRACT, payload, {
     jobId: payload.customPaperId,
     ...AI_JOB_RETRY,
     ...JOB_RETENTION,
   });
   return payload.customPaperId;
+}
+
+/**
+ * Enqueue a figure search for a paper already read. `jobId` is the caller's
+ * — one per request, which the route reuses while one is still running — and
+ * is also the id of the Job row the editor polls.
+ */
+export async function enqueuePaperFigures(
+  data: CustomPaperExtractJobData,
+  jobId: string,
+): Promise<string> {
+  const payload = customPaperExtractJobSchema.parse(data);
+  await getQueue(QUEUE_NAMES.CUSTOM_PAPER_EXTRACT).add(CUSTOM_PAPER_JOBS.FIND_FIGURES, payload, {
+    jobId,
+    // A spent quota or an unreadable paper fails the same way twice; the job
+    // reports it in words instead of being retried.
+    attempts: 1,
+    ...JOB_RETENTION,
+  });
+  return jobId;
 }
 
 /**

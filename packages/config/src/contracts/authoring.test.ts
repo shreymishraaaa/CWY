@@ -249,4 +249,103 @@ describe('similarQuestionProblem — the one rule for a similar question', () =>
       'has no question text',
     );
   });
+
+  // "Identify the asana" about another asana: the picture is what differs.
+  it('accepts the row’s words and options from one with a picture of its own', () => {
+    const asanaRow = {
+      type: 'MCQ' as const,
+      question: 'Identify the asana.',
+      options: ['Tadasana', 'Vrikshasana', 'Shavasana'],
+    };
+    const another = {
+      question: 'Identify the asana.',
+      answer: 'Vrikshasana',
+      options: ['Shavasana', 'Tadasana', 'Vrikshasana'],
+      correctOptionIdx: 2,
+    };
+    const picture = {
+      key: 'local/tenants/t1/question-images/u1/a.png',
+      width: null,
+      height: null,
+      alt: null,
+    };
+    expect(similarQuestionProblem(asanaRow, another)).toBe('repeats the original question');
+    expect(similarQuestionProblem(asanaRow, { ...another, images: [picture] })).toBeNull();
+    // Drafting says so for a picture still to be drawn.
+    expect(similarQuestionProblem(asanaRow, another, { picture: true })).toBeNull();
+    expect(similarQuestionProblem(asanaRow, { ...another, question: '' }, { picture: true })).toBe(
+      'has no question text',
+    );
+    // The row's own figure again is no picture of its own.
+    expect(
+      similarQuestionProblem({ ...asanaRow, images: [picture] }, { ...another, images: [picture] }),
+    ).toBe('repeats the original question');
+  });
+
+  // "Which of these is Shavasana?" over four pictures labelled Figure (a)–(d).
+  describe('choices that are pictures', () => {
+    const labels = ['Figure (a)', 'Figure (b)', 'Figure (c)', 'Figure (d)'];
+    const choice = (name: string, option: number) => ({
+      key: `local/tenants/t1/question-images/u1/${name}.png`,
+      width: null,
+      height: null,
+      alt: null,
+      option,
+    });
+    const rowChoices = ['shava', 'tada', 'vajra', 'padma'].map(choice);
+    const pictureRow = {
+      type: 'MCQ' as const,
+      question: 'Which of these is Shavasana?',
+      options: labels,
+      images: rowChoices,
+    };
+
+    it('does not compare their labels: the pictures are what the student chooses between', () => {
+      expect(
+        similarQuestionProblem(pictureRow, {
+          question: 'Which of these is Vajrasana?',
+          answer: 'Figure (c)',
+          options: labels,
+          correctOptionIdx: 2,
+          images: rowChoices,
+        }),
+      ).toBeNull();
+    });
+
+    it('refuses the row’s own pictures under the row’s own question', () => {
+      expect(
+        similarQuestionProblem(pictureRow, {
+          question: 'Which of these is Shavasana?',
+          answer: 'Figure (a)',
+          options: labels,
+          correctOptionIdx: 0,
+          images: rowChoices,
+        }),
+      ).toBe('repeats the original question');
+    });
+
+    it('accepts the row’s words over new pictures, drawn or still to be drawn', () => {
+      const same = {
+        question: 'Which of these is Shavasana?',
+        answer: 'Figure (b)',
+        options: labels,
+        correctOptionIdx: 1,
+      };
+      const drawn = ['a', 'b', 'c', 'd'].map(choice);
+      expect(similarQuestionProblem(pictureRow, { ...same, images: drawn })).toBeNull();
+      expect(similarQuestionProblem(pictureRow, same, { choices: true })).toBeNull();
+    });
+
+    it('compares labels again once a choice has lost its picture', () => {
+      expect(
+        similarQuestionProblem(pictureRow, {
+          question: 'Which of these is Vajrasana?',
+          answer: 'Figure (c)',
+          options: labels,
+          correctOptionIdx: 2,
+          images: rowChoices.slice(0, 3),
+        }),
+      ).toBe('reuses the original options');
+    });
+  });
 });

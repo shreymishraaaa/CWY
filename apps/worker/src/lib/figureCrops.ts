@@ -62,28 +62,34 @@ interface Renderer {
   assets: string;
 }
 
-let renderer: Promise<Renderer | null> | null = null;
+let renderer: Promise<Renderer> | null = null;
 
-/** The renderer, loaded once; null (logged once) when it cannot be. */
-function loadRenderer(): Promise<Renderer | null> {
+/**
+ * The renderer, loaded once; null (logged) when it cannot be. A failure is not
+ * remembered: a worker that started before its packages were installed must
+ * not stay blind to figures until it restarts.
+ */
+async function loadRenderer(): Promise<Renderer | null> {
   renderer ??= (async () => {
-    try {
-      const require = createRequire(import.meta.url);
-      const root = path.dirname(require.resolve('pdfjs-dist/package.json'));
-      const [pdfjs, canvas] = await Promise.all([
-        import('pdfjs-dist/legacy/build/pdf.mjs'),
-        import('@napi-rs/canvas'),
-      ]);
-      // pdf.js wants URL-shaped paths: forward slashes and a trailing one.
-      return { pdfjs, canvas, assets: `${root.split(path.sep).join('/')}/` };
-    } catch (err) {
-      logger.error('figure crops: the PDF renderer could not be loaded', {
-        err: err instanceof Error ? err.message : String(err),
-      });
-      return null;
-    }
+    const require = createRequire(import.meta.url);
+    const root = path.dirname(require.resolve('pdfjs-dist/package.json'));
+    const [pdfjs, canvas] = await Promise.all([
+      import('pdfjs-dist/legacy/build/pdf.mjs'),
+      import('@napi-rs/canvas'),
+    ]);
+    // pdf.js wants URL-shaped paths: forward slashes and a trailing one.
+    return { pdfjs, canvas, assets: `${root.split(path.sep).join('/')}/` };
   })();
-  return renderer;
+  try {
+    return await renderer;
+  } catch (err) {
+    renderer = null;
+    logger.error(
+      'figure crops: the PDF renderer could not be loaded — figures stay to be added by hand',
+      { err: err instanceof Error ? err.message : String(err) },
+    );
+    return null;
+  }
 }
 
 /** Who the cuts belong to: the workspace and the person who uploaded the paper. */

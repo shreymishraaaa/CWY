@@ -7,6 +7,7 @@ import {
   parseIsoDuration,
   parseYouTubeDetails,
   parseYouTubeSearch,
+  pickVideos,
   type VideoDetails,
 } from './youtube';
 
@@ -42,7 +43,7 @@ describe('YouTube search parsing', () => {
     ]);
   });
 
-  it('drops channels, playlists, bad ids and duplicates, and stops at five', () => {
+  it('drops channels, playlists, bad ids and duplicates, and stops at the limit', () => {
     const ids = [
       'aaaaaaaaaa1',
       'aaaaaaaaaa2',
@@ -112,13 +113,38 @@ describe('YouTube video details', () => {
     expect(parseYouTubeDetails('nope').size).toBe(0);
   });
 
+  it('reads how many have watched a video, and nothing when the count is hidden', () => {
+    const details = parseYouTubeDetails({
+      items: [
+        { ...detail('watched0001'), statistics: { viewCount: '1234567' } },
+        { ...detail('hiddencount'), statistics: {} },
+        { ...detail('notanumber0'), statistics: { viewCount: 'lots' } },
+      ],
+    });
+    expect(details.get('watched0001')?.views).toBe(1_234_567);
+    expect(details.get('hiddencount')?.views).toBeNull();
+    expect(details.get('notanumber0')?.views).toBeNull();
+  });
+
+  it('carries the publish date a search gives', () => {
+    const [video] = parseYouTubeSearch({
+      items: [
+        {
+          ...item('dQw4w9WgXcQ'),
+          snippet: { ...item('dQw4w9WgXcQ').snippet, publishedAt: '2025-06-01T10:00:00Z' },
+        },
+      ],
+    });
+    expect(video?.publishedAt).toBe('2025-06-01T10:00:00Z');
+  });
+
   const video = (id: string): VideoDTO => ({ id, title: id, channel: 'C', thumbnailUrl: null });
   const lengths = (entries: Array<[string, number | null, boolean?]>) =>
     new Map<string, VideoDetails>(
       entries.map(([id, seconds, playable = true]) => [id, { playable, durationSeconds: seconds }]),
     );
 
-  it('keeps playable videos in search order, drops Shorts, and stops at five', () => {
+  it('keeps every playable video in search order, and drops Shorts', () => {
     const candidates = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((x) => video(x.repeat(11)));
     const kept = keepPlayable(
       candidates,
@@ -133,7 +159,7 @@ describe('YouTube video details', () => {
         ['h'.repeat(11), 240],
       ]),
     );
-    expect(kept.map((v) => v.id[0])).toEqual(['a', 'd', 'e', 'f', 'g']);
+    expect(kept.map((v) => v.id[0])).toEqual(['a', 'd', 'e', 'f', 'g', 'h']);
     expect(kept[0]?.durationSeconds).toBe(300);
   });
 
@@ -141,7 +167,7 @@ describe('YouTube video details', () => {
     expect(keepPlayable([video('gonegonegon')], new Map())).toEqual([]);
   });
 
-  it('leaves out full lectures unless they are needed to make up two', () => {
+  it('leaves out full lectures unless they are needed to make up three', () => {
     const short = video('shortvideo1');
     const lecture = video('lecture0001');
     const two = video('lecture0002');
@@ -157,14 +183,87 @@ describe('YouTube video details', () => {
     ).toEqual(['shortvideo1', 'lecture0001', 'lecture0002']);
     expect(
       keepPlayable(
-        [lecture, short, video('another0001')],
+        [lecture, short, video('another0001'), video('another0002')],
         lengths([
           ['lecture0001', 5400],
           ['shortvideo1', 400],
           ['another0001', 500],
+          ['another0002', 700],
         ]),
       ).map((v) => v.id),
-    ).toEqual(['shortvideo1', 'another0001']);
+    ).toEqual(['shortvideo1', 'another0001', 'another0002']);
+  });
+
+  it('carries each kept video’s views', () => {
+    const [kept] = keepPlayable(
+      [video('watched0001')],
+      new Map([['watched0001', { playable: true, durationSeconds: 300, views: 42 }]]),
+    );
+    expect(kept).toMatchObject({ durationSeconds: 300, views: 42 });
+  });
+});
+
+describe('choosing three videos', () => {
+  const v = (id: string, views: number | null, publishedAt: string | null): VideoDTO => ({
+    id: id.padEnd(11, 'x'),
+    title: id,
+    channel: '',
+    thumbnailUrl: null,
+    ...(views === null ? {} : { views }),
+    ...(publishedAt === null ? {} : { publishedAt }),
+  });
+  const titles = (videos: VideoDTO[]) => videos.map((video) => video.title);
+
+  it('picks the most watched, then the newest still widely watched, then the best of both', () => {
+    const pool = [
+      v('relevant', 5_000, '2019-01-01T00:00:00Z'),
+      v('classic', 900_000, '2016-01-01T00:00:00Z'),
+      v('brandnew', 12, '2026-11-01T00:00:00Z'),
+      v('recent', 40_000, '2026-06-01T00:00:00Z'),
+      v('solid', 200_000, '2024-01-01T00:00:00Z'),
+    ];
+    // brandnew is newest but barely watched; recent is the newest at or above the median (40k).
+    expect(titles(pickVideos(pool))).toEqual(['classic', 'recent', 'solid']);
+  });
+
+  it('judges only the most relevant fifteen, never the tail of the search', () => {
+    const relevant = Array.from({ length: 15 }, (_, i) =>
+      v(`r${i}`, 1_000 + i, '2024-01-01T00:00:00Z'),
+    );
+    const tail = v('offtopic', 9_000_000, '2026-11-01T00:00:00Z');
+    expect(titles(pickVideos([...relevant, tail]))).not.toContain('offtopic');
+  });
+
+  it('keeps the search’s order with neither views nor dates, and returns a short pool whole', () => {
+    expect(
+      titles(
+        pickVideos([
+          v('a', null, null),
+          v('b', null, null),
+          v('c', null, null),
+          v('d', null, null),
+        ]),
+      ),
+    ).toEqual(['a', 'b', 'c']);
+    expect(titles(pickVideos([v('only', 3, null)]))).toEqual(['only']);
+  });
+
+  // As a live search answered: three in relevance order, the least watched
+  // first. The newest is under the median (692), so it is not the "recent" pick.
+  it('ranks a search that found no more than three, most watched first', () => {
+    const three = [
+      v('niche', 380, '2026-09-09T00:00:00Z'),
+      v('popular', 555_552, '2025-02-04T00:00:00Z'),
+      v('old', 692, '2020-04-16T00:00:00Z'),
+    ];
+    expect(titles(pickVideos(three))).toEqual(['popular', 'old', 'niche']);
+  });
+
+  it('never picks one video twice, and breaks ties by relevance', () => {
+    const same = [1, 2, 3, 4].map((n) => v(`same${n}`, 100, '2025-01-01T00:00:00Z'));
+    const picked = pickVideos(same);
+    expect(titles(picked)).toEqual(['same1', 'same2', 'same3']);
+    expect(new Set(picked.map((video) => video.id)).size).toBe(3);
   });
 });
 
@@ -197,12 +296,12 @@ describe('finding a paper’s videos', () => {
     );
     expect(asked).toEqual(['real numbers', 'hcf of two numbers', 'lcm word problem']);
     expect(searches).toBe(3);
-    // The question's own two first, then the sub-topic's, up to five.
-    expect(videos[0]!.map((v) => v.title)).toEqual(['hcf 0', 'hcf 1', 'rn 0', 'rn 1', 'rn 2']);
-    expect(videos[1]!.map((v) => v.title)).toEqual(vids('lcm', 5).map((v) => v.title));
+    // The question's own two first, then the sub-topic's, up to three.
+    expect(videos[0]!.map((v) => v.title)).toEqual(['hcf 0', 'hcf 1', 'rn 0']);
+    expect(videos[1]!.map((v) => v.title)).toEqual(['lcm 0', 'lcm 1', 'lcm 2']);
   });
 
-  it('falls back to the topic for a question still short of two', async () => {
+  it('falls back to the topic for a question still short of three', async () => {
     const asked: string[] = [];
     const { videos } = await findQuestionVideos(
       [{ specific: null, general: 'rare sub-topic', broad: 'its topic' }],
@@ -215,7 +314,7 @@ describe('finding a paper’s videos', () => {
       },
     );
     expect(asked).toEqual(['rare sub-topic', 'its topic']);
-    expect(videos[0]!.map((v) => v.title)).toEqual(['rare 0', 'topic 0', 'topic 1', 'topic 2']);
+    expect(videos[0]!.map((v) => v.title)).toEqual(['rare 0', 'topic 0', 'topic 1']);
   });
 
   it('spends no more searches than it is given, sub-topics first', async () => {
@@ -230,7 +329,7 @@ describe('finding a paper’s videos', () => {
         maxSearches: 3,
         search: async (q) => {
           asked.push(q);
-          return vids(q, 2);
+          return vids(q, QUESTION_VIDEOS.min);
         },
       },
     );

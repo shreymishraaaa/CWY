@@ -56,7 +56,7 @@ export const SUPPORT_FIELDS: Record<SupportTier, readonly string[]> = {
   // CONTENT unlocks BEFORE the third try at that same question: the exam never
   // drew it, but it sat in the response for anyone reading the network tab.
   //
-  // `videos` — the two to five found for the question at upload — go with
+  // `videos` — the three found for the question at upload — go with
   // `videoRef`: watching is the help for try 3, and a video teaches the idea,
   // not this question's answer.
   CONTENT: ['tipsText', 'strongHintText', 'videoRef', 'videos', 'theoryRef'],

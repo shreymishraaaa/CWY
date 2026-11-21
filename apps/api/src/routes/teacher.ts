@@ -59,7 +59,12 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { pictureTenants, rowWithForeignPicture, withStoredPictures } from '../lib/questionImages';
+import {
+  pictureTenants,
+  rowWithForeignPicture,
+  startFigureSearch,
+  withStoredPictures,
+} from '../lib/questionImages';
 import {
   aiFailure,
   conceptsForSubject,
@@ -1249,8 +1254,40 @@ teacherRouter.post(
 );
 
 /**
+ * POST /api/v1/teacher/custom-papers/:id/figures — find the figures in the
+ * uploaded PDF and put each, cut out, in its question or its option. For a
+ * paper read before figures were cut at upload, and for figures that could not
+ * be cut then. Answers the Job id to poll; the editor is held still meanwhile.
+ */
+teacherRouter.post(
+  '/custom-papers/:id/figures',
+  requireCapability('create:paper'),
+  requireVerified,
+  // A paid read of the whole PDF.
+  rateLimit({ windowMs: 60_000, max: 5, label: 'paper-figures', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const paper = await prisma.customPaper.findFirst({
+      where: { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: { id: true, status: true, s3Key: true, classroom: { select: { archivedAt: true } } },
+    });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (paper.classroom?.archivedAt) return fail(res, 409, ARCHIVED_CLASS);
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+    if (!paper.s3Key) {
+      return fail(res, 400, 'This paper was typed in, so there is no PDF to find pictures in.');
+    }
+    const jobId = await startFigureSearch({
+      customPaperId: paper.id,
+      tenantId: req.tenant!.id,
+      userId: req.user!.id,
+    });
+    ok(res, { jobId }, 202);
+  }),
+);
+
+/**
  * POST /api/v1/teacher/custom-papers/:id/videos — find one row's YouTube
- * videos again. An upload finds two to five for every row while it is read;
+ * videos again. An upload finds three for every row while it is read;
  * this is for a row typed in, picked from the bank or re-tagged since, and
  * replaces what the row had only when it finds some.
  */
@@ -1372,6 +1409,7 @@ teacherRouter.post(
         subjectId: paper.subjectId,
         item,
         pdfKey: paper.s3Key,
+        owner: { tenantId: req.tenant!.id, userId: req.user!.id },
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');

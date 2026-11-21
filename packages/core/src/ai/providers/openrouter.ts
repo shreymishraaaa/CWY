@@ -122,7 +122,10 @@ function isRetryable(error: unknown): boolean {
   return error.status === 429 || (error.status >= 500 && error.status < 600);
 }
 
-function userContent<T>(args: GenerateJsonArgs<T>): string | ChatCompletionContentPart[] {
+function userContent(args: {
+  user: string;
+  images?: AiMedia[];
+}): string | ChatCompletionContentPart[] {
   if (!args.images?.length) return args.user;
   const parts: ChatCompletionContentPart[] = args.images.map((media, index) => {
     const url = `data:${media.mimeType};base64,${Buffer.from(media.data).toString('base64')}`;
@@ -180,19 +183,7 @@ async function attempt<T>(args: GenerateJsonArgs<T>): Promise<OpenRouterJsonResu
     maxRetries: 0,
   });
 
-  // OpenRouter can report an upstream failure in a successful HTTP response.
-  // Classify that error exactly like an HTTP failure instead of parsing it as JSON.
-  const envelope = completion as unknown as {
-    error?: { code?: number; message?: string; metadata?: unknown };
-  };
-  if (envelope.error) {
-    throw APIError.generate(
-      envelope.error.code,
-      { error: envelope.error },
-      envelope.error.message,
-      new Headers(),
-    );
-  }
+  throwEnvelopeError(completion);
   const choice = completion.choices?.[0];
   const message = choice?.message;
   if (message?.refusal) return { refused: true, refusal: message.refusal };
@@ -212,10 +203,40 @@ async function attempt<T>(args: GenerateJsonArgs<T>): Promise<OpenRouterJsonResu
   return { refused: false, value: args.schema.parse(parsed) };
 }
 
+/**
+ * OpenRouter can report an upstream failure in a successful HTTP response.
+ * Classify that error exactly like an HTTP failure instead of parsing it.
+ */
+function throwEnvelopeError(completion: unknown): void {
+  const envelope = completion as {
+    error?: { code?: number; message?: string; metadata?: unknown };
+  };
+  if (envelope.error) {
+    throw APIError.generate(
+      envelope.error.code,
+      { error: envelope.error },
+      envelope.error.message,
+      new Headers(),
+    );
+  }
+}
+
 /** No SDK retries: this is the only retry ladder, including schema re-rolls. */
 export async function generateOpenRouterJson<T>(
   args: GenerateJsonArgs<T>,
 ): Promise<OpenRouterJsonResult<T>> {
+  return withRetryLadder(args, () => attempt(args));
+}
+
+/**
+ * The one retry ladder, for every kind of call: a quota error is never
+ * retried, a malformed answer is re-rolled once, a transient failure backs
+ * off 1/2/4/8s, and no attempt starts too close to the deadline to finish.
+ */
+async function withRetryLadder<R>(
+  args: { deadline?: number; interactive?: boolean; surface?: string },
+  call: () => Promise<R>,
+): Promise<R> {
   let lastError: unknown;
   let schemaRetries = 0;
   const maxAttempts = args.interactive ? TUTOR_AI_LIMITS.maxAttempts : 4;
@@ -225,7 +246,7 @@ export async function generateOpenRouterJson<T>(
       break;
     }
     try {
-      return await attempt(args);
+      return await call();
     } catch (error) {
       lastError = error;
       if (isQuotaError(error)) {
@@ -258,6 +279,73 @@ export async function generateJson<T>(args: GenerateJsonArgs<T>): Promise<T> {
   const result = await generateOpenRouterJson(args);
   if (result.refused) throw new OpenRouterRefused();
   return result.value;
+}
+
+/** One picture is ~1,100 output tokens; this leaves room for a line of text beside it. */
+const IMAGE_MAX_OUTPUT_TOKENS = 4_096;
+
+export interface GenerateImageArgs {
+  system: string;
+  user: string;
+  /** Pictures to draw from — a figure whose style the new one should follow. */
+  images?: AiMedia[];
+  model?: string;
+  timeoutMs?: number;
+  deadline?: number;
+  surface?: string;
+}
+
+type OpenRouterImageResult = { refused: false; image: AiMedia } | { refused: true };
+
+/** A `data:image/…;base64,…` URL as bytes, or null when it is not one. */
+export function imageFromDataUrl(url: unknown): AiMedia | null {
+  if (typeof url !== 'string') return null;
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i.exec(url);
+  if (!match) return null;
+  const data = Buffer.from(match[2]!, 'base64');
+  return data.length ? { data, mimeType: match[1]!.toLowerCase() } : null;
+}
+
+async function imageAttempt(args: GenerateImageArgs): Promise<OpenRouterImageResult> {
+  const sdk = getClient();
+  const cap = args.timeoutMs ?? ATTEMPT_TIMEOUT_MS;
+  const timeoutMs = args.deadline === undefined ? cap : Math.min(cap, args.deadline - Date.now());
+  // `modalities: ['image']` is OpenRouter's, not in the SDK's types.
+  const body = {
+    model: args.model ?? env.OPENROUTER_IMAGE_MODEL,
+    messages: [
+      { role: 'system', content: args.system },
+      { role: 'user', content: userContent(args) },
+    ],
+    modalities: ['image', 'text'],
+    max_tokens: IMAGE_MAX_OUTPUT_TOKENS,
+    provider: { require_parameters: true },
+  } as unknown as ChatCompletionCreateParamsNonStreaming;
+  const completion = await sdk.chat.completions.create(body, {
+    signal: AbortSignal.timeout(timeoutMs),
+    timeout: timeoutMs,
+    maxRetries: 0,
+  });
+  throwEnvelopeError(completion);
+  const choice = completion.choices?.[0];
+  // The picture comes back as `message.images`, also OpenRouter's own field.
+  const message = choice?.message as
+    { refusal?: string | null; images?: { image_url?: { url?: unknown } }[] } | undefined;
+  if (message?.refusal || choice?.finish_reason === 'content_filter') return { refused: true };
+  const image = imageFromDataUrl(message?.images?.[0]?.image_url?.url);
+  if (!image) throw new MalformedOutput('OpenRouter returned no picture.');
+  return { refused: false, image };
+}
+
+/**
+ * One picture, drawn by the image model (`OPENROUTER_IMAGE_MODEL`), through
+ * the same ladder as every other call. A refusal is a failed call: the
+ * caller has nothing to show.
+ */
+export async function generateImage(args: GenerateImageArgs): Promise<AiMedia> {
+  const result = await withRetryLadder(args, () => imageAttempt(args));
+  if (result.refused) throw new OpenRouterRefused();
+  return result.image;
 }
 
 export function stripJsonFence(text: string): string {

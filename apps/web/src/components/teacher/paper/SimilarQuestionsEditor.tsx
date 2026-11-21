@@ -2,12 +2,19 @@
 // instead of this question again. Drafted by AI while an upload is read, and
 // on demand here; every one stays editable, because the teacher's review is
 // what stands between a drafted key and a student's marks.
+//
+// A similar question to "identify the asana" names a different asana, so it
+// carries a picture of its own, drawn by AI when it was drafted. It is shown
+// here to be checked against the answer, and can be removed. When the row's
+// choices are pictures, so are its similar questions' — the row's own under
+// another question, or new ones drawn by AI — shown beside each choice.
 import {
   SIMILAR_PER_QUESTION,
   similarQuestionProblem,
   type SimilarQuestionItem,
 } from '@cwy/config/contracts';
 import type { CustomPaperItem } from '@/types';
+import { pictureKeys, usePictureUrls, type PictureEndpoints } from '@/lib/questionPictures';
 import type { PaperQuestionType } from './editorItems';
 import type { PatchItem } from './PaperItemEditor';
 
@@ -17,12 +24,28 @@ const INPUT =
 
 const ORDINAL = ['1st', '2nd', '3rd'];
 
+/** A choice's picture, beside the label it is chosen by. */
+function ChoiceThumb({ url, failed, label }: { url?: string; failed: boolean; label: string }) {
+  return url ? (
+    <img
+      src={url}
+      alt={label}
+      className="h-20 w-28 flex-none rounded-lg border border-line bg-white object-contain"
+    />
+  ) : (
+    <span className="flex h-20 w-28 flex-none items-center justify-center rounded-lg border border-line bg-paper-sunk text-xs text-slate-500">
+      {failed ? 'Could not load' : 'Loading…'}
+    </span>
+  );
+}
+
 export function SimilarQuestionsEditor({
   idPrefix,
   item,
   type,
   locked,
   drafting,
+  pictures,
   onPatch,
   onDraft,
 }: {
@@ -31,11 +54,16 @@ export function SimilarQuestionsEditor({
   type: PaperQuestionType;
   locked: boolean;
   drafting: boolean;
+  /** Where pictures' URLs come from. Absent, a similar question's picture is not shown. */
+  pictures?: PictureEndpoints;
   onPatch: PatchItem;
   onDraft: () => void;
 }) {
   const similar = item.similar ?? [];
   const isMcq = type === 'MCQ';
+  const urls = usePictureUrls(pictures, pictureKeys(similar.flatMap((s) => s.images ?? [])));
+  // A picture the row does not have was drawn for the similar question.
+  const rowKeys = new Set((item.images ?? []).map((image) => image.key));
 
   const put = (next: SimilarQuestionItem[]) => onPatch(item.index, { similar: next });
   const patchOne = (at: number, patch: Partial<SimilarQuestionItem>) =>
@@ -70,10 +98,15 @@ export function SimilarQuestionsEditor({
 
       {similar.map((s, at) => {
         const problem = similarQuestionProblem(
-          { type, question: item.question, options: item.options ?? null },
+          { type, question: item.question, options: item.options ?? null, images: item.images },
           s,
         );
         const options = s.options?.length ? s.options : isMcq ? ['', '', '', ''] : [];
+        const own = (s.images ?? []).filter((image) => image.option == null);
+        const choicePicture = (option: number) =>
+          (s.images ?? []).find((image) => image.option === option);
+        const choicePictures = (s.images ?? []).filter((image) => image.option != null);
+        const choicesDrawn = choicePictures.some((image) => !rowKeys.has(image.key));
         return (
           <div key={at} className="mt-3 rounded-lg border border-line bg-card p-3">
             <div className="mb-2 flex items-center gap-2">
@@ -104,9 +137,55 @@ export function SimilarQuestionsEditor({
               />
             </label>
 
+            {pictures && own.length > 0 && (
+              <div className="mt-2">
+                <span className={LABEL}>
+                  Its own picture · drawn by AI — check it matches the answer
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {own.map((image) => {
+                    const url = urls.data?.[image.key];
+                    return (
+                      <div key={image.key} className="flex items-end gap-2">
+                        {url ? (
+                          <img
+                            src={url}
+                            alt={`Picture for Q${item.index}'s ${ORDINAL[at] ?? `${at + 1}th`} similar question`}
+                            className="max-h-48 max-w-full rounded-lg border border-line bg-white object-contain"
+                          />
+                        ) : (
+                          <span className="flex h-24 w-36 items-center justify-center rounded-lg border border-line bg-paper-sunk text-xs text-slate-500">
+                            {urls.isError ? 'Could not load' : 'Loading…'}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() =>
+                            patchOne(at, {
+                              images: (s.images ?? []).filter((other) => other.key !== image.key),
+                            })
+                          }
+                          className="text-xs text-slate-500 hover:text-bin-pink-text disabled:opacity-50"
+                        >
+                          Remove picture
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {isMcq ? (
               <div className="mt-2 flex flex-col gap-1.5">
-                <span className={LABEL}>Options · mark the correct one</span>
+                <span className={LABEL}>
+                  {choicePictures.length === 0
+                    ? 'Options · mark the correct one'
+                    : choicesDrawn
+                      ? 'Options · pictures drawn by AI — check each one, then mark the correct one'
+                      : 'Options · this question’s own pictures, asked about another way — mark the correct one'}
+                </span>
                 {options.map((option, optionIndex) => (
                   <div key={optionIndex} className="flex items-center gap-2">
                     <input
@@ -135,6 +214,13 @@ export function SimilarQuestionsEditor({
                       }}
                       className={INPUT}
                     />
+                    {pictures && choicePicture(optionIndex) && (
+                      <ChoiceThumb
+                        url={urls.data?.[choicePicture(optionIndex)!.key]}
+                        failed={urls.isError}
+                        label={`Option ${'ABCDEF'[optionIndex] ?? optionIndex + 1} of Q${item.index}'s ${ORDINAL[at] ?? `${at + 1}th`} similar question`}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

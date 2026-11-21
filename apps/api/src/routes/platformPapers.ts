@@ -65,7 +65,12 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
-import { pictureUrls, rowWithForeignPicture, withStoredPictures } from '../lib/questionImages';
+import {
+  pictureUrls,
+  rowWithForeignPicture,
+  startFigureSearch,
+  withStoredPictures,
+} from '../lib/questionImages';
 import {
   aiFailure,
   draftRowSimilar,
@@ -709,8 +714,37 @@ async function draftRowFor(req: Request, res: Response, index: number) {
     fail(res, 400, 'This paper has no subject. Start it again and choose one.');
     return null;
   }
-  return { row, items, at, subject };
+  return { row, items, at, subject, tenantId };
 }
+
+/**
+ * POST /api/v1/platform/papers/drafts/:id/figures — find the figures in the
+ * uploaded PDF and cut each into its question or option, as the teacher's
+ * paper editor does. Answers the Job id to poll.
+ */
+platformPapersRouter.post(
+  '/drafts/:id/figures',
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 5, label: 'platform-paper-figures', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const tenantId = await firstPartyId(res);
+    if (!tenantId) return;
+    const row = await loadDraft(tenantId, param(req, 'id'));
+    if (!row) return fail(res, 404, 'Paper not found.');
+    if (!(REVIEWABLE as readonly string[]).includes(row.status)) {
+      return fail(res, 409, 'This paper is not editable.');
+    }
+    if (!row.s3Key) {
+      return fail(res, 400, 'This paper was typed in, so there is no PDF to find pictures in.');
+    }
+    const jobId = await startFigureSearch({
+      customPaperId: row.id,
+      tenantId,
+      userId: req.user!.id,
+    });
+    ok(res, { jobId }, 202);
+  }),
+);
 
 /** POST /api/v1/platform/papers/drafts/:id/tag — re-tag one row with AI. */
 platformPapersRouter.post(
@@ -836,7 +870,7 @@ platformPapersRouter.post(
     if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
     const found = await draftRowFor(req, res, parsed.data.index);
     if (!found) return;
-    const { row, items, at, subject } = found;
+    const { row, items, at, subject, tenantId } = found;
     const item = items[at]!;
     if (!item.question?.trim() || !item.answer?.trim()) {
       return fail(res, 400, 'Write the question and its answer before asking for similar ones.');
@@ -850,6 +884,8 @@ platformPapersRouter.post(
         subjectId: subject.id,
         item,
         pdfKey: row.s3Key,
+        // CWY's own pictures, like the ones an operator uploads here.
+        owner: { tenantId, userId: req.user!.id },
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');

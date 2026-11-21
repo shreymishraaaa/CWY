@@ -16,6 +16,7 @@ const { create, constructed, env } = vi.hoisted(() => ({
   env: {
     OPENROUTER_API_KEY: 'sk-test' as string | undefined,
     OPENROUTER_MODEL: 'google/gemini-3.6-flash',
+    OPENROUTER_IMAGE_MODEL: 'google/gemini-3.1-flash-image',
   },
 }));
 
@@ -36,7 +37,9 @@ vi.mock('openai', async (importOriginal) => {
 });
 
 import {
+  generateImage,
   generateJson,
+  imageFromDataUrl,
   OpenRouterRefused,
   generateOpenRouterJson,
   OpenRouterNotConfigured,
@@ -390,5 +393,59 @@ describe('OpenRouter multimodal and gateway failures', () => {
     );
     expect(result.error).toBeInstanceOf(Error);
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('generateImage', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const dataUrl = `data:image/png;base64,${png.toString('base64')}`;
+  const drawn = (url: unknown = dataUrl) =>
+    completion('', { images: [{ type: 'image_url', image_url: { url } }] });
+  const imageArgs = {
+    system: 'draw',
+    user: 'a person in Tadasana',
+    images: [{ data: png, mimeType: 'image/png' }],
+    surface: 'similar_picture',
+  };
+
+  it('asks the image model for a picture, with the reference attached, and returns its bytes', async () => {
+    create.mockResolvedValueOnce(drawn());
+    const result = await settle(generateImage(imageArgs));
+    expect(result.value).toEqual({ data: png, mimeType: 'image/png' });
+    const [body, options] = create.mock.calls[0]!;
+    expect(body).toMatchObject({
+      model: 'google/gemini-3.1-flash-image',
+      modalities: ['image', 'text'],
+      provider: { require_parameters: true },
+    });
+    expect(body.max_tokens).toBeGreaterThan(0);
+    expect(body.messages[1].content[0]).toMatchObject({ type: 'image_url' });
+    expect(options).toMatchObject({ maxRetries: 0 });
+  });
+
+  it('re-rolls once when no picture comes back, then fails', async () => {
+    create.mockResolvedValue(completion('Here is your picture.'));
+    expect((await settle(generateImage(imageArgs))).error).toBeInstanceOf(Error);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('turns a refusal into a failure without retrying', async () => {
+    create.mockResolvedValue(completion(null, { refusal: 'No.' }));
+    expect((await settle(generateImage(imageArgs))).error).toBeInstanceOf(OpenRouterRefused);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('never retries spent credit', async () => {
+    create.mockRejectedValue(httpError(402));
+    expect((await settle(generateImage(imageArgs))).error).toBeInstanceOf(OpenRouterQuotaExhausted);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads only a base64 image data URL', () => {
+    expect(imageFromDataUrl(dataUrl)).toEqual({ data: png, mimeType: 'image/png' });
+    expect(imageFromDataUrl('https://example.com/a.png')).toBeNull();
+    expect(imageFromDataUrl('data:text/html;base64,PGI+')).toBeNull();
+    expect(imageFromDataUrl('data:image/png;base64,')).toBeNull();
+    expect(imageFromDataUrl(42)).toBeNull();
   });
 });

@@ -29,7 +29,7 @@ import { SimilarQuestionsEditor } from './SimilarQuestionsEditor';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
 import type { PictureEndpoints } from '@/lib/questionPictures';
 import { OptionPicture, QuestionPictureList, useQuestionPictures } from './QuestionPictures';
-import { formatDuration } from '@/components/video/YouTubePlayer';
+import { formatAge, formatDuration, formatViews } from '@/components/video/YouTubePlayer';
 
 const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
@@ -320,6 +320,7 @@ export function PaperItemEditor({
           type={type as PaperQuestionType}
           locked={keyLocked}
           drafting={draftingSimilar}
+          pictures={pictures}
           onPatch={onPatch}
           onDraft={onDraftSimilar}
         />
@@ -683,7 +684,13 @@ function QuestionVideos({
       {videos.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {videos.map((video) => {
-            const meta = [video.channel, formatDuration(video.durationSeconds)].filter(Boolean);
+            // Views and age are what the three were chosen on, so the teacher sees why.
+            const meta = [
+              video.channel,
+              formatDuration(video.durationSeconds),
+              formatViews(video.views),
+              formatAge(video.publishedAt),
+            ].filter(Boolean);
             return (
               <li
                 key={video.id}
@@ -731,7 +738,7 @@ function QuestionVideos({
         <p className="mt-1 text-fs-11 text-bin-orange-text">
           {videos.length === 0
             ? 'No videos yet — students get a search on the sub-topic instead.'
-            : `Only one video — find again for at least ${QUESTION_VIDEOS.min}.`}
+            : `Only ${videos.length === 1 ? 'one video' : `${videos.length} videos`} — find again for ${QUESTION_VIDEOS.min}.`}
         </p>
       )}
     </div>

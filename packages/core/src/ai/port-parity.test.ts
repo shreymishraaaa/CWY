@@ -21,7 +21,9 @@ import {
   videoHintSystemPrompt,
   scaffoldStepsSystemPrompt,
   conceptTagSystemPrompt,
+  figureFindSystemPrompt,
   similarCheckSystemPrompt,
+  similarPictureSystemPrompt,
   similarQuestionsSystemPrompt,
   teamDraftSystemPrompt,
   paperSystemPrompt,
@@ -117,8 +119,23 @@ describe('prompts that guardrails fingerprint', () => {
     ['concept tag', conceptTagSystemPrompt('CBSE', 'TEN')],
     ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
     ['similar check', similarCheckSystemPrompt('CBSE', 'TEN')],
+    ['figure find', figureFindSystemPrompt('CBSE', 'TEN')],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
+  });
+
+  // A figure found for an old paper is the same thing as one found at upload:
+  // both prompts carry the one description, never two that drift apart.
+  it('paper and figure-find prompts share one description of a figure', () => {
+    const rules = 'every picture the question cannot be answered without';
+    const notFigures = "empty boxes or lines left for the student's answer are not";
+    for (const prompt of [
+      paperSystemPrompt('CBSE', 'TEN'),
+      figureFindSystemPrompt('CBSE', 'TEN'),
+    ]) {
+      expect(prompt).toContain(rules);
+      expect(prompt).toContain(notFigures);
+    }
   });
 
   it('grading prompt still contains both examiner fingerprints', () => {
@@ -143,6 +160,8 @@ describe('prompts that guardrails fingerprint', () => {
     ['concept tag', conceptTagSystemPrompt('ICSE', 'TWELVE')],
     ['similar questions', similarQuestionsSystemPrompt('ICSE', 'TWELVE', '- guidance')],
     ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
+    ['figure find', figureFindSystemPrompt('ICSE', 'TWELVE')],
+    ['similar picture', similarPictureSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });

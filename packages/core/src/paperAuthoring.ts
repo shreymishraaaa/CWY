@@ -27,6 +27,7 @@ import {
   gradeLabel,
   questionSeconds,
   schemeTotal,
+  similarQuestionImages,
   storedVideos,
   storedQuestionImages,
   videoSearchFor,
@@ -493,12 +494,17 @@ export function refersToFigure(question: string): boolean {
 /**
  * A row's similar question as a row of its own, ready for
  * `questionFieldsFromItem`. Everything that must MATCH — type, marks, time,
- * word limit, sub-topic, video, pictures — is the row's, taken from it rather
- * than copied, so a similar question cannot drift from its row; only the text,
- * choices, answer and TEAM are its own. A similar question to one with a
- * figure asks about that same figure.
+ * word limit, sub-topic, video — is the row's, taken from it rather than
+ * copied, so a similar question cannot drift from its row; only the text,
+ * choices, answer and TEAM are its own. Its picture is its own when it has
+ * one — a different asana to name than the row's — and otherwise the row's
+ * figure, when it asks about a figure. Its choices' pictures are only ever its
+ * own, as drafted for it: the row's under another question, or new ones.
  */
 export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem): CustomPaperItem {
+  const images = similarQuestionImages(similar.images);
+  const own = images.filter((image) => image.option == null);
+  const choices = images.filter((image) => image.option != null);
   return {
     ...row,
     question: similar.question,
@@ -510,11 +516,17 @@ export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem
     explanation: similar.explanation ?? '',
     markingScheme: similar.markingScheme ?? [],
     mistakes: similar.mistakes ?? [],
-    // The row's figure, when the similar question asks about a figure; never
-    // the row's option pictures, because a similar question's choices are its own.
-    images: refersToFigure(similar.question)
-      ? (row.images ?? []).filter((image) => image.option == null)
-      : [],
+    // Its own picture; else the row's figure, when the similar question asks
+    // about a figure. Then its choices' pictures — never taken from the row
+    // here, because a similar question's choices are its own.
+    images: [
+      ...(own.length
+        ? own
+        : refersToFigure(similar.question)
+          ? (row.images ?? []).filter((image) => image.option == null)
+          : []),
+      ...choices,
+    ],
     similar: undefined,
     aiDrafted: undefined,
     bankId: null,

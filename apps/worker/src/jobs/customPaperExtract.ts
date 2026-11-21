@@ -12,7 +12,13 @@ import {
   type SimilarQuestionItem,
   type VideoDTO,
 } from '@cwy/config/contracts';
-import { figureMediaFor, placeOf, questionTypeFor, subjectConcepts } from '@cwy/core';
+import {
+  figureMediaFor,
+  placeOf,
+  questionPictureStore,
+  questionTypeFor,
+  subjectConcepts,
+} from '@cwy/core';
 import {
   AiContentRefused,
   AiNotConfigured,
@@ -44,7 +50,7 @@ import { withFigureCrops } from '../lib/figureCrops';
  * sends the original bytes through OpenRouter, files each extracted question
  * under one of the subject's real sub-topics in a second, much smaller call,
  * drafts each row's similar questions — what a student meets at tries 2 and 3
- * instead of the same question again — finds two to five YouTube videos for
+ * instead of the same question again — finds three YouTube videos for
  * each, and persists the rows for review. Nothing is published from here.
  *
  * The byte hash is calculated before the paid model call, so re-uploading the
@@ -144,7 +150,14 @@ type DraftRow = Omit<PaperSolveItem, 'figures'> & {
  * question again), and the editor can draft them for one row at a time.
  */
 async function withSimilarQuestions(
-  paper: { id: string; board: string; grade: string; subjectId: string | null },
+  paper: {
+    id: string;
+    tenantId: string;
+    teacherId: string;
+    board: string;
+    grade: string;
+    subjectId: string | null;
+  },
   items: DraftRow[],
   /** The uploaded paper, for the rows whose figure is still only a place on a page. */
   pdf: AiMedia,
@@ -163,7 +176,8 @@ async function withSimilarQuestions(
       subjectSlug: subject?.slug ?? null,
       subjectName: subject?.name ?? '',
       // A question with a figure is drafted looking at it: its similar
-      // questions are shown with the same figure.
+      // questions are shown with the same figure, or one drawn from it — and
+      // get picture choices when its choices are pictures.
       sources: await Promise.all(
         items.map(async (item) => ({
           index: item.index,
@@ -176,6 +190,8 @@ async function withSimilarQuestions(
         })),
       ),
       deadline: Date.now() + SIMILAR_BUDGET_MS,
+      // A drawn picture has the same owner as the figures cut from this paper.
+      storePicture: questionPictureStore({ tenantId: paper.tenantId, userId: paper.teacherId }),
     });
     logger.info('custom-paper-extract: similar questions drafted', {
       customPaperId: paper.id,
@@ -210,7 +226,7 @@ const VIDEO_BUDGET_MS = 60_000;
 const CROP_BUDGET_MS = 60_000;
 
 /**
- * Find two to five YouTube videos for every row that has none — the help the
+ * Find three YouTube videos for every row that has none — the help the
  * exam plays after a student's second try. Here, before 'review', for the same
  * reason as the similar questions: the editor saves rows whole.
  *

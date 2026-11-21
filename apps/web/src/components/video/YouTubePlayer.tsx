@@ -92,6 +92,24 @@ export function formatDuration(seconds: number | null | undefined): string | nul
   return `${h > 0 ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
 }
 
+/** "1.2M views" — the short form YouTube itself prints beside a video. */
+export function formatViews(views: number | null | undefined): string | null {
+  if (views === null || views === undefined || views < 0) return null;
+  const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+  return `${compact.format(views)} ${views === 1 ? 'view' : 'views'}`;
+}
+
+/** "3 months ago", from when a video was published; null when that is unknown. */
+export function formatAge(publishedAt: string | null | undefined, now = Date.now()): string | null {
+  const ms = publishedAt ? Date.parse(publishedAt) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  const days = Math.max(0, Math.floor((now - ms) / 86_400_000));
+  const rtf = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
+  if (days < 30) return rtf.format(-days, 'day');
+  if (days < 365) return rtf.format(-Math.floor(days / 30), 'month');
+  return rtf.format(-Math.floor(days / 365), 'year');
+}
+
 export function YouTubePlayer({
   video,
   next,
