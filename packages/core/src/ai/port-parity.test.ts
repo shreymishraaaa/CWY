@@ -23,6 +23,7 @@ import {
   conceptTagSystemPrompt,
   figureFindSystemPrompt,
   similarCheckSystemPrompt,
+  similarPictureSystemPrompt,
   similarQuestionsSystemPrompt,
   teamDraftSystemPrompt,
   paperSystemPrompt,
@@ -160,6 +161,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar questions', similarQuestionsSystemPrompt('ICSE', 'TWELVE', '- guidance')],
     ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
     ['figure find', figureFindSystemPrompt('ICSE', 'TWELVE')],
+    ['similar picture', similarPictureSystemPrompt('ICSE', 'TWELVE')],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });

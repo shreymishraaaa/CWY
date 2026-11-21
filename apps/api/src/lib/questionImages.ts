@@ -1,7 +1,8 @@
 import {
   draftQuestionImages,
   paperFigureRefs,
-  questionImageKeys,
+  rowPictureKeys,
+  similarQuestionImages,
   type PaperFigureRef,
   type QuestionImageItem,
 } from '@cwy/config/contracts';
@@ -37,20 +38,27 @@ export function isPictureKeyOf(key: string, tenants: readonly string[]): boolean
 }
 
 /**
- * The rows' pictures, each checked: the 1-based index of the first row naming
- * a key none of `tenants` holds, or null when every key is theirs.
+ * The rows' pictures, each checked — its own and its similar questions': the
+ * 1-based index of the first row naming a key none of `tenants` holds, or
+ * null when every key is theirs.
  */
 export function rowWithForeignPicture(
-  rows: readonly { index: number; images?: QuestionImageItem[] | null }[],
+  rows: readonly {
+    index: number;
+    images?: QuestionImageItem[] | null;
+    similar?: { images?: QuestionImageItem[] | null }[] | null;
+  }[],
   tenants: readonly string[],
 ): number | null {
   for (const row of rows) {
-    if (questionImageKeys(row.images).some((key) => !isPictureKeyOf(key, tenants))) {
+    if (rowPictureKeys(row).some((key) => !isPictureKeyOf(key, tenants))) {
       return row.index;
     }
   }
   return null;
 }
+
+type StoredRow = { index?: unknown; images?: unknown; figures?: unknown; similar?: unknown };
 
 /**
  * Rows as a draft keeps them. A row sent without `images` (or `figures`) — from
@@ -58,13 +66,23 @@ export function rowWithForeignPicture(
  * index had: the whole list is written on every save, and a missing field must
  * not read as "remove them all". A row that sends them is stored as sent,
  * through the draft rule, so no URL is ever kept.
+ *
+ * Its similar questions the same way: one sent without `images` keeps the
+ * pictures of the stored similar question with the same text — its figure and
+ * its choices' — by text, not place, because removing the first moves the
+ * second into its place.
  */
 export function withStoredPictures<
-  T extends { index: number; images?: QuestionImageItem[]; figures?: unknown },
+  T extends {
+    index: number;
+    images?: QuestionImageItem[];
+    figures?: unknown;
+    similar?: { question: string; images?: QuestionImageItem[] }[];
+  },
 >(rows: T[], stored: unknown): (T & { images: QuestionImageItem[]; figures: PaperFigureRef[] })[] {
-  const before = new Map<number, { images?: unknown; figures?: unknown }>();
+  const before = new Map<number, StoredRow>();
   if (Array.isArray(stored)) {
-    for (const row of stored as { index?: unknown; images?: unknown; figures?: unknown }[]) {
+    for (const row of stored as StoredRow[]) {
       if (typeof row?.index === 'number') before.set(row.index, row);
     }
   }
@@ -72,7 +90,18 @@ export function withStoredPictures<
     const old = before.get(row.index);
     const images = draftQuestionImages(row.images === undefined ? old?.images : row.images);
     const figures = paperFigureRefs(row.figures === undefined ? old?.figures : row.figures);
-    return { ...row, images, figures };
+    const oldSimilar = Array.isArray(old?.similar)
+      ? (old.similar as { question?: unknown; images?: unknown }[])
+      : [];
+    const similar = row.similar?.map((s) => ({
+      ...s,
+      images: similarQuestionImages(
+        s.images === undefined
+          ? oldSimilar.find((o) => o?.question === s.question)?.images
+          : s.images,
+      ),
+    }));
+    return { ...row, images, figures, ...(similar ? { similar } : {}) };
   });
 }
 

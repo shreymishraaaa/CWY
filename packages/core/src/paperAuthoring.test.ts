@@ -418,6 +418,50 @@ describe('an editor row as a Question', () => {
     ).toEqual([pic(1)]);
   });
 
+  // "Identify the asana" about a different asana: its own picture, never the
+  // row's — which shows the row's asana, and would give the row's answer.
+  it('shows a similar question with a picture of its own that picture, not the row’s', () => {
+    const row = item({
+      type: 'MCQ',
+      answer: 'Shavasana',
+      options: ['Shavasana', 'Padmasana'],
+      correctOptionIdx: 0,
+      images: [pic(1), pic(2, { option: 0 })],
+    });
+    const similar = similarAsItem(row, {
+      question: 'Identify the asana shown in the picture.',
+      answer: 'Vrikshasana',
+      options: ['Tadasana', 'Vrikshasana'],
+      correctOptionIdx: 1,
+      images: [pic(9)],
+    });
+    // Neither the row's figure nor the row's option picture comes with it.
+    expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual([pic(9)]);
+  });
+
+  // "Which of these is Vajrasana?" over four pictures: the choices are its own.
+  it('publishes a similar question’s picture choices with it, each with its choice', () => {
+    const labels = ['Figure (a)', 'Figure (b)', 'Figure (c)'];
+    const row = item({
+      type: 'MCQ',
+      question: 'Which of these is Shavasana?',
+      answer: 'Figure (a)',
+      options: labels,
+      correctOptionIdx: 0,
+      images: [pic(1, { option: 0 }), pic(2, { option: 1 }), pic(3, { option: 2 })],
+    });
+    const drawn = [pic(7, { option: 0 }), pic(8, { option: 1 }), pic(9, { option: 2 })];
+    const similar = similarAsItem(row, {
+      question: 'Which of these is Vajrasana?',
+      answer: 'Figure (b)',
+      options: labels,
+      correctOptionIdx: 1,
+      images: [...drawn, pic(6, { option: 5 })],
+    });
+    // A picture for a choice it does not have is not published.
+    expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual(drawn);
+  });
+
   it('places a tagged row by its tag, and an untagged one by its concept', () => {
     expect(placeOf('CBSE', 'TEN', 'Mathematics', 'Paper title', CONCEPTS[0], 'x')).toMatchObject({
       gradeLabel: '10',

@@ -1287,7 +1287,7 @@ teacherRouter.post(
 
 /**
  * POST /api/v1/teacher/custom-papers/:id/videos — find one row's YouTube
- * videos again. An upload finds two to five for every row while it is read;
+ * videos again. An upload finds three for every row while it is read;
  * this is for a row typed in, picked from the bank or re-tagged since, and
  * replaces what the row had only when it finds some.
  */
@@ -1409,6 +1409,7 @@ teacherRouter.post(
         subjectId: paper.subjectId,
         item,
         pdfKey: paper.s3Key,
+        owner: { tenantId: req.tenant!.id, userId: req.user!.id },
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');

@@ -714,7 +714,7 @@ async function draftRowFor(req: Request, res: Response, index: number) {
     fail(res, 400, 'This paper has no subject. Start it again and choose one.');
     return null;
   }
-  return { row, items, at, subject };
+  return { row, items, at, subject, tenantId };
 }
 
 /**
@@ -870,7 +870,7 @@ platformPapersRouter.post(
     if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
     const found = await draftRowFor(req, res, parsed.data.index);
     if (!found) return;
-    const { row, items, at, subject } = found;
+    const { row, items, at, subject, tenantId } = found;
     const item = items[at]!;
     if (!item.question?.trim() || !item.answer?.trim()) {
       return fail(res, 400, 'Write the question and its answer before asking for similar ones.');
@@ -884,6 +884,8 @@ platformPapersRouter.post(
         subjectId: subject.id,
         item,
         pdfKey: row.s3Key,
+        // CWY's own pictures, like the ones an operator uploads here.
+        owner: { tenantId, userId: req.user!.id },
       });
     } catch (err) {
       return aiFailure(req, res, err, 'similar');

@@ -511,6 +511,10 @@ export interface VideoDTO {
   thumbnailUrl: string | null;
   /** Length in seconds, when the Data API said; absent on older results. */
   durationSeconds?: number | null;
+  /** Views when it was found — what "most popular" ranked on. Absent on older results. */
+  views?: number | null;
+  /** When it was published (ISO 8601) — what "most recent" ranked on. Absent on older results. */
+  publishedAt?: string | null;
 }
 
 /** `GET /videos/search`. `configured` is false when no YouTube key is set. */
@@ -606,7 +610,7 @@ export interface CustomPaperItem {
   /** The video shown with the second try's help. Blank means a search for the sub-topic. */
   videoRef?: string | null;
   /**
-   * The YouTube videos for this question — two to five, found while the upload
+   * The YouTube videos for this question — three, found while the upload
    * is read, or by "Find videos" in the editor — played in the exam's own
    * player with the help after try 2. Its similar questions carry the same.
    */
@@ -657,6 +661,18 @@ export interface SimilarQuestionItem {
   markingScheme?: { step: string; marks: number }[];
   /** TEAM's M: the slips this question invites. */
   mistakes?: string[];
+  /**
+   * Its own pictures. Without an `option`: its figure, when it asks about a
+   * different one from its row's — the row names the asana in its figure, so
+   * this one names another, drawn by AI while it was drafted
+   * (`drawSimilarPicture`). Absent, it is shown its row's figure when its text
+   * refers to one (`similarAsItem`).
+   *
+   * With an `option`: that choice's picture, when its row's choices are
+   * pictures — the row's own, under another question about them, or new ones
+   * drawn for it ("which of these is Vajrasana?" over four other asanas).
+   */
+  images?: QuestionImageItem[];
 }
 
 /**

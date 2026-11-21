@@ -69,3 +69,69 @@ describe('a saved row’s pictures', () => {
     expect(row!.images![0]).not.toHaveProperty('url');
   });
 });
+
+describe('a similar question’s picture', () => {
+  it('is checked like the row’s own', () => {
+    expect(
+      rowWithForeignPicture(
+        [{ index: 4, images: [], similar: [{ images: [{ key: own(7) }] }, { images: [] }] }],
+        ['school'],
+      ),
+    ).toBeNull();
+    expect(
+      rowWithForeignPicture(
+        [{ index: 4, images: [], similar: [{ images: [] }, { images: [{ key: other(7) }] }] }],
+        ['school', 'cwy'],
+      ),
+    ).toBe(4);
+  });
+
+  it('is kept, by its text, when sent without one — and removed when sent empty', () => {
+    const stored = [
+      {
+        index: 1,
+        similar: [
+          { question: 'Identify the asana.', images: [{ key: own(8) }] },
+          { question: 'Which part rests on the mat?' },
+        ],
+      },
+    ];
+    // The first was removed in a tab from before pictures; the second moved up.
+    const [kept] = withStoredPictures(
+      [
+        {
+          index: 1,
+          similar: [{ question: 'Identify the asana.' }, { question: 'Name it.', images: [] }],
+        },
+      ],
+      stored,
+    );
+    expect(kept!.similar![0]!.images).toEqual([
+      { key: own(8), width: null, height: null, alt: null },
+    ]);
+    expect(kept!.similar![1]!.images).toEqual([]);
+  });
+
+  it('keeps its choices’ pictures, one per choice, and never what one was cut from', () => {
+    const box: [number, number, number, number] = [0, 0, 500, 500];
+    const cut = { key: own(1), option: 0, source: { key: own(9), box } };
+    const [row] = withStoredPictures(
+      [
+        {
+          index: 1,
+          similar: [
+            {
+              question: 'Which of these is Vajrasana?',
+              images: [cut, { key: own(2), option: 1 }, { key: own(3), option: 1 }],
+            },
+          ],
+        },
+      ],
+      [],
+    );
+    expect(row!.similar![0]!.images).toEqual([
+      { key: own(1), width: null, height: null, alt: null, option: 0 },
+      { key: own(2), width: null, height: null, alt: null, option: 1 },
+    ]);
+  });
+});

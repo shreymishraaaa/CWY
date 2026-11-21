@@ -19,6 +19,18 @@
  *     costs a try that asks the paper's question again; a wrong key would mark
  *     every student who meets it.
  *
+ * A draft of a question with a figure may ask about a NEW picture of its own
+ * — "identify the asana" about a different asana — which the drafting call
+ * describes and ./similarPictures draws before the answer check, so the check
+ * solves it looking at the picture a student will see. A draft whose picture
+ * cannot be drawn is dropped: it cannot be answered without one.
+ *
+ * A question whose choices are pictures gets drafts whose choices are pictures
+ * too, under its own labels: its own pictures asked about another way, or new
+ * ones drawn one per choice ("which of these is Vajrasana?" over four other
+ * asanas). Drawn pictures are stored only once their draft has passed the
+ * check, so a dropped draft leaves nothing behind.
+ *
  * Nothing here throws for one bad chunk: drafting is an extra on top of a read
  * paper, so a failure leaves rows without similar questions — which publish
  * accepts, and the editor can draft again — never a lost upload.
@@ -28,6 +40,7 @@ import { logger, type Board, type Grade } from '@cwy/config';
 import {
   SIMILAR_PER_QUESTION,
   similarQuestionProblem,
+  type QuestionImageItem,
   type QuestionType,
   type SimilarQuestionItem,
 } from '@cwy/config/contracts';
@@ -48,6 +61,7 @@ import {
 import { screenInput, screenOutput } from './guardrails';
 import { subjectGuidanceFor } from './subject-prompts';
 import { toSourceNotation, usesLatex } from './plainMath';
+import { PICTURE_BRIEF_CHARS, drawSimilarPicture } from './similarPictures';
 
 /** Questions per drafting call: small enough to finish well inside one attempt's timeout. */
 export const SIMILAR_CHUNK_SIZE = 6;
@@ -110,6 +124,8 @@ export const similarQuestionsJsonSchema = {
                   },
                 },
                 mistakes: { type: 'array', items: { type: 'string' } },
+                pictureBrief: { type: ['string', 'null'] },
+                choiceBriefs: { type: ['array', 'null'], items: { type: 'string' } },
               },
               required: [
                 'question',
@@ -120,6 +136,8 @@ export const similarQuestionsJsonSchema = {
                 'explanation',
                 'markingScheme',
                 'mistakes',
+                'pictureBrief',
+                'choiceBriefs',
               ],
             },
           },
@@ -167,7 +185,8 @@ export interface SimilarSource {
   /**
    * The question's figures. A row with any is drafted on its own call with
    * them attached, because its similar questions are shown with the same
-   * figure and have to be written — and checked — looking at it.
+   * figure, or a new one drawn in its style, and have to be written — and
+   * checked — looking at it.
    */
   figures?: AiMedia[];
   /**
@@ -175,16 +194,54 @@ export interface SimilarSource {
    * the figure is printed on, so the model knows where to look.
    */
   figurePages?: number[];
+  /**
+   * When every choice of an MCQ is a picture: each one, in choice order. Its
+   * drafts' choices are pictures too, so a row with these is drafted on its
+   * own call, looking at them. Never also in `figures`.
+   */
+  choicePictures?: ChoicePicture[];
+}
+
+/** One picture choice: the row's picture, and the same picture as the model is shown it. */
+export interface ChoicePicture {
+  image: QuestionImageItem;
+  media: AiMedia;
+}
+
+/**
+ * A draft as it leaves the model: the similar question, and what any new
+ * picture it asks about must show — its figure (`pictureBrief`), or each of
+ * its choices (`choiceBriefs`). Briefs are spent drawing and never stored.
+ */
+export type SimilarDraft = SimilarQuestionItem & { pictureBrief?: string; choiceBriefs?: string[] };
+
+/**
+ * A source's picture choices: one for every choice, or none. A row with some
+ * of its choices pictured and others not has text choices, as it always did.
+ */
+function pictureChoicesOf(source: SimilarSource): ChoicePicture[] {
+  const choices = source.type === 'MCQ' ? (source.choicePictures ?? []) : [];
+  return choices.length >= 2 &&
+    choices.length <= MAX_OPTIONS &&
+    choices.length === (source.options?.length ?? 0)
+    ? choices
+    : [];
 }
 
 /**
  * One raw draft, normalised — or null when it fails the publish rule or the
  * output screen. Exported so the acceptance rules are tested directly.
+ *
+ * A picture brief is kept only for a source with a figure: a question with no
+ * picture has no picture to replace, and a brief there is the model inventing
+ * one.
+ *
+ * A source whose choices are pictures gets picture choices whatever the model
+ * wrote: its own labels, in order — never the model's words, which would name
+ * what each picture shows, the answer — over its own pictures, or over one new
+ * picture per choice when the draft describes them (`choiceBriefs`).
  */
-export function normalizeSimilarDraft(
-  raw: unknown,
-  source: SimilarSource,
-): SimilarQuestionItem | null {
+export function normalizeSimilarDraft(raw: unknown, source: SimilarSource): SimilarDraft | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const record = raw as Record<string, unknown>;
   const isMcq = source.type === 'MCQ';
@@ -193,7 +250,23 @@ export function normalizeSimilarDraft(
   const latex = usesLatex([source.question, ...(source.options ?? [])].join(' '));
   const text = (v: unknown): string => toSourceNotation(rawText(v), latex);
 
-  const options = isMcq && Array.isArray(record.options) ? record.options.map(text) : null;
+  const choices = pictureChoicesOf(source);
+  const choiceBriefs = (
+    choices.length && Array.isArray(record.choiceBriefs) ? record.choiceBriefs : []
+  ).map((brief) => clamp(rawText(brief), PICTURE_BRIEF_CHARS));
+  // A picture for every choice, or none drawn: a set missing one cannot be asked.
+  if (
+    choiceBriefs.length &&
+    (choiceBriefs.length !== choices.length || choiceBriefs.some((b) => !b))
+  ) {
+    return null;
+  }
+
+  const options = choices.length
+    ? [...source.options!]
+    : isMcq && Array.isArray(record.options)
+      ? record.options.map(text)
+      : null;
   const idx = record.correctOptionIdx;
   const correctOptionIdx = isMcq && typeof idx === 'number' && Number.isInteger(idx) ? idx : null;
 
@@ -221,9 +294,34 @@ export function normalizeSimilarDraft(
     explanation: text(record.explanation),
     markingScheme: Math.abs(schemeTotal - marks) < 1e-9 ? scheme : [],
     mistakes: (Array.isArray(record.mistakes) ? record.mistakes.map(text) : []).filter(Boolean),
+    // The source's own pictures, under another question about them. No alt:
+    // words that say what a picture shows would say which choice is right.
+    ...(choices.length && !choiceBriefs.length
+      ? {
+          images: choices.map(({ image }, option) => ({
+            key: image.key,
+            width: image.width ?? null,
+            height: image.height ?? null,
+            alt: null,
+            option,
+          })),
+        }
+      : {}),
   };
+  const pictureBrief = source.figures?.length
+    ? clamp(rawText(record.pictureBrief), PICTURE_BRIEF_CHARS)
+    : '';
 
-  if (similarQuestionProblem({ ...source, options: source.options ?? null }, draft)) return null;
+  // A draft with a brief will have that picture of its own, or be dropped;
+  // one over the source's own pictures must ask something else about them.
+  const row = {
+    type: source.type,
+    question: source.question,
+    options: source.options ?? null,
+    images: choices.map(({ image }) => image),
+  };
+  const toDraw = { picture: Boolean(pictureBrief), choices: choiceBriefs.length > 0 };
+  if (similarQuestionProblem(row, draft, toDraw)) return null;
 
   const screened = [
     draft.question,
@@ -232,9 +330,15 @@ export function normalizeSimilarDraft(
     draft.lightHint,
     draft.explanation,
     ...(draft.mistakes ?? []),
+    pictureBrief,
+    ...choiceBriefs,
   ].join(' ');
   if (screenOutput(screened, { surface: 'similar_questions' }).tripped) return null;
-  return draft;
+  return {
+    ...draft,
+    ...(pictureBrief ? { pictureBrief } : {}),
+    ...(choiceBriefs.length ? { choiceBriefs } : {}),
+  };
 }
 
 /** Run `task` over `items`, at most `width` at a time, in order of completion. */
@@ -249,37 +353,99 @@ async function inPool<T>(items: T[], width: number, task: (item: T) => Promise<v
   await Promise.all(lanes);
 }
 
+interface CheckEntry {
+  index: number;
+  draft: SimilarDraft;
+}
+
+/** What was drawn for one draft: its figure, and its choices' pictures in choice order. */
+interface DrawnPictures {
+  picture?: AiMedia;
+  choices?: AiMedia[];
+}
+
+/** One drafting chunk's pictures, as each AI call after the draft attaches them. */
+interface ChunkPictures {
+  /** The row's figure, when the chunk is one row with one. */
+  figures?: AiMedia[];
+  figurePages?: number[];
+  /** The row's picture choices, when the chunk is one row whose choices are pictures. */
+  choices: AiMedia[];
+}
+
 /**
  * Solve each MCQ draft again without its key; keep only the drafts whose two
- * answers agree. When the check cannot be run (a timeout, the budget spent),
- * the drafts are kept as written and the teacher's review is the check — the
- * call is logged so an operator can see how often that happens.
+ * answers agree. A draft with pictures drawn for it is solved looking at
+ * those, on a call of its own; the rest together, looking at the row's figure
+ * and picture choices when the chunk had them. When a check cannot be run (a
+ * timeout, the budget spent), its drafts are kept as written and the teacher's
+ * review is the check — the call is logged so an operator can see how often.
  */
 async function keepCheckedDrafts(args: {
   board: Board;
   grade: Grade;
-  drafts: Map<number, SimilarQuestionItem[]>;
+  drafts: Map<number, SimilarDraft[]>;
   sources: Map<number, SimilarSource>;
   deadline: number;
-  /** The figure every question in this check refers to, when the chunk had one. */
+  row: ChunkPictures;
+  drawn: ReadonlyMap<SimilarDraft, DrawnPictures>;
+}): Promise<void> {
+  const mcq: CheckEntry[] = [...args.drafts].flatMap(([index, drafts]) =>
+    args.sources.get(index)?.type === 'MCQ' ? drafts.map((draft) => ({ index, draft })) : [],
+  );
+  const shared = mcq.filter(({ draft }) => !args.drawn.has(draft));
+  const groups: CheckGroup[] = [
+    ...(shared.length ? [{ entries: shared, ...args.row }] : []),
+    ...mcq.flatMap((entry) => {
+      const drawn = args.drawn.get(entry.draft);
+      if (!drawn) return [];
+      // Its own figure when one was drawn, else the row's; its own choices likewise.
+      const figure = drawn.picture
+        ? { figures: [drawn.picture] }
+        : { figures: args.row.figures, figurePages: args.row.figurePages };
+      return [{ entries: [entry], ...figure, choices: drawn.choices ?? args.row.choices }];
+    }),
+  ];
+  const rejected = (await Promise.all(groups.map((group) => checkGroup(args, group)))).flat();
+  for (const { index, draft } of rejected) {
+    args.drafts.set(
+      index,
+      (args.drafts.get(index) ?? []).filter((d) => d !== draft),
+    );
+  }
+  if (rejected.length) {
+    logger.info('similar-questions: drafts dropped by the answer check', {
+      dropped: rejected.length,
+    });
+  }
+}
+
+/** The drafts one check call solves, and the pictures it attaches: figure first, then choices. */
+interface CheckGroup {
+  entries: CheckEntry[];
   figures?: AiMedia[];
   figurePages?: number[];
-}): Promise<void> {
-  const refs = new Map<string, { index: number; draft: SimilarQuestionItem }>();
-  const questions: { ref: string; text: string; options: string[] }[] = [];
-  for (const [index, drafts] of args.drafts) {
-    if (args.sources.get(index)?.type !== 'MCQ') continue;
-    for (const draft of drafts) {
-      const ref = `C${questions.length + 1}`;
-      refs.set(ref, { index, draft });
-      questions.push({
-        ref,
-        text: clamp(draft.question, QUESTION_CHARS),
-        options: (draft.options ?? []).map((o) => clamp(o, OPTION_CHARS)),
-      });
-    }
-  }
-  if (questions.length === 0) return;
+  choices?: AiMedia[];
+}
+
+/** One check call: the drafts whose answers disagree, or none when it cannot be run. */
+async function checkGroup(
+  args: { board: Board; grade: Grade; deadline: number },
+  group: CheckGroup,
+): Promise<CheckEntry[]> {
+  const refs = new Map<string, CheckEntry>();
+  const questions = group.entries.map((entry, i) => {
+    const ref = `C${i + 1}`;
+    refs.set(ref, entry);
+    return {
+      ref,
+      text: clamp(entry.draft.question, QUESTION_CHARS),
+      options: (entry.draft.options ?? []).map((o) => clamp(o, OPTION_CHARS)),
+    };
+  });
+  const figures = group.figures ?? [];
+  const choices = group.choices ?? [];
+  const attached = [...figures, ...choices];
 
   let checked: SimilarCheckResponse;
   try {
@@ -287,10 +453,13 @@ async function keepCheckedDrafts(args: {
       system: similarCheckSystemPrompt(args.board, args.grade),
       user: similarCheckHumanPrompt({
         questions,
-        figure: Boolean(args.figures?.length),
-        figurePages: args.figurePages,
+        figure: figures.length > 0,
+        figurePages: group.figurePages,
+        ...(choices.length
+          ? { choicePictures: { first: figures.length + 1, count: choices.length } }
+          : {}),
       }),
-      ...(args.figures?.length ? { images: args.figures } : {}),
+      ...(attached.length ? { images: attached } : {}),
       schema: similarCheckResponseSchema,
       responseJsonSchema: similarCheckJsonSchema,
       maxOutputTokens: SIMILAR_CHECK_MAX_OUTPUT_TOKENS,
@@ -303,19 +472,144 @@ async function keepCheckedDrafts(args: {
       drafts: questions.length,
       err: err instanceof Error ? err.name : String(err),
     });
-    return;
+    return [];
   }
 
   const verdict = new Map(checked.answers.map((a) => [a.ref.toUpperCase(), a.correctOptionIdx]));
-  let dropped = 0;
-  for (const [ref, { index, draft }] of refs) {
-    // No verdict for a draft is a disagreement, not a pass.
-    if (verdict.get(ref) === draft.correctOptionIdx) continue;
-    const kept = (args.drafts.get(index) ?? []).filter((d) => d !== draft);
-    args.drafts.set(index, kept);
-    dropped += 1;
+  // No verdict for a draft is a disagreement, not a pass.
+  return [...refs]
+    .filter(([ref, { draft }]) => verdict.get(ref) !== draft.correctOptionIdx)
+    .map(([, entry]) => entry);
+}
+
+/**
+ * Pictures drawn at once for one chunk. A draft with picture choices is four
+ * or so calls, and three chunks draw side by side; this keeps the image model
+ * from being asked for a paper's worth at once.
+ */
+const DRAW_CONCURRENCY = 4;
+
+/**
+ * Draw every picture the drafts describe: a figure from its `pictureBrief`, in
+ * the style of the row's figure, and each choice from its `choiceBriefs`, in
+ * the style of the row's choices. A draft missing any of its pictures is
+ * dropped — it asks about a picture nobody can see — and so is every one that
+ * wants a picture when there is nowhere to keep one. Nothing is stored yet.
+ */
+async function drawDraftPictures(args: {
+  board: Board;
+  grade: Grade;
+  subject: string;
+  drafts: Map<number, SimilarDraft[]>;
+  row: ChunkPictures;
+  deadline: number;
+  canStore: boolean;
+}): Promise<Map<SimilarDraft, DrawnPictures>> {
+  const jobs = [...args.drafts.values()].flat().flatMap((draft) => [
+    ...(draft.pictureBrief
+      ? [{ draft, choice: null, brief: draft.pictureBrief, reference: args.row.figures }]
+      : []),
+    ...(draft.choiceBriefs ?? []).map((brief, choice) => ({
+      draft,
+      choice,
+      brief,
+      reference: args.row.choices,
+    })),
+  ]);
+  const drawn = new Map<SimilarDraft, DrawnPictures>();
+  const failed = new Set<SimilarDraft>(args.canStore ? [] : jobs.map((job) => job.draft));
+  await inPool(
+    jobs.filter((job) => !failed.has(job.draft)),
+    DRAW_CONCURRENCY,
+    async (job) => {
+      // One missing picture already loses the draft; the rest are not worth drawing.
+      if (failed.has(job.draft)) return;
+      const picture = await drawSimilarPicture({
+        board: args.board,
+        grade: args.grade,
+        subject: args.subject,
+        brief: job.brief,
+        reference: job.reference,
+        deadline: args.deadline,
+      });
+      if (!picture) {
+        failed.add(job.draft);
+        return;
+      }
+      const entry = drawn.get(job.draft) ?? {};
+      if (job.choice === null) entry.picture = picture;
+      else (entry.choices ??= [])[job.choice] = picture;
+      drawn.set(job.draft, entry);
+    },
+  );
+  for (const draft of failed) drawn.delete(draft);
+  for (const [index, drafts] of args.drafts) {
+    args.drafts.set(
+      index,
+      drafts.filter((draft) => !failed.has(draft)),
+    );
   }
-  if (dropped) logger.info('similar-questions: drafts dropped by the answer check', { dropped });
+  if (jobs.length) {
+    logger.info('similar-questions: pictures drawn', {
+      drafts: drawn.size,
+      of: new Set(jobs.map((job) => job.draft)).size,
+      pictures: jobs.length,
+    });
+  }
+  return drawn;
+}
+
+/**
+ * Keep what was drawn for the drafts that passed, as their own pictures. A
+ * draft whose pictures cannot all be stored is dropped, like one whose
+ * pictures could not be drawn.
+ */
+async function storeDrawnPictures(args: {
+  drafts: Map<number, SimilarDraft[]>;
+  drawn: ReadonlyMap<SimilarDraft, DrawnPictures>;
+  storePicture?: (picture: AiMedia) => Promise<QuestionImageItem>;
+}): Promise<void> {
+  const { storePicture } = args;
+  for (const [index, drafts] of args.drafts) {
+    const kept = await Promise.all(
+      drafts.map(async (draft): Promise<SimilarDraft | null> => {
+        const drawn = args.drawn.get(draft);
+        if (!drawn) return draft;
+        if (!storePicture) return null;
+        try {
+          const own = drawn.picture ? [await storePicture(drawn.picture)] : [];
+          const choices = drawn.choices
+            ? await Promise.all(
+                drawn.choices.map(async (media, option) => ({
+                  ...(await storePicture(media)),
+                  option,
+                })),
+              )
+            : (draft.images ?? []);
+          draft.images = [...own, ...choices];
+          return draft;
+        } catch (err) {
+          logger.warn('similar-questions: a drawn picture could not be stored', {
+            err: err instanceof Error ? err.name : String(err),
+          });
+          return null;
+        }
+      }),
+    );
+    args.drafts.set(
+      index,
+      kept.filter((draft): draft is SimilarDraft => draft !== null),
+    );
+  }
+}
+
+/** Two drafts are one question asked twice when their words and every picture brief match. */
+function sameDraft(a: SimilarDraft, b: SimilarDraft): boolean {
+  return (
+    a.question === b.question &&
+    a.pictureBrief === b.pictureBrief &&
+    (a.choiceBriefs ?? []).join('\n') === (b.choiceBriefs ?? []).join('\n')
+  );
 }
 
 /**
@@ -333,6 +627,12 @@ export async function draftSimilarQuestions(args: {
   subjectName: string;
   sources: readonly SimilarSource[];
   deadline: number;
+  /**
+   * Stores a drawn picture as one of the paper's workspace's question pictures
+   * (`questionPictureStore` in @cwy/core). Absent, a draft that asks about a
+   * new picture is dropped: it cannot be answered without one.
+   */
+  storePicture?: (picture: AiMedia) => Promise<QuestionImageItem>;
 }): Promise<Map<number, SimilarQuestionItem[]>> {
   if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
   const out = new Map<number, SimilarQuestionItem[]>();
@@ -349,23 +649,30 @@ export async function draftSimilarQuestions(args: {
     const body = [source.question, ...(source.options ?? []), source.answer].join('\n');
     return source.question.trim() && !screenInput(body, { surface: 'similar_questions' }).tripped;
   });
-  // A row with a figure is a chunk of its own: its figure goes with the call,
-  // and one call's images must all belong to one question.
-  const plain = sources.filter((source) => !source.figures?.length);
-  const chunks: SimilarSource[][] = sources
-    .filter((source) => source.figures?.length)
-    .map((source) => [source]);
+  // A row with a figure or picture choices is a chunk of its own: its pictures
+  // go with the call, and one call's images must all belong to one question.
+  const pictured = (source: SimilarSource) =>
+    Boolean(source.figures?.length) || pictureChoicesOf(source).length > 0;
+  const plain = sources.filter((source) => !pictured(source));
+  const chunks: SimilarSource[][] = sources.filter(pictured).map((source) => [source]);
   for (let i = 0; i < plain.length; i += SIMILAR_CHUNK_SIZE) {
     chunks.push(plain.slice(i, i + SIMILAR_CHUNK_SIZE));
   }
 
   await inPool(chunks, SIMILAR_CONCURRENCY, async (chunk) => {
-    const figures = chunk.length === 1 ? chunk[0]!.figures : undefined;
-    const figurePages = figures?.length ? chunk[0]!.figurePages : undefined;
+    const solo = chunk.length === 1 ? chunk[0]! : null;
+    const figures = solo?.figures?.length ? solo.figures : undefined;
+    const row: ChunkPictures = {
+      figures,
+      figurePages: figures ? solo!.figurePages : undefined,
+      choices: solo ? pictureChoicesOf(solo).map(({ media }) => media) : [],
+    };
+    const attached = [...(row.figures ?? []), ...row.choices];
     const byRef = new Map<string, SimilarSource>();
     const questions: SimilarPromptQuestion[] = chunk.map((source, i) => {
       const ref = `Q${i + 1}`;
       byRef.set(ref, source);
+      const choices = pictureChoicesOf(source).length;
       return {
         ref,
         type: source.type,
@@ -378,6 +685,9 @@ export async function draftSimilarQuestions(args: {
         answer: clamp(source.answer, ANSWER_CHARS),
         figure: Boolean(source.figures?.length),
         figurePages: source.figures?.length ? source.figurePages : undefined,
+        ...(choices
+          ? { choicePictures: { first: (source.figures?.length ?? 0) + 1, count: choices } }
+          : {}),
       };
     });
 
@@ -386,7 +696,7 @@ export async function draftSimilarQuestions(args: {
       response = await generateJson({
         system,
         user: similarQuestionsHumanPrompt({ subject, questions }),
-        ...(figures?.length ? { images: figures } : {}),
+        ...(attached.length ? { images: attached } : {}),
         schema: similarQuestionsResponseSchema,
         responseJsonSchema: similarQuestionsJsonSchema,
         maxOutputTokens: SIMILAR_MAX_OUTPUT_TOKENS,
@@ -402,32 +712,50 @@ export async function draftSimilarQuestions(args: {
       return;
     }
 
-    const drafts = new Map<number, SimilarQuestionItem[]>();
+    const drafts = new Map<number, SimilarDraft[]>();
     const sourceByIndex = new Map(chunk.map((s) => [s.index, s]));
     for (const entry of response.items) {
       const source = byRef.get(entry.ref.toUpperCase());
       if (!source || drafts.has(source.index)) continue;
-      const kept: SimilarQuestionItem[] = [];
+      const kept: SimilarDraft[] = [];
       for (const raw of entry.similar) {
         const draft = normalizeSimilarDraft(raw, source);
-        // Two siblings with the same wording are one question asked twice.
-        if (!draft || kept.some((k) => k.question === draft.question)) continue;
+        // Two siblings with the same wording and the same pictures are one
+        // question asked twice; "Identify the asana" about two new asanas is not.
+        if (!draft || kept.some((k) => sameDraft(k, draft))) continue;
         kept.push(draft);
         if (kept.length >= SIMILAR_PER_QUESTION) break;
       }
       drafts.set(source.index, kept);
     }
 
+    const drawn = await drawDraftPictures({
+      board: args.board,
+      grade: args.grade,
+      subject,
+      drafts,
+      row,
+      deadline: args.deadline,
+      canStore: Boolean(args.storePicture),
+    });
     await keepCheckedDrafts({
       board: args.board,
       grade: args.grade,
       drafts,
       sources: sourceByIndex,
       deadline: args.deadline,
-      figures,
-      figurePages,
+      row,
+      drawn,
     });
-    for (const [index, kept] of drafts) if (kept.length) out.set(index, kept);
+    await storeDrawnPictures({ drafts, drawn, storePicture: args.storePicture });
+    // The briefs were for drawing; what is kept is the pictures they drew.
+    for (const [index, kept] of drafts) {
+      if (kept.length)
+        out.set(
+          index,
+          kept.map(({ pictureBrief: _brief, choiceBriefs: _briefs, ...item }) => item),
+        );
+    }
   });
 
   return out;

@@ -46,6 +46,8 @@ export const videoBody = z.object({
     .nullable()
     .default(null),
   durationSeconds: z.number().int().min(0).max(86_400).nullish(),
+  views: z.number().int().min(0).nullish(),
+  publishedAt: z.string().max(40).nullish(),
 });
 
 /**
@@ -270,6 +272,15 @@ export function storedQuestionImages(raw: unknown): QuestionImageItem[] {
   return draftQuestionImages(raw).map(({ source: _source, ...image }) => image);
 }
 
+/**
+ * A similar question's own pictures — its figure, and one per choice when its
+ * choices are pictures — by the stored rule: nothing a similar question shows
+ * is ever cut again, so it keeps no source.
+ */
+export function similarQuestionImages(raw: unknown): QuestionImageItem[] {
+  return storedQuestionImages(raw);
+}
+
 /** Every object key a row's pictures name — each picture and what it was cut from. */
 export function questionImageKeys(
   images: readonly QuestionImageItem[] | null | undefined,
@@ -278,6 +289,19 @@ export function questionImageKeys(
     ...new Set(
       (images ?? []).flatMap((image) => [image.key, ...(image.source ? [image.source.key] : [])]),
     ),
+  ];
+}
+
+/** Every key a paper row names: its own pictures and each of its similar questions'. */
+export function rowPictureKeys(row: {
+  images?: readonly QuestionImageItem[] | null;
+  similar?: readonly { images?: readonly QuestionImageItem[] | null }[] | null;
+}): string[] {
+  return [
+    ...new Set([
+      ...questionImageKeys(row.images),
+      ...(row.similar ?? []).flatMap((similar) => questionImageKeys(similar.images)),
+    ]),
   ];
 }
 
@@ -342,6 +366,14 @@ export const similarQuestionBody = z.object({
   explanation: z.string().max(4_000).optional().default(''),
   markingScheme: z.array(markingStepBody).max(20).optional().default([]),
   mistakes: z.array(z.string().max(300)).max(10).optional().default([]),
+  // No default: one sent from a tab opened before similar questions had
+  // pictures must not read as "remove its picture" (`withStoredPictures`).
+  images: z
+    .array(questionImageBody)
+    .max(MAX_ROW_IMAGES, {
+      error: `A similar question carries at most ${MAX_ROW_IMAGES} pictures.`,
+    })
+    .optional(),
 });
 
 /** One editable question row in a manual or extracted paper draft. */

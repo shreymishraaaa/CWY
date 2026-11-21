@@ -57,6 +57,10 @@ const schema = z.object({
   OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.6-flash'),
   OPENROUTER_SCAN_MODEL: z.string().min(1).default('google/gemini-3.8-flash'),
   OPENROUTER_TUTOR_MODEL: z.string().min(1).default('openai/gpt-6-astra'),
+  // Draws the new picture a similar question asks about (a different asana to
+  // name than the paper's). Must accept an image as input: the row's figure
+  // goes with the call, so the new picture is drawn in the same style.
+  OPENROUTER_IMAGE_MODEL: z.string().min(1).default('google/gemini-3.1-flash-image'),
 
   // YouTube Data API v3, for the students' in-app video library. Optional:
   // without it the library says videos are unavailable, and nothing else

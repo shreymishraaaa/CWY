@@ -1,7 +1,7 @@
 # Question videos (YouTube)
 
-Every question on an uploaded paper carries **two to five YouTube videos**. They
-are found while the paper is read, reviewed by the teacher with the rest of the
+Every question on an uploaded paper carries **three YouTube videos**: the most
+watched, the newest still widely watched, and the best of both. They are found while the paper is read, reviewed by the teacher with the rest of the
 paper, and played to a student **inside CWY** as the help after the second try.
 None of them ends on YouTube's screen of recommended videos.
 
@@ -43,18 +43,19 @@ for example `CBSE Class 10 Mathematics …`:
    AI wrote while reading the paper (for example "HCF by prime factorisation").
 2. **General:** the sub-topic the question was tagged with (for example
    "HCF and LCM").
-3. **Broad:** the topic, used only when a question still has fewer than two
+3. **Broad:** the topic, used only when a question still has fewer than three
    videos.
 
 The sub-topic searches run first because questions share them: a 30-question
 paper usually covers only a handful of sub-topics. Whatever budget is left goes
 on each question's specific search. A question's list is its specific results
-first, then its sub-topic's, capped at five.
+first, then its sub-topic's, capped at three.
 
 **Which videos are dropped.** The search asks for embeddable, syndicated videos
-under SafeSearch strict, in English, for region `IN`. It asks for ten
-candidates (the same 100 units as five). A second call (`videos.list`, 1 unit)
-then drops any video that:
+under SafeSearch strict, in English, for region `IN`. It asks for twenty-five
+candidates, in order of relevance (the same 100 units as five). A second call
+(`videos.list`, 1 unit, whatever it returns) reads each one's length, status and
+view count, and drops any video that:
 
 - is not public, or not embeddable;
 - is blocked in India;
@@ -62,7 +63,20 @@ then drops any video that:
 - is shorter than 60 seconds (Shorts).
 
 Videos longer than 30 minutes (full lectures) are kept only when they are
-needed to reach two.
+needed to reach three.
+
+**Which three are kept** (`pickVideos`). Only the 15 most relevant playable
+candidates are judged, so a popular video about something else never displaces
+one about the question. Of those:
+
+1. **Most popular:** the most viewed.
+2. **Most recent:** the newest of those viewed at least as often as the middle
+   one, so it is current without being a video nobody has watched yet.
+3. **Best of both:** the lowest combined place by views and by date.
+
+Ties keep relevance order. If the details call fails, the three most relevant
+are kept. The editor shows each video's views and age beside it, so the teacher
+sees why it was chosen.
 
 **Nothing fails because of videos.** With no key, a spent quota or no results,
 the paper still reaches review and still publishes. The editor shows which
@@ -75,7 +89,7 @@ video library.
 | Piece                                                                 | File                                                                                                                                          |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Search, details filter, cache, the paper-wide planner                 | `packages/utilities/src/youtube.ts`                                                                                                           |
-| The three searches per question, the 2–5 limits, stored-video parsing | `packages/config/src/contracts/authoring.ts` (`questionVideoQueries`, `QUESTION_VIDEOS`), `api.ts` (`videoBody`, `storedVideos`)              |
+| The three searches per question, the limit of 3, stored-video parsing | `packages/config/src/contracts/authoring.ts` (`questionVideoQueries`, `QUESTION_VIDEOS`), `api.ts` (`videoBody`, `storedVideos`)              |
 | Finding videos during an upload                                       | `apps/worker/src/jobs/customPaperExtract.ts` (`withVideos`)                                                                                   |
 | "Find videos" for one row                                             | `POST /teacher/custom-papers/:id/videos`, `POST /platform/papers/drafts/:id/videos` (`findRowVideos` in `apps/api/src/lib/paperAuthoring.ts`) |
 | Stored on the question                                                | `Question.videos` (JSONB array), written at publish by `questionFieldsFromItem`                                                               |
