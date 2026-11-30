@@ -718,7 +718,7 @@ async function main(): Promise<void> {
   // key of each node. Re-running this converges rather than duplicating, and
   // inserting a chapter no longer shifts what every question after it is
   // attached to.
-  const tree = await syncEverySubject(prisma, year);
+  const tree = await syncEverySubject(prisma, year, 'lay-out');
   console.log(
     `Synced ${tree.subjects} subject(s) across boards/grades; ${tree.offered} new topic offering(s) to schools.`,
   );

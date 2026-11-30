@@ -31,15 +31,14 @@ const everyName = (subject: SeedSubject) => [
 ];
 
 describe.each(cohorts)('$cohort', ({ cohort, subjects }) => {
-  it('writes each subject once, and only subjects that exist', () => {
-    const names = subjects.map((subject) => subject.name);
+  // A subject's other names are matched against an installation's rows too, so
+  // one shared with another subject would write two syllabi into one row.
+  it('writes each subject once, under names no other subject answers to', () => {
+    const names = subjects.flatMap((subject) => [subject.name, ...(subject.alsoKnownAs ?? [])]);
     expect(collisions(names)).toEqual([]);
-    expect(names.filter((name) => !(SUBJECT_SHELLS as readonly string[]).includes(name))).toEqual(
-      [],
-    );
   });
 
-  it('writes a syllabus for every subject the board teaches at this level', () => {
+  it('writes a syllabus for every shell subject the board teaches at this level', () => {
     const empty = SUBJECT_SHELLS.filter(
       (name) => !subjects.some((subject) => subject.name === name && subject.units.length > 0),
     );

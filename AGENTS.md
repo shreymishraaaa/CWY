@@ -398,10 +398,12 @@ pnpm dev               # web :3000, api :4000, worker headless
 pnpm db:migrate        # create + apply a migration locally
 pnpm db:deploy         # apply existing migrations
 pnpm db:seed           # curriculum, question bank, papers — content only
-pnpm db:seed:syllabus  # the curriculum tree only; never deletes — run THIS on an
-                       # installation in use (the full seed re-creates bundled
+pnpm db:seed:syllabus  # the curriculum tree only — run THIS on an installation in
+                       # use. It fills the subjects that installation already has
+                       # and never creates, renames, re-orders or deletes one (the
+                       # list is the operator's); the full seed re-creates bundled
                        # questions, and a deleted question takes students' results
-                       # and review cards with it)
+                       # and review cards with it
 pnpm typecheck && pnpm test && pnpm lint
 ```
 

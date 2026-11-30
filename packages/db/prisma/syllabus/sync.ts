@@ -9,7 +9,13 @@
  * schools that follow them — nothing else, and nothing is deleted.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ensureAcademicYear, syncCurriculum, type SyncedNodeCounts } from '../../src/curriculum';
+import { curriculumSlug } from '@cwy/config';
+import {
+  ensureAcademicYear,
+  syncCurriculum,
+  type CurriculumSubjectInput,
+  type SyncedNodeCounts,
+} from '../../src/curriculum';
 import { offerChapterToFollowers } from '../../src/offerings';
 import { ACADEMIC_YEARS, CURRICULUM, SUBJECT_SHELLS } from '../curriculum';
 import { syllabusOf } from './index';
@@ -37,9 +43,34 @@ export async function seedYear(db: PrismaClient): Promise<SeedYear> {
 }
 
 /**
- * Every subject of every board·grade (`SUBJECT_SHELLS`), each with the syllabus
- * written for it — Mathematics in curriculum.ts, the rest in this folder — or as
- * an empty shell where none is. Shells go through the same `syncCurriculum` as
+ * What a run may do to a board·grade's LIST of subjects, as opposed to what is
+ * inside one.
+ *
+ *   - `lay-out` — the full seed, building an installation: every shell
+ *     (`SUBJECT_SHELLS`) is created, then every other subject written for the
+ *     board·grade, in that order.
+ *   - `fill-existing` — the syllabus-only seed, on an installation in use: only
+ *     subjects that already exist are written into, matched on their slug or an
+ *     `alsoKnownAs` name, and each keeps the name and place an operator gave it.
+ *     A subject an operator removed stays removed; one they added is filled if a
+ *     syllabus is written for it. Staging had both, and laying the list out
+ *     again would have re-created four removed subjects and re-ordered the rest.
+ */
+export type SubjectListMode = 'lay-out' | 'fill-existing';
+
+export interface SyncReport extends SyncedNodeCounts {
+  /** New topics offered to schools (`offerChapterToFollowers`). */
+  offered: number;
+  /** Written subjects this installation has no row for — `fill-existing` only. */
+  notHere: string[];
+  /** Subjects it has that no syllabus is written for — `fill-existing` only. */
+  unwritten: string[];
+}
+
+/**
+ * Every board·grade's subjects, each with the syllabus written for it —
+ * Mathematics in curriculum.ts, the rest in this folder — or as an empty shell
+ * where none is (`lay-out` only). Shells go through the same `syncCurriculum` as
  * a written syllabus, so their key and conceptKey are derived by the one rule.
  *
  * A topic this run CREATES reaches every school that runs its board·grade, by
@@ -53,28 +84,63 @@ export async function seedYear(db: PrismaClient): Promise<SeedYear> {
 export async function syncEverySubject(
   db: PrismaClient,
   year: SeedYear,
-): Promise<SyncedNodeCounts & { offered: number }> {
-  const total = { subjects: 0, units: 0, chapters: 0, subtopics: 0, offered: 0 };
+  mode: SubjectListMode,
+): Promise<SyncReport> {
+  const total: SyncReport = {
+    subjects: 0,
+    units: 0,
+    chapters: 0,
+    subtopics: 0,
+    offered: 0,
+    notHere: [],
+    unwritten: [],
+  };
   const shells: readonly string[] = SUBJECT_SHELLS;
 
   for (const c of CURRICULUM) {
+    const label = `${c.board} ${c.grade}`;
     const written = [...c.subjects, ...syllabusOf(c.board, c.grade)];
-    const stray = written.filter((subject) => !shells.includes(subject.name));
-    if (stray.length > 0) {
-      throw new Error(
-        `${c.board}·${c.grade}: ${stray.map((s) => s.name).join(', ')} is not in SUBJECT_SHELLS.`,
+    const cohort = { academicYearId: year.id, board: c.board, grade: c.grade };
+
+    let subjects: CurriculumSubjectInput[];
+    if (mode === 'lay-out') {
+      subjects = [
+        ...SUBJECT_SHELLS.map(
+          (name) => written.find((subject) => subject.name === name) ?? { name, units: [] },
+        ),
+        ...written.filter((subject) => !shells.includes(subject.name)),
+      ];
+    } else {
+      // CWY's own subjects only; a school's own is never the seed's to fill.
+      const existing = await db.subject.findMany({
+        where: { ...cohort, ownerTenantId: null },
+        select: { name: true, slug: true },
+      });
+      subjects = [];
+      for (const subject of written) {
+        const slugs = [subject.name, ...(subject.alsoKnownAs ?? [])].map(curriculumSlug);
+        const row = existing.find((each) => slugs.includes(each.slug));
+        if (!row) {
+          total.notHere.push(`${label} ${subject.name}`);
+          continue;
+        }
+        // The row's own name and slug, so its key is the one upserted and the
+        // name an operator gave it stands.
+        subjects.push({ name: row.name, slug: row.slug, units: subject.units });
+      }
+      const filled = new Set(subjects.map((subject) => subject.slug));
+      total.unwritten.push(
+        ...existing.filter((row) => !filled.has(row.slug)).map((row) => `${label} ${row.name}`),
       );
     }
 
-    const cohort = { academicYearId: year.id, board: c.board, grade: c.grade };
     const before = await db.topic.findMany({ where: { subject: cohort }, select: { id: true } });
-    const counts = await syncCurriculum(db, year, {
-      board: c.board,
-      grade: c.grade,
-      subjects: SUBJECT_SHELLS.map(
-        (name) => written.find((subject) => subject.name === name) ?? { name, units: [] },
-      ),
-    });
+    const counts = await syncCurriculum(
+      db,
+      year,
+      { board: c.board, grade: c.grade, subjects },
+      { keepSubjectOrder: mode === 'fill-existing' },
+    );
     const created = await db.topic.findMany({
       where: { subject: cohort, id: { notIn: before.map((topic) => topic.id) } },
       orderBy: { order: 'asc' },

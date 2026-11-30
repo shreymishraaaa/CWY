@@ -15,7 +15,12 @@
 import type { Board, Grade } from '@cwy/config/contracts';
 import type { SeedSubject } from '../curriculum';
 import { CBSE_TEN } from './cbse-ten';
+import { CBSE_TEN_HINDI } from './cbse-ten-hindi';
+import { CBSE_TEN_MORE } from './cbse-ten-more';
 import { CBSE_TWELVE } from './cbse-twelve';
+import { CBSE_TWELVE_COMMERCE } from './cbse-twelve-commerce';
+import { CBSE_TWELVE_ELECTIVES } from './cbse-twelve-electives';
+import { CBSE_TWELVE_HUMANITIES } from './cbse-twelve-humanities';
 import { ICSE_TEN } from './icse-ten';
 import { ICSE_TWELVE } from './isc-twelve';
 
@@ -50,14 +55,38 @@ function scienceOf(subjects: readonly SeedSubject[]): SeedSubject {
 
 const CBSE_TEN_SCIENCE = subjectNamed(CBSE_TEN, 'Science');
 
+/**
+ * Names a subject was created under in the console before its syllabus was
+ * written, so the syllabus-only seed fills that row (`alsoKnownAs`). Staging's
+ * Class 10 English was made as "English - Language & Litrature"; its slug is
+ * permanent, so the seed answers to it rather than making a second English.
+ */
+const ALSO_KNOWN_AS: Record<string, readonly string[]> = {
+  'English Language and Literature': ['English - Language & Litrature'],
+};
+const withOtherNames = (subjects: readonly SeedSubject[]) =>
+  subjects.map((subject) =>
+    ALSO_KNOWN_AS[subject.name]
+      ? { ...subject, alsoKnownAs: ALSO_KNOWN_AS[subject.name] }
+      : subject,
+  );
+
 const SYLLABUS: Record<string, readonly SeedSubject[]> = {
   'CBSE:TEN': [
     unitsOf(CBSE_TEN_SCIENCE, 'Physics', ['Natural Phenomena', 'Effects of Current']),
     unitsOf(CBSE_TEN_SCIENCE, 'Chemistry', ['Chemical Substances - Nature and Behaviour']),
     unitsOf(CBSE_TEN_SCIENCE, 'Biology', ['World of Living', 'Natural Resources']),
     ...CBSE_TEN,
+    ...withOtherNames(CBSE_TEN_MORE),
+    ...CBSE_TEN_HINDI,
   ],
-  'CBSE:TWELVE': [...CBSE_TWELVE, scienceOf(CBSE_TWELVE)],
+  'CBSE:TWELVE': [
+    ...CBSE_TWELVE,
+    scienceOf(CBSE_TWELVE),
+    ...CBSE_TWELVE_HUMANITIES,
+    ...CBSE_TWELVE_ELECTIVES,
+    ...CBSE_TWELVE_COMMERCE,
+  ],
   'ICSE:TEN': [...ICSE_TEN, scienceOf(ICSE_TEN)],
   'ICSE:TWELVE': [...ICSE_TWELVE, scienceOf(ICSE_TWELVE)],
 };

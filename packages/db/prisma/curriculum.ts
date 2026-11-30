@@ -33,6 +33,12 @@ export interface SeedUnit {
 export interface SeedSubject {
   name: string;
   units: SeedUnit[];
+  /**
+   * Other names an installation may already hold this subject under — one an
+   * operator created in the console before its syllabus was written. The
+   * syllabus-only seed fills that row instead of passing it by.
+   */
+  alsoKnownAs?: readonly string[];
 }
 export interface SeedCurriculum {
   board: Board;
