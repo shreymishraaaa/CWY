@@ -580,7 +580,10 @@ handwriting in an uploaded picture with the model the operator chooses
 `handwriting`, a lighter one (`OPENROUTER_HANDWRITING_MODEL`, default
 `google/gemini-3.5-flash-lite`). The client names a reader, never a model
 (`handwritingModel()` maps it). It grades and keeps nothing — the picture is
-deleted once read.
+deleted once read. The picture is an upload or a photo from the device's camera
+(`CameraCapture`: asked for only when the operator presses Start, stopped when
+the view goes, HTTPS or localhost only); each photo goes through the same
+presign → read, and the visit's readings are listed in the tab's memory only.
 Do not add direct provider clients or fall back to legacy Gemini/OpenAI keys.
 The OpenAI SDK is the compatible HTTP client; all requests go to OpenRouter.
 
