@@ -654,10 +654,11 @@ export const handwritingPresignBody = z.object({
 
 /**
  * Which model reads a picture. `scan` is the model that reads students' written
- * answers in an exam (`OPENROUTER_SCAN_MODEL`), so its reading is what a
+ * answers in an exam (`ANSWER_SCAN_MODEL`, pinned), so its reading is what a
  * student's scan would get; `handwriting` is the reader's own lighter model
- * (`OPENROUTER_HANDWRITING_MODEL`). The client names a reader, never a model:
- * which paid model runs stays the server's to say.
+ * (`OPENROUTER_HANDWRITING_MODEL`), kept for the operator to compare against
+ * and never used on a student's answer. The client names a reader, never a
+ * model: which paid model runs stays the server's to say.
  */
 export const HANDWRITING_READERS = ['scan', 'handwriting'] as const;
 export type HandwritingReader = (typeof HANDWRITING_READERS)[number];

@@ -15,8 +15,8 @@
  * log — so it routes to manual review rather than being marked wrong.
  */
 
-import { env, type Board, type Grade } from '@cwy/config';
-import { MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
+import { type Board, type Grade } from '@cwy/config';
+import { ANSWER_SCAN_MODEL, MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
 import { MULTIMODAL_TIMEOUT_MS, generateJson, type AiMedia } from './providers/openrouter';
 import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
@@ -99,7 +99,8 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
     images: args.images,
-    model: hasImage ? env.OPENROUTER_SCAN_MODEL : undefined,
+    // One reader for every answer copy, pinned in code (ANSWER_SCAN_MODEL).
+    model: hasImage ? ANSWER_SCAN_MODEL : undefined,
     timeoutMs: hasImage ? MULTIMODAL_TIMEOUT_MS : undefined,
     // A student is watching a spinner for this call, and the task is closed-book:
     // compare an answer against a marking scheme that is already in the prompt.
