@@ -29,6 +29,12 @@ const PLATFORM_NAV: ShellNavItem[] = [
   { to: '/admin/staff', label: 'Staff', icon: 'users' },
 ];
 
+// The super admin's alone: a platform admin is not shown it, and the API
+// refuses them too.
+const SUPER_ADMIN_NAV: ShellNavItem[] = [
+  { to: '/admin/handwriting', label: 'Handwriting reader', icon: 'scan' },
+];
+
 // Ordered the way a new school is actually set up: choose what you teach, add
 // the people who teach it, put them in classrooms, then bring the students in.
 // Each step reads the one above it, so the order is not a preference.
@@ -56,10 +62,12 @@ export function AdminShell() {
   // operator visiting a school URL gets that school's console instead — which is
   // the support path, and is audited server-side.
   const usePlatformNav = Boolean(platform) && isFirstParty;
+  const superAdmin = claims.platformRole === 'PLATFORM_SUPER_ADMIN';
+  const platformNav = superAdmin ? [...PLATFORM_NAV, ...SUPER_ADMIN_NAV] : PLATFORM_NAV;
 
   return (
     <SidebarShell
-      nav={usePlatformNav ? PLATFORM_NAV : SCHOOL_NAV}
+      nav={usePlatformNav ? platformNav : SCHOOL_NAV}
       homeTo="/admin"
       collapseKey="cwy-admin-sidebar-collapsed"
       // A platform operator inside a school's own URL had no way back: the

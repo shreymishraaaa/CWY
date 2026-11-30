@@ -10,6 +10,7 @@ import { resolveTenant } from './middleware/tenant';
 import { tenantAuthRouter } from './routes/tenantAuth';
 import { platformRouter } from './routes/platform';
 import { platformPapersRouter } from './routes/platformPapers';
+import { platformHandwritingRouter } from './routes/platformHandwriting';
 import { tenantAdminRouter } from './routes/tenantAdmin';
 import { classBooksRouter, studentBooksRouter } from './routes/books';
 import { curriculumRouter } from './routes/curriculum';
@@ -120,6 +121,9 @@ export function createApp(): Express {
   // Past papers for every school. Ahead of the platform router so its own
   // guard (`manage:curriculum`) is the one that answers for this prefix.
   app.use('/api/v1/platform/papers', platformPapersRouter);
+  // The super admin's handwriting reader, ahead of the platform router for the
+  // same reason: its own guard answers for its prefix.
+  app.use('/api/v1/platform/handwriting', platformHandwritingRouter);
   app.use('/api/v1/platform', platformRouter);
   // School administration, inside the resolved tenant. Class books first: their
   // guards are per route, so every other path falls straight through to the

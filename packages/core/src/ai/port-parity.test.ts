@@ -22,6 +22,7 @@ import {
   scaffoldStepsSystemPrompt,
   conceptTagSystemPrompt,
   figureFindSystemPrompt,
+  handwritingSystemPrompt,
   similarCheckSystemPrompt,
   similarPictureSystemPrompt,
   similarQuestionsSystemPrompt,
@@ -120,6 +121,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
     ['similar check', similarCheckSystemPrompt('CBSE', 'TEN')],
     ['figure find', figureFindSystemPrompt('CBSE', 'TEN')],
+    ['handwriting', handwritingSystemPrompt()],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
   });
@@ -162,6 +164,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
     ['figure find', figureFindSystemPrompt('ICSE', 'TWELVE')],
     ['similar picture', similarPictureSystemPrompt('ICSE', 'TWELVE')],
+    ['handwriting', handwritingSystemPrompt()],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
   });

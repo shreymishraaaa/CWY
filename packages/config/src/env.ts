@@ -61,6 +61,9 @@ const schema = z.object({
   // name than the paper's). Must accept an image as input: the row's figure
   // goes with the call, so the new picture is drawn in the same style.
   OPENROUTER_IMAGE_MODEL: z.string().min(1).default('google/gemini-3.1-flash-image'),
+  // The platform console's handwriting reader's lighter choice. Its default
+  // reader is OPENROUTER_SCAN_MODEL, so a reading matches a student's scan.
+  OPENROUTER_HANDWRITING_MODEL: z.string().min(1).default('google/gemini-3.5-flash-lite'),
 
   // YouTube Data API v3, for the students' in-app video library. Optional:
   // without it the library says videos are unavailable, and nothing else

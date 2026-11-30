@@ -352,3 +352,25 @@ export const figureFindJsonSchema = {
   },
   required: ['items'],
 } as const;
+
+// ─────────────────────────── Handwriting reader ───────────────────────────
+
+/**
+ * A score outside 0–1, or none, is no score at all rather than a clamped one —
+ * the same reading of a self-reported confidence as `scanConfidence`'s.
+ */
+export const handwritingReadingSchema = z.object({
+  text: z.string().default(''),
+  confidence: z.number().min(0).max(1).nullable().catch(null).default(null),
+});
+export type HandwritingReadingResponse = z.infer<typeof handwritingReadingSchema>;
+
+export const handwritingReadingJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    text: { type: 'string' },
+    confidence: { type: 'number' },
+  },
+  required: ['text', 'confidence'],
+} as const;

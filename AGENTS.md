@@ -554,6 +554,15 @@ doubt solving and content drafting. The two student tutors use
 `OPENROUTER_TUTOR_MODEL` (default `openai/gpt-6-astra`) with `medium` reasoning
 through the same gateway. Tutor token and timing limits live in `TUTOR_AI_LIMITS`;
 the browser's request timeout covers the server's full retry budget.
+The super admin's **Handwriting reader** (`/admin/handwriting`,
+`routes/platformHandwriting.ts`, `readHandwriting` in core) reads the
+handwriting in an uploaded picture with the model the operator chooses
+(`HANDWRITING_READERS`): by default `scan`, the exam's own answer-scan model
+(`OPENROUTER_SCAN_MODEL`), so a reading is what a student's scan would get; or
+`handwriting`, a lighter one (`OPENROUTER_HANDWRITING_MODEL`, default
+`google/gemini-3.5-flash-lite`). The client names a reader, never a model
+(`handwritingModel()` maps it). It grades and keeps nothing — the picture is
+deleted once read.
 Do not add direct provider clients or fall back to legacy Gemini/OpenAI keys.
 The OpenAI SDK is the compatible HTTP client; all requests go to OpenRouter.
 
