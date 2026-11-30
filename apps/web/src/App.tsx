@@ -52,6 +52,7 @@ import { CurriculumPage } from '@/pages/admin/CurriculumPage';
 import { PlatformPapersPage } from '@/pages/admin/PlatformPapersPage';
 import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
 import { PlatformQuestionBankPage } from '@/pages/admin/PlatformQuestionBankPage';
+import { PlatformHandwritingPage } from '@/pages/admin/PlatformHandwritingPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
 import { SchoolBooksPage } from '@/pages/admin/SchoolBooksPage';
@@ -295,6 +296,12 @@ export default function App() {
               <Route
                 path="/admin/staff"
                 element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
+              />
+              {/* The super admin's handwriting reader. Platform only; the page
+                  itself answers "not found" to a platform admin. */}
+              <Route
+                path="/admin/handwriting"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformHandwritingPage />}
               />
               {/* One path, two consoles again. A school's classes at a school
                   URL; CWY's own at the root, where the first-party workspace has

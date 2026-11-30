@@ -640,6 +640,60 @@ export const tutorTopicBody = z.object({
   studentHistory: z.array(tutorTurnSchema).max(8),
 });
 
+// ── Handwriting reader (platform console) ───────────────────────────────────
+
+/**
+ * A picture of handwriting for the super admin's reader. Presigned like every
+ * other upload; the size is declared so the PUT is signed for exactly it, and
+ * the bytes are capped again where the API reads them.
+ */
+export const handwritingPresignBody = z.object({
+  contentType: z.enum(Object.keys(UPLOAD_CONTENT_TYPES) as [keyof typeof UPLOAD_CONTENT_TYPES]),
+  sizeBytes: z.number().int().positive().max(MAX_IMAGE_BYTES),
+});
+
+/**
+ * Which model reads a picture. `scan` is the model that reads students' written
+ * answers in an exam (`OPENROUTER_SCAN_MODEL`), so its reading is what a
+ * student's scan would get; `handwriting` is the reader's own lighter model
+ * (`OPENROUTER_HANDWRITING_MODEL`). The client names a reader, never a model:
+ * which paid model runs stays the server's to say.
+ */
+export const HANDWRITING_READERS = ['scan', 'handwriting'] as const;
+export type HandwritingReader = (typeof HANDWRITING_READERS)[number];
+
+/** Reads the picture uploaded to `s3Key`. The key is checked against its owner. */
+export const handwritingReadBody = z.object({
+  s3Key: z.string().min(1).max(400),
+  reader: z.enum(HANDWRITING_READERS).default('scan'),
+});
+
+/** `GET /platform/handwriting/readers` — each reader and the model it is now. */
+export interface HandwritingReaderDTO {
+  reader: HandwritingReader;
+  model: string;
+}
+
+/** One reading, retries included — someone is watching the screen for it. */
+export const HANDWRITING_READ_BUDGET_MS = 150_000;
+
+/** Covers the server's whole budget, with headroom for the upload's HTTP transit. */
+export const HANDWRITING_REQUEST_TIMEOUT_MS = HANDWRITING_READ_BUDGET_MS + 15_000;
+
+/** What `POST /platform/handwriting/read` answers. */
+export interface HandwritingReadingDTO {
+  /** The handwriting, line for line; `[illegible]` where a word could not be read. */
+  text: string;
+  /** The model's own 0–1 score for the reading as a whole; null when it gave none. */
+  confidence: number | null;
+  /** True when the output screen stopped the reading from being shown. */
+  withheld: boolean;
+  /** Which reader was asked, and the OpenRouter model that read it. */
+  reader: HandwritingReader;
+  model: string;
+  durationMs: number;
+}
+
 // ── Question reports ────────────────────────────────────────────────────────
 
 export const questionReportBody = z.object({
@@ -669,3 +723,5 @@ export type AttemptBody = z.infer<typeof attemptBody>;
 export type DoubtBody = z.infer<typeof doubtBody>;
 export type TutorSessionBody = z.infer<typeof tutorSessionBody>;
 export type TutorTopicBody = z.infer<typeof tutorTopicBody>;
+export type HandwritingPresignBody = z.infer<typeof handwritingPresignBody>;
+export type HandwritingReadBody = z.infer<typeof handwritingReadBody>;

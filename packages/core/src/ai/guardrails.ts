@@ -52,7 +52,8 @@ export type GuardSurface =
   | 'theory_hint'
   | 'scaffold_steps'
   | 'concept_tag'
-  | 'similar_questions';
+  | 'similar_questions'
+  | 'handwriting';
 
 export interface GuardVerdict {
   layer: GuardLayer;

@@ -232,9 +232,13 @@ function extensionFor(contentType: string): string {
  * the person who put it there, and readable by the whole WORKSPACE: a draft is
  * shared by everyone who may edit it, so a picture is checked against the
  * tenant (`isQuestionImageKeyOf`), not the uploader.
+ *
+ * `handwriting` is a picture a super admin hands the platform console's
+ * handwriting reader. CWY's own, so it sits in the first-party workspace under
+ * the operator, and it lives only until it has been read.
  */
 export type ObjectCategory =
-  'scans' | 'doubts' | 'papers' | 'past-papers' | 'books' | 'question-images';
+  'scans' | 'doubts' | 'papers' | 'past-papers' | 'books' | 'question-images' | 'handwriting';
 
 /** Everything one workspace holds in one category. */
 function categoryPrefix(tenantId: string, category: ObjectCategory): string {
@@ -298,6 +302,19 @@ export function pastPaperKey({
   operatorId: string;
 }): string {
   return `${ownerPrefix(tenantId, 'past-papers', operatorId)}${randomUUID()}.pdf`;
+}
+
+/** `{env}/tenants/{firstPartyTenantId}/handwriting/{operatorId}/{uuid}.{ext}` — a picture to read. */
+export function handwritingKey({
+  tenantId,
+  operatorId,
+  contentType,
+}: {
+  tenantId: string;
+  operatorId: string;
+  contentType: string;
+}): string {
+  return `${ownerPrefix(tenantId, 'handwriting', operatorId)}${randomUUID()}.${extensionFor(contentType)}`;
 }
 
 /** `{env}/tenants/{tenantId}/books/{classroomId}/{uuid}.pdf` — a PDF book for one class. */

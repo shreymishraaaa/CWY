@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bookKey,
   doubtKey,
+  handwritingKey,
   isKeyOwnedBy,
   paperKey,
   pastPaperKey,
@@ -122,6 +123,25 @@ describe('key construction', () => {
     );
     expect(isKeyOwnedBy(teacher, TENANT, USER, 'past-papers')).toBe(false);
     expect(isKeyOwnedBy(platform, TENANT, USER, 'papers')).toBe(false);
+  });
+
+  it('keeps a handwriting picture to its operator, and apart from a student’s scan', () => {
+    // The reader fetches only a key under the caller's own prefix, so another
+    // operator's picture — or any scan or doubt photo — is never read with it.
+    const picture = handwritingKey({
+      tenantId: TENANT,
+      operatorId: USER,
+      contentType: 'image/png',
+    });
+    expect(picture).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/handwriting/${USER}/[0-9a-f-]{36}\\.png$`),
+    );
+    expect(isKeyOwnedBy(picture, TENANT, USER, 'handwriting')).toBe(true);
+    expect(isKeyOwnedBy(picture, TENANT, OTHER, 'handwriting')).toBe(false);
+    expect(isKeyOwnedBy(picture, OTHER_TENANT, USER, 'handwriting')).toBe(false);
+
+    const doubt = doubtKey({ tenantId: TENANT, userId: USER, contentType: 'image/png' });
+    expect(isKeyOwnedBy(doubt, TENANT, USER, 'handwriting')).toBe(false);
   });
 });
 
