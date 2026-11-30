@@ -17,15 +17,31 @@ because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 **Papers support MCQs and short, medium and long descriptive answers.**
 `ENABLED_QUESTION_TYPES` in `packages/config/src/contracts/authoring.ts` is the
 single allowlist for publishing, seed content and authoring pickers. Written
-answers can be typed or uploaded as a scan. Every scan is read by ONE model,
-`ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`), pinned in `contracts/grading.ts`
-— deliberately not a setting, so no deployment can swap the reader of a
-student's copy. The model returns a separate reading-confidence score from 0 to
-1; below `MIN_SCAN_CONFIDENCE` (0.8), or when that score is missing, the attempt
-is flagged for teacher review.
-A flagged answer has no grade, hint or mastery bucket, and is excluded from
-marks and averages. `Attempt.reviewReason` persists the flag; the teacher's
-review queue is scoped to their papers, classrooms and students. An exam has exactly
+answers can be typed or uploaded as a scan (a photo from the camera or a file).
+Every scan is read by ONE model, `ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`),
+pinned in `contracts/grading.ts` — deliberately not a setting, so no deployment
+can swap the reader of a student's copy. The grader is given the question and
+its maximum, and in the same call returns the verdict, its marks out of that
+maximum (`partialMarks`), a reading-confidence score from 0 to 1, and a
+transcript of the handwriting (`Attempt.scanTranscript`) copied by the
+handwriting reader's own rules (`TRANSCRIPTION_RULES`): word for word, layout
+kept, never corrected. The student sees that transcript and the confidence as
+each try is graded, and both they and their teacher see it on the report's
+question drawer (`GET /reports/:spId/answers/:questionId`). Below
+`MIN_SCAN_CONFIDENCE` (0.8), or when that score is missing, the attempt is
+flagged for teacher review — as it is when the verdict and the marks contradict
+each other (`marks_inconsistent`). A flagged answer has no grade, hint or
+mastery bucket, and is excluded from marks and averages until a teacher gives
+its marks. **A written answer earns marks, not just a bucket**: an AI-graded
+one earns the AI's marks scaled by the try that closed it (`scaledMarks` — 4 of
+5 on a first try is 4, on a second 2); a teacher's marks count exactly as
+given. A teacher gives a flagged answer marks, not a bucket (the bucket follows,
+`binForTeacherMarks`: any marks put it where a right answer at that try lands, 0
+is Pink), and may change the marks of a graded written answer
+(`setQuestionMarks`), which leaves the bucket and the card alone;
+`QuestionResult.markedById` says a teacher marked it. `Attempt.reviewReason`
+persists the flag; the review queue, a re-mark and the drawer's marks box share
+one scope (`answerReviewScope`): the teacher's papers, classrooms and students. An exam has exactly
 two clocks — the paper's, and each question's Green/Purple clock. The written
 reading window that once ran before the latter is retired; its column
 (`Question.answerUnlockSeconds`) awaits a contract migration and must not be

@@ -1,17 +1,13 @@
-// Teacher moderation: assign buckets to flagged answers and resolve reported
+// Teacher moderation: give marks to flagged answers and resolve reported
 // question issues. Answer keys stay within the role-gated question review.
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
-import { Button, Card } from '@/components/ds';
+import { Button, Card, Input } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
-import {
-  marksForBin,
-  type AnswerReviewDTO,
-  type BinColor,
-  type ResolveAnswerReviewResponse,
-} from '@cwy/config/contracts';
-import { BIN_LABEL, BIN_ORDER, binRamp } from '@/lib/bins';
+import { ScanConfidencePill } from '@/components/exam/ScanConfidence';
+import { TranscriptBlock } from '@/components/reports/WrittenAnswer';
+import type { AnswerReviewDTO, ResolveAnswerReviewResponse } from '@cwy/config/contracts';
 
 interface ReportQuestion {
   id: string;
@@ -104,13 +100,16 @@ export function ReviewQueuePage() {
 function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
   const qc = useQueryClient();
   const [scanUrl, setScanUrl] = useState<string | null>(null);
-  const [bin, setBin] = useState<BinColor | null>(null);
-  const selectedBin = answer.teacherBin ?? bin;
+  const [value, setValue] = useState(
+    answer.teacherMarks !== null ? String(answer.teacherMarks) : '',
+  );
+  const [invalid, setInvalid] = useState<string | null>(null);
+  const saved = answer.teacherMarks;
   const applying = answer.resolutionState === 'waiting' || answer.resolutionState === 'active';
   const resolve = useMutation({
-    mutationFn: () =>
+    mutationFn: (marks: number) =>
       apiPost<ResolveAnswerReviewResponse>(`/teacher/answer-reviews/${answer.id}/resolve`, {
-        bin: selectedBin,
+        marks,
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['teacher', 'answer-reviews'] }),
   });
@@ -118,6 +117,22 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
     mutationFn: () => apiGet<{ url: string }>(`/teacher/answer-reviews/${answer.id}/scan`),
     onSuccess: ({ url }) => setScanUrl(url),
   });
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    const marks = saved ?? Number(value);
+    if (value.trim() === '' || !Number.isFinite(marks) || marks < 0 || marks > answer.maxMarks) {
+      setInvalid(`Give a mark from 0 to ${answer.maxMarks}.`);
+      return;
+    }
+    if (Math.round(marks * 2) !== marks * 2) {
+      setInvalid('Give the marks in whole or half marks.');
+      return;
+    }
+    setInvalid(null);
+    resolve.mutate(marks);
+  }
+
   return (
     <Card>
       <div className="flex flex-col gap-3">
@@ -126,23 +141,33 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
             {answer.studentName} · Q{answer.questionNumber}
           </h3>
           <p className="text-sm text-ink-soft">
-            {answer.paperTitle} · Attempt {answer.attemptIndex}
+            {answer.paperTitle} · Attempt {answer.attemptIndex} · out of {answer.maxMarks} marks
           </p>
         </div>
-        <p className="text-sm text-ink-soft">
-          {answer.reviewReason === 'low_scan_confidence'
-            ? 'Low scan readability'
-            : 'AI requested teacher review'}
-          {answer.scanConfidence !== null
-            ? ` · Reading confidence: ${Math.round(answer.scanConfidence * 100)}%`
-            : ''}
-          . This answer has no grade or mastery bucket.
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+          <span>
+            {answer.reviewReason === 'low_scan_confidence'
+              ? 'The AI could not read this scan confidently.'
+              : answer.reviewReason === 'marks_inconsistent'
+                ? 'The AI’s verdict and its marks disagreed.'
+                : 'The AI asked for a teacher to mark this.'}{' '}
+            It has no marks or bucket until you give them.
+          </span>
+          {answer.hasScan && <ScanConfidencePill confidence={answer.scanConfidence} />}
+        </div>
         <MathText>{answer.questionText}</MathText>
         {answer.submittedAnswer && (
           <p className="whitespace-pre-wrap text-sm">{answer.submittedAnswer}</p>
         )}
         {answer.hasScan && (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
+              What the AI read
+            </span>
+            <TranscriptBlock transcript={answer.transcript} />
+          </div>
+        )}
+        {answer.hasScan && !scanUrl && (
           <Button variant="ghost" disabled={scan.isPending} onClick={() => scan.mutate()}>
             {scan.isPending ? 'Loading scan…' : 'View original scan'}
           </Button>
@@ -157,49 +182,53 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
             className="max-h-[36rem] w-full rounded-card border border-line object-contain"
           />
         )}
-        <fieldset disabled={resolve.isPending || Boolean(answer.teacherBin)}>
-          <legend className="mb-2 text-sm font-semibold">Assign a mastery bucket</legend>
-          <div className="flex flex-wrap gap-2">
-            {BIN_ORDER.map((choice) => {
-              const ramp = binRamp(choice);
-              return (
-                <label
-                  key={choice}
-                  className="flex cursor-pointer items-center gap-2 rounded-card border px-3 py-2 text-sm"
-                  style={{ background: ramp.bg, borderColor: ramp.border, color: ramp.text }}
-                >
-                  <input
-                    type="radio"
-                    name={`bucket-${answer.id}`}
-                    value={choice}
-                    checked={selectedBin === choice}
-                    onChange={() => setBin(choice)}
-                  />
-                  {BIN_LABEL[choice]} · {marksForBin(choice, answer.maxMarks)}/{answer.maxMarks}
-                </label>
-              );
-            })}
+        <form onSubmit={save} className="flex flex-col gap-2">
+          <label htmlFor={`marks-${answer.id}`} className="text-sm font-semibold">
+            Give the marks
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id={`marks-${answer.id}`}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={answer.maxMarks}
+              step={0.5}
+              value={value}
+              disabled={saved !== null || resolve.isPending}
+              onChange={(event) => setValue(event.target.value)}
+              style={{ width: '6rem' }}
+              controlSize="sm"
+            />
+            <span className="text-sm text-ink-soft">of {answer.maxMarks}</span>
+            {!applying && (
+              <Button type="submit" size="sm" disabled={resolve.isPending}>
+                {resolve.isPending
+                  ? 'Saving…'
+                  : saved !== null
+                    ? 'Retry saving marks'
+                    : 'Save marks'}
+              </Button>
+            )}
           </div>
-        </fieldset>
-        <p className="text-sm text-ink-soft">
-          Saving closes this review and updates the student's marks, mastery bucket and review card.
-        </p>
-        {applying ? (
-          <p role="status" className="text-sm text-ink-soft">
-            Applying {BIN_LABEL[answer.teacherBin!]}… You can leave this page while it finishes.
+          <p className="text-sm text-ink-soft">
+            Your marks count exactly as given. Saving closes this review and places the answer in
+            the bucket a right answer at this attempt gets — 0 marks is Pink — with its review card.
           </p>
-        ) : (
-          <Button disabled={!selectedBin || resolve.isPending} onClick={() => resolve.mutate()}>
-            {resolve.isPending
-              ? 'Saving…'
-              : answer.teacherBin
-                ? 'Retry saving bucket'
-                : 'Save bucket'}
-          </Button>
+        </form>
+        {applying && (
+          <p role="status" className="text-sm text-ink-soft">
+            Applying {saved} of {answer.maxMarks}… You can leave this page while it finishes.
+          </p>
+        )}
+        {invalid && (
+          <p role="alert" className="text-sm text-danger">
+            {invalid}
+          </p>
         )}
         {(resolve.isError || answer.resolutionState === 'failed') && (
           <p role="alert" className="text-sm text-danger">
-            {resolve.error?.message ?? 'The bucket could not be applied. Retry saving it.'}
+            {resolve.error?.message ?? 'The marks could not be applied. Retry saving them.'}
           </p>
         )}
       </div>

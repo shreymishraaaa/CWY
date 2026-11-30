@@ -18,7 +18,6 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   MAX_IMAGE_BYTES,
-  MIN_SCAN_CONFIDENCE,
   UPLOAD_CONTENT_TYPES,
   type HandwritingReader as Reader,
   type HandwritingReaderDTO,
@@ -28,6 +27,7 @@ import { apiErrorMessage, apiGet, apiPost, uploadToS3 } from '@/lib/api';
 import { useClaims } from '@/hooks/useSession';
 import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 import { CameraCapture } from '@/components/admin/CameraCapture';
+import { ScanConfidencePill } from '@/components/exam/ScanConfidence';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 const ACCEPT = Object.keys(UPLOAD_CONTENT_TYPES).join(',');
@@ -431,7 +431,7 @@ function ReadingCard({ attempt }: { attempt: Attempt | undefined }) {
     <Card title="What it says" hint={meta}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <ConfidencePill confidence={reading.confidence} />
+          <ScanConfidencePill confidence={reading.confidence} />
           {illegible > 0 && (
             <span className="text-xs text-ink-soft">
               {illegible} {illegible === 1 ? 'word' : 'words'} could not be read
@@ -509,7 +509,7 @@ function VisitReadings({
                         attempt.reading.withheld ? (
                           <span className="text-danger">Withheld</span>
                         ) : (
-                          <ConfidencePill confidence={attempt.reading.confidence} />
+                          <ScanConfidencePill confidence={attempt.reading.confidence} />
                         )
                       ) : attempt.error ? (
                         <span className="text-danger">Not read</span>
@@ -545,31 +545,5 @@ function Transcript({ text }: { text: string }) {
         ),
       )}
     </>
-  );
-}
-
-function ConfidencePill({ confidence }: { confidence: number | null }) {
-  if (confidence === null) {
-    return (
-      <span className="rounded-full bg-paper-sunk px-2.5 py-0.5 text-xs font-semibold text-ink">
-        No confidence given
-      </span>
-    );
-  }
-  const percent = Math.round(confidence * 100);
-  const readable = confidence >= MIN_SCAN_CONFIDENCE;
-  return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-        readable ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
-      }`}
-      title={
-        readable
-          ? undefined
-          : 'An answer scan read this unsurely is sent to the teacher for review.'
-      }
-    >
-      {readable ? 'Readable' : 'Hard to read'} · {percent}% sure
-    </span>
   );
 }

@@ -284,3 +284,26 @@ export function assignBin(
     }
   }
 }
+
+/**
+ * The bucket a teacher's marks put a flagged try in.
+ *
+ * A teacher gives marks, not a bucket: any marks at all make the try a right
+ * one, and it lands where a right answer at that try lands — Green or Purple
+ * (by the time it took) on try 1, Blue on try 2, Orange on try 3 — through the
+ * ladder's own rule, so the two cannot disagree. No marks is Pink. The marks
+ * themselves count exactly as given (`finalizeAttempt`'s `teacherMarks`); the
+ * bucket only records how the question was reached.
+ */
+export function binForTeacherMarks(input: {
+  marks: number;
+  attemptIndex: number;
+  secondsTaken: number;
+  allocatedSeconds: number;
+}): BinColor {
+  if (!(input.marks > 0)) return 'PINK';
+  return assignBin(
+    { attemptIndex: input.attemptIndex, isCorrect: true, secondsTaken: input.secondsTaken },
+    { allocatedSeconds: input.allocatedSeconds, maxMarks: 0 },
+  ).bin!;
+}

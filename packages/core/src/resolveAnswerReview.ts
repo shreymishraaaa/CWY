@@ -54,6 +54,10 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
           allocatedSeconds: question.allocatedSeconds,
           maxMarks: question.maxMarks,
           teacherBin: attempt.teacherBin,
+          // Null on a decision saved as a bucket alone, before marks were asked
+          // for: that one earns the bucket's share, as it did when it was made.
+          teacherMarks: attempt.teacherMarks,
+          markedById: attempt.reviewedById,
         },
         tx,
       );
@@ -62,5 +66,42 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
       });
     }
     return { result, session: attempt.studentPaper };
+  });
+}
+
+/**
+ * A teacher's marks in place of what a written question earned — the AI's, or
+ * an earlier teacher's. Only the marks change: the bucket, the review card and
+ * its schedule record how the question was reached, which a re-mark does not
+ * alter, so nothing here re-runs the ladder (re-running `finalizeAttempt`
+ * would reset the card's SM-2 schedule).
+ *
+ * Idempotent: it sets a value, so a retry or a double-click writes the same
+ * row twice. The tenant is part of the lookup. Null when the question has no
+ * result in this workspace — not graded yet, or waiting for a review.
+ */
+export async function setQuestionMarks(input: {
+  tenantId: string;
+  studentPaperId: string;
+  questionId: string;
+  marks: number;
+  teacherId: string;
+}) {
+  const changed = await prisma.questionResult.updateMany({
+    where: {
+      studentPaperId: input.studentPaperId,
+      questionId: input.questionId,
+      studentPaper: { tenantId: input.tenantId },
+    },
+    data: { earnedMarks: input.marks, markedById: input.teacherId, markedAt: new Date() },
+  });
+  if (changed.count === 0) return null;
+  return prisma.questionResult.findUniqueOrThrow({
+    where: {
+      studentPaperId_questionId: {
+        studentPaperId: input.studentPaperId,
+        questionId: input.questionId,
+      },
+    },
   });
 }

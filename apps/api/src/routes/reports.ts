@@ -1,14 +1,18 @@
 import { Router } from 'express';
-import { getOrSetReport } from '@cwy/utilities';
+import { prisma } from '@cwy/db';
+import type { WrittenAnswerDTO } from '@cwy/config/contracts';
+import { getOrSetReport, isKeyOwnedBy, presignGet } from '@cwy/utilities';
 import {
   buildMasterySheet,
+  can,
   computeEffort,
   loadMasterySheetInput,
   loadStudentSheetInputs,
   reportService,
   sheetOption,
 } from '@cwy/core';
-import { requireAuth, requireTenantContext } from '../middleware/tenant';
+import { capabilityContext, requireAuth, requireTenantContext } from '../middleware/tenant';
+import { answerReviewScope } from '../lib/answerReviewScope';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { canAccessPaper, canAccessStudent, scopeOfStudent } from '../lib/access';
@@ -94,6 +98,132 @@ reportsRouter.get(
     const subjects = await subjectsReadableForStudent(req, input.studentId);
     if (subjects && !subjects.has(input.subject)) return fail(res, 404, 'Report not found.');
     ok(res, buildMasterySheet(input));
+  }),
+);
+
+/** How long a scan's link lasts: the drawer is read, not left open for hours. */
+const SCAN_LINK_SECONDS = 900;
+
+/**
+ * GET /api/v1/reports/:spId/answers/:questionId — one question's tries as the
+ * student wrote them: each typed reply or uploaded scan, what the scan model
+ * read in it and how sure it was, the AI's marks and the verdict. The student
+ * reads their own (in the exam, as each try is graded, and after); a teacher
+ * reads it for a subject they hold in the child's class, as the mastery sheet
+ * is read. `canMark` says whether this caller may give or change the marks.
+ *
+ * The student's work and what was made of it — never the answer key.
+ */
+reportsRouter.get(
+  '/:spId/answers/:questionId',
+  asyncHandler(async (req, res) => {
+    const spId = param(req, 'spId');
+    const questionId = param(req, 'questionId');
+    if (!(await canAccessPaper(req, spId))) return fail(res, 404, 'Answer not found.');
+    const tenantId = req.tenant!.id;
+    const sitting = await prisma.studentPaper.findFirst({
+      where: { id: spId, tenantId },
+      select: {
+        studentId: true,
+        paper: {
+          select: {
+            questionIds: true,
+            subject: { select: { name: true } },
+            classroom: { select: { archivedAt: true } },
+          },
+        },
+      },
+    });
+    if (!sitting || !sitting.paper.questionIds.includes(questionId))
+      return fail(res, 404, 'Answer not found.');
+    const subjects = await subjectsReadableForStudent(req, sitting.studentId);
+    if (subjects && !subjects.has(sitting.paper.subject.name))
+      return fail(res, 404, 'Answer not found.');
+
+    const [question, attempts, result] = await Promise.all([
+      prisma.question.findUnique({
+        where: { id: questionId },
+        select: { prompt: true, maxMarks: true },
+      }),
+      prisma.attempt.findMany({
+        where: { studentPaperId: spId, questionId },
+        orderBy: { attemptIndex: 'asc' },
+      }),
+      prisma.questionResult.findUnique({
+        where: { studentPaperId_questionId: { studentPaperId: spId, questionId } },
+        select: { finalBin: true, earnedMarks: true, markedAt: true },
+      }),
+    ]);
+    if (!question) return fail(res, 404, 'Answer not found.');
+
+    // A similar question shown at a later try: only tries that exist are
+    // listed, so each was already on the student's screen.
+    const servedIds = [
+      ...new Set(attempts.map((a) => a.servedQuestionId).filter((id) => id && id !== questionId)),
+    ] as string[];
+    const served = servedIds.length
+      ? await prisma.question.findMany({
+          where: { id: { in: servedIds } },
+          select: { id: true, prompt: true },
+        })
+      : [];
+    const servedText = new Map(served.map((q) => [q.id, q.prompt]));
+
+    const pending = attempts.find((a) => a.reviewReason && a.isCorrect === null);
+    const tries = await Promise.all(
+      attempts.map(async (attempt) => ({
+        attemptId: attempt.id,
+        attemptIndex: attempt.attemptIndex,
+        answerMethod: attempt.answerMethod,
+        typedAnswer: attempt.answerMethod === 'TYPED' ? attempt.submittedAnswer : null,
+        // The key's prefix is the ownership check: the sitting's student's own scan.
+        scanUrl:
+          attempt.s3Key && isKeyOwnedBy(attempt.s3Key, tenantId, sitting.studentId, 'scans')
+            ? await presignGet(attempt.s3Key, SCAN_LINK_SECONDS)
+            : null,
+        transcript: attempt.scanTranscript,
+        scanConfidence: attempt.scanConfidence,
+        aiMarks:
+          attempt.gradedBy === 'ai' && attempt.isCorrect !== null ? attempt.partialMarks : null,
+        isCorrect: attempt.isCorrect,
+        reviewReason: attempt.isCorrect === null ? attempt.reviewReason : null,
+        teacherMarks: attempt.teacherMarks,
+        servedQuestionText:
+          attempt.servedQuestionId && attempt.servedQuestionId !== questionId
+            ? (servedText.get(attempt.servedQuestionId) ?? null)
+            : null,
+      })),
+    );
+
+    // May this caller mark it? The review queue's own scope decides, so the
+    // drawer never offers a box the routes would refuse.
+    const canMark =
+      can(capabilityContext(req), 'moderate:reports') &&
+      !sitting.paper.classroom?.archivedAt &&
+      Boolean(
+        await prisma.studentPaper.findFirst({
+          where: { AND: [{ id: spId, tenantId }, await answerReviewScope(req)] },
+          select: { id: true },
+        }),
+      );
+
+    const data: WrittenAnswerDTO = {
+      questionId,
+      questionNumber: sitting.paper.questionIds.indexOf(questionId) + 1,
+      questionText: question.prompt ?? '',
+      maxMarks: question.maxMarks,
+      tries,
+      result: result
+        ? {
+            finalBin: result.finalBin,
+            earnedMarks: result.earnedMarks,
+            markedByTeacher: Boolean(result.markedAt),
+          }
+        : null,
+      canMark,
+      pendingReviewId: pending?.id ?? null,
+    };
+    ok(res, data);
   }),
 );
 

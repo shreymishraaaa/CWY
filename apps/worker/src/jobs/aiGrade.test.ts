@@ -49,6 +49,7 @@ beforeEach(() => {
   });
   mocks.db.question.findUnique.mockResolvedValue({
     id: 'question',
+    prompt: 'Solve 2x = 8.',
     board: 'CBSE',
     grade: 'TEN',
     allocatedSeconds: 60,
@@ -76,6 +77,7 @@ beforeEach(() => {
     errorFlags: ['low_scan_confidence'],
     hint: '',
     partialMarks: 0,
+    transcript: '2x = 8\nx = [illegible]',
   });
 });
 
@@ -92,11 +94,15 @@ describe('answers flagged for teacher review', () => {
       data: {
         reviewReason: 'low_scan_confidence',
         scanConfidence: 0.3,
+        scanTranscript: '2x = 8\nx = [illegible]',
         isCorrect: null,
         partialMarks: null,
         aiHint: null,
       },
     });
+    expect(mocks.grade).toHaveBeenCalledWith(
+      expect.objectContaining({ questionText: 'Solve 2x = 8.', maxMarks: 2 }),
+    );
     expect(mocks.finalize).not.toHaveBeenCalled();
     expect(mocks.publish).toHaveBeenCalledWith(
       expect.objectContaining({
