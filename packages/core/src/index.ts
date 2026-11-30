@@ -28,5 +28,6 @@ export * from './paperAuthoring';
 export * from './mcqChoices';
 export * from './contentIngest';
 export * from './commonErrors';
+export * from './questionBank';
 export * from './subjectConcepts';
 export * from './questionFigures';

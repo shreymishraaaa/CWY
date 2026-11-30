@@ -26,6 +26,8 @@ const PLATFORM_NAV: ShellNavItem[] = [
   { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
   // CWY's own board papers, for every school — authored like the curriculum.
   { to: '/admin/papers', label: 'Past papers', icon: 'file-text' },
+  // CWY's questions with no paper around them, filed by sub-topic.
+  { to: '/admin/question-bank', label: 'Question bank', icon: 'layers' },
   { to: '/admin/staff', label: 'Staff', icon: 'users' },
 ];
 

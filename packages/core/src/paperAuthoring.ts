@@ -492,6 +492,14 @@ export function refersToFigure(question: string): boolean {
 }
 
 /**
+ * The tag every published similar question carries. A similar question is
+ * asked only at a try of the question it stands in for, so anything listing a
+ * paper's or a bank's OWN questions — the student's question bank — leaves out
+ * a question with this tag. Written by both publish routes from here.
+ */
+export const SIMILAR_QUESTION_TAG = 'similar_question';
+
+/**
  * A row's similar question as a row of its own, ready for
  * `questionFieldsFromItem`. Everything that must MATCH — type, marks, time,
  * word limit, sub-topic, video — is the row's, taken from it rather than
