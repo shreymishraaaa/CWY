@@ -36,6 +36,8 @@ export const gradingResultSchema = z.object({
   manualReview: z.boolean().default(false),
   /** Empty for correct answers; otherwise the attempt-appropriate next-step hint. */
   hint: z.string().default(''),
+  /** A scanned answer's handwriting, copied out word for word; empty for a typed one. */
+  transcript: z.string().catch('').default(''),
 });
 export type GradingResult = z.infer<typeof gradingResultSchema>;
 
@@ -51,8 +53,17 @@ export const gradingResponseJsonSchema = {
     scanConfidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
     manualReview: { type: 'boolean' },
     hint: { type: 'string' },
+    transcript: { type: 'string' },
   },
-  required: ['isCorrect', 'partialMarks', 'confidence', 'scanConfidence', 'manualReview', 'hint'],
+  required: [
+    'isCorrect',
+    'partialMarks',
+    'confidence',
+    'scanConfidence',
+    'manualReview',
+    'hint',
+    'transcript',
+  ],
 } as const;
 
 // ─────────────────────────── Teacher TEAM drafting ───────────────────────────

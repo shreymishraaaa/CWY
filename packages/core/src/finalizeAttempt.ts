@@ -1,6 +1,6 @@
 import type { AnswerMethod, BinColor, Prisma } from '@cwy/db';
 import { prisma } from '@cwy/db';
-import type { AttemptJourney } from '@cwy/config/contracts';
+import { scaledMarks, type AttemptJourney } from '@cwy/config/contracts';
 import {
   MAX_ATTEMPTS,
   assignBin,
@@ -50,13 +50,38 @@ export interface FinalizeAttemptInput {
   gradedBy: string;
   allocatedSeconds: number;
   maxMarks: number;
-  /** Partial marks from the grader (informational; bin marks come from the ladder). */
+  /**
+   * The marks the AI awarded this try, out of `maxMarks` — a written answer.
+   * When the try closes the ladder, the bucket's share of THEM is earned
+   * (`scaledMarks`: 4 of 5 on a first try earns 4, on a second 2), not the
+   * share of the maximum. Absent for an MCQ, whose marks are the bucket's.
+   */
   partialMarks?: number | null;
   /** Hint generated from this subjective attempt, persisted for reload-safe support. */
   aiHint?: string | null;
   skipped?: boolean;
   /** Only a persisted teacher review may override the automatic ladder. */
   teacherBin?: BinColor;
+  /**
+   * The marks a teacher gave, earned exactly as given — the bucket records only
+   * how the question was reached. Saved with `teacherBin`, which follows from
+   * them (`binForTeacherMarks`); absent on a review decided as a bucket alone.
+   */
+  teacherMarks?: number | null;
+  /** The teacher who gave `teacherMarks`, stamped on the result. */
+  markedById?: string | null;
+}
+
+/** What the closing try earns: a teacher's marks, the AI's scaled, or the bucket's share. */
+function earnedMarksFor(input: FinalizeAttemptInput, decision: BinDecision): number {
+  const bin = decision.bin!;
+  if (input.teacherMarks !== null && input.teacherMarks !== undefined) {
+    return Math.min(Math.max(input.teacherMarks, 0), input.maxMarks);
+  }
+  if (input.partialMarks !== null && input.partialMarks !== undefined) {
+    return scaledMarks(bin, input.maxMarks, input.partialMarks);
+  }
+  return decision.marks ?? 0;
 }
 
 export interface FinalizedResult {
@@ -164,6 +189,12 @@ export async function finalizeAttempt(
     }
 
     const bin = decision.bin as BinColor;
+    const earnedMarks = earnedMarksFor(input, decision);
+    const teacherMarked = input.teacherMarks !== null && input.teacherMarks !== undefined;
+    const marker = {
+      markedById: teacherMarked ? (input.markedById ?? null) : null,
+      markedAt: teacherMarked ? new Date() : null,
+    };
     const qr = await tx.questionResult.upsert({
       where: {
         studentPaperId_questionId: {
@@ -175,17 +206,19 @@ export async function finalizeAttempt(
         studentPaperId: input.studentPaperId,
         questionId: input.questionId,
         finalBin: bin,
-        earnedMarks: decision.marks ?? 0,
+        earnedMarks,
         attemptsUsed: input.attemptIndex,
         overTime: decision.overTime,
         scaffoldActive: decision.activateScaffold,
+        ...marker,
       },
       update: {
         finalBin: bin,
-        earnedMarks: decision.marks ?? 0,
+        earnedMarks,
         attemptsUsed: input.attemptIndex,
         overTime: decision.overTime,
         scaffoldActive: decision.activateScaffold,
+        ...marker,
       },
     });
 

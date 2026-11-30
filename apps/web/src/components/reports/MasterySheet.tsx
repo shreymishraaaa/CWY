@@ -38,6 +38,7 @@ import {
 } from '@/components/reports/ActionPlanKit';
 import { ReportSkeleton } from '@/components/reports/ReportSkeleton';
 import { HelplineDrawer } from '@/components/exam/HelplineDrawer';
+import { WrittenAnswerPanel } from '@/components/reports/WrittenAnswer';
 import { AITutorPanel } from '@/components/exam/AITutorPanel';
 import { AITutorTopicPanel } from '@/components/home/AITutorTopicPanel';
 
@@ -718,6 +719,12 @@ export function MasterySheet({
               <Detail label="Practice available" value={`${openRow.practisePapers} past papers`} />
               {openRow.commonError && <Detail label="Common error" value={openRow.commonError} />}
             </dl>
+
+            {/* A written answer: what was written or scanned, what the AI read
+                and its marks — and, for a teacher, the marks to give. */}
+            {openRow.type !== 'MCQ' && (
+              <WrittenAnswerPanel spId={spId} questionId={openRow.questionId} viewer={viewer} />
+            )}
 
             {openRow.bin === null ? null : isMastered(openRow.bin) ? (
               <div

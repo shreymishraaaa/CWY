@@ -4,13 +4,18 @@ import type { BinColor } from '@cwy/config/contracts';
 const mocks = vi.hoisted(() => ({
   attempt: { findFirst: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
   question: { findUniqueOrThrow: vi.fn() },
-  questionResult: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), upsert: vi.fn() },
+  questionResult: {
+    findUnique: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    upsert: vi.fn(),
+    updateMany: vi.fn(),
+  },
   taskCard: { upsert: vi.fn() },
 }));
 vi.mock('@cwy/db', () => ({
-  prisma: { $transaction: (fn: (tx: unknown) => unknown) => fn(mocks) },
+  prisma: { ...mocks, $transaction: (fn: (tx: unknown) => unknown) => fn(mocks) },
 }));
-import { resolveAnswerReview } from './resolveAnswerReview';
+import { resolveAnswerReview, setQuestionMarks } from './resolveAnswerReview';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -101,5 +106,69 @@ describe('teacher resolution', () => {
     });
     await expect(resolveAnswerReview('school', 'attempt')).rejects.toThrow('No teacher decision');
     expect(mocks.attempt.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("a teacher's marks", () => {
+  it('earns the marks exactly as given, stamped with who gave them', async () => {
+    const attempt = await mocks.attempt.findFirst();
+    mocks.attempt.findFirst.mockResolvedValue({
+      ...attempt,
+      teacherBin: 'GREEN',
+      teacherMarks: 2.5,
+    });
+    const { result } = await resolveAnswerReview('school', 'attempt');
+    expect(result).toMatchObject({
+      finalBin: 'GREEN',
+      earnedMarks: 2.5,
+      markedById: 'teacher',
+      markedAt: expect.any(Date),
+    });
+  });
+
+  it('keeps a bucket-only decision made before marks were asked for at its share', async () => {
+    const attempt = await mocks.attempt.findFirst();
+    mocks.attempt.findFirst.mockResolvedValue({
+      ...attempt,
+      teacherBin: 'BLUE',
+      teacherMarks: null,
+    });
+    const { result } = await resolveAnswerReview('school', 'attempt');
+    expect(result).toMatchObject({ earnedMarks: 2, markedById: null, markedAt: null });
+  });
+
+  it('re-marks a graded question in its own workspace only, without touching the card', async () => {
+    mocks.questionResult.updateMany.mockResolvedValue({ count: 1 });
+    mocks.questionResult.findUniqueOrThrow.mockResolvedValue({ earnedMarks: 3 });
+    const input = {
+      tenantId: 'school',
+      studentPaperId: 'sitting',
+      questionId: 'question',
+      marks: 3,
+      teacherId: 'teacher',
+    };
+    expect(await setQuestionMarks(input)).toEqual({ earnedMarks: 3 });
+    expect(mocks.questionResult.updateMany).toHaveBeenCalledWith({
+      where: {
+        studentPaperId: 'sitting',
+        questionId: 'question',
+        studentPaper: { tenantId: 'school' },
+      },
+      data: { earnedMarks: 3, markedById: 'teacher', markedAt: expect.any(Date) },
+    });
+    expect(mocks.taskCard.upsert).not.toHaveBeenCalled();
+  });
+
+  it('answers null for a question with no result in that workspace', async () => {
+    mocks.questionResult.updateMany.mockResolvedValue({ count: 0 });
+    expect(
+      await setQuestionMarks({
+        tenantId: 'another-school',
+        studentPaperId: 'sitting',
+        questionId: 'question',
+        marks: 3,
+        teacherId: 'teacher',
+      }),
+    ).toBeNull();
   });
 });

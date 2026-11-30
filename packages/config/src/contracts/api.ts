@@ -4,12 +4,17 @@
  */
 
 import { z } from 'zod';
-import { BIN_COLORS, LEVEL_CODE_RE } from '../constants';
+import { LEVEL_CODE_RE } from '../constants';
 import { QUESTION_VIDEOS, SIMILAR_PER_QUESTION } from './authoring';
 import type { PaperFigureRef, QuestionImageItem, VideoDTO } from './domain';
 
-export const resolveAnswerReviewBody = z.object({ bin: z.enum(BIN_COLORS) });
-export type ResolveAnswerReviewBody = z.infer<typeof resolveAnswerReviewBody>;
+/**
+ * The marks a teacher gives a written answer — a flagged one, or a correction
+ * of the AI's. Whole and half marks, as a board examiner gives them; the route
+ * holds it to the question's maximum, which only the server knows.
+ */
+export const teacherMarksBody = z.object({ marks: z.number().min(0).max(1_000).multipleOf(0.5) });
+export type TeacherMarksBody = z.infer<typeof teacherMarksBody>;
 
 /**
  * A board or grade code, by shape. Whether it EXISTS is the database's answer —

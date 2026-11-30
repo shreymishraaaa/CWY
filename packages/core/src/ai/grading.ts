@@ -26,6 +26,10 @@ import { INPUT_LIMITS, clamp } from './textguard';
 import { containsDevanagari, routeDhruvaStub } from './lang';
 
 export interface GradeArgs {
+  /** The question the answer answers — a similar one at tries 2 and 3. */
+  questionText: string;
+  /** Its maximum: the AI's `partialMarks` are awarded out of it. */
+  maxMarks: number;
   answerText: string;
   markingScheme: string;
   idealAnswer: string;
@@ -35,6 +39,9 @@ export interface GradeArgs {
   attemptIndex: number;
   images?: AiMedia[];
 }
+
+/** A question is a paragraph or two; a pasted wall of text is not a question. */
+const QUESTION_TEXT_LIMIT = 4_000;
 
 /**
  * Which rung of the three-attempt ladder this call is on.
@@ -50,11 +57,16 @@ function hintStrengthForAttempt(attemptIndex: number): 'LIGHT' | 'STRONG' | 'NON
   return 'NONE';
 }
 
-/** The shape every early return uses: no verdict, needs a human. */
+/**
+ * The shape every early return uses: no verdict, needs a human. A scan's
+ * transcript survives — it is what the teacher marks against, and what the
+ * student is shown was read.
+ */
 function toManualReview(
   errorFlags: string[],
   confidence = 0,
   scanConfidence: number | null = null,
+  transcript = '',
 ): GradingResult {
   return {
     isCorrect: null,
@@ -65,7 +77,14 @@ function toManualReview(
     scanConfidence,
     manualReview: true,
     hint: '',
+    transcript,
   };
+}
+
+/** Marks held to 0…max, to the hundredth, as `marksForBin` rounds them. */
+function boundedMarks(marks: number, maxMarks: number): number {
+  const value = Number.isFinite(marks) ? marks : 0;
+  return Math.round(Math.min(Math.max(value, 0), maxMarks) * 100) / 100;
 }
 
 export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
@@ -89,6 +108,8 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
   const result = await generateJson({
     system: gradingSystemPrompt(args.board, args.grade),
     user: gradingHumanPrompt({
+      questionText: clamp(args.questionText, QUESTION_TEXT_LIMIT, { surface: 'grading' }),
+      maxMarks: args.maxMarks,
       answerText,
       markingScheme: args.markingScheme,
       commonErrors: args.commonErrors,
@@ -116,18 +137,65 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     surface: 'grading',
   });
 
+  // What the model read in a scan. A typed answer has nothing to read: whatever
+  // the model put here is dropped rather than shown as "what was read".
+  const transcript = hasImage
+    ? clamp(result.transcript.trim(), INPUT_LIMITS.ocr, { surface: 'grading' })
+    : '';
+
   // Enforce the reading threshold here even if the model supplies a verdict.
   // An omitted or malformed score cannot turn an unreadable scan into a grade.
   if (hasImage && (result.scanConfidence === null || result.scanConfidence < MIN_SCAN_CONFIDENCE)) {
-    return toManualReview(['low_scan_confidence'], result.confidence, result.scanConfidence);
+    return toManualReview(
+      ['low_scan_confidence'],
+      result.confidence,
+      result.scanConfidence,
+      transcript,
+    );
+  }
+
+  // Layer 1 for handwriting. A typed answer was screened before the call; the
+  // words of a scan are only known now, and the same words must not fare
+  // differently for being written by hand rather than typed.
+  if (transcript && screenInput(transcript, { surface: 'grading' }).tripped) {
+    return toManualReview(
+      ['guardrail_input'],
+      result.confidence,
+      result.scanConfidence,
+      transcript,
+    );
   }
 
   // Layer 2. The response shape is already schema-validated, so this screens the
   // free-text fields it can still carry.
-  const echoed = [...result.matchedKeywords, ...result.errorFlags, result.hint].join(' ');
+  const echoed = [...result.matchedKeywords, ...result.errorFlags, result.hint, transcript].join(
+    ' ',
+  );
   if (screenOutput(echoed, { surface: 'grading' }).tripped) {
-    return toManualReview(['guardrail_output'], result.confidence, result.scanConfidence);
+    return toManualReview(
+      ['guardrail_output'],
+      result.confidence,
+      result.scanConfidence,
+      transcript,
+    );
   }
 
-  return result;
+  // The marks are what an AI-graded written answer earns (`scaledMarks`), so a
+  // verdict and marks that contradict each other — right with nothing earned,
+  // or wrong with everything — cannot both be believed. A teacher decides.
+  const partialMarks = boundedMarks(result.partialMarks, args.maxMarks);
+  if (
+    args.maxMarks > 0 &&
+    ((result.isCorrect === true && partialMarks === 0) ||
+      (result.isCorrect === false && partialMarks >= args.maxMarks))
+  ) {
+    return toManualReview(
+      ['marks_inconsistent'],
+      result.confidence,
+      result.scanConfidence,
+      transcript,
+    );
+  }
+
+  return { ...result, partialMarks, transcript };
 }

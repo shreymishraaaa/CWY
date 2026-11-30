@@ -105,12 +105,16 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     confidence: number,
     scanConfidence: number | null,
     errorFlags: string[],
+    transcript: string | null = null,
   ): Promise<AiGradeJobResult> => {
     const flagged = await prisma.attempt.update({
       where: { id: attempt.id },
       data: {
         reviewReason: reason,
         scanConfidence,
+        // What was read stays with a flagged answer: the teacher marks against
+        // it, and the student is shown what could be read.
+        scanTranscript: transcript || null,
         isCorrect: null,
         partialMarks: null,
         aiHint: null,
@@ -241,6 +245,11 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
 
   const startedAt = Date.now();
   const grade = await gradeAnswer({
+    // Marked against the question this try showed, out of the paper question's
+    // maximum — the two maxima match by construction, and the paper's is the
+    // one a report adds up.
+    questionText: question.prompt ?? '',
+    maxMarks: paperQuestion.maxMarks,
     answerText,
     markingScheme: question.markingScheme ?? '',
     commonErrors: (question.commonErrors as never[]) ?? [],
@@ -276,12 +285,16 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
       grade.confidence,
       grade.scanConfidence,
       grade.errorFlags,
+      answerMethod === 'SCAN' ? grade.transcript : null,
     );
   }
 
   await prisma.attempt.update({
     where: { id: attempt.id },
-    data: { scanConfidence: answerMethod === 'SCAN' ? grade.scanConfidence : null },
+    data: {
+      scanConfidence: answerMethod === 'SCAN' ? grade.scanConfidence : null,
+      scanTranscript: answerMethod === 'SCAN' ? grade.transcript || null : null,
+    },
   });
 
   // `secondsTaken` was captured on the pending attempt at submit time. It only
@@ -303,6 +316,8 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     journey,
     allocatedSeconds: paperQuestion.allocatedSeconds,
     maxMarks: paperQuestion.maxMarks,
+    // The AI's marks out of the maximum: a closing try earns the bucket's share
+    // of them (`scaledMarks`).
     partialMarks: grade.partialMarks,
     aiHint: grade.isCorrect ? null : grade.hint,
   });

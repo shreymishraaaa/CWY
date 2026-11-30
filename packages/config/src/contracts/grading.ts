@@ -1,4 +1,5 @@
 import type { BinColor } from '../constants';
+import type { AnswerMethod } from './domain';
 
 /**
  * The one model that reads a student's answer copy — a scan or a photo of a
@@ -13,14 +14,14 @@ export const ANSWER_SCAN_MODEL = 'google/gemini-3.8-flash';
 /**
  * Confidence in reading the scan, independent of correctness or marking
  * confidence. Below it — or with no score at all — the answer is not graded:
- * it goes to the teacher.
+ * it goes to the teacher, who gives the marks.
  */
 export const MIN_SCAN_CONFIDENCE = 0.8;
 
 export function answerReviewMessage(reason: string): string {
   return reason === 'low_scan_confidence'
-    ? 'We could not read your scan confidently. Your answer is flagged for your teacher and has not been graded. You can continue with the other questions.'
-    : 'Your answer is flagged for your teacher and has not been graded. You can continue with the other questions.';
+    ? 'We could not read your scan confidently. Your answer is flagged for your teacher, who will give the marks. You can continue with the other questions.'
+    : 'Your answer is flagged for your teacher, who will give the marks. You can continue with the other questions.';
 }
 
 export interface AnswerReviewDTO {
@@ -34,9 +35,13 @@ export interface AnswerReviewDTO {
   submittedAnswer: string | null;
   hasScan: boolean;
   scanConfidence: number | null;
+  /** What the scan model read in the scan, word for word; null for a typed answer. */
+  transcript: string | null;
   reviewReason: string;
   attemptIndex: number;
   maxMarks: number;
+  /** The marks a teacher gave, once saved — the bucket follows from them. */
+  teacherMarks: number | null;
   teacherBin: BinColor | null;
   resolutionState: 'waiting' | 'active' | 'failed' | null;
   createdAt: string;
@@ -54,7 +59,66 @@ export function marksForBin(bin: BinColor, maxMarks: number): number {
   return Math.round(maxMarks * MARKS_MULTIPLIER[bin] * 100) / 100;
 }
 
+/**
+ * What an AI-graded written answer earns: the marks the grader awarded out of
+ * the question's maximum, scaled by the bucket the try reached — in full on a
+ * first try, half on a second, a quarter on a third, none when unsolved. The
+ * same shares as `marksForBin`, applied to the marks the answer earned rather
+ * than to the maximum. Awarded marks outside 0…max are held to it.
+ */
+export function scaledMarks(bin: BinColor, maxMarks: number, awardedMarks: number): number {
+  const awarded = Number.isFinite(awardedMarks) ? awardedMarks : 0;
+  return marksForBin(bin, Math.min(Math.max(awarded, 0), maxMarks));
+}
+
 export interface ResolveAnswerReviewResponse {
   jobId: string;
   resolved: boolean;
+}
+
+/**
+ * One try at a written question, as the paper's report shows it to the student
+ * and to a teacher who reads their work. The student's own work and what was
+ * made of it — never the answer key.
+ */
+export interface WrittenAnswerTryDTO {
+  attemptId: string;
+  attemptIndex: number;
+  answerMethod: AnswerMethod;
+  /** The typed reply; null for a scan. */
+  typedAnswer: string | null;
+  /** A short-lived link to the uploaded scan, or null when there is none. */
+  scanUrl: string | null;
+  /** What the scan model read in the scan, word for word, layout kept. */
+  transcript: string | null;
+  /** The scan model's reading confidence, 0–1. */
+  scanConfidence: number | null;
+  /** The marks the AI awarded this try, out of the question's maximum. */
+  aiMarks: number | null;
+  /** The verdict: null while it is being graded or waits for a teacher. */
+  isCorrect: boolean | null;
+  /** Set while the try waits for a teacher, who gives its marks. */
+  reviewReason: string | null;
+  /** The marks a teacher gave this try, when it was flagged. */
+  teacherMarks: number | null;
+  /** The similar question this try showed, when it was not the paper's own. */
+  servedQuestionText: string | null;
+}
+
+export interface WrittenAnswerDTO {
+  questionId: string;
+  questionNumber: number;
+  questionText: string;
+  maxMarks: number;
+  tries: WrittenAnswerTryDTO[];
+  result: {
+    finalBin: BinColor;
+    earnedMarks: number;
+    /** True when a teacher gave or changed these marks. */
+    markedByTeacher: boolean;
+  } | null;
+  /** The caller is a teacher who may give or change this question's marks. */
+  canMark: boolean;
+  /** The flagged try whose marks a teacher gives (`/answer-reviews/:id/resolve`). */
+  pendingReviewId: string | null;
 }

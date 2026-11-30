@@ -132,6 +132,10 @@ export interface Attempt {
   aiHint?: string | null;
   reviewReason?: string | null;
   scanConfidence?: number | null;
+  /** What the scan model read in a scanned answer, word for word. */
+  scanTranscript?: string | null;
+  /** The marks a teacher gave a flagged try. */
+  teacherMarks?: number | null;
 }
 
 export interface QuestionResult {

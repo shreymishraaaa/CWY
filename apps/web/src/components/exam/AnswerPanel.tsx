@@ -27,6 +27,7 @@ import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 import { MathText } from '@/components/exam/MathText';
 import { MotivationBanner } from '@/components/MotivationBanner';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
+import { ExamScanReadings } from '@/components/reports/WrittenAnswer';
 
 type AttemptResponse =
   | {
@@ -415,6 +416,10 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   }
 
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
+  const scannedHere = questionAttempts.some((attempt) => attempt.answerMethod === 'SCAN');
+  const readingsKey = `${questionAttempts
+    .map((a) => `${a.attemptIndex}:${String(a.isCorrect)}:${a.reviewReason ?? ''}`)
+    .join(',')}|${result?.finalBin ?? ''}`;
   // Live help takes precedence; the resolver is the fallback, and only for the
   // same try (it answers with the latest graded one, which a skip is not).
   const resolved =
@@ -496,6 +501,14 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             journey={journey}
           />
         </div>
+
+        {/* What the AI read in this question's scans, with how sure it was —
+            fetched again each time a try is graded or flagged. */}
+        {scannedHere && !grading && (
+          <div className="mb-4">
+            <ExamScanReadings spId={spId} questionId={activeId} refreshKey={readingsKey} />
+          </div>
+        )}
 
         {/* RESULT */}
         {result ? (

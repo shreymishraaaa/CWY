@@ -416,6 +416,7 @@ model User {
   // could not have.
   studentPapers     StudentPaper[]
   reviewedAttempts  Attempt[]        @relation("AttemptReviewer")
+  markedResults     QuestionResult[] @relation("QuestionResultMarker")
   taskCards         TaskCard[]
   confidenceBands   ConfidenceBand[]
   gardenStates      GardenState[]
@@ -1507,6 +1508,14 @@ model Attempt {
   // A review flag leaves correctness, marks and the mastery bucket undecided.
   reviewReason    String?
   scanConfidence  Float?
+  // What the scan model read in a scanned answer, word for word with its
+  // layout, written by the grader with the verdict. Shown to the student and
+  // their teacher beside the scan; never corrected.
+  scanTranscript  String?
+  // The marks a teacher gave a flagged try. Saved with `teacherBin` (which
+  // follows from them) before the decision is applied, so a retry applies the
+  // same marks and a second teacher cannot replace them.
+  teacherMarks    Float?
   // The first teacher decision wins; the worker stamps completion atomically with the result.
   teacherBin      BinColor?
   reviewedById    String?
@@ -1553,9 +1562,15 @@ model QuestionResult {
   attemptsUsed   Int
   overTime       Boolean  @default(false)
   scaffoldActive Boolean  @default(false)
+  // Set when a teacher gave these marks — to a flagged answer, or in place of
+  // the AI's. `earnedMarks` is then the teacher's number exactly; the bucket
+  // still records how the question was reached.
+  markedById     String?
+  markedAt       DateTime?
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
   question     Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  markedBy     User?        @relation("QuestionResultMarker", fields: [markedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -69,12 +69,16 @@ describe('grading prompt', () => {
 
   it('carries all four human-prompt sections and delimits the answer', () => {
     const human = gradingHumanPrompt({
+      questionText: 'Solve x - 2 = 3.',
+      maxMarks: 2,
       answerText: 'x = 5',
       markingScheme: 'One mark per step',
       idealAnswer: 'x = 5',
       commonErrors: [{ description: 'Sign error', weight: 1 }],
       hintStrength: 'LIGHT',
     });
+    expect(human).toContain('QUESTION:\nSolve x - 2 = 3.');
+    expect(human).toContain('MAX MARKS: 2');
     expect(human).toContain('MARKING SCHEME:');
     expect(human).toContain('IDEAL ANSWER:');
     expect(human).toContain('COMMON ERRORS (with deduction weights):');
@@ -94,6 +98,8 @@ describe('grading prompt', () => {
 
   it('instructs Gemini to grade an attached answer image directly', () => {
     const human = gradingHumanPrompt({
+      questionText: 'Solve x - 2 = 3.',
+      maxMarks: 2,
       answerText: '[image attached]',
       markingScheme: 'Award one mark per correct step.',
       idealAnswer: 'x = 5',
