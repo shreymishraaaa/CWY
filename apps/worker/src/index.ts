@@ -17,6 +17,7 @@ import {
   topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
 import { applyClassMove, applyDueClassMoves, processDailyStudyPlans } from '@cwy/core';
+import { checkOpenRouterKey } from '@cwy/core/ai';
 import { prisma } from '@cwy/db';
 import {
   closeQueues,
@@ -267,6 +268,9 @@ async function main(): Promise<void> {
     env: env.NODE_ENV,
     aiRetry: AI_JOB_RETRY.attempts,
   });
+  // The worker is where papers are read and answers graded, so its log is the
+  // one an operator reads when an upload fails. Never awaited, never fatal.
+  void checkOpenRouterKey();
 }
 
 const shutdown = async (signal: string): Promise<void> => {
