@@ -17,10 +17,12 @@ because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 **Papers support MCQs and short, medium and long descriptive answers.**
 `ENABLED_QUESTION_TYPES` in `packages/config/src/contracts/authoring.ts` is the
 single allowlist for publishing, seed content and authoring pickers. Written
-answers can be typed or uploaded as a scan. Scans use `OPENROUTER_SCAN_MODEL`
-(default `google/gemini-3.8-flash`) through OpenRouter. The model returns a
-separate reading-confidence score from 0 to 1; below `MIN_SCAN_CONFIDENCE` (0.5),
-or when that score is missing, the attempt is flagged for teacher review.
+answers can be typed or uploaded as a scan. Every scan is read by ONE model,
+`ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`), pinned in `contracts/grading.ts`
+— deliberately not a setting, so no deployment can swap the reader of a
+student's copy. The model returns a separate reading-confidence score from 0 to
+1; below `MIN_SCAN_CONFIDENCE` (0.8), or when that score is missing, the attempt
+is flagged for teacher review.
 A flagged answer has no grade, hint or mastery bucket, and is excluded from
 marks and averages. `Attempt.reviewReason` persists the flag; the teacher's
 review queue is scoped to their papers, classrooms and students. An exam has exactly
@@ -576,8 +578,9 @@ The super admin's **Handwriting reader** (`/admin/handwriting`,
 `routes/platformHandwriting.ts`, `readHandwriting` in core) reads the
 handwriting in an uploaded picture with the model the operator chooses
 (`HANDWRITING_READERS`): by default `scan`, the exam's own answer-scan model
-(`OPENROUTER_SCAN_MODEL`), so a reading is what a student's scan would get; or
-`handwriting`, a lighter one (`OPENROUTER_HANDWRITING_MODEL`, default
+(`ANSWER_SCAN_MODEL`), so a reading is what a student's scan would get; or
+`handwriting`, a lighter one for comparison only, never used on a student's
+answer (`OPENROUTER_HANDWRITING_MODEL`, default
 `google/gemini-3.5-flash-lite`). The client names a reader, never a model
 (`handwritingModel()` maps it). It grades and keeps nothing — the picture is
 deleted once read. The picture is an upload or a photo from the device's camera

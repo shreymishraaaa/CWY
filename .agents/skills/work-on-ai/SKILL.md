@@ -120,6 +120,6 @@ anything.
 
 **Scan OCR is not equivalent to the retired pipeline.** Google Cloud Vision's mean
 per-word confidence has no Gemini equivalent, so the model self-reports a
-`legibility` score against the same 0.7 floor. Different measurement, so a
-different set of scans routes to manual review. If grading behaviour on scans
+`scanConfidence` score, held to `MIN_SCAN_CONFIDENCE` (0.8) in `grading.ts`.
+Different measurement, so a different set of scans routes to manual review. If grading behaviour on scans
 looks off, start here — it is documented in `ocr.ts` and `docs/MIGRATION.md`.

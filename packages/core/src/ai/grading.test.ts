@@ -5,9 +5,10 @@ vi.mock('./providers/openrouter', () => ({
   generateJson: generate,
   MULTIMODAL_TIMEOUT_MS: 60_000,
 }));
+import { ANSWER_SCAN_MODEL } from '@cwy/config/contracts';
 import { gradeAnswer } from './grading';
+import { gradingSystemPrompt } from './prompts';
 import { gradingResultSchema } from './schemas';
-import { env } from '@cwy/config';
 
 const input = {
   answerText: '[Answer image attached]',
@@ -31,8 +32,18 @@ const verdict = (scanConfidence: unknown) =>
 
 beforeEach(() => vi.clearAllMocks());
 
+describe('the answer-scan model', () => {
+  it('is pinned to gemini-3.8-flash', () => {
+    expect(ANSWER_SCAN_MODEL).toBe('google/gemini-3.8-flash');
+  });
+
+  it('tells the grader the threshold it is held to', () => {
+    expect(gradingSystemPrompt('CBSE', 'TEN')).toContain('If scanConfidence is below 0.8');
+  });
+});
+
 describe('scan reading confidence', () => {
-  it.each([0, 0.49, 0.4999, null, undefined, '90%', 80, -1])(
+  it.each([0, 0.49, 0.5, 0.79, 0.7999, null, undefined, '90%', 80, -1])(
     'withholds a confident grading verdict when reading confidence is %s',
     async (score) => {
       generate.mockResolvedValue(verdict(score));
@@ -47,7 +58,7 @@ describe('scan reading confidence', () => {
     },
   );
 
-  it.each([0.5, 0.9, 1])('accepts readable scans at confidence %s', async (score) => {
+  it.each([0.8, 0.9, 1])('accepts readable scans at confidence %s', async (score) => {
     generate.mockResolvedValue(verdict(score));
     expect(await gradeAnswer(input)).toMatchObject({
       isCorrect: true,
@@ -55,7 +66,7 @@ describe('scan reading confidence', () => {
       scanConfidence: score,
     });
     expect(generate).toHaveBeenCalledWith(
-      expect.objectContaining({ model: env.OPENROUTER_SCAN_MODEL, images: input.images }),
+      expect.objectContaining({ model: ANSWER_SCAN_MODEL, images: input.images }),
     );
   });
 

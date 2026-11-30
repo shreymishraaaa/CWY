@@ -14,7 +14,11 @@
  */
 
 import { env } from '@cwy/config';
-import { HANDWRITING_READ_BUDGET_MS, type HandwritingReader } from '@cwy/config/contracts';
+import {
+  ANSWER_SCAN_MODEL,
+  HANDWRITING_READ_BUDGET_MS,
+  type HandwritingReader,
+} from '@cwy/config/contracts';
 import { MULTIMODAL_TIMEOUT_MS, generateJson, type AiMedia } from './providers/openrouter';
 import { handwritingHumanPrompt, handwritingSystemPrompt } from './prompts';
 import { handwritingReadingJsonSchema, handwritingReadingSchema } from './schemas';
@@ -27,11 +31,12 @@ import { screenOutput } from './guardrails';
 const HANDWRITING_MAX_OUTPUT_TOKENS = 8_192;
 
 /**
- * The model a reader is. `scan` is read from the same setting the grader reads
- * a student's answer scan with (grading.ts), so the two cannot drift apart.
+ * The model a reader is. `scan` is the very model the grader reads a student's
+ * answer scan with (`ANSWER_SCAN_MODEL`, grading.ts), so the two cannot drift
+ * apart; `handwriting` is a lighter one an operator may compare it against.
  */
 export function handwritingModel(reader: HandwritingReader): string {
-  return reader === 'scan' ? env.OPENROUTER_SCAN_MODEL : env.OPENROUTER_HANDWRITING_MODEL;
+  return reader === 'scan' ? ANSWER_SCAN_MODEL : env.OPENROUTER_HANDWRITING_MODEL;
 }
 
 export interface HandwritingReading {

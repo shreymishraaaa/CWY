@@ -10,6 +10,7 @@ vi.mock('./providers/openrouter', () => ({
   MULTIMODAL_TIMEOUT_MS: 60_000,
 }));
 import { env } from '@cwy/config';
+import { ANSWER_SCAN_MODEL } from '@cwy/config/contracts';
 import { handwritingModel, readHandwriting } from './handwriting';
 import { handwritingReadingSchema } from './schemas';
 
@@ -25,7 +26,7 @@ describe('reading handwriting', () => {
 
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: env.OPENROUTER_SCAN_MODEL,
+        model: ANSWER_SCAN_MODEL,
         images: [image],
         surface: 'handwriting',
         deadline: expect.any(Number),
@@ -36,7 +37,7 @@ describe('reading handwriting', () => {
       confidence: 0.9,
       withheld: false,
       reader: 'scan',
-      model: env.OPENROUTER_SCAN_MODEL,
+      model: ANSWER_SCAN_MODEL,
     });
   });
 
@@ -53,8 +54,8 @@ describe('reading handwriting', () => {
     });
   });
 
-  it("names the grader's own scan setting for the scan reader, so the two cannot drift", () => {
-    expect(handwritingModel('scan')).toBe(env.OPENROUTER_SCAN_MODEL);
+  it("names the grader's own pinned scan model for the scan reader, so the two cannot drift", () => {
+    expect(handwritingModel('scan')).toBe(ANSWER_SCAN_MODEL);
     expect(handwritingModel('handwriting')).toBe(env.OPENROUTER_HANDWRITING_MODEL);
   });
 
