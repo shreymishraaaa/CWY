@@ -14,6 +14,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
+import { assignableSubjects, hasSyllabus } from '@/lib/assignableSubjects';
 import { queryClient } from '@/lib/queryClient';
 import { gradeLabel, classroomCode, classroomName } from '@cwy/config/contracts';
 import type {
@@ -63,8 +64,9 @@ export interface ClassroomsManagerProps {
   allowSection?: boolean;
   /**
    * The topics this workspace runs, or null for the whole tree. A school picks
-   * subjects and units only from what it selected under Curriculum — offering
-   * an unticked subject here would scope a teacher to work no student sees.
+   * subjects and units from what it has not unticked under Curriculum — which
+   * includes a subject CWY has not written a syllabus for yet
+   * (lib/assignableSubjects).
    */
   offeredChapterIds?: ReadonlySet<string> | null;
   /**
@@ -84,10 +86,8 @@ export interface ClassroomsManagerProps {
 type CardPanel = 'teachers' | 'students' | 'books';
 
 /**
- * A cohort's subjects, narrowed to what the workspace offers.
- *
- * A subject is offered when any of its topics is, and a unit likewise — the
- * same derivation the server's `offered*Where` uses. The curriculum tree is a
+ * A cohort's subjects a teacher can be given here — `assignableSubjects`
+ * (lib/assignableSubjects) over the class's curriculum tree. The tree is a
  * syllabus readable by any signed-in caller, so one query serves both consoles.
  *
  * `academicYearId` is the CLASS's year. A school runs its own year, which need
@@ -110,18 +110,10 @@ export function useOfferedSubjects(
           (academicYearId ? `&academicYearId=${academicYearId}` : ''),
       ),
   });
-  const subjects = useMemo<CurriculumSubjectDTO[]>(() => {
-    const all = tree.data?.subjects ?? [];
-    if (!offeredChapterIds) return all;
-    return all
-      .map((subject) => ({
-        ...subject,
-        units: subject.units.filter((unit) =>
-          unit.chapters.some((chapter) => offeredChapterIds.has(chapter.id)),
-        ),
-      }))
-      .filter((subject) => subject.units.length > 0);
-  }, [tree.data, offeredChapterIds]);
+  const subjects = useMemo<CurriculumSubjectDTO[]>(
+    () => assignableSubjects(tree.data?.subjects ?? [], offeredChapterIds),
+    [tree.data, offeredChapterIds],
+  );
   return { subjects, isPending: tree.isPending };
 }
 
@@ -168,13 +160,20 @@ export function SubjectUnitsPicker({
             <option value="">Choose…</option>
             {subjects.map((row) => (
               <option key={row.id} value={row.id}>
-                {row.name}
+                {hasSyllabus(row) ? row.name : `${row.name} (no syllabus yet)`}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      {subject && (
+      {subject && !hasSyllabus(subject) && (
+        <p className="text-xs text-ink-soft">
+          CWY has not added this subject’s topics yet. The teacher gets the whole subject, and its
+          topics reach them as they are added.
+        </p>
+      )}
+      {/* No units means nothing to choose between: the whole subject it is. */}
+      {subject && subject.units.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-2 text-fs-13">
             <input

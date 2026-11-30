@@ -11,7 +11,8 @@
  * from the enums. A school that has not said it runs Class 12 cannot create a
  * Class 12 classroom, and the absence propagates from one screen rather than
  * being re-checked on each. The subjects and units a teacher can be given are
- * narrowed the same way, to the topics the school ticked.
+ * narrowed the same way, less the ones the school unticked — a subject CWY has
+ * not written a syllabus for yet is still one a teacher can take.
  *
  * The screen itself is components/admin/ClassroomsManager, shared with the
  * platform console — this file is the school's configuration of it: the school's
