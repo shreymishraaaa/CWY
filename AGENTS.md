@@ -7,8 +7,12 @@ curriculum console (`/curriculum/levels`); every board/grade column is a plain
 code with a foreign key to its row, and `Board` / `Grade` are `string`. CBSE and
 ICSE run Grades 6 to 12: `TEN` and `TWELVE` from launch, `G6`–`G9` and `G11`
 added by the `classes_6_to_12` migration. A grade is a level, not a syllabus —
-the seed's tree covers Mathematics for 10 and 12 only, and a class appears to
-schools and students once an operator builds its syllabus. Not a limit: an
+the seed's tree covers every subject of 10 and 12 (`SUBJECT_SHELLS`: Mathematics
+in `prisma/curriculum.ts`, the rest in `prisma/syllabus/`) and no other grade,
+and a class appears to schools and students once an operator builds its
+syllabus. A topic the seed creates reaches the schools on its board·grade as one
+added in the console does (`offerChapterToFollowers`); one that already existed
+is never offered again, so a school's unticking stands. Not a limit: an
 operator can add more. Never write
 a board or grade list in code: read the tables. A code is permanent once used,
 because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
@@ -394,6 +398,10 @@ pnpm dev               # web :3000, api :4000, worker headless
 pnpm db:migrate        # create + apply a migration locally
 pnpm db:deploy         # apply existing migrations
 pnpm db:seed           # curriculum, question bank, papers — content only
+pnpm db:seed:syllabus  # the curriculum tree only; never deletes — run THIS on an
+                       # installation in use (the full seed re-creates bundled
+                       # questions, and a deleted question takes students' results
+                       # and review cards with it)
 pnpm typecheck && pnpm test && pnpm lint
 ```
 

@@ -26,8 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Difficulty, PaperMode, QuestionType, TimerMode, prisma } from '../src/index';
-import { ACADEMIC_YEARS, CURRICULUM, type SeedCurriculum } from './curriculum';
-import { ensureAcademicYear, syncCurriculum } from '../src/curriculum';
+import { CURRICULUM, type SeedCurriculum } from './curriculum';
+import { seedYear, syncEverySubject } from './syllabus/sync';
 import { offerFullCurriculum } from '../src/offerings';
 import {
   FIRST_PARTY_TENANT_SLUG,
@@ -404,39 +404,6 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
 }
 
 /**
- * The supported teacher-subject shells. Every subject exists per (board, grade)
- * so a labelled teacher can upload and publish into it even before any
- * curriculum is authored for it. Teacher-published content lives under these
- * rows — NEVER delete them from the seed.
- */
-const SUBJECT_SHELLS = [
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'AI',
-  'Computer Science',
-  'Science',
-];
-
-async function seedSubjectShells(year: { id: string; slug: string }): Promise<number> {
-  let n = 0;
-  for (const c of CURRICULUM) {
-    // A shell is a subject with no units yet. It goes through the same
-    // `syncCurriculum` as a fully authored one so its key and conceptKey are
-    // derived by the same rule — a shell built by hand here would be the second
-    // implementation of that rule, and the one that gets it wrong.
-    await syncCurriculum(prisma, year, {
-      board: c.board,
-      grade: c.grade,
-      subjects: SUBJECT_SHELLS.map((name) => ({ name, units: [] })),
-    });
-    n += SUBJECT_SHELLS.length;
-  }
-  return n;
-}
-
-/**
  * A subject by its natural key.
  *
  * Scoped to the ACTIVE year, which is the year everything above writes into:
@@ -740,45 +707,28 @@ async function seedFlagship(createdBy: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log('Seeding Mathematics curriculum + subject shells (Class 10 & 12 · CBSE & ICSE/ISC)…');
+  console.log('Seeding the curriculum of every subject (Class 10 & 12 · CBSE & ICSE/ISC)…');
 
   const createdBy = SEED_CREATED_BY;
 
-  // The academic year every seeded node belongs to. Its slug is a segment of
-  // every key below it, so it has to exist before anything else is written.
-  let year = { id: '', slug: '' };
-  for (const spec of ACADEMIC_YEARS) {
-    const row = await ensureAcademicYear(prisma, spec.label, spec.isActive);
-    if (spec.isActive) year = { id: row.id, slug: row.slug };
-  }
-  if (!year.id) throw new Error('No active academic year in ACADEMIC_YEARS.');
+  const year = await seedYear(prisma);
   console.log(`Academic year ${year.slug} ready.`);
 
-  const shells = await seedSubjectShells(year);
-  console.log(`Ensured ${shells} subject shell(s) across boards/grades.`);
+  // The whole subject → unit → chapter → subtopic tree, upserted on the dotted
+  // key of each node. Re-running this converges rather than duplicating, and
+  // inserting a chapter no longer shifts what every question after it is
+  // attached to.
+  const tree = await syncEverySubject(prisma, year);
+  console.log(
+    `Synced ${tree.subjects} subject(s) across boards/grades; ${tree.offered} new topic offering(s) to schools.`,
+  );
 
-  let nUnits = 0;
-  let nTopics = 0;
-  let nSubtopics = 0;
   let nQuestions = 0;
 
   for (const c of CURRICULUM) {
     const s = c.subjects[0]; // Mathematics
     const key = keyFor(c, s.name);
-
-    // The whole subject → unit → chapter → subtopic subtree, upserted on the
-    // dotted key of each node. Re-running this converges rather than
-    // duplicating, and inserting a chapter no longer shifts what every question
-    // after it is attached to.
-    const counts = await syncCurriculum(prisma, year, {
-      board: c.board,
-      grade: c.grade,
-      subjects: [{ name: s.name, units: s.units }],
-    });
     const subject = await findSubject(c.board, c.grade, s.name);
-    nUnits += counts.units;
-    nTopics += counts.chapters;
-    nSubtopics += counts.subtopics;
 
     // Idempotency: drop ALL previously-seeded authored questions for this
     // board·grade — both thin `q_` and full `qm_` — before re-inserting. This is
@@ -905,7 +855,7 @@ async function main(): Promise<void> {
   const pyq = await seedPyq(createdBy);
 
   console.log(
-    `\nDone.\n  units:     ${nUnits}\n  chapters:  ${nTopics}\n  subtopics: ${nSubtopics}\n` +
+    `\nDone.\n  units:     ${tree.units}\n  chapters:  ${tree.chapters}\n  subtopics: ${tree.subtopics}\n` +
       `  questions: ${nQuestions} (tagged, full-detail) + ${FLAGSHIP.length} flagship + ${pyq.questions} PYQ\n` +
       `  papers:    ${CURRICULUM.length} subject + 1 flagship mock + ${pyq.papers} past-year papers\n`,
   );
