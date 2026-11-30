@@ -139,19 +139,20 @@ export function staffSample(
 }
 
 /** One non-empty line of a CSV or spreadsheet paste, with the line it began on. */
-interface DelimitedRecord {
+export interface DelimitedRecord {
   line: number;
   cells: string[];
 }
 
 /**
- * The one tokenizer every roster import reads through: CSV files, CRLF, a
- * leading BOM, quoted fields with escaped quotes, and tab-separated pastes from
- * a spreadsheet. Blank lines are skipped. A malformed quote stops the read and
+ * The one tokenizer every import reads through — the rosters here, and the
+ * question bank's sheet (`questionSheet.ts`): CSV files, CRLF, a leading BOM,
+ * quoted fields with escaped quotes, and tab-separated pastes from a
+ * spreadsheet. Blank lines are skipped. A malformed quote stops the read and
  * is reported, with every record before it kept — a row must never vanish
  * without a message.
  */
-function readDelimited(text: string): { records: DelimitedRecord[]; error: string | null } {
+export function readDelimited(text: string): { records: DelimitedRecord[]; error: string | null } {
   const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const records: DelimitedRecord[] = [];
   // A tab outside quotes identifies a spreadsheet paste; commas in its cells are data.

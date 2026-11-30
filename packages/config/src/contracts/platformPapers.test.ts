@@ -3,7 +3,12 @@
  * schema IS the format, so what it accepts and refuses is the contract.
  */
 import { describe, expect, it } from 'vitest';
-import { PAPER_HELP_FORMAT, paperHelpSchema, platformPaperCreateBody } from './platformPapers';
+import {
+  PAPER_HELP_FORMAT,
+  paperHelpSchema,
+  platformPaperCreateBody,
+  platformPaperUploadBody,
+} from './platformPapers';
 import { describeTheoryNoteErrors } from './theory';
 
 const file = (questions: Record<string, unknown>) => ({
@@ -70,5 +75,37 @@ describe('staging a past paper', () => {
       board: 'ICSE',
     });
     expect(parsed).not.toHaveProperty('board');
+    expect(parsed.kind).toBe('PAPER');
+  });
+
+  it('stages a question-bank set with no exam year, and never with one', () => {
+    const bank = platformPaperCreateBody.safeParse({ title: 'x', subjectId: 's', kind: 'BANK' });
+    expect(bank.success && bank.data.kind).toBe('BANK');
+    expect(
+      platformPaperCreateBody.safeParse({
+        title: 'x',
+        subjectId: 's',
+        kind: 'BANK',
+        examYear: 2026,
+      }).success,
+    ).toBe(false);
+    expect(
+      platformPaperUploadBody.safeParse({
+        title: 'x',
+        subjectId: 's',
+        kind: 'BANK',
+        s3Key: 'k',
+        fileName: 'bank.pdf',
+      }).success,
+    ).toBe(true);
+    // A paper read from a PDF still needs its year.
+    expect(
+      platformPaperUploadBody.safeParse({
+        title: 'x',
+        subjectId: 's',
+        s3Key: 'k',
+        fileName: 'p.pdf',
+      }).success,
+    ).toBe(false);
   });
 });

@@ -2036,6 +2036,11 @@ model CustomPaper {
   isGlobal Boolean @default(false)
   examYear Int?
 
+  /// What publishing makes: `PAPER` — a paper students sit, with its questions
+  /// — or `BANK`, a platform question-bank set: CWY's own questions, filed by
+  /// sub-topic, with no paper around them. Only `isGlobal` drafts are `BANK`.
+  kind String @default("PAPER")
+
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   teacher   User       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   classroom Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)

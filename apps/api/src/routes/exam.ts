@@ -18,6 +18,7 @@ import {
   questionAskedAgain,
   recomputeConfidenceBands,
   servedQuestionIdFor,
+  QUESTION_BANK_PAPER_PREFIX,
   startClassMoveCountdown,
   stripQuestionForExam,
   studentInClassroomNow,
@@ -189,6 +190,15 @@ examRouter.post(
     // The old version compared `paper.school` to `user.school`, two self-reported
     // slug strings. This compares foreign keys.
     if (paper.visibility === 'TENANT' && paper.ownerTenantId !== req.tenant!.id) {
+      return fail(res, 404, 'Paper not found.');
+    }
+
+    // A bank practice paper is built from one student's question bank, which
+    // can hold their class's teacher questions. It starts only from the bank
+    // (`POST /question-bank/practice`), which checks the caller's own bank
+    // again: shared, its id would otherwise carry those questions to another
+    // class. Its own sittings are opened by their id, never through here.
+    if (paper.id.startsWith(QUESTION_BANK_PAPER_PREFIX)) {
       return fail(res, 404, 'Paper not found.');
     }
 

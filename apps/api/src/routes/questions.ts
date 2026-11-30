@@ -11,7 +11,7 @@ import {
 } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
-import { stripQuestionForExam } from '@cwy/core';
+import { QUESTION_BANK_PAPER_PREFIX, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -565,7 +565,13 @@ questionsRouter.get(
           visibleTo(req.tenant!.id),
           {
             OR: [
-              { withdrawnAt: null, ...audienceOf(req.membership!.id) },
+              {
+                withdrawnAt: null,
+                ...audienceOf(req.membership!.id),
+                // A bank practice paper has no class, but can hold ONE class's
+                // teacher questions: it is read only through its own sitting.
+                NOT: { id: { startsWith: QUESTION_BANK_PAPER_PREFIX } },
+              },
               { studentPapers: { some: { tenantId: req.tenant!.id, studentId: req.user!.id } } },
             ],
           },

@@ -21,7 +21,6 @@ import {
   confidenceBandsFor,
   revealSupportContent,
   stripQuestionForExam,
-  NEW_SITTING_JOURNEY,
 } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -29,6 +28,7 @@ import { param } from '../lib/params';
 import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 import { withPictures } from '../lib/questionImages';
+import { startPracticeSitting } from '../lib/practiceSitting';
 
 /**
  * Practice Mode.
@@ -143,12 +143,8 @@ practiceRouter.post(
       : [];
     if (questions.length === 0) return fail(res, 400, 'No questions available for this topic.');
 
-    // A practice session is a REUSABLE Paper (deterministic id, upserted) plus a
-    // fresh StudentPaper. Reusing the paper avoids unbounded Paper growth on every
-    // practice start; session history still lives in the StudentPaper rows.
-    //
     // The id names everything that decides the question list, because the
-    // upsert below rewrites it under every OPEN sitting on that paper. A
+    // sitting's upsert rewrites it under every OPEN sitting on that paper. A
     // school's paper carries its tenant (which sub-topics it skips), and a
     // sub-topic practice carries the sub-topic — otherwise one student starting
     // "Euclid's lemma" swapped the questions out from under a classmate halfway
@@ -160,43 +156,20 @@ practiceRouter.post(
         ? `${PRACTICE_TOPIC_PAPER_PREFIX}${req.tenant!.id}_${s.board}_${s.grade}_${scope}`
         : `${PRACTICE_TOPIC_PAPER_PREFIX}${s.board}_${s.grade}_${scope}`
     ).toLowerCase();
-    const questionIds = questions.map((q) => q.id);
-    const totalMarks = questions.reduce((a, q) => a + q.maxMarks, 0);
-    const totalSeconds = questions.reduce((a, q) => a + q.allocatedSeconds, 0);
-    const title = `Practice · ${topic.name}`;
 
-    const paper = await prisma.paper.upsert({
-      where: { id: practicePaperId },
-      update: { questionIds, totalMarks, totalSeconds, title },
-      create: {
-        id: practicePaperId,
-        title,
-        subjectId: topic.subjectId,
-        board: s.board,
-        grade: s.grade,
-        questionIds,
-        totalMarks,
-        totalSeconds,
-        mode: 'PRACTICE' as const,
-        timerMode: 'ADVISORY' as const,
-        // A school's practice paper is built from its own selection (and maybe
-        // its own bank), so it belongs to it. Left GLOBAL, any workspace could
-        // open it by id.
-        ...(req.tenant!.type === 'SCHOOL'
-          ? { visibility: 'TENANT' as const, ownerTenantId: req.tenant!.id }
-          : {}),
-        createdBy: req.user!.id,
-      },
-    });
-
-    // Answered on the exam ladder, so it runs the same journey as an exam.
-    const session = await prisma.studentPaper.create({
-      data: {
-        tenantId: req.tenant!.id,
-        studentId: req.user!.id,
-        paperId: paper.id,
-        journey: NEW_SITTING_JOURNEY,
-      },
+    const { session } = await startPracticeSitting({
+      tenantId: req.tenant!.id,
+      studentId: req.user!.id,
+      paperId: practicePaperId,
+      title: `Practice · ${topic.name}`,
+      subjectId: topic.subjectId,
+      board: s.board,
+      grade: s.grade,
+      questions,
+      // A school's practice paper is built from its own selection (and maybe
+      // its own bank), so it belongs to it.
+      ownedByTenant: req.tenant!.type === 'SCHOOL',
+      createdBy: req.user!.id,
     });
 
     // Same projection as exams: hints, theory and video never ship up front.

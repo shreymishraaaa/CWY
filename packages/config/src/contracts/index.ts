@@ -9,6 +9,7 @@ export * from './authoring';
 export * from './grading';
 export * from './commonErrors';
 export * from './platformPapers';
+export * from './questionBank';
 
 /**
  * Browser-safe constants, re-exported for `@cwy/config/contracts`.

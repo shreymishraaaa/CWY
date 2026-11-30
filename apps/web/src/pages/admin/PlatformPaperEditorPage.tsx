@@ -26,6 +26,7 @@ import {
   paperSeconds,
   type ConceptOption,
   type CustomPaperItem,
+  type CustomPaperKind,
   type PaperHelpContent,
   type PaperHelpUploadResult,
   type PlatformPaperDraftDTO,
@@ -79,7 +80,16 @@ export function PlatformPaperEditorPage() {
   );
 }
 
-const crumbs = (title: string) => [{ label: 'Past papers', to: '/admin/papers' }, { label: title }];
+/** A question-bank set is reviewed in this same editor; its way back is the bank's list. */
+export const BANK_LIST_PATH = '/admin/question-bank';
+export const BANK_LIST_KEY = ['platform', 'bank-sets'] as const;
+
+const crumbs = (title: string, kind: CustomPaperKind = 'PAPER') => [
+  kind === 'BANK'
+    ? { label: 'Question bank', to: BANK_LIST_PATH }
+    : { label: 'Past papers', to: '/admin/papers' },
+  { label: title },
+];
 
 // ─────────────────────────── a draft ───────────────────────────
 
@@ -118,13 +128,15 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   }, [detail, dirty]);
 
   const key = ['platform', 'paper-draft', detail.id];
+  const bank = detail.kind === 'BANK';
   const editable = ['draft', 'review', 'done', 'failed'].includes(detail.status);
   // Per-row AI and publish need a paper that has been read (or typed).
   const reviewable = ['draft', 'review', 'done'].includes(detail.status);
 
   const body = () => ({
     title: title.trim() || detail.title,
-    ...(/^\d{4}$/.test(year) ? { examYear: Number(year) } : {}),
+    // A bank set has no exam year; the API refuses one.
+    ...(!bank && /^\d{4}$/.test(year) ? { examYear: Number(year) } : {}),
     items: serializeItems(items),
   });
 
@@ -132,7 +144,7 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     queryClient.setQueryData(key, saved);
     setItems(fromServer(saved.items));
     setDirty(false);
-    void queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    void queryClient.invalidateQueries({ queryKey: bank ? BANK_LIST_KEY : LIST_KEY });
   };
 
   /** Anything unsaved goes up first, so the server reads what is on the screen. */
@@ -160,9 +172,20 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   const publish = useMutation({
     mutationFn: async () => {
       await flush();
-      return apiPost<{ paperId: string }>(`/platform/papers/drafts/${detail.id}/publish`, {});
+      return apiPost<{ paperId: string | null; questionCount: number }>(
+        `/platform/papers/drafts/${detail.id}/publish`,
+        {},
+      );
     },
     onSuccess: (result) => {
+      if (bank || !result.paperId) {
+        // No paper to open: the set itself now reads as published, here.
+        void queryClient.invalidateQueries({ queryKey: BANK_LIST_KEY });
+        void queryClient.invalidateQueries({ queryKey: key });
+        setMessage(`Published ${result.questionCount} questions into the question bank.`);
+        setError('');
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: LIST_KEY });
       navigate(`/admin/papers/${result.paperId}?kind=paper`);
     },
@@ -172,8 +195,8 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   const remove = useMutation({
     mutationFn: () => apiDelete(`/platform/papers/drafts/${detail.id}`),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: LIST_KEY });
-      navigate('/admin/papers');
+      void queryClient.invalidateQueries({ queryKey: bank ? BANK_LIST_KEY : LIST_KEY });
+      navigate(bank ? BANK_LIST_PATH : '/admin/papers');
     },
     onError: fail,
   });
@@ -301,23 +324,63 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     const warn = untagged.length
       ? `\n\n${untagged.map((i) => `Q${i.index}`).join(', ')} ${untagged.length === 1 ? 'has' : 'have'} no sub-topic yet — publishing will be refused until each is filed.`
       : '';
+    const where = `${detail.board} · Class ${gradeLabel(detail.grade)}`;
     if (
       window.confirm(
-        `Publish “${title}” for every school on ${detail.board} · Class ${gradeLabel(detail.grade)}? Students will see it under Past papers.${warn}`,
+        bank
+          ? `Publish these ${items.length} questions into CWY’s question bank for every school on ${where}? Students practise them under Practice → Question bank, filed by topic and sub-topic. A published set cannot be edited or removed here.${warn}`
+          : `Publish “${title}” for every school on ${where}? Students will see it under Past papers.${warn}`,
       )
     ) {
       publish.mutate();
     }
   };
 
+  const origin =
+    detail.source === 'UPLOAD'
+      ? `from ${detail.fileName ?? 'a PDF'}`
+      : detail.fileName && detail.fileName !== 'Manual entry'
+        ? `from ${detail.fileName}`
+        : 'typed in';
+
   return (
     <>
       <StudentPageHeader
-        breadcrumbs={crumbs(detail.title)}
+        breadcrumbs={crumbs(detail.title, detail.kind)}
         title={detail.title}
-        subtitle={`${detail.subjectName ?? 'No subject'} · ${detail.board} · Class ${gradeLabel(detail.grade)} · ${detail.source === 'UPLOAD' ? `from ${detail.fileName ?? 'a PDF'}` : 'typed in'}`}
+        subtitle={`${bank ? 'Question bank · ' : ''}${detail.subjectName ?? 'No subject'} · ${detail.board} · Class ${gradeLabel(detail.grade)} · ${origin}`}
         action={<StatePill state={detail.status} />}
       />
+
+      {bank && detail.status === 'published' && (
+        <Card>
+          <p className="text-sm text-ink">
+            In the question bank since {new Date(detail.updatedAt).toLocaleDateString()}. Students
+            on {detail.board} · Class {gradeLabel(detail.grade)} practise these {items.length}{' '}
+            questions under Practice → Question bank, each filed under its sub-topic.
+          </p>
+        </Card>
+      )}
+      {bank &&
+        detail.status === 'published' &&
+        items.map((item) => (
+          <PaperItemEditor
+            pictures={PLATFORM_PICTURES}
+            key={item.index}
+            idPrefix={detail.id}
+            item={item}
+            concepts={concepts}
+            editable={false}
+            busy={false}
+            generating={false}
+            tagging={false}
+            retagLabel="↻ Re-tag with AI"
+            onPatch={() => {}}
+            onTypeChange={() => {}}
+            onGenerate={() => {}}
+            onTag={() => {}}
+          />
+        ))}
 
       {detail.status === 'processing' && (
         <Card>
@@ -340,7 +403,7 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
 
       {editable && (
         <Card>
-          <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+          <div className={bank ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-[1fr_140px]'}>
             <Field label="Title">
               {({ id }) => (
                 <Input
@@ -354,19 +417,22 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
                 />
               )}
             </Field>
-            <Field label="Exam year">
-              {({ id }) => (
-                <Input
-                  id={id}
-                  inputMode="numeric"
-                  value={year}
-                  onChange={(e) => {
-                    setYear(e.target.value.replace(/\D/g, '').slice(0, 4));
-                    setDirty(true);
-                  }}
-                />
-              )}
-            </Field>
+            {/* A bank set is no board's paper: it has no year. */}
+            {!bank && (
+              <Field label="Exam year">
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    inputMode="numeric"
+                    value={year}
+                    onChange={(e) => {
+                      setYear(e.target.value.replace(/\D/g, '').slice(0, 4));
+                      setDirty(true);
+                    }}
+                  />
+                )}
+              </Field>
+            )}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <p className="mr-auto text-xs text-ink-soft">
@@ -406,7 +472,7 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
               disabled={busy || items.length === 0 || !reviewable}
               onClick={confirmPublish}
             >
-              {publish.isPending ? 'Publishing…' : 'Publish'}
+              {publish.isPending ? 'Publishing…' : bank ? 'Publish to question bank' : 'Publish'}
             </Button>
             <Button
               size="sm"
