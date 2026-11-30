@@ -35,6 +35,7 @@ import type {
 } from '@cwy/config/contracts';
 import {
   ARCHIVED_CLASS,
+  SIMILAR_QUESTION_TAG,
   computeOverview,
   questionTypeFor,
   resolveStudentNames,
@@ -1562,7 +1563,7 @@ teacherRouter.post(
             tags: [
               'teacher_upload',
               `custom:${cp.id}`,
-              ...(role === 'similar' ? ['similar_question'] : []),
+              ...(role === 'similar' ? [SIMILAR_QUESTION_TAG] : []),
             ],
           }),
         });

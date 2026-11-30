@@ -44,6 +44,24 @@ row. `questionId` on an attempt, result or card is always the PAPER's question;
 `Attempt.servedQuestionId` is the question the answer answers. See
 `docs/attempt-journey`.
 
+**A question bank sits beside the papers, and the two are separate.** The
+platform console's Question bank publishes CWY's questions with no paper: a
+`CustomPaper` with `kind: 'BANK'` (only `isGlobal` — `custom_paper_kind_chk`),
+staged from a PDF read like a past paper's or from a sheet (CSV or a
+spreadsheet paste, `apps/web/src/lib/questionSheet.ts`, through the roster
+imports' tokenizer), reviewed in the past papers' editor, and published by the
+same route — no `Paper`, no exam year, every row under a real sub-topic. A
+student's Practice → Question bank is CWY's offered questions plus the school's
+questions on papers set for a class they are in NOW; `loadStudentBank`
+(`apps/api/src/lib/questionBank.ts`) is the one definition, and it never lists
+a similar question (`SIMILAR_QUESTION_TAG`). Practising starts a `qbank_`
+practice sitting on the exam ladder (`startPracticeSitting`, shared with
+practice by topic), so it counts to mastery. A question whose answer is
+withheld (`questionsWithAnswerWithheld`) is listed but locked — a teacher's
+paper's until the student submits that paper. A `qbank_` paper is started only
+from the bank and read only through its own sitting, because it can carry one
+class's questions.
+
 **Each paper question carries three YouTube videos** (`Question.videos`,
 `QUESTION_VIDEOS`), found while the upload is read (`withVideos` in the
 extraction worker, `findQuestionVideos` in `@cwy/utilities`), reviewed in the

@@ -35,6 +35,7 @@ import { ScaffoldModePage } from '@/pages/ScaffoldModePage';
 import { ChallengePage } from '@/pages/ChallengePage';
 import { DiagnosticPage } from '@/pages/DiagnosticPage';
 import { DrillsPage } from '@/pages/DrillsPage';
+import { QuestionBankPage } from '@/pages/QuestionBankPage';
 import { DoubtPage } from '@/pages/DoubtPage';
 import { BooksPage } from '@/pages/BooksPage';
 import { TaskCardsPage } from '@/pages/TaskCardsPage';
@@ -50,6 +51,7 @@ import { PlatformClassroomsPage } from '@/pages/admin/PlatformClassroomsPage';
 import { CurriculumPage } from '@/pages/admin/CurriculumPage';
 import { PlatformPapersPage } from '@/pages/admin/PlatformPapersPage';
 import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
+import { PlatformQuestionBankPage } from '@/pages/admin/PlatformQuestionBankPage';
 import { PlatformHandwritingPage } from '@/pages/admin/PlatformHandwritingPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
@@ -195,6 +197,7 @@ export default function App() {
               <Route path="/progress" element={<ProgressDashboardPage />} />
               <Route path="/practice" element={<PracticeModePage />} />
               <Route path="/practice/weak-areas" element={<DrillsPage />} />
+              <Route path="/practice/question-bank" element={<QuestionBankPage />} />
               <Route path="/practice/cards" element={<TaskCardsPage />} />
               <Route path="/practice/weekly-sheet/:weekKey" element={<WeeklySheetPage />} />
               <Route path="/practice/weekly-sheet" element={<WeeklySheetPage />} />
@@ -278,6 +281,16 @@ export default function App() {
               />
               <Route
                 path="/admin/papers/:id"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformPaperEditorPage />}
+              />
+              {/* CWY's question bank: sets with no paper, reviewed in the past
+                  papers' own editor. Platform only, like Past papers. */}
+              <Route
+                path="/admin/question-bank"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformQuestionBankPage />}
+              />
+              <Route
+                path="/admin/question-bank/:id"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformPaperEditorPage />}
               />
               <Route

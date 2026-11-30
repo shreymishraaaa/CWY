@@ -25,6 +25,7 @@ import { contentRouter } from './routes/content';
 import { teacherRouter } from './routes/teacher';
 import { dashboardRouter } from './routes/dashboard';
 import { practiceRouter } from './routes/practice';
+import { questionBankRouter } from './routes/questionBank';
 import { scaffoldRouter } from './routes/scaffold';
 import { drillsRouter } from './routes/drills';
 import { diagnosticRouter } from './routes/diagnostic';
@@ -143,6 +144,7 @@ export function createApp(): Express {
   app.use('/api/v1/teacher', teacherRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
   app.use('/api/v1/practice', practiceRouter);
+  app.use('/api/v1/question-bank', questionBankRouter);
   app.use('/api/v1/scaffold', scaffoldRouter);
   app.use('/api/v1/drills', drillsRouter);
   app.use('/api/v1/diagnostic', diagnosticRouter);

@@ -24,12 +24,15 @@ import {
   teacherPaperTagBody,
   teacherPaperVideosBody,
   teamDraftBody,
+  platformBankListQuery,
   type ConceptOption,
   type CustomPaperItem,
+  type CustomPaperKind,
   type CustomPaperStatus,
   type PaperHelpContent,
   type PaperHelpQuestion,
   type PaperHelpUploadResult,
+  type PlatformBankSetRow,
   type PlatformPaperDraftDTO,
   type PlatformPaperRow,
   type PlatformTagResult,
@@ -37,6 +40,7 @@ import {
   type PublishedPaperItem,
 } from '@cwy/config/contracts';
 import {
+  SIMILAR_QUESTION_TAG,
   bankQuestionFrom,
   findFirstPartyTenant,
   mistakesToCommonErrors,
@@ -154,6 +158,7 @@ const DRAFT_SELECT = {
   items: true,
   subjectId: true,
   examYear: true,
+  kind: true,
   publishedPaperId: true,
   teacherId: true,
   createdAt: true,
@@ -201,6 +206,7 @@ function draftDTO(row: DraftRow, name: string | null): PlatformPaperDraftDTO {
   const items = editorItems(row.items);
   return {
     id: row.id,
+    kind: row.kind as CustomPaperKind,
     title: row.title,
     fileName: row.fileName,
     board: row.board,
@@ -323,6 +329,8 @@ platformPapersRouter.get(
             where: {
               tenantId,
               isGlobal: true,
+              // A question-bank set is not a paper: it lists under Question bank.
+              kind: 'PAPER',
               publishedPaperId: null,
               ...cohort,
               ...(year ? { examYear: year } : {}),
@@ -425,6 +433,75 @@ platformPapersRouter.get(
   }),
 );
 
+/**
+ * GET /api/v1/platform/papers/bank-sets?board=&grade=
+ *
+ * CWY's question-bank sets — staged and published, newest first. A set is a
+ * `BANK` draft: its questions reach students through Practice → Question bank
+ * once published, and there is no paper to list beside it.
+ */
+platformPapersRouter.get(
+  '/bank-sets',
+  asyncHandler(async (req, res) => {
+    const parsed = platformBankListQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Invalid filter.');
+    const tenantId = await firstPartyId(res);
+    if (!tenantId) return;
+
+    const sets = await prisma.customPaper.findMany({
+      where: {
+        tenantId,
+        isGlobal: true,
+        kind: 'BANK',
+        ...(parsed.data.board ? { board: parsed.data.board } : {}),
+        ...(parsed.data.grade ? { grade: parsed.data.grade } : {}),
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: DRAFT_SELECT,
+    });
+    // Each subject's tree once: "untagged" is read against it, as publish reads it.
+    const subjectIds = [
+      ...new Set(sets.map((s) => s.subjectId).filter((id): id is string => !!id)),
+    ];
+    const [names, trees] = await Promise.all([
+      prisma.subject.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true },
+      }),
+      Promise.all(
+        subjectIds.map(async (id) => {
+          const concepts = await subjectConcepts(id, 'GLOBAL');
+          return [id, new Set(concepts.map((c) => c.subtopicId))] as const;
+        }),
+      ),
+    ]);
+    const nameOf = new Map(names.map((s) => [s.id, s.name]));
+    const treeOf = new Map(trees);
+
+    const rows = sets.map((set): PlatformBankSetRow => {
+      const dto = draftDTO(set, nameOf.get(set.subjectId ?? '') ?? null);
+      const tree = treeOf.get(set.subjectId ?? '') ?? new Set<string>();
+      return {
+        id: set.id,
+        title: set.title,
+        board: set.board,
+        grade: set.grade,
+        subjectId: set.subjectId,
+        subjectName: dto.subjectName,
+        state: dto.status,
+        source: dto.source,
+        fileName: set.fileName,
+        questionCount: dto.questionCount,
+        untagged: dto.items.filter((item) => !item.subtopicId || !tree.has(item.subtopicId)).length,
+        error: set.error,
+        createdAt: dto.createdAt,
+        updatedAt: dto.updatedAt,
+      };
+    });
+    ok(res, rows);
+  }),
+);
+
 /** GET /api/v1/platform/papers/concepts?subjectId= — CWY's own sub-topics of one subject. */
 platformPapersRouter.get(
   '/concepts',
@@ -459,14 +536,16 @@ platformPapersRouter.post(
         tenantId,
         teacherId: req.user!.id,
         isGlobal: true,
-        examYear: parsed.data.examYear,
+        kind: parsed.data.kind,
+        examYear: parsed.data.examYear ?? null,
         classroomId: null,
         // Read from the subject, never the body: the cohort is the subject's.
         board: subject.board,
         grade: subject.grade,
         subjectId: subject.id,
         title: parsed.data.title,
-        fileName: 'Manual entry',
+        // A sheet import names its file; rows typed here have none.
+        fileName: parsed.data.fileName ?? 'Manual entry',
         status: items.length ? 'review' : 'draft',
         s3Key: null,
         items: items as unknown as Prisma.InputJsonValue,
@@ -589,7 +668,8 @@ platformPapersRouter.post(
         tenantId,
         teacherId: req.user!.id,
         isGlobal: true,
-        examYear: parsed.data.examYear,
+        kind: parsed.data.kind,
+        examYear: parsed.data.examYear ?? null,
         classroomId: null,
         board: subject.board,
         grade: subject.grade,
@@ -656,6 +736,9 @@ platformPapersRouter.patch(
     const { title, examYear } = parsed.data;
     if (!title && examYear === undefined && !parsed.data.items) {
       return fail(res, 400, 'Nothing to update.');
+    }
+    if (row.kind === 'BANK' && examYear !== undefined) {
+      return fail(res, 400, 'A question-bank set has no exam year.');
     }
     // A past paper's pictures are CWY's own: nothing from a school's prefix.
     const items = parsed.data.items ? withStoredPictures(parsed.data.items, row.items) : null;
@@ -915,6 +998,11 @@ platformPapersRouter.post(
  * her school's "Uploaded papers"; a GLOBAL paper has no school to hold such a
  * node, and a question no report can place is not one to give every student.
  *
+ * A `BANK` set publishes the same questions — with their similar questions,
+ * which a practice sitting asks at tries 2 and 3 — and no paper: they reach
+ * students through Practice → Question bank, filed by sub-topic. No exam year,
+ * and no board-paper frequency, because no board set them.
+ *
  * Idempotent: an atomic claim on the draft, so a double-click or a retry
  * cannot publish twice.
  */
@@ -926,11 +1014,20 @@ platformPapersRouter.post(
     if (!tenantId) return;
     const cp = await loadDraft(tenantId, param(req, 'id'));
     if (!cp) return fail(res, 404, 'Paper not found.');
-    if (cp.publishedPaperId) return fail(res, 409, 'This paper is already published.');
+    const bank = cp.kind === 'BANK';
+    if (cp.publishedPaperId || cp.status === 'published') {
+      return fail(
+        res,
+        409,
+        bank ? 'This set is already published.' : 'This paper is already published.',
+      );
+    }
     if (!(REVIEWABLE as readonly string[]).includes(cp.status)) {
       return fail(res, 409, 'This paper is not ready to publish yet.');
     }
-    if (cp.examYear === null) return fail(res, 400, 'Give the year of the exam before publishing.');
+    if (!bank && cp.examYear === null) {
+      return fail(res, 400, 'Give the year of the exam before publishing.');
+    }
     const subject = cp.subjectId ? await loadGlobalSubject(cp.subjectId) : null;
     if (!subject)
       return fail(res, 400, 'This paper has no subject. Start it again and choose one.');
@@ -956,8 +1053,11 @@ platformPapersRouter.post(
       ).map((row) => [row.id, row.conceptKey]),
     );
     const examYear = cp.examYear;
+    // How every question of this draft is found again: where it was made, and from which draft.
+    const origin = [bank ? 'platform_bank' : 'platform_upload', `custom:${cp.id}`];
 
-    const paperId = await prisma.$transaction(async (tx) => {
+    // `{ paperId }` once published — null for a bank set, which makes no paper.
+    const published = await prisma.$transaction(async (tx) => {
       // Atomic claim: only one concurrent publish can flip the status.
       const claimed = await tx.customPaper.updateMany({
         where: { id: cp.id, publishedPaperId: null, status: { in: [...REVIEWABLE] } },
@@ -971,7 +1071,7 @@ platformPapersRouter.post(
         const tagged = conceptById.get(item.subtopicId!)!;
         // The row's question, and beside it the similar questions a student
         // meets at tries 2 and 3, grouped with it.
-        const published = await publishRowWithSimilar(tx, {
+        const row = await publishRowWithSimilar(tx, {
           item,
           type: questionTypeFor(item),
           place: placeOf(
@@ -1001,17 +1101,22 @@ platformPapersRouter.post(
             grade: subject.grade,
             // A similar question was written for this paper, not set in that
             // year's board exam: no exam year, and no frequency to rank by.
+            // Nor is a bank question: no board set it.
             ...(role === 'paper'
               ? {
-                  tags: ['platform_upload', `custom:${cp.id}`],
-                  boardYears: [examYear],
-                  frequencyCount: 1,
+                  tags: origin,
+                  ...(bank ? {} : { boardYears: [examYear!], frequencyCount: 1 }),
                 }
-              : { tags: ['platform_upload', `custom:${cp.id}`, 'similar_question'] }),
+              : { tags: [...origin, SIMILAR_QUESTION_TAG] }),
           }),
         });
-        questionIds.push(published.id);
-        totalMarks += published.maxMarks;
+        questionIds.push(row.id);
+        totalMarks += row.maxMarks;
+      }
+
+      if (bank) {
+        await tx.customPaper.update({ where: { id: cp.id }, data: { status: 'published' } });
+        return { paperId: null };
       }
 
       const paper = await tx.paper.create({
@@ -1043,11 +1148,12 @@ platformPapersRouter.post(
         where: { id: cp.id },
         data: { status: 'published', publishedPaperId: paper.id },
       });
-      return paper.id;
+      return { paperId: paper.id };
     });
 
-    if (!paperId) return fail(res, 409, 'This paper is already published (or publishing).');
-    logger.info('Platform past paper published', {
+    if (!published) return fail(res, 409, 'This paper is already published (or publishing).');
+    const { paperId } = published;
+    logger.info(bank ? 'Platform question-bank set published' : 'Platform past paper published', {
       customPaperId: cp.id,
       paperId,
       by: req.user!.id,

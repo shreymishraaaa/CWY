@@ -34,6 +34,8 @@ const SECTION_TABS: Record<string, ShellTab[]> = {
   ],
   practice: [
     { to: '/practice', label: 'Practice by topic' },
+    // Every question by sub-topic, CWY's and the class's teachers' papers'.
+    { to: '/practice/question-bank', label: 'Question bank' },
     { to: '/practice/weak-areas', label: 'Weak areas' },
     { to: '/practice/cards', label: 'Cards' },
     { to: '/practice/weekly-sheet', label: 'Weekly sheet' },

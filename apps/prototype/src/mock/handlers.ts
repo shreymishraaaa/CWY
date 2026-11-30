@@ -3929,6 +3929,8 @@ function draftOf(id: string): PlatformDraft {
 function platformDraftDTO(d: PlatformDraft): PlatformPaperDraftDTO {
   return {
     id: d.id,
+    // The prototype stages past papers only.
+    kind: 'PAPER',
     title: d.title,
     fileName: d.fileName,
     board: d.board,

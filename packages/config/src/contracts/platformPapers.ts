@@ -30,30 +30,74 @@ export const zExamYear = z
   .max(2100, { error: 'Give the year of the exam.' });
 
 /**
+ * What publishing a staged draft makes. A `PAPER` is a board paper students
+ * sit, with its exam year. A `BANK` set is questions only: CWY's own, filed by
+ * sub-topic into the question bank every student on the cohort practises
+ * from, with no paper and no year. Both are read, reviewed and tagged in the
+ * same editor.
+ */
+export const CUSTOM_PAPER_KINDS = ['PAPER', 'BANK'] as const;
+export type CustomPaperKind = (typeof CUSTOM_PAPER_KINDS)[number];
+
+/** Rows in one staged draft — the editor's and the publish transaction's size. */
+export const MAX_DRAFT_ROWS = 60;
+
+/**
  * What every staged paper starts with. Board and grade are NOT in it: they are
  * read from the subject, so a paper cannot claim a cohort its subject is not in.
  */
 export const platformPaperDraftBody = z.object({
   title: z.string().trim().min(1).max(200),
   subjectId: z.string().min(1),
-  examYear: zExamYear,
+  kind: z.enum(CUSTOM_PAPER_KINDS).default('PAPER'),
+  // A paper's year; a bank set has none (see `withYearForPaper`).
+  examYear: zExamYear.optional(),
 });
+
+/** A paper needs its exam year; a bank set never carries one. */
+function withYearForPaper(
+  body: { kind: CustomPaperKind; examYear?: number },
+  ctx: z.RefinementCtx,
+): void {
+  if (body.kind === 'PAPER' && body.examYear === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['examYear'], message: 'Give the year of the exam.' });
+  }
+  if (body.kind === 'BANK' && body.examYear !== undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['examYear'],
+      message: 'A question-bank set has no exam year.',
+    });
+  }
+}
 
 /** "Type manually": a blank draft, or one holding rows already written. */
-export const platformPaperCreateBody = platformPaperDraftBody.extend({
-  items: z.array(teacherPaperItemBody).max(60).optional(),
-});
+export const platformPaperCreateBody = platformPaperDraftBody
+  .extend({
+    items: z.array(teacherPaperItemBody).max(MAX_DRAFT_ROWS).optional(),
+    // Where a typed-in set's rows came from — a sheet's file name — shown in the list.
+    fileName: z.string().trim().min(1).max(255).optional(),
+  })
+  .superRefine(withYearForPaper);
 
 /** Registers a PDF the operator has already PUT to S3 through `POST /platform/papers/presign`. */
-export const platformPaperUploadBody = platformPaperDraftBody.extend({
-  s3Key: z.string().min(1).max(300),
-  fileName: z.string().trim().min(1).max(255),
+export const platformPaperUploadBody = platformPaperDraftBody
+  .extend({
+    s3Key: z.string().min(1).max(300),
+    fileName: z.string().trim().min(1).max(255),
+  })
+  .superRefine(withYearForPaper);
+
+/** `GET /platform/papers/bank-sets` — CWY's question-bank sets, staged and published. */
+export const platformBankListQuery = z.object({
+  board: zBoard.optional(),
+  grade: zGrade.optional(),
 });
 
 export const platformPaperEditBody = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   examYear: zExamYear.optional(),
-  items: z.array(teacherPaperItemBody).max(60).optional(),
+  items: z.array(teacherPaperItemBody).max(MAX_DRAFT_ROWS).optional(),
 });
 
 export const platformPaperListQuery = z.object({
@@ -87,6 +131,7 @@ export type PlatformPaperCreateBody = z.infer<typeof platformPaperCreateBody>;
 export type PlatformPaperUploadBody = z.infer<typeof platformPaperUploadBody>;
 export type PlatformPaperEditBody = z.infer<typeof platformPaperEditBody>;
 export type PlatformPaperListQuery = z.infer<typeof platformPaperListQuery>;
+export type PlatformBankListQuery = z.infer<typeof platformBankListQuery>;
 export type PublishedQuestionEditBody = z.infer<typeof publishedQuestionEditBody>;
 
 /** Where a row of the list is in its life. A published paper is `published` or `withdrawn`. */
@@ -115,9 +160,32 @@ export interface PlatformPaperRow {
   updatedAt: string;
 }
 
+/** One question-bank set in `GET /platform/papers/bank-sets` — staged or published. */
+export interface PlatformBankSetRow {
+  id: string;
+  title: string;
+  board: Board;
+  grade: Grade;
+  subjectId: string | null;
+  subjectName: string | null;
+  state: CustomPaperStatus;
+  /** Read from a PDF, or typed in — which is how a sheet import arrives. */
+  source: 'UPLOAD' | 'MANUAL';
+  /** The PDF's or the sheet's name. */
+  fileName: string | null;
+  questionCount: number;
+  /** Rows not yet filed under a sub-topic; publishing waits for none. */
+  untagged: number;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** A staged paper, in the editor. */
 export interface PlatformPaperDraftDTO {
   id: string;
+  /** A paper students sit, or a question-bank set. */
+  kind: CustomPaperKind;
   title: string;
   fileName: string | null;
   board: Board;
