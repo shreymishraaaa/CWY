@@ -25,9 +25,10 @@ its maximum, and in the same call returns the verdict, its marks out of that
 maximum (`partialMarks`), a reading-confidence score from 0 to 1, and a
 transcript of the handwriting (`Attempt.scanTranscript`) copied by the
 handwriting reader's own rules (`TRANSCRIPTION_RULES`): word for word, layout
-kept, never corrected. The student sees that transcript and the confidence as
-each try is graded, and both they and their teacher see it on the report's
-question drawer (`GET /reports/:spId/answers/:questionId`). Below
+kept, never corrected. The student sees the AI's marks for every graded written
+try, right or not, with that transcript and the confidence, as each try is
+graded (`ExamWrittenTries`), and both they and their teacher see it on the
+report's question drawer (`GET /reports/:spId/answers/:questionId`). Below
 `MIN_SCAN_CONFIDENCE` (0.8), or when that score is missing, the attempt is
 flagged for teacher review — as it is when the verdict and the marks contradict
 each other (`marks_inconsistent`). A flagged answer has no grade, hint or

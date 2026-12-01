@@ -77,47 +77,70 @@ function verdictText(attempt: WrittenAnswerTryDTO, maxMarks: number, viewer: Vie
 }
 
 /**
- * The student's reading in the exam, under the question they are on: only the
- * scans, with their confidence and what was read — the grade itself arrives
- * through the ladder.
+ * The student's written tries in the exam, under the question they are on: the
+ * marks the AI gave each graded try, and for a scan what was read and how sure
+ * the reader was. The bucket, and the share of the marks a closed question
+ * keeps, arrive with the ladder (`BinReveal`).
  */
-export function ExamScanReadings({
+export function ExamWrittenTries({
   spId,
   questionId,
   refreshKey,
 }: {
   spId: string;
   questionId: string;
-  /** Changes when a try is graded, so the newest reading is fetched. */
+  /** Changes when a try is graded, so the newest marks and reading are fetched. */
   refreshKey: string;
 }) {
   const { data } = useQuery({
     queryKey: [...writtenAnswerKey(spId, questionId), refreshKey],
     queryFn: () => apiGet<WrittenAnswerDTO>(`/reports/${spId}/answers/${questionId}`),
   });
-  const read = (data?.tries ?? []).filter(
+  const shown = (data?.tries ?? []).filter(
     (attempt) =>
-      attempt.answerMethod === 'SCAN' &&
-      (attempt.transcript !== null || attempt.scanConfidence !== null),
+      attempt.answerMethod === 'TYPED' ||
+      (attempt.answerMethod === 'SCAN' &&
+        (attempt.transcript !== null ||
+          attempt.scanConfidence !== null ||
+          attempt.aiMarks !== null)),
   );
-  if (read.length === 0) return null;
+  if (!data || shown.length === 0) return null;
+  const scanned = shown.some((attempt) => attempt.answerMethod === 'SCAN');
+  const marked = shown.some((attempt) => attempt.aiMarks !== null);
   return (
     <section
-      aria-label="What the AI read in your scan"
+      aria-label="How your answers were marked"
       className="flex flex-col gap-3 rounded-card border border-line bg-white p-3"
     >
-      {read.map((attempt) => (
-        <div key={attempt.attemptId} className="flex flex-col gap-1">
-          {read.length > 1 && (
-            <span className="text-xs font-semibold text-ink-soft">Try {attempt.attemptIndex}</span>
-          )}
-          <ScanReading attempt={attempt} />
+      {shown.map((attempt) => (
+        <div key={attempt.attemptId} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
+              Try {attempt.attemptIndex} · {attempt.answerMethod === 'SCAN' ? 'Scanned' : 'Typed'}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                attempt.aiMarks !== null ? 'bg-lime-soft text-forest' : 'bg-paper-sunk text-ink'
+              }`}
+            >
+              {verdictText(attempt, data.maxMarks, 'student')}
+            </span>
+          </div>
+          {attempt.answerMethod === 'SCAN' && <ScanReading attempt={attempt} />}
         </div>
       ))}
-      <p className="text-xs text-ink-faint">
-        This is your writing as the AI read it, word for word — mistakes are not corrected. If it
-        misread something, your teacher can see your scan and change the marks.
-      </p>
+      {marked && (
+        <p className="text-xs text-ink-faint">
+          The AI marks each answer out of {data.maxMarks}. A question you get right on your first
+          try keeps all of its marks, on a second try half, on a third a quarter.
+        </p>
+      )}
+      {scanned && (
+        <p className="text-xs text-ink-faint">
+          What the AI read is your writing word for word — mistakes are not corrected. If it misread
+          something, your teacher can see your scan and change the marks.
+        </p>
+      )}
     </section>
   );
 }

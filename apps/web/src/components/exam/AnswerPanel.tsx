@@ -27,7 +27,7 @@ import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 import { MathText } from '@/components/exam/MathText';
 import { MotivationBanner } from '@/components/MotivationBanner';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
-import { ExamScanReadings } from '@/components/reports/WrittenAnswer';
+import { ExamWrittenTries } from '@/components/reports/WrittenAnswer';
 
 type AttemptResponse =
   | {
@@ -416,7 +416,9 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   }
 
   const grading = Boolean(pendingJobId) || poller.data?.state === 'active';
-  const scannedHere = questionAttempts.some((attempt) => attempt.answerMethod === 'SCAN');
+  const writtenHere = questionAttempts.some(
+    (attempt) => attempt.answerMethod === 'SCAN' || attempt.answerMethod === 'TYPED',
+  );
   const readingsKey = `${questionAttempts
     .map((a) => `${a.attemptIndex}:${String(a.isCorrect)}:${a.reviewReason ?? ''}`)
     .join(',')}|${result?.finalBin ?? ''}`;
@@ -502,11 +504,12 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
           />
         </div>
 
-        {/* What the AI read in this question's scans, with how sure it was —
-            fetched again each time a try is graded or flagged. */}
-        {scannedHere && !grading && (
+        {/* The AI's marks for each written try, and what it read in a scan
+            with how sure it was — fetched again each time a try is graded or
+            flagged. */}
+        {writtenHere && !grading && (
           <div className="mb-4">
-            <ExamScanReadings spId={spId} questionId={activeId} refreshKey={readingsKey} />
+            <ExamWrittenTries spId={spId} questionId={activeId} refreshKey={readingsKey} />
           </div>
         )}
 
