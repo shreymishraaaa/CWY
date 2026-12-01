@@ -17,6 +17,7 @@ import {
   teacherPaperCreateBody,
   teacherPaperEditBody,
   teacherPaperGenerateBody,
+  paperMarkingSchemeBody,
   teacherPaperSimilarBody,
   teacherPaperTagBody,
   teacherPaperUploadBody,
@@ -69,6 +70,7 @@ import {
 import {
   aiFailure,
   conceptsForSubject,
+  draftRowSchemes,
   draftRowSimilar,
   draftRowTeam,
   editorItems,
@@ -76,6 +78,7 @@ import {
   placeOf,
   publishRowWithSimilar,
   publishableItems,
+  withDraftedSchemes,
 } from '../lib/paperAuthoring';
 import {
   classroomsOfYear,
@@ -1156,6 +1159,111 @@ teacherRouter.post(
     });
     const detail = await prisma.customPaper.findFirst({
       where: { id: updated.id, tenantId: req.tenant!.id, teacherId: req.user!.id },
+      select: {
+        id: true,
+        title: true,
+        fileName: true,
+        s3Key: true,
+        board: true,
+        grade: true,
+        status: true,
+        error: true,
+        items: true,
+        classroomId: true,
+        classroom: { select: { id: true, name: true, archivedAt: true } },
+        subjectId: true,
+        publishedPaperId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    ok(
+      res,
+      detail
+        ? customPaperDetail({
+            ...detail,
+            subjectName: subjectNames.get(detail.subjectId ?? '') ?? null,
+          })
+        : null,
+    );
+  }),
+);
+
+/**
+ * POST /api/v1/teacher/custom-papers/:id/marking-schemes — the editor's
+ * "Generate marking scheme": one written row's (`index`), or every written row
+ * without one. Each is built on its row's own answer, which is left alone, and
+ * flagged as an AI draft until the teacher edits it. Merged into the rows as
+ * they stand when the AI answers, so an edit saved meanwhile is kept.
+ */
+teacherRouter.post(
+  '/custom-papers/:id/marking-schemes',
+  requireCapability('create:paper'),
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 10, label: 'paper-schemes', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = paperMarkingSchemeBody.safeParse(req.body ?? {});
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+    const { index } = parsed.data;
+
+    // The author's own draft, in this workspace — found by both, never by id alone.
+    const owned = { id: param(req, 'id'), tenantId: req.tenant!.id, teacherId: req.user!.id };
+    const paper = await prisma.customPaper.findFirst({ where: owned });
+    if (!paper) return fail(res, 404, 'Paper not found.');
+    if (await inPreviousYear(paper.tenantId, paper.classroomId)) {
+      return fail(res, 409, ARCHIVED_CLASS);
+    }
+    if (!isReviewable(paper.status)) return fail(res, 409, 'This paper is not editable.');
+    const items = editorItems(paper.items);
+    if (index !== undefined && !items.some((item) => item.index === index)) {
+      return fail(res, 404, 'Question not found in this paper.');
+    }
+
+    const subjectNames = await subjectNameMap([paper.subjectId]);
+    let drafted: Awaited<ReturnType<typeof draftRowSchemes>>;
+    try {
+      drafted = await draftRowSchemes({
+        board: paper.board,
+        grade: paper.grade,
+        subjectName: subjectNames.get(paper.subjectId ?? '') ?? '',
+        items,
+        index,
+      });
+    } catch (err) {
+      return aiFailure(req, res, err, 'marking_scheme');
+    }
+    if (drafted.asked.length === 0) {
+      return fail(
+        res,
+        400,
+        index === undefined
+          ? 'Every written question already has a marking scheme.'
+          : 'A marking scheme is for a written question with its question written in.',
+      );
+    }
+
+    const latest = await prisma.customPaper.findFirst({ where: owned });
+    if (!latest || !isReviewable(latest.status)) {
+      return fail(res, 409, 'This paper is not editable.');
+    }
+    const merged = withDraftedSchemes(
+      editorItems(latest.items),
+      drafted.schemes,
+      index === undefined,
+    );
+    if (merged.written === 0) {
+      return fail(
+        res,
+        502,
+        'The AI could not write a marking scheme just now. Try again, or write it yourself.',
+      );
+    }
+    await prisma.customPaper.update({
+      where: { id: latest.id },
+      data: { items: merged.items as unknown as Prisma.InputJsonValue },
+    });
+    const detail = await prisma.customPaper.findFirst({
+      where: owned,
       select: {
         id: true,
         title: true,

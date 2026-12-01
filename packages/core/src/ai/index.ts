@@ -28,6 +28,7 @@ export * from './theoryHint';
 export * from './scaffoldSteps';
 export * from './conceptTag';
 export * from './similarQuestions';
+export * from './markingSchemes';
 export * from './similarPictures';
 export * from './handwriting';
 export * from './subject-prompts';

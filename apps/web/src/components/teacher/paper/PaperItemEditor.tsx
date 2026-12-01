@@ -69,6 +69,8 @@ export function PaperItemEditor({
   onDraftSimilar,
   findingVideos = false,
   onFindVideos,
+  draftingScheme = false,
+  onDraftScheme,
   lockKey = false,
   lockShape = false,
   retagLabel = '↻ Re-tag',
@@ -102,6 +104,12 @@ export function PaperItemEditor({
    * row has can then only be watched and removed.
    */
   onFindVideos?: () => void;
+  draftingScheme?: boolean;
+  /**
+   * Write this written row's marking scheme with AI, from its own answer.
+   * Absent where the editor has no paper to save it to — the Author page.
+   */
+  onDraftScheme?: () => void;
   /**
    * Hold the question, its options, the marked choice and the Answer part
    * still while the help stays editable — a published paper's key, which
@@ -309,8 +317,10 @@ export function PaperItemEditor({
         locked={locked}
         keyLocked={keyLocked}
         generating={generating}
+        draftingScheme={draftingScheme}
         onPatch={onPatch}
         onGenerate={onGenerate}
+        onDraftScheme={onDraftScheme}
       />
 
       {onDraftSimilar && (
@@ -379,8 +389,10 @@ function TeamEditor({
   locked,
   keyLocked,
   generating,
+  draftingScheme,
   onPatch,
   onGenerate,
+  onDraftScheme,
 }: {
   item: CustomPaperItem;
   limit: number | null;
@@ -389,8 +401,11 @@ function TeamEditor({
   /** The Answer part, held still where the key is (`lockKey`). */
   keyLocked: boolean;
   generating: boolean;
+  draftingScheme: boolean;
   onPatch: PatchItem;
   onGenerate: (parts: TeamPart[], mode: 'fill' | 'rewrite') => void;
+  /** A written row's "Generate marking scheme". */
+  onDraftScheme?: () => void;
 }) {
   const blanks = blankTeamParts(item);
   const marks = item.marks ?? 0;
@@ -421,6 +436,19 @@ function TeamEditor({
 
   const setScheme = (next: CustomPaperItem['markingScheme']) =>
     onPatch(item.index, { markingScheme: next }, 'A');
+
+  // A written question's scheme is what a student's answer is marked against;
+  // an MCQ is marked by its key and has none.
+  const canDraftScheme = Boolean(onDraftScheme) && editable && item.type !== 'MCQ';
+  const draftScheme = () => {
+    if (
+      scheme.some((s) => s.step.trim()) &&
+      !window.confirm('Replace this marking scheme with a new AI draft?')
+    ) {
+      return;
+    }
+    onDraftScheme?.();
+  };
 
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-line">
@@ -543,6 +571,11 @@ function TeamEditor({
             </li>
           ))}
         </ul>
+        {canDraftScheme && scheme.length === 0 && !keyLocked && (
+          <p className="text-fs-11 text-slate-500">
+            None yet — the AI marks a student’s written answer against this, step by step.
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-3">
           {editable && !keyLocked && (
             <button
@@ -552,6 +585,25 @@ function TeamEditor({
               className="text-xs font-semibold text-forest hover:underline disabled:opacity-50"
             >
               + Add step
+            </button>
+          )}
+          {canDraftScheme && !keyLocked && (
+            <button
+              type="button"
+              disabled={keyLocked || draftingScheme || !item.question.trim()}
+              title={
+                !item.question.trim()
+                  ? 'Write the question first'
+                  : 'Write the marking scheme with AI, from the model answer above'
+              }
+              onClick={draftScheme}
+              className="text-xs font-semibold text-forest hover:underline disabled:cursor-wait disabled:opacity-50"
+            >
+              {draftingScheme
+                ? 'Writing the marking scheme…'
+                : scheme.length
+                  ? '↻ Generate again with AI'
+                  : 'Generate marking scheme with AI'}
             </button>
           )}
           {scheme.length > 0 && (

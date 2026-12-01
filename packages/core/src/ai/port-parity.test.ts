@@ -23,6 +23,8 @@ import {
   conceptTagSystemPrompt,
   figureFindSystemPrompt,
   handwritingSystemPrompt,
+  markingSchemeHumanPrompt,
+  markingSchemeSystemPrompt,
   similarCheckSystemPrompt,
   similarPictureSystemPrompt,
   similarQuestionsSystemPrompt,
@@ -127,6 +129,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
     ['similar check', similarCheckSystemPrompt('CBSE', 'TEN')],
     ['figure find', figureFindSystemPrompt('CBSE', 'TEN')],
+    ['marking scheme', markingSchemeSystemPrompt('CBSE', 'TEN')],
     ['handwriting', handwritingSystemPrompt()],
   ])('%s prompt still contains "Return ONLY a valid JSON object"', (_name, prompt) => {
     expect(prompt).toContain('Return ONLY a valid JSON object');
@@ -170,9 +173,26 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
     ['figure find', figureFindSystemPrompt('ICSE', 'TWELVE')],
     ['similar picture', similarPictureSystemPrompt('ICSE', 'TWELVE')],
+    ['marking scheme', markingSchemeSystemPrompt('ICSE', 'TWELVE')],
     ['handwriting', handwritingSystemPrompt()],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
+  });
+
+  // A scheme is the examiner's reading of the answer the paper already has,
+  // and it must add up: the grader marks a written answer against it.
+  it('marking scheme prompt builds on the model answer and totals the marks', () => {
+    const prompt = markingSchemeSystemPrompt('CBSE', 'TEN');
+    expect(prompt).toContain('build its scheme on the MODEL ANSWER given');
+    expect(prompt).toContain('total EXACTLY its MARKS');
+    const human = markingSchemeHumanPrompt({
+      subject: 'Mathematics',
+      questions: [{ ref: 'Q1', type: 'SHORT_DESC', marks: 2, text: 'Find x.', answer: '' }],
+    });
+    expect(human).toMatch(/^<scheme_questions>\n/);
+    expect(human).toContain('Q1 (SHORT_DESC, MARKS: 2)\nQuestion: Find x.');
+    expect(human).toContain('MODEL ANSWER: (none given — work it out)');
+    expect(human.endsWith('</scheme_questions>')).toBe(true);
   });
 
   // The TEAM draft writes hints a student meets on the same ladder as the

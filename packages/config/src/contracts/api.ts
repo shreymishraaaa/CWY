@@ -457,6 +457,22 @@ export const teacherPaperSimilarBody = z.object({
   index: z.number().int().min(1).max(60),
 });
 
+/**
+ * `POST …/marking-schemes` — the paper editor's "Generate marking scheme",
+ * teacher's and platform's. With an `index`, that written row's scheme is
+ * written (or written again); without one, every written row that has none
+ * gets one. Built on each row's own model answer, which is left as it is.
+ */
+export const paperMarkingSchemeBody = z.object({
+  index: z.number().int().min(1).max(60).optional(),
+});
+
+/** One editor request's AI time — a whole paper's missing schemes, retries included. */
+export const MARKING_SCHEME_REQUEST_BUDGET_MS = 120_000;
+
+/** Covers the server's whole budget, with headroom for the response. */
+export const MARKING_SCHEME_REQUEST_TIMEOUT_MS = MARKING_SCHEME_REQUEST_BUDGET_MS + 15_000;
+
 /** Re-tag one row of a draft against the subject's real sub-topics. */
 export const teacherPaperTagBody = z.object({
   index: z.number().int().min(1).max(60),
@@ -721,6 +737,7 @@ export type TeacherPaperVideosBody = z.infer<typeof teacherPaperVideosBody>;
 export type TeacherPaperCreateBody = z.infer<typeof teacherPaperCreateBody>;
 export type ConceptTagBody = z.infer<typeof conceptTagBody>;
 export type TeamDraftBody = z.infer<typeof teamDraftBody>;
+export type PaperMarkingSchemeBody = z.infer<typeof paperMarkingSchemeBody>;
 export type QuestionBankQuery = z.infer<typeof questionBankQuery>;
 export type ContentIngestBody = z.infer<typeof contentIngestBody>;
 export type AuthorQuestionBody = z.infer<typeof authorQuestionBody>;

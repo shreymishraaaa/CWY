@@ -23,6 +23,7 @@ import {
   PAPER_HELP_MAX_BYTES,
   TEAM_PART_LABEL,
   gradeLabel,
+  lacksMarkingScheme,
   paperSeconds,
   type ConceptOption,
   type CustomPaperItem,
@@ -256,6 +257,30 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
+  // Marking schemes, written by AI from each row's own answer: one written
+  // row's (an index), or every written row that has none.
+  const schemes = useMutation({
+    mutationFn: async (index?: number) => {
+      await flush();
+      return apiPost<PlatformPaperDraftDTO>(
+        `/platform/papers/drafts/${detail.id}/marking-schemes`,
+        index === undefined ? {} : { index },
+      );
+    },
+    onSuccess: (saved, index) => {
+      const written =
+        items.filter(lacksMarkingScheme).length - saved.items.filter(lacksMarkingScheme).length;
+      accept(saved);
+      setMessage(
+        index === undefined
+          ? `AI wrote ${written} marking scheme${written === 1 ? '' : 's'} from each question’s answer. Each is marked as a draft until you edit it — check them before publishing.`
+          : `Q${index}: AI wrote the marking scheme from its answer. Check it before publishing.`,
+      );
+      setError('');
+    },
+    onError: fail,
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -316,14 +341,22 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     remove.isPending ||
     similar.isPending ||
     videos.isPending ||
+    schemes.isPending ||
     findPictures.running;
   const untagged = items.filter((i) => !concepts.some((c) => c.subtopicId === i.subtopicId));
+  // Written questions a student's answer would be marked against the model
+  // answer alone — what "Generate marking schemes" fills.
+  const schemeless = items.filter(lacksMarkingScheme);
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
 
   const confirmPublish = () => {
-    const warn = untagged.length
-      ? `\n\n${untagged.map((i) => `Q${i.index}`).join(', ')} ${untagged.length === 1 ? 'has' : 'have'} no sub-topic yet — publishing will be refused until each is filed.`
-      : '';
+    const warn =
+      (untagged.length
+        ? `\n\n${untagged.map((i) => `Q${i.index}`).join(', ')} ${untagged.length === 1 ? 'has' : 'have'} no sub-topic yet — publishing will be refused until each is filed.`
+        : '') +
+      (schemeless.length
+        ? `\n\n${schemeless.map((i) => `Q${i.index}`).join(', ')} ${schemeless.length === 1 ? 'has' : 'have'} no marking scheme, so answers are marked against the model answer alone — “Generate marking schemes” can write them.`
+        : '');
     const where = `${detail.board} · Class ${gradeLabel(detail.grade)}`;
     if (
       window.confirm(
@@ -459,6 +492,22 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
                 className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
               />
             )}
+            {(schemeless.length > 0 || (schemes.isPending && schemes.variables === undefined)) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                title="Write a marking scheme with AI for every written question that has none, from its model answer"
+                onClick={() => {
+                  if (!reviewable) return setError('Save the draft first.');
+                  schemes.mutate(undefined);
+                }}
+              >
+                {schemes.isPending && schemes.variables === undefined
+                  ? 'Writing marking schemes…'
+                  : `Generate marking schemes (${schemeless.length})`}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -540,6 +589,11 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
             onFindVideos={() => {
               if (!reviewable) return setError('Save the draft first.');
               videos.mutate(item.index);
+            }}
+            draftingScheme={schemes.isPending && schemes.variables === item.index}
+            onDraftScheme={() => {
+              if (!reviewable) return setError('Save the draft first.');
+              schemes.mutate(item.index);
             }}
             onRemove={() => {
               setItems((current) =>

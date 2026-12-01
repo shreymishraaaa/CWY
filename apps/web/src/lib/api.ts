@@ -12,6 +12,7 @@
 import axios from 'axios';
 import {
   HANDWRITING_REQUEST_TIMEOUT_MS,
+  MARKING_SCHEME_REQUEST_TIMEOUT_MS,
   TENANT_HINT_HEADER,
   TUTOR_REQUEST_TIMEOUT_MS,
   type ApiEnvelope,
@@ -39,6 +40,8 @@ export const api = axios.create({
 api.interceptors.request.use((config) => {
   if (config.url?.startsWith('/tutor/')) config.timeout = TUTOR_REQUEST_TIMEOUT_MS;
   if (config.url === '/platform/handwriting/read') config.timeout = HANDWRITING_REQUEST_TIMEOUT_MS;
+  // A whole paper's marking schemes: the server spends up to its budget on them.
+  if (config.url?.endsWith('/marking-schemes')) config.timeout = MARKING_SCHEME_REQUEST_TIMEOUT_MS;
   // Platform support sends the managed school's slug to the school console's
   // routes and nowhere else: `/me`, the platform routes and the curriculum tree
   // keep answering for the operator's own context. The API admits it only for a

@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express';
 import { istDayKey, logger } from '@cwy/config';
 import {
+  MARKING_SCHEME_REQUEST_BUDGET_MS,
   SIMILAR_PER_QUESTION,
   isEnabledQuestionType,
+  lacksMarkingScheme,
   questionVideoQueries,
   similarQuestionProblem,
   storedVideos,
@@ -11,6 +13,7 @@ import {
   type ConceptOption,
   type CustomPaperItem,
   type Grade,
+  type MarkingStepDTO,
   type QuestionType,
   type TeamPart,
   type VideoDTO,
@@ -36,6 +39,7 @@ import {
   AiContentRefused,
   OpenRouterNotConfigured,
   OpenRouterQuotaExhausted,
+  draftMarkingSchemes,
   draftSimilarQuestions,
   draftTeamParts,
 } from '@cwy/core/ai';
@@ -128,6 +132,72 @@ export async function draftRowTeam(args: {
     if (tag) next = { ...next, subtopicId: tag.subtopicId, concept: tag.name };
   }
   return next;
+}
+
+/**
+ * The editor's "Generate marking scheme": a scheme for one written row (or a
+ * new one), or — with no `index` — for every written row that has none. Built
+ * on each row's own model answer, which is left as it is. Returns the rows it
+ * asked for and the schemes the AI wrote; `withDraftedSchemes` puts them on the
+ * rows as they stand once the call is back. Throws the provider's errors
+ * (`aiFailure` turns them into words).
+ */
+export async function draftRowSchemes(args: {
+  board: Board;
+  grade: Grade;
+  subjectName: string;
+  items: readonly CustomPaperItem[];
+  index?: number;
+}): Promise<{ asked: number[]; schemes: Map<number, MarkingStepDTO[]> }> {
+  const asked = args.items.filter((item) => {
+    const type = rowType(item);
+    return args.index === undefined
+      ? lacksMarkingScheme({ ...item, type })
+      : item.index === args.index && type !== 'MCQ' && Boolean(item.question?.trim());
+  });
+  if (asked.length === 0) return { asked: [], schemes: new Map() };
+
+  const schemes = await draftMarkingSchemes({
+    board: args.board,
+    grade: args.grade,
+    subjectName: args.subjectName,
+    sources: asked.map((item) => ({
+      index: item.index,
+      type: rowType(item),
+      marks: item.marks ?? null,
+      question: item.question,
+      answer: item.answer ?? '',
+    })),
+    deadline: Date.now() + MARKING_SCHEME_REQUEST_BUDGET_MS,
+  });
+  return { asked: asked.map((item) => item.index), schemes };
+}
+
+/** The editor's own type: an MCQ whose key is not marked yet is still an MCQ. */
+const rowType = (item: CustomPaperItem): QuestionType => item.type ?? questionTypeFor(item);
+
+/**
+ * Drafted schemes on the rows as they stand NOW — read again after the AI call,
+ * so an edit saved while it ran is kept. Asked for every missing scheme, a row
+ * that has gained one meanwhile keeps its own; asked for one row, that row's is
+ * replaced. A scheme the AI wrote is flagged on the Answer part (`aiDrafted`)
+ * until the teacher edits it.
+ */
+export function withDraftedSchemes(
+  items: readonly CustomPaperItem[],
+  schemes: ReadonlyMap<number, MarkingStepDTO[]>,
+  onlyMissing: boolean,
+): { items: CustomPaperItem[]; written: number } {
+  let written = 0;
+  const next = items.map((item) => {
+    const scheme = schemes.get(item.index);
+    if (!scheme || rowType(item) === 'MCQ') return item;
+    if (onlyMissing && !lacksMarkingScheme({ ...item, type: rowType(item) })) return item;
+    written += 1;
+    const aiDrafted: TeamPart[] = [...new Set<TeamPart>([...(item.aiDrafted ?? []), 'A'])];
+    return { ...item, markingScheme: scheme, aiDrafted };
+  });
+  return { items: next, written };
 }
 
 /**

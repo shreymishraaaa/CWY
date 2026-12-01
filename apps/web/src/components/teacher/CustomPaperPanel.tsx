@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   TEAM_PART_LABEL,
   gradeLabel,
+  lacksMarkingScheme,
   paperCodeFor,
   paperSeconds,
   schemeTotal,
@@ -300,6 +301,32 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
+  // Marking schemes, written by AI from each row's own answer: one written
+  // row's (an index), or every written row that has none.
+  const schemes = useMutation({
+    mutationFn: async (index?: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(
+        `/teacher/custom-papers/${detail.id}/marking-schemes`,
+        index === undefined ? {} : { index },
+      );
+    },
+    onSuccess: (drafted, index) => {
+      const next = fromServer(drafted.items);
+      const written =
+        items.filter(lacksMarkingScheme).length - next.filter(lacksMarkingScheme).length;
+      setItems(next);
+      setMessage(
+        index === undefined
+          ? `AI wrote ${written} marking scheme${written === 1 ? '' : 's'} from each question’s answer. Each is marked as a draft until you edit it — check them before publishing.`
+          : `Q${index}: AI wrote the marking scheme from its answer. Check it before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
   const tag = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -427,8 +454,12 @@ function CustomPaperReview({
     tag.isPending ||
     similar.isPending ||
     videos.isPending ||
+    schemes.isPending ||
     findPictures.running;
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
+  // Written questions a student's answer would be marked against the model
+  // answer alone — what "Generate marking schemes" fills.
+  const schemeless = items.filter(lacksMarkingScheme);
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
   const confirmPublish = () => {
@@ -443,6 +474,9 @@ function CustomPaperReview({
     const warning = [
       off.length
         ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
+        : '',
+      schemeless.length
+        ? `${schemeless.map((i) => `Q${i.index}`).join(', ')} ${schemeless.length === 1 ? 'has' : 'have'} no marking scheme, so answers are marked against the model answer alone — “Generate marking schemes” can write them.`
         : '',
       hintless.length
         ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hint — “Generate TEAM with AI” can write one.`
@@ -549,6 +583,18 @@ function CustomPaperReview({
           >
             + Add from bank
           </button>
+          {(schemeless.length > 0 || (schemes.isPending && schemes.variables === undefined)) && (
+            <button
+              onClick={() => schemes.mutate(undefined)}
+              disabled={busy}
+              title="Write a marking scheme with AI for every written question that has none, from its model answer"
+              className="rounded-lg border border-forest px-3 py-1.5 text-xs font-semibold text-forest hover:bg-forest/5 disabled:opacity-50"
+            >
+              {schemes.isPending && schemes.variables === undefined
+                ? 'Writing marking schemes…'
+                : `Generate marking schemes (${schemeless.length})`}
+            </button>
+          )}
           <button
             onClick={() => save.mutate()}
             disabled={!dirty || busy}
@@ -588,8 +634,10 @@ function CustomPaperReview({
         <p className="text-xs text-slate-500">
           Each question carries its TEAM — Tips, the Explanation, the Answer with its marking
           scheme, and common Mistakes. “Generate TEAM with AI” fills what is blank and leaves what
-          you wrote alone; ↻ on a part rewrites just that part. Everything it writes stays editable,
-          and is marked as a draft until you touch it.
+          you wrote alone; ↻ on a part rewrites just that part. A written question’s marking scheme
+          is what a student’s answer is marked against — an upload writes one for each, and
+          “Generate marking scheme with AI” writes one from the model answer. Everything AI writes
+          stays editable, and is marked as a draft until you touch it.
         </p>
       )}
 
@@ -621,6 +669,8 @@ function CustomPaperReview({
             onDraftSimilar={() => similar.mutate(item.index)}
             findingVideos={videos.isPending && videos.variables === item.index}
             onFindVideos={() => videos.mutate(item.index)}
+            draftingScheme={schemes.isPending && schemes.variables === item.index}
+            onDraftScheme={() => schemes.mutate(item.index)}
           />
         ))
       )}

@@ -4,6 +4,7 @@ import {
   QUESTION_VIDEOS,
   blankTeamParts,
   defaultAllocatedSeconds,
+  lacksMarkingScheme,
   paperCodeFor,
   paperSeconds,
   questionVideoQueries,
@@ -347,5 +348,31 @@ describe('similarQuestionProblem — the one rule for a similar question', () =>
         }),
       ).toBe('reuses the original options');
     });
+  });
+});
+
+describe('a written question without a marking scheme', () => {
+  const written = { type: 'MEDIUM_DESC', question: 'Prove that √2 is irrational.' };
+
+  it('is a written question with words and no scheme', () => {
+    expect(lacksMarkingScheme({ ...written, markingScheme: [] })).toBe(true);
+    expect(lacksMarkingScheme({ ...written, markingScheme: null })).toBe(true);
+    // A row of blank steps is no scheme.
+    expect(lacksMarkingScheme({ ...written, markingScheme: [{ step: ' ', marks: 1 }] })).toBe(true);
+  });
+
+  it('is not one that has a scheme', () => {
+    expect(
+      lacksMarkingScheme({ ...written, markingScheme: [{ step: 'Assumes p/q', marks: 1 }] }),
+    ).toBe(false);
+  });
+
+  it('is never an MCQ, which is marked by its key, nor a row with no question yet', () => {
+    expect(lacksMarkingScheme({ type: 'MCQ', question: 'Pick one.', markingScheme: [] })).toBe(
+      false,
+    );
+    expect(lacksMarkingScheme({ type: 'SHORT_DESC', question: '  ', markingScheme: [] })).toBe(
+      false,
+    );
   });
 });

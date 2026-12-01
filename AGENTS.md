@@ -58,6 +58,14 @@ attempt route refuses answers and submits, opening the sitting submits it, and
 the `paper-clock` sweep submits any left open. Every submit, the student's and
 the clock's, goes through `submitSitting` in core.
 
+**Every written question carries a marking scheme**, which is what the grader
+marks a written answer against (without one, the model answer alone). An upload
+drafts one per written row beside its similar questions (`draftMarkingSchemes`,
+built on the row's own answer, fitted to its marks by `fitScheme`), and the
+paper editor's **Generate marking scheme with AI** writes one row's, or every
+missing one (`POST …/marking-schemes`, teacher and platform). An MCQ never has
+one (`lacksMarkingScheme`).
+
 **Tries 2 and 3 show a similar question, not the same one again.** A sitting's
 `journey` is fixed when it starts: new code sets `SIMILAR_QUESTIONS`
 (`NEW_SITTING_JOURNEY`) at every create; the column's default stays

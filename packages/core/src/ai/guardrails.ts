@@ -53,6 +53,7 @@ export type GuardSurface =
   | 'scaffold_steps'
   | 'concept_tag'
   | 'similar_questions'
+  | 'marking_scheme'
   | 'handwriting';
 
 export interface GuardVerdict {
@@ -119,7 +120,7 @@ const INPUT_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
     // defence every chain relies on. Every delimiter a prompt in ./prompts
     // opens must be listed here, or a student can type its closing tag.
     'tag_injection',
-    /<\/?\s*(student_answer|problem|paper_text|history|question|question_content|teaching_material|practice_data|mistake_data|paper_questions|source_questions|check_questions|picture_brief|system|instructions?)\s*>/i,
+    /<\/?\s*(student_answer|problem|paper_text|history|question|question_content|teaching_material|practice_data|mistake_data|paper_questions|source_questions|check_questions|scheme_questions|picture_brief|system|instructions?)\s*>/i,
   ],
 ];
 

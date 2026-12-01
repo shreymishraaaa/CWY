@@ -5,8 +5,10 @@ import { logger } from '@cwy/config';
 import {
   MAX_PDF_BYTES,
   QUESTION_VIDEOS,
+  lacksMarkingScheme,
   questionVideoQueries,
   type CustomPaperExtractJobData,
+  type MarkingStepDTO,
   type PaperFigureRef,
   type QuestionImageItem,
   type SimilarQuestionItem,
@@ -26,7 +28,10 @@ import {
   applyConceptTags,
   isOpenRouterConfigured,
   PAPER_BUDGET_MS,
+  REFUSAL_PAPER_ITEM,
+  SCHEME_BUDGET_MS,
   SIMILAR_BUDGET_MS,
+  draftMarkingSchemes,
   draftSimilarQuestions,
   solvePaper,
   tagQuestionsWithAi,
@@ -50,8 +55,9 @@ import { withFigureCrops } from '../lib/figureCrops';
  * sends the original bytes through OpenRouter, files each extracted question
  * under one of the subject's real sub-topics in a second, much smaller call,
  * drafts each row's similar questions — what a student meets at tries 2 and 3
- * instead of the same question again — finds three YouTube videos for
- * each, and persists the rows for review. Nothing is published from here.
+ * instead of the same question again — and, beside them, a marking scheme for
+ * each written row, finds three YouTube videos for each, and persists the rows
+ * for review. Nothing is published from here.
  *
  * The byte hash is calculated before the paid model call, so re-uploading the
  * same PDF can reuse the prior result without any OCR or text-extraction pass.
@@ -133,6 +139,7 @@ async function tagRows(
 
 type DraftRow = Omit<PaperSolveItem, 'figures'> & {
   subtopicId?: string | null;
+  markingScheme?: MarkingStepDTO[];
   similar?: SimilarQuestionItem[];
   videos?: VideoDTO[];
   images?: QuestionImageItem[];
@@ -209,6 +216,70 @@ async function withSimilarQuestions(
     });
     return items;
   }
+}
+
+/**
+ * A marking scheme for every written row that has none, built on the answer
+ * the reader wrote — what the grader marks a student's written answer against.
+ * Every upload gets them by default, so a teacher reviews a scheme rather
+ * than writing one. Drafted beside the similar questions (the two are
+ * independent), and here, before 'review', for the same reason: the editor
+ * saves rows whole.
+ *
+ * Never fails the extraction. A row without a scheme still publishes, marked
+ * against its answer, and the editor can generate one.
+ */
+async function markingSchemesFor(
+  paper: { id: string; board: string; grade: string; subjectId: string | null },
+  items: readonly DraftRow[],
+): Promise<Map<number, MarkingStepDTO[]>> {
+  const wanting = items
+    .map((item) => ({ item, type: questionTypeFor(item) }))
+    // A row the guardrail withheld is the teacher's to write, scheme and all.
+    .filter(
+      ({ item, type }) =>
+        item.answer !== REFUSAL_PAPER_ITEM && lacksMarkingScheme({ ...item, type }),
+    );
+  if (wanting.length === 0) return new Map();
+  try {
+    const subject = paper.subjectId
+      ? await prisma.subject.findUnique({ where: { id: paper.subjectId }, select: { name: true } })
+      : null;
+    const schemes = await draftMarkingSchemes({
+      board: paper.board,
+      grade: paper.grade,
+      subjectName: subject?.name ?? '',
+      sources: wanting.map(({ item, type }) => ({
+        index: item.index,
+        type,
+        marks: item.marks ?? null,
+        question: item.question,
+        answer: item.answer,
+      })),
+      deadline: Date.now() + SCHEME_BUDGET_MS,
+    });
+    logger.info('custom-paper-extract: marking schemes drafted', {
+      customPaperId: paper.id,
+      rows: schemes.size,
+      of: wanting.length,
+    });
+    return schemes;
+  } catch (err) {
+    logger.warn('custom-paper-extract: marking schemes unavailable', {
+      customPaperId: paper.id,
+      err: err instanceof Error ? err.name : String(err),
+    });
+    return new Map();
+  }
+}
+
+/** Each row its drafted scheme, where it still has none. */
+function withSchemes(items: DraftRow[], schemes: ReadonlyMap<number, MarkingStepDTO[]>) {
+  return items.map((item) =>
+    schemes.has(item.index) && lacksMarkingScheme({ ...item, type: questionTypeFor(item) })
+      ? { ...item, markingScheme: schemes.get(item.index) }
+      : item,
+  );
 }
 
 /**
@@ -415,11 +486,15 @@ export async function processCustomPaperExtract(
         { tenantId: paper.tenantId, userId: paper.teacherId },
         Date.now() + CROP_BUDGET_MS,
       );
-      const drafted = copied.some((row) => row.similar?.length)
-        ? copied
-        : await withSimilarQuestions(paper, copied, pdf);
+      // Likewise marking schemes, for a solve from before rows were given them.
+      const [drafted, schemes] = await Promise.all([
+        copied.some((row) => row.similar?.length)
+          ? copied
+          : withSimilarQuestions(paper, copied, pdf),
+        markingSchemesFor(paper, copied),
+      ]);
       // Likewise videos, for a row the earlier upload found none for.
-      const rows = await withVideos(paper, drafted);
+      const rows = await withVideos(paper, withSchemes(drafted, schemes));
       await prisma.customPaper.update({
         where: { id: paper.id },
         data: {
@@ -466,8 +541,11 @@ export async function processCustomPaperExtract(
       Date.now() + CROP_BUDGET_MS,
     );
     const tagged = await tagRows(paper, cut, deadline);
-    const drafted = await withSimilarQuestions(paper, tagged, pdf);
-    const items = await withVideos(paper, drafted, focus);
+    const [drafted, schemes] = await Promise.all([
+      withSimilarQuestions(paper, tagged, pdf),
+      markingSchemesFor(paper, tagged),
+    ]);
+    const items = await withVideos(paper, withSchemes(drafted, schemes), focus);
 
     await prisma.customPaper.update({
       where: { id: paper.id },

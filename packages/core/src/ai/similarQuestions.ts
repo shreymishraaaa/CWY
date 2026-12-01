@@ -62,6 +62,7 @@ import { screenInput, screenOutput } from './guardrails';
 import { subjectGuidanceFor } from './subject-prompts';
 import { toSourceNotation, usesLatex } from './plainMath';
 import { PICTURE_BRIEF_CHARS, drawSimilarPicture } from './similarPictures';
+import { inPool } from './pool';
 
 /** Questions per drafting call: small enough to finish well inside one attempt's timeout. */
 export const SIMILAR_CHUNK_SIZE = 6;
@@ -339,18 +340,6 @@ export function normalizeSimilarDraft(raw: unknown, source: SimilarSource): Simi
     ...(pictureBrief ? { pictureBrief } : {}),
     ...(choiceBriefs.length ? { choiceBriefs } : {}),
   };
-}
-
-/** Run `task` over `items`, at most `width` at a time, in order of completion. */
-async function inPool<T>(items: T[], width: number, task: (item: T) => Promise<void>) {
-  let next = 0;
-  const lanes = Array.from({ length: Math.min(width, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++]!;
-      await task(item);
-    }
-  });
-  await Promise.all(lanes);
 }
 
 interface CheckEntry {

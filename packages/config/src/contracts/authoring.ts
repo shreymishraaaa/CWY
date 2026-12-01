@@ -88,6 +88,24 @@ export function blankTeamParts(item: {
   });
 }
 
+/**
+ * A written question that has no marking scheme yet — what an upload drafts one
+ * for while it is read, and what the editor's "Generate marking schemes" fills.
+ * An MCQ is marked by its key and never has one. `type` must be resolved
+ * (`questionTypeFor` on the server; the editor's rows always carry one).
+ */
+export function lacksMarkingScheme(item: {
+  type?: string | null;
+  question?: string | null;
+  markingScheme?: readonly MarkingStepDTO[] | null;
+}): boolean {
+  return (
+    item.type !== 'MCQ' &&
+    !blank(item.question) &&
+    !(item.markingScheme ?? []).some((s) => s.step.trim())
+  );
+}
+
 // ─────────────────────────── similar questions ───────────────────────────
 
 /**

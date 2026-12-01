@@ -24,6 +24,7 @@ import {
   teacherPaperTagBody,
   teacherPaperVideosBody,
   teamDraftBody,
+  paperMarkingSchemeBody,
   timerModeForPaper,
   platformBankListQuery,
   type ConceptOption,
@@ -78,6 +79,7 @@ import {
 } from '../lib/questionImages';
 import {
   aiFailure,
+  draftRowSchemes,
   draftRowSimilar,
   draftRowTeam,
   editorItems,
@@ -86,6 +88,7 @@ import {
   placeOf,
   publishRowWithSimilar,
   publishableItems,
+  withDraftedSchemes,
 } from '../lib/paperAuthoring';
 
 /**
@@ -899,6 +902,83 @@ platformPapersRouter.post(
     const saved = await prisma.customPaper.update({
       where: { id: row.id },
       data: { items: items as unknown as Prisma.InputJsonValue },
+      select: DRAFT_SELECT,
+    });
+    await sendDraft(res, saved);
+  }),
+);
+
+/**
+ * POST /api/v1/platform/papers/drafts/:id/marking-schemes — the editor's
+ * "Generate marking scheme" (the teacher editor's route, for a past paper or
+ * the bank): one written row's (`index`), or every written row without one.
+ * Each is built on its row's own answer. Merged into the rows as they stand
+ * when the AI answers, so an edit saved meanwhile is kept.
+ */
+platformPapersRouter.post(
+  '/drafts/:id/marking-schemes',
+  requireVerified,
+  rateLimit({ windowMs: 60_000, max: 10, label: 'past-paper-schemes', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = paperMarkingSchemeBody.safeParse(req.body ?? {});
+    if (!parsed.success) return fail(res, 400, 'A valid question number is required.');
+    const { index } = parsed.data;
+    const tenantId = await firstPartyId(res);
+    if (!tenantId) return;
+    const row = await loadDraft(tenantId, param(req, 'id'));
+    if (!row) return fail(res, 404, 'Paper not found.');
+    if (!(REVIEWABLE as readonly string[]).includes(row.status)) {
+      return fail(res, 409, 'This paper is not editable.');
+    }
+    const subject = row.subjectId ? await loadGlobalSubject(row.subjectId) : null;
+    if (!subject)
+      return fail(res, 400, 'This paper has no subject. Start it again and choose one.');
+    const items = editorItems(row.items);
+    if (index !== undefined && !items.some((item) => item.index === index)) {
+      return fail(res, 404, 'Question not found in this paper.');
+    }
+
+    let drafted: Awaited<ReturnType<typeof draftRowSchemes>>;
+    try {
+      drafted = await draftRowSchemes({
+        board: row.board,
+        grade: row.grade,
+        subjectName: subject.name,
+        items,
+        index,
+      });
+    } catch (err) {
+      return aiFailure(req, res, err, 'marking_scheme');
+    }
+    if (drafted.asked.length === 0) {
+      return fail(
+        res,
+        400,
+        index === undefined
+          ? 'Every written question already has a marking scheme.'
+          : 'A marking scheme is for a written question with its question written in.',
+      );
+    }
+
+    const latest = await loadDraft(tenantId, row.id);
+    if (!latest || !(REVIEWABLE as readonly string[]).includes(latest.status)) {
+      return fail(res, 409, 'This paper is not editable.');
+    }
+    const merged = withDraftedSchemes(
+      editorItems(latest.items),
+      drafted.schemes,
+      index === undefined,
+    );
+    if (merged.written === 0) {
+      return fail(
+        res,
+        502,
+        'The AI could not write a marking scheme just now. Try again, or write it yourself.',
+      );
+    }
+    const saved = await prisma.customPaper.update({
+      where: { id: row.id },
+      data: { items: merged.items as unknown as Prisma.InputJsonValue },
       select: DRAFT_SELECT,
     });
     await sendDraft(res, saved);
