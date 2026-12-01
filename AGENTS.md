@@ -17,7 +17,10 @@ because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 **Papers support MCQs and short, medium and long descriptive answers.**
 `ENABLED_QUESTION_TYPES` in `packages/config/src/contracts/authoring.ts` is the
 single allowlist for publishing, seed content and authoring pickers. Written
-answers can be typed or uploaded as a scan (a photo from the camera or a file).
+answers can be typed or uploaded as a scan (a photo from the camera or a file),
+of up to `MAX_SCAN_PAGES` (5) pages read and graded together as one answer:
+`Attempt.scanKeys` holds every page in order, `s3Key` keeps the first for code
+from before pages, and `scanKeysOf` is the one reading of both.
 Every scan is read by ONE model, `ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`),
 pinned in `contracts/grading.ts` — deliberately not a setting, so no deployment
 can swap the reader of a student's copy. The grader is given the question and
@@ -79,7 +82,12 @@ upload is read, with one system prompt per subject per class in
 `packages/core/src/ai/subject-prompts/`, and published into a group with their
 row. `questionId` on an attempt, result or card is always the PAPER's question;
 `Attempt.servedQuestionId` is the question the answer answers. See
-`docs/attempt-journey`.
+`docs/attempt-journey`. The Pink rung's AI scaffold of a question with a
+picture is written looking at it, and a step may show a visual — the question's
+picture again, or illustrations drawn for it (one, or a pair to compare) by
+`drawScaffoldPictures` in the `scaffold-pictures` worker, once per question,
+kept as the question's workspace's pictures. Drawn pictures are originals, so
+no licence travels with them; a visual that names a choice is dropped.
 
 **A question bank sits beside the papers, and the two are separate.** The
 platform console's Question bank publishes CWY's questions with no paper: a

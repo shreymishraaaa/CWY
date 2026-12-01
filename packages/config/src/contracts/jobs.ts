@@ -7,6 +7,7 @@
  */
 
 import { z } from 'zod';
+import { MAX_SCAN_PAGES } from './grading';
 
 export const QUEUE_NAMES = {
   AI_GRADE: 'ai-grade',
@@ -18,6 +19,7 @@ export const QUEUE_NAMES = {
   COMMON_ERRORS: 'common-errors',
   CLASS_MOVES: 'class-moves',
   PAPER_CLOCK: 'paper-clock',
+  SCAFFOLD_PICTURES: 'scaffold-pictures',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -65,7 +67,10 @@ export const aiGradeJobSchema = z.object({
   attemptIndex: z.number().int().min(1).max(3),
   submittedAnswer: z.string().nullable(),
   answerMethod: z.enum(['OPTION', 'SCAN', 'TYPED', 'AUDIO']),
+  /** A scan's first page — all a worker from before pages reads. */
   s3Key: z.string().optional(),
+  /** Every page of a scan, in order. */
+  s3Keys: z.array(z.string()).max(MAX_SCAN_PAGES).optional(),
 });
 export type AiGradeJobData = z.infer<typeof aiGradeJobSchema>;
 
@@ -174,6 +179,17 @@ export type ClassMoveJobData = z.infer<typeof classMoveJobSchema>;
 export const PAPER_CLOCK_JOBS = {
   SWEEP: 'submit-timed-out-sittings',
 } as const;
+
+/**
+ * Draw the pictures of one question's scaffold (the Pink rung of a question
+ * with a picture). One job per question — `tenantId` is the workspace that
+ * owns the question, and keeps the pictures.
+ */
+export const scaffoldPicturesJobSchema = z.object({
+  ...tenantScoped,
+  questionId: z.string().min(1).max(64),
+});
+export type ScaffoldPicturesJobData = z.infer<typeof scaffoldPicturesJobSchema>;
 
 /** Discriminator for `Job` rows, mirroring the queue that produced them. */
 export const JOB_TYPES = ['AI_GRADE', 'REPORT_GENERATION', 'CUSTOM_PAPER_EXTRACT'] as const;

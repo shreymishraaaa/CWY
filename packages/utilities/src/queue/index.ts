@@ -33,6 +33,8 @@ import {
   CUSTOM_PAPER_JOBS,
   customPaperExtractJobSchema,
   reportJobSchema,
+  scaffoldPicturesJobSchema,
+  type ScaffoldPicturesJobData,
   schoolCreatedJobSchema,
   type SchoolCreatedJobData,
   topicCommonErrorsJobSchema,
@@ -132,6 +134,31 @@ export async function enqueueAiGrade(data: AiGradeJobData): Promise<string> {
   }
 
   await queue.add('grade-attempt', payload, {
+    jobId,
+    ...AI_JOB_RETRY,
+    ...JOB_RETENTION,
+  });
+  return jobId;
+}
+
+/**
+ * Draw one question's scaffold pictures. Keyed by the question, so every
+ * student who reaches its Pink rung while they are drawn waits on the same
+ * job — a class reaching it together pays for one drawing. A finished job is
+ * replaced only when asked again, which the route does only while pictures
+ * are still missing.
+ */
+export async function enqueueScaffoldPictures(data: ScaffoldPicturesJobData): Promise<string> {
+  const payload = scaffoldPicturesJobSchema.parse(data);
+  const jobId = `scaffold-pictures__${payload.questionId}`;
+  const queue = getQueue(QUEUE_NAMES.SCAFFOLD_PICTURES);
+  const existing = await queue.getJob(jobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (state !== 'completed' && state !== 'failed') return jobId;
+    await existing.remove();
+  }
+  await queue.add('draw-scaffold-pictures', payload, {
     jobId,
     ...AI_JOB_RETRY,
     ...JOB_RETENTION,

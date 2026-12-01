@@ -25,6 +25,8 @@ import {
   handwritingSystemPrompt,
   markingSchemeHumanPrompt,
   markingSchemeSystemPrompt,
+  scaffoldPictureHumanPrompt,
+  scaffoldPictureSystemPrompt,
   similarCheckSystemPrompt,
   similarPictureSystemPrompt,
   similarQuestionsSystemPrompt,
@@ -125,6 +127,7 @@ describe('prompts that guardrails fingerprint', () => {
     ['common errors', commonErrorsSystemPrompt('CBSE', 'TEN')],
     ['video hint', videoHintSystemPrompt('CBSE', 'TEN')],
     ['scaffold steps', scaffoldStepsSystemPrompt('CBSE', 'TEN')],
+    ['scaffold steps, pictured', scaffoldStepsSystemPrompt('CBSE', 'TEN', { pictures: true })],
     ['concept tag', conceptTagSystemPrompt('CBSE', 'TEN')],
     ['similar questions', similarQuestionsSystemPrompt('CBSE', 'TEN', '- guidance')],
     ['similar check', similarCheckSystemPrompt('CBSE', 'TEN')],
@@ -173,10 +176,31 @@ describe('prompts that guardrails fingerprint', () => {
     ['similar check', similarCheckSystemPrompt('ICSE', 'TWELVE')],
     ['figure find', figureFindSystemPrompt('ICSE', 'TWELVE')],
     ['similar picture', similarPictureSystemPrompt('ICSE', 'TWELVE')],
+    ['scaffold steps, pictured', scaffoldStepsSystemPrompt('ICSE', 'TWELVE', { pictures: true })],
+    ['scaffold picture', scaffoldPictureSystemPrompt('ICSE', 'TWELVE')],
     ['marking scheme', markingSchemeSystemPrompt('ICSE', 'TWELVE')],
     ['handwriting', handwritingSystemPrompt()],
   ])('%s prompt carries the fingerprinted injection guard', (_name, prompt) => {
     expect(prompt).toContain(INJECTION_GUARD_FINGERPRINT);
+  });
+
+  // A question without a picture is broken down exactly as it was before
+  // pictures; one with a picture may show pictures that never name a choice.
+  it('scaffold steps ask for visuals only when a picture is attached', () => {
+    const plain = scaffoldStepsSystemPrompt('CBSE', 'TEN');
+    const pictured = scaffoldStepsSystemPrompt('CBSE', 'TEN', { pictures: true });
+    expect(plain).not.toContain('"visual"');
+    expect(pictured).toContain('"visual"');
+    expect(pictured).toContain('never draws, names or describes any of its options');
+    expect(pictured.startsWith(plain.split('\n').slice(0, -1).join('\n'))).toBe(true);
+  });
+
+  it('a pair’s second scaffold picture is told it is drawing a partner', () => {
+    const partner = scaffoldPictureHumanPrompt({ subject: 'PE', brief: 'b', partner: true });
+    expect(partner).toContain('first of the pair');
+    expect(scaffoldPictureHumanPrompt({ subject: 'PE', brief: 'b', partner: false })).toMatch(
+      /^<picture_brief>/,
+    );
   });
 
   // A scheme is the examiner's reading of the answer the paper already has,

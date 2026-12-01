@@ -91,3 +91,74 @@ describe('scaffold steps with the options taken out', () => {
     expect(scaffold?.steps.map((s) => s.title)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
+
+describe('the visuals of a question with a picture', () => {
+  const POSES = ['Kyphosis', 'Flat foot', 'Knock knees'];
+  const withVisual = (visual: unknown) => ({
+    title: 'Match the asana to what it corrects',
+    steps: [
+      { ...step('Look at the pose', 'See which way the back bends.'), visual },
+      step('Find the body region', 'Decide which part of the spine it stretches.'),
+    ],
+  });
+  const kept = (visual: unknown) =>
+    stepsWithoutOptionQuotes(withVisual(visual) as never, POSES)?.steps[0]?.visual;
+
+  it('keeps the question’s own picture, with no pictures of its own', () => {
+    expect(kept({ kind: 'question', pictures: [{ brief: 'x', caption: 'y' }] })).toEqual({
+      kind: 'question',
+      pictures: [],
+    });
+  });
+
+  it('keeps a pair to compare, briefs and captions on one line each', () => {
+    const pair = {
+      kind: 'compare',
+      pictures: [
+        { brief: 'A girl standing upright,\n side view', caption: 'Back held straight' },
+        { brief: 'The same girl, shoulders hunched forward', caption: 'Shoulders rounded' },
+      ],
+    };
+    expect(kept(pair)).toEqual({
+      kind: 'compare',
+      pictures: [
+        { brief: 'A girl standing upright, side view', caption: 'Back held straight' },
+        { brief: 'The same girl, shoulders hunched forward', caption: 'Shoulders rounded' },
+      ],
+    });
+  });
+
+  it('drops a visual without the pictures its kind needs', () => {
+    expect(
+      kept({ kind: 'compare', pictures: [{ brief: 'one', caption: 'only' }] }),
+    ).toBeUndefined();
+    expect(
+      kept({ kind: 'picture', pictures: [{ brief: '', caption: 'no brief' }] }),
+    ).toBeUndefined();
+    expect(kept({ kind: 'none', pictures: [] })).toBeUndefined();
+    expect(kept({ kind: 'video', pictures: [] })).toBeUndefined();
+  });
+
+  it('drops a visual that would draw or name a choice, keeping the step', () => {
+    const scaffold = stepsWithoutOptionQuotes(
+      withVisual({
+        kind: 'picture',
+        pictures: [{ brief: 'A spine with kyphosis', caption: 'Rounded upper back' }],
+      }) as never,
+      POSES,
+    );
+    expect(scaffold?.steps[0]).toEqual(step('Look at the pose', 'See which way the back bends.'));
+  });
+
+  it('draws for at most two steps', () => {
+    const picture = { kind: 'picture', pictures: [{ brief: 'A tree', caption: 'A tree' }] };
+    const scaffold = stepsWithoutOptionQuotes(
+      {
+        title: 'Three pictures asked for',
+        steps: [1, 2, 3].map((n) => ({ ...step(`Step ${n}`, 'Look.'), visual: picture })),
+      } as never,
+      POSES,
+    );
+    expect(scaffold?.steps.filter((s) => 'visual' in s)).toHaveLength(2);
+  });
+});

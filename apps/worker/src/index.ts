@@ -14,6 +14,7 @@ import {
   CUSTOM_PAPER_JOBS,
   customPaperExtractJobSchema,
   reportJobSchema,
+  scaffoldPicturesJobSchema,
   schoolCreatedJobSchema,
   topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
@@ -38,6 +39,7 @@ import { processAnswerReview } from './jobs/answerReview';
 import { processReportGeneration } from './jobs/reportGeneration';
 import { processCustomPaperExtract } from './jobs/customPaperExtract';
 import { processPaperFigures } from './jobs/paperFigures';
+import { processScaffoldPictures } from './jobs/scaffoldPictures';
 import {
   processDailyDueCards,
   processFormulaBrushup,
@@ -280,6 +282,20 @@ async function main(): Promise<void> {
       { connection },
     ),
     'paper-clock',
+  );
+
+  // The pictures of a question's scaffold: two at a time, each a few paid
+  // image calls, so a run of Pink questions cannot open many at once.
+  register(
+    new Worker(
+      QUEUE_NAMES.SCAFFOLD_PICTURES,
+      async (job: Job) => {
+        job.data = scaffoldPicturesJobSchema.parse(job.data);
+        return processScaffoldPictures(job);
+      },
+      { connection, concurrency: 2 },
+    ),
+    'scaffold-pictures',
   );
 
   await scheduleRepeatableJobs();

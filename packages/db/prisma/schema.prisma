@@ -1502,6 +1502,10 @@ model Attempt {
   secondsTaken    Int
   gradedBy        String       @default("auto") // auto | ai | human
   s3Key           String?
+  // Every page of a scanned answer, in the order the student added them —
+  // read together as one answer. `s3Key` keeps the first page for readers
+  // from before pages; `scanKeysOf` in contracts reads both.
+  scanKeys        String[]     @default([])
   partialMarks    Float?
   // Subjective hints are generated from this specific attempt and must survive reloads.
   aiHint          String?

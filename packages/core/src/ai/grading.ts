@@ -17,7 +17,12 @@
 
 import { type Board, type Grade } from '@cwy/config';
 import { ANSWER_SCAN_MODEL, MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
-import { MULTIMODAL_TIMEOUT_MS, generateJson, type AiMedia } from './providers/openrouter';
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  MULTIMODAL_TIMEOUT_MS,
+  generateJson,
+  type AiMedia,
+} from './providers/openrouter';
 import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
@@ -42,6 +47,18 @@ export interface GradeArgs {
 
 /** A question is a paragraph or two; a pasted wall of text is not a question. */
 const QUESTION_TEXT_LIMIT = 4_000;
+
+/**
+ * Output room for each page past the first of a multi-page scan: its
+ * transcript comes back in the same reply as the verdict, and a reply cut off
+ * mid-transcript is no reply at all. A one-page scan keeps the default.
+ */
+export const TOKENS_PER_EXTRA_SCAN_PAGE = 1_536;
+
+/** The grader's output cap for an answer of `pages` scanned pages (0 for typed). */
+export function gradingOutputTokens(pages: number): number {
+  return DEFAULT_MAX_OUTPUT_TOKENS + Math.max(0, pages - 1) * TOKENS_PER_EXTRA_SCAN_PAGE;
+}
 
 /**
  * Which rung of the three-attempt ladder this call is on.
@@ -116,6 +133,7 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
       idealAnswer: args.idealAnswer,
       hintStrength: hintStrengthForAttempt(args.attemptIndex),
       hasImage,
+      pages: args.images?.length ?? 0,
     }),
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
@@ -134,6 +152,7 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     // would be three minutes of spinner. Thinking budget is not what resolves a
     // smudged character anyway; image resolution is. Same level for both.
     reasoningEffort: 'low',
+    maxOutputTokens: gradingOutputTokens(args.images?.length ?? 0),
     surface: 'grading',
   });
 
