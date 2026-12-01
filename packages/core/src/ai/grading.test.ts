@@ -4,10 +4,16 @@ const generate = vi.hoisted(() => vi.fn());
 vi.mock('./providers/openrouter', () => ({
   generateJson: generate,
   MULTIMODAL_TIMEOUT_MS: 60_000,
+  DEFAULT_MAX_OUTPUT_TOKENS: 2_048,
 }));
 import { ANSWER_SCAN_MODEL } from '@cwy/config/contracts';
-import { gradeAnswer } from './grading';
-import { gradingSystemPrompt, handwritingSystemPrompt, TRANSCRIPTION_RULES } from './prompts';
+import { gradeAnswer, gradingOutputTokens } from './grading';
+import {
+  gradingHumanPrompt,
+  gradingSystemPrompt,
+  handwritingSystemPrompt,
+  TRANSCRIPTION_RULES,
+} from './prompts';
 import { gradingResultSchema } from './schemas';
 
 const input = {
@@ -165,5 +171,42 @@ describe('transcription', () => {
 
   it('tells the grader the threshold it is held to', () => {
     expect(gradingSystemPrompt('CBSE', 'TEN')).toContain('If scanConfidence is below 0.8');
+  });
+});
+
+describe('an answer scanned over several pages', () => {
+  const page = { data: Buffer.from('page'), mimeType: 'image/jpeg' };
+
+  it('sends every page to the one reader, with room for each page’s transcript', async () => {
+    generate.mockResolvedValueOnce(verdict(0.93));
+    await gradeAnswer({ ...input, images: [page, page, page] });
+    const call = generate.mock.calls[0]![0];
+    expect(call.images).toHaveLength(3);
+    expect(call.model).toBe(ANSWER_SCAN_MODEL);
+    expect(call.maxOutputTokens).toBe(gradingOutputTokens(3));
+    expect(call.user).toContain('attached as 3 images: pages 1 to 3 of ONE answer, in order');
+    expect(call.user).toContain('[Page n]');
+  });
+
+  it('keeps a one-page scan and a typed answer at the default output cap', () => {
+    expect(gradingOutputTokens(1)).toBe(2_048);
+    expect(gradingOutputTokens(0)).toBe(2_048);
+    expect(gradingOutputTokens(5)).toBeGreaterThan(gradingOutputTokens(2));
+  });
+
+  it('asks a one-page scan exactly as before', () => {
+    const one = gradingHumanPrompt({
+      questionText: 'Q',
+      maxMarks: 2,
+      answerText: 'A',
+      markingScheme: 'M',
+      commonErrors: [],
+      idealAnswer: 'I',
+      hintStrength: 'LIGHT',
+      hasImage: true,
+      pages: 1,
+    });
+    expect(one).toContain("An image of the student's handwritten answer is attached.");
+    expect(one).not.toContain('[Page n]');
   });
 });

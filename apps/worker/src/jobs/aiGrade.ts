@@ -1,7 +1,12 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { MAX_IMAGE_BYTES, type AiGradeJobData, type AiGradeJobResult } from '@cwy/config/contracts';
+import {
+  MAX_IMAGE_BYTES,
+  MAX_SCAN_BYTES,
+  type AiGradeJobData,
+  type AiGradeJobResult,
+} from '@cwy/config/contracts';
 import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
 import {
   finalizeAttempt,
@@ -36,7 +41,10 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     submittedAnswer,
     answerMethod,
     s3Key,
+    s3Keys,
   } = job.data;
+  // A scan's pages, in order. A job from before pages carries one key.
+  const scanPages = s3Keys?.length ? s3Keys : s3Key ? [s3Key] : [];
 
   const [session, paperQuestion, attempt] = await Promise.all([
     prisma.studentPaper.findUnique({ where: { id: studentPaperId } }),
@@ -225,22 +233,31 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
   let gradingImages: AiMedia[] | undefined;
 
   if (answerMethod === 'SCAN') {
-    if (!s3Key) throw new Error('SCAN attempt has no s3Key');
-    const mimeType = mimeForKey(s3Key);
-    if (!mimeType) {
-      return flagForReview('unsupported_image_type', 0, null, ['unsupported_image_type']);
+    if (scanPages.length === 0) throw new Error('SCAN attempt has no s3Key');
+    // Every page, in order, read together as one answer.
+    const pages: AiMedia[] = [];
+    for (const key of scanPages) {
+      const mimeType = mimeForKey(key);
+      if (!mimeType) {
+        return flagForReview('unsupported_image_type', 0, null, ['unsupported_image_type']);
+      }
+      try {
+        pages.push({ data: await getObjectBytes(key, MAX_IMAGE_BYTES), mimeType });
+      } catch (err) {
+        if (!(err instanceof ObjectTooLargeError)) throw err;
+        // A person can still look at it; a retry would only fetch it again.
+        return flagForReview('image_too_large', 0, null, ['image_too_large']);
+      }
     }
-
-    let data: Buffer;
-    try {
-      data = await getObjectBytes(s3Key, MAX_IMAGE_BYTES);
-    } catch (err) {
-      if (!(err instanceof ObjectTooLargeError)) throw err;
-      // A person can still look at it; a retry would only fetch it again.
+    // One request carries every page; past this the model call would be refused.
+    if (pages.reduce((sum, page) => sum + page.data.byteLength, 0) > MAX_SCAN_BYTES) {
       return flagForReview('image_too_large', 0, null, ['image_too_large']);
     }
-    gradingImages = [{ data, mimeType }];
-    answerText = '[The student answer is supplied in the attached image.]';
+    gradingImages = pages;
+    answerText =
+      pages.length > 1
+        ? `[The student answer is supplied in the ${pages.length} attached images.]`
+        : '[The student answer is supplied in the attached image.]';
   }
 
   const startedAt = Date.now();
@@ -274,7 +291,8 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     // slow S3 fetch, a retry, or queue wait.
     gradeMs: Date.now() - startedAt,
     answerMethod,
-    imageBytes: gradingImages?.[0]?.data.byteLength ?? null,
+    imageBytes: gradingImages?.reduce((sum, page) => sum + page.data.byteLength, 0) ?? null,
+    pages: gradingImages?.length ?? 0,
   });
 
   // Inconclusive — a guardrail trip, an unsupported language, or the model

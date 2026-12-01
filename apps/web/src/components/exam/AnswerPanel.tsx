@@ -352,7 +352,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   async function submit(payload: {
     answer: string | null;
     answerMethod: 'OPTION' | 'TYPED' | 'SCAN' | 'SKIPPED';
-    s3Key?: string;
+    /** A scan's pages, in order. */
+    s3Keys?: string[];
   }) {
     if (!activeId || !spId) return;
     setSubmitting(true);
@@ -364,7 +365,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         answer: payload.answer,
         answerMethod: payload.answerMethod,
         secondsTaken: secondsTaken(),
-        s3Key: payload.s3Key,
+        s3Keys: payload.s3Keys,
       });
 
       if ('pending' in res) {
@@ -737,7 +738,7 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                   <ScanUpload
                     questionId={question.id}
                     studentPaperId={spId}
-                    onUploaded={(s3Key) => submit({ answer: null, answerMethod: 'SCAN', s3Key })}
+                    onUploaded={(s3Keys) => submit({ answer: null, answerMethod: 'SCAN', s3Keys })}
                   />
                 )}
               </div>

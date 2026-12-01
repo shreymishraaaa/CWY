@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
-import type { WrittenAnswerDTO } from '@cwy/config/contracts';
+import { scanKeysOf, type WrittenAnswerDTO } from '@cwy/config/contracts';
 import { getOrSetReport, isKeyOwnedBy, presignGet } from '@cwy/utilities';
 import {
   buildMasterySheet,
@@ -170,17 +170,22 @@ reportsRouter.get(
     const servedText = new Map(served.map((q) => [q.id, q.prompt]));
 
     const pending = attempts.find((a) => a.reviewReason && a.isCorrect === null);
+    // Every page of a scan, signed. A key's prefix is the ownership check: the
+    // sitting's student's own scan. `scanUrl` stays the first page, as it was.
+    const scanLinks = async (attempt: { s3Key: string | null; scanKeys: string[] }) => {
+      const pages = scanKeysOf(attempt).filter((key) =>
+        isKeyOwnedBy(key, tenantId, sitting.studentId, 'scans'),
+      );
+      const scanUrls = await Promise.all(pages.map((key) => presignGet(key, SCAN_LINK_SECONDS)));
+      return { scanUrl: scanUrls[0] ?? null, scanUrls };
+    };
     const tries = await Promise.all(
       attempts.map(async (attempt) => ({
         attemptId: attempt.id,
         attemptIndex: attempt.attemptIndex,
         answerMethod: attempt.answerMethod,
         typedAnswer: attempt.answerMethod === 'TYPED' ? attempt.submittedAnswer : null,
-        // The key's prefix is the ownership check: the sitting's student's own scan.
-        scanUrl:
-          attempt.s3Key && isKeyOwnedBy(attempt.s3Key, tenantId, sitting.studentId, 'scans')
-            ? await presignGet(attempt.s3Key, SCAN_LINK_SECONDS)
-            : null,
+        ...(await scanLinks(attempt)),
         transcript: attempt.scanTranscript,
         scanConfidence: attempt.scanConfidence,
         aiMarks:

@@ -347,12 +347,37 @@ export async function getOrSetTheoryHint<T>(
  * Cache the Pink rung's step-by-step scaffold for one question. Keyed and
  * tenant-free exactly as the theory note is: only the question's own text goes
  * in. A null is not cached.
+ *
+ * A question with a picture has its own key: its steps were written looking
+ * at the picture and carry visuals, so steps cached before they did are not
+ * served in their place.
  */
 export async function getOrSetScaffoldSteps<T>(
   questionId: string,
   compute: () => Promise<T | null>,
+  pictured = false,
 ): Promise<T | null> {
-  return getOrSetAiHint(`scaffold-steps:${questionId}`, compute);
+  return getOrSetAiHint(scaffoldStepsKey(questionId, pictured), compute);
+}
+
+function scaffoldStepsKey(questionId: string, pictured: boolean): string {
+  return pictured ? `scaffold-steps:pictured:${questionId}` : `scaffold-steps:${questionId}`;
+}
+
+/** A pictured question's cached steps, for the worker that draws their pictures. */
+export async function readScaffoldSteps<T>(questionId: string): Promise<T | null> {
+  const cached = await getRedis().get(scaffoldStepsKey(questionId, true));
+  return cached ? (JSON.parse(cached) as T) : null;
+}
+
+/** Keep a pictured question's steps again, with the pictures now drawn. */
+export async function writeScaffoldSteps<T>(questionId: string, steps: T): Promise<void> {
+  await getRedis().set(
+    scaffoldStepsKey(questionId, true),
+    JSON.stringify(steps),
+    'EX',
+    AI_HINT_TTL_SECONDS,
+  );
 }
 
 async function getOrSetAiHint<T>(key: string, compute: () => Promise<T | null>): Promise<T | null> {

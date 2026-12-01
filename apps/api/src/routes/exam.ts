@@ -7,11 +7,15 @@ import {
   isEnabledQuestionType,
   paperClockEnforced,
   paperSecondsLeft,
+  scanKeysOf,
   videoSearchFor,
 } from '@cwy/config/contracts';
 import type {
   AttemptJourney,
   PaperClockDTO,
+  QuestionImageItem,
+  ScaffoldSteps,
+  ScaffoldStepsDTO,
   ExamRungDTO,
   ExamScaffoldDTO,
   Question as QuestionDTO,
@@ -19,6 +23,9 @@ import type {
 } from '@cwy/config/contracts';
 import {
   NEW_SITTING_JOURNEY,
+  allFigures,
+  figureMediaFor,
+  findFirstPartyTenant,
   finalizeAttempt,
   openRung,
   questionAskedAgain,
@@ -32,14 +39,23 @@ import {
   supportPayloadFor,
   theoryForSubtopic,
 } from '@cwy/core';
-import { scaffoldStepsFor, theoryHintFor, videoHintFor } from '@cwy/core/ai';
+import {
+  scaffoldPicturesPending,
+  scaffoldStepsFor,
+  theoryHintFor,
+  videoHintFor,
+} from '@cwy/core/ai';
 import {
   aiGradeJobId,
   enqueueAiGrade,
   getOrSetScaffoldSteps,
   getOrSetTheoryHint,
   getOrSetVideoHint,
+  enqueueScaffoldPictures,
   isKeyOwnedBy,
+  isQuestionImageKeyOf,
+  questionImageUrl,
+  signedQuestionImages,
   publishExamEvent,
   recordJobQueued,
 } from '@cwy/utilities';
@@ -129,6 +145,59 @@ async function lastServedQuestionId(studentPaperId: string, questionId: string):
     select: { servedQuestionId: true },
   });
   return last?.servedQuestionId ?? questionId;
+}
+
+/**
+ * A scaffold as the exam screen receives it: each visual's pictures signed,
+ * and nothing of how they were made — no brief, no key. A `question` visual
+ * is the question's own picture (never a choice's); a drawn one not drawn yet
+ * has no URL, and one that could not be drawn is left out.
+ */
+async function scaffoldStepsDTO(
+  steps: ScaffoldSteps,
+  questionImages: unknown,
+  ownerTenantId: string | null,
+): Promise<ScaffoldStepsDTO> {
+  const own = (await signedQuestionImages(questionImages)).filter((image) => image.option == null);
+  return {
+    title: steps.title,
+    picturesPending: scaffoldPicturesPending(steps),
+    steps: await Promise.all(
+      steps.steps.map(async ({ title, detail, visual }) => {
+        const step = { title, detail };
+        if (!visual) return step;
+        if (visual.kind === 'question') {
+          return own.length
+            ? {
+                ...step,
+                visual: {
+                  kind: visual.kind,
+                  pictures: own.map(({ url, width, height }) => ({
+                    caption: '',
+                    url,
+                    width,
+                    height,
+                  })),
+                },
+              }
+            : step;
+        }
+        if (visual.pictures.some((picture) => picture.failed)) return step;
+        const pictures = await Promise.all(
+          visual.pictures.map(async ({ caption, key, width, height }) => ({
+            caption,
+            url:
+              key && ownerTenantId && isQuestionImageKeyOf(key, ownerTenantId)
+                ? await questionImageUrl(key)
+                : null,
+            width: width ?? null,
+            height: height ?? null,
+          })),
+        );
+        return { ...step, visual: { kind: visual.kind, pictures } };
+      }),
+    ),
+  };
 }
 
 /**
@@ -788,6 +857,8 @@ examRouter.get(
         options: true,
         board: true,
         grade: true,
+        images: true,
+        ownerTenantId: true,
         subtopic: {
           select: {
             name: true,
@@ -803,18 +874,49 @@ examRouter.get(
         ? question.options.map(String)
         : [];
     try {
-      const steps = await getOrSetScaffoldSteps(servedQuestionId, () =>
-        scaffoldStepsFor({
-          board: question.board,
-          grade: question.grade,
-          subject: question.subtopic.topic.subject.name,
-          topic: question.subtopic.topic.name,
-          subtopic: question.subtopic.name,
-          question: question.prompt ?? '',
-          options,
-        }),
+      // A question with a picture is broken down looking at it, and its steps
+      // may show pictures. Fetched only when its steps are not cached yet.
+      const pictured = question.images.length > 0;
+      const figures = async () =>
+        pictured
+          ? (allFigures(
+              await figureMediaFor({
+                images: question.images as unknown as QuestionImageItem[],
+                figures: [],
+                options,
+              }),
+            ).figures ?? [])
+          : [];
+      const steps = await getOrSetScaffoldSteps<ScaffoldSteps>(
+        servedQuestionId,
+        async () =>
+          scaffoldStepsFor({
+            board: question.board,
+            grade: question.grade,
+            subject: question.subtopic.topic.subject.name,
+            topic: question.subtopic.topic.name,
+            subtopic: question.subtopic.name,
+            question: question.prompt ?? '',
+            options,
+            figures: await figures(),
+          }),
+        pictured,
       );
-      ok(res, { steps });
+      if (!steps) return ok(res, { steps: null });
+
+      // The question's workspace keeps its pictures; CWY's own for a shared one.
+      const owner = question.ownerTenantId ?? (await findFirstPartyTenant())?.id ?? null;
+      if (owner && scaffoldPicturesPending(steps)) {
+        // One job per question: the steps go out now, the pictures follow.
+        await enqueueScaffoldPictures({ tenantId: owner, questionId: servedQuestionId }).catch(
+          (err) =>
+            logger.warn('Scaffold pictures could not be queued', {
+              questionId: servedQuestionId,
+              err: (err as Error).message,
+            }),
+        );
+      }
+      ok(res, { steps: await scaffoldStepsDTO(steps, question.images, owner) });
     } catch (err) {
       // Any failure leaves the authored scaffold as the whole rung.
       logger.warn('Scaffold steps unavailable', {
@@ -987,10 +1089,17 @@ examRouter.post(
       );
     }
     const body = parsed.data;
+    // A scan's pages, in the order the student added them: a page list, or the
+    // one key a client from before pages sends. A page sent twice is one page.
+    const scanPages = body.s3Keys?.length
+      ? [...new Set(body.s3Keys)]
+      : body.s3Key
+        ? [body.s3Key]
+        : [];
 
-    // Ownership: a submitted scan key MUST live under this student's prefix.
+    // Ownership: every submitted scan key MUST live under this student's prefix.
     // Without this, a student could point an attempt at another student's upload.
-    if (body.s3Key && !isKeyOwnedBy(body.s3Key, req.tenant!.id, req.user!.id, 'scans')) {
+    if (scanPages.some((key) => !isKeyOwnedBy(key, req.tenant!.id, req.user!.id, 'scans'))) {
       return fail(res, 403, 'Scan key does not belong to you.');
     }
 
@@ -1069,7 +1178,13 @@ examRouter.post(
           attemptIndex: body.attemptIndex,
         },
       },
-      select: { isCorrect: true, answerMethod: true, submittedAnswer: true, s3Key: true },
+      select: {
+        isCorrect: true,
+        answerMethod: true,
+        submittedAnswer: true,
+        s3Key: true,
+        scanKeys: true,
+      },
     });
     if (sameRung && sameRung.isCorrect !== null) {
       return fail(res, 409, `Attempt ${body.attemptIndex} has already been answered.`);
@@ -1078,7 +1193,7 @@ examRouter.post(
       sameRung &&
       (body.answerMethod !== sameRung.answerMethod ||
         (body.answer ?? null) !== sameRung.submittedAnswer ||
-        (body.s3Key ?? null) !== sameRung.s3Key)
+        scanPages.join('\n') !== scanKeysOf(sameRung).join('\n'))
     ) {
       // Keep the submitted scan stable while a worker may still be reading it.
       // A terminal service failure permits a new upload at this same rung.
@@ -1183,7 +1298,7 @@ examRouter.post(
       if (question.type === 'MCQ') {
         return fail(res, 400, 'Choose one of the options to answer this question.');
       }
-      if (body.answerMethod === 'SCAN' && !body.s3Key) {
+      if (body.answerMethod === 'SCAN' && scanPages.length === 0) {
         return fail(res, 400, 'A scanned answer requires an uploaded image.');
       }
 
@@ -1208,7 +1323,9 @@ examRouter.post(
           isCorrect: null,
           secondsTaken,
           gradedBy: 'ai',
-          s3Key: body.s3Key ?? null,
+          // Every page, and the first again where readers from before pages look.
+          s3Key: scanPages[0] ?? null,
+          scanKeys: scanPages,
         },
         update: {
           submittedAnswer: body.answer ?? null,
@@ -1216,7 +1333,8 @@ examRouter.post(
           isCorrect: null,
           secondsTaken,
           gradedBy: 'ai',
-          s3Key: body.s3Key ?? null,
+          s3Key: scanPages[0] ?? null,
+          scanKeys: scanPages,
         },
       });
 
@@ -1227,7 +1345,8 @@ examRouter.post(
         attemptIndex: body.attemptIndex,
         submittedAnswer: body.answer ?? null,
         answerMethod: body.answerMethod,
-        s3Key: body.s3Key,
+        s3Key: scanPages[0],
+        ...(scanPages.length ? { s3Keys: scanPages } : {}),
       });
       await recordJobQueued({
         id: jobId,

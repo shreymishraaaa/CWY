@@ -18,6 +18,33 @@ export const ANSWER_SCAN_MODEL = 'google/gemini-3.8-flash';
  */
 export const MIN_SCAN_CONFIDENCE = 0.8;
 
+/**
+ * Pages one scanned answer may have. A long answer runs over several sides of
+ * a copy; the pages are read and graded together, in the order the student
+ * added them, as one answer.
+ */
+export const MAX_SCAN_PAGES = 5;
+
+/**
+ * Every page of one scan together, as the grader is sent them in one call. The
+ * exam screen shrinks a photo before it uploads it, so a five-page answer is a
+ * few megabytes; past this, the answer goes to the teacher instead.
+ */
+export const MAX_SCAN_BYTES = 30 * 1024 * 1024;
+
+/**
+ * A scanned try's pages, in order. `scanKeys` holds every page; an attempt
+ * from before pages has only `s3Key`, its one page. The one reading of both —
+ * grading, the report drawer and the review queue all take pages from here.
+ */
+export function scanKeysOf(attempt: {
+  s3Key?: string | null;
+  scanKeys?: readonly string[] | null;
+}): string[] {
+  if (attempt.scanKeys?.length) return [...attempt.scanKeys];
+  return attempt.s3Key ? [attempt.s3Key] : [];
+}
+
 export function answerReviewMessage(reason: string): string {
   return reason === 'low_scan_confidence'
     ? 'We could not read your scan confidently. Your answer is flagged for your teacher, who will give the marks. You can continue with the other questions.'
@@ -34,6 +61,8 @@ export interface AnswerReviewDTO {
   questionText: string;
   submittedAnswer: string | null;
   hasScan: boolean;
+  /** How many pages the scan has; `GET …/scan` signs each of them. */
+  scanPages: number;
   scanConfidence: number | null;
   /** What the scan model read in the scan, word for word; null for a typed answer. */
   transcript: string | null;
@@ -87,8 +116,10 @@ export interface WrittenAnswerTryDTO {
   answerMethod: AnswerMethod;
   /** The typed reply; null for a scan. */
   typedAnswer: string | null;
-  /** A short-lived link to the uploaded scan, or null when there is none. */
+  /** A short-lived link to the scan's first page, or null when there is none. */
   scanUrl: string | null;
+  /** Every page of the scan, in order — short-lived links. Empty for a typed answer. */
+  scanUrls: string[];
   /** What the scan model read in the scan, word for word, layout kept. */
   transcript: string | null;
   /** The scan model's reading confidence, 0–1. */

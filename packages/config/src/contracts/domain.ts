@@ -216,12 +216,62 @@ export interface ExamScaffoldDTO {
 }
 
 /**
- * The Pink question itself, broken into steps that stop short of its answer,
- * from `GET /student-papers/:spId/scaffold-steps/:questionId`.
+ * The Pink question itself, broken into steps that stop short of its answer —
+ * as it is written and kept (cached per question). For a question with a
+ * picture, a step may carry a visual (`ScaffoldVisual`).
  */
 export interface ScaffoldSteps {
   title: string;
-  steps: { title: string; detail: string }[];
+  steps: { title: string; detail: string; visual?: ScaffoldVisual | null }[];
+}
+
+/**
+ * What a scaffold step shows beside its words, on a question with a picture:
+ *  - `question` — the question's own picture again, for a step about looking at it;
+ *  - `picture`  — one illustration drawn for the step;
+ *  - `compare`  — two drawn side by side, alike but for what the step is about
+ *    (a posture done right beside its common fault, say).
+ * Drawn pictures are originals made for CWY by the image model, so they carry
+ * no third party's licence.
+ */
+export type ScaffoldVisualKind = 'question' | 'picture' | 'compare';
+
+export interface ScaffoldVisual {
+  kind: ScaffoldVisualKind;
+  /** None for `question`, one for `picture`, two for `compare`. */
+  pictures: ScaffoldPicture[];
+}
+
+/** One drawn picture of a scaffold step, as kept. Server-side: `brief` and `key` never go out. */
+export interface ScaffoldPicture {
+  /** The few words shown under the picture. */
+  caption: string;
+  /** What the image model is asked to draw. */
+  brief: string;
+  /** The stored picture once drawn (a `question-images/` key). */
+  key?: string | null;
+  width?: number | null;
+  height?: number | null;
+  /** It could not be drawn: its visual is left out. */
+  failed?: boolean;
+}
+
+/** The steps as `GET /student-papers/:spId/scaffold-steps/:questionId` sends them. */
+export interface ScaffoldStepsDTO {
+  title: string;
+  steps: { title: string; detail: string; visual?: ScaffoldVisualDTO | null }[];
+  /** Some pictures are still being drawn: ask again shortly. */
+  picturesPending: boolean;
+}
+
+export interface ScaffoldVisualDTO {
+  kind: ScaffoldVisualKind;
+  pictures: {
+    caption: string;
+    url: string | null;
+    width?: number | null;
+    height?: number | null;
+  }[];
 }
 
 /**

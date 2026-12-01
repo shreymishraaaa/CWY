@@ -6,7 +6,7 @@ import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { Button, Card, Input } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
 import { ScanConfidencePill } from '@/components/exam/ScanConfidence';
-import { TranscriptBlock } from '@/components/reports/WrittenAnswer';
+import { ScanPages, TranscriptBlock } from '@/components/reports/WrittenAnswer';
 import type { AnswerReviewDTO, ResolveAnswerReviewResponse } from '@cwy/config/contracts';
 
 interface ReportQuestion {
@@ -99,7 +99,7 @@ export function ReviewQueuePage() {
 
 function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
   const qc = useQueryClient();
-  const [scanUrl, setScanUrl] = useState<string | null>(null);
+  const [scanUrls, setScanUrls] = useState<string[] | null>(null);
   const [value, setValue] = useState(
     answer.teacherMarks !== null ? String(answer.teacherMarks) : '',
   );
@@ -114,8 +114,9 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
     onSettled: () => qc.invalidateQueries({ queryKey: ['teacher', 'answer-reviews'] }),
   });
   const scan = useMutation({
-    mutationFn: () => apiGet<{ url: string }>(`/teacher/answer-reviews/${answer.id}/scan`),
-    onSuccess: ({ url }) => setScanUrl(url),
+    mutationFn: () =>
+      apiGet<{ url: string; urls?: string[] }>(`/teacher/answer-reviews/${answer.id}/scan`),
+    onSuccess: ({ url, urls }) => setScanUrls(urls?.length ? urls : [url]),
   });
 
   function save(event: FormEvent) {
@@ -167,21 +168,19 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
             <TranscriptBlock transcript={answer.transcript} />
           </div>
         )}
-        {answer.hasScan && !scanUrl && (
+        {answer.hasScan && !scanUrls && (
           <Button variant="ghost" disabled={scan.isPending} onClick={() => scan.mutate()}>
-            {scan.isPending ? 'Loading scan…' : 'View original scan'}
+            {scan.isPending
+              ? 'Loading scan…'
+              : answer.scanPages > 1
+                ? `View original scan · ${answer.scanPages} pages`
+                : 'View original scan'}
           </Button>
         )}
         {scan.isError && (
           <p className="text-sm text-danger">Could not open this scan. Please try again.</p>
         )}
-        {scanUrl && (
-          <img
-            src={scanUrl}
-            alt={`Answer scan from ${answer.studentName}`}
-            className="max-h-[36rem] w-full rounded-card border border-line object-contain"
-          />
-        )}
+        {scanUrls && <ScanPages urls={scanUrls} label={`Answer scan from ${answer.studentName}`} />}
         <form onSubmit={save} className="flex flex-col gap-2">
           <label htmlFor={`marks-${answer.id}`} className="text-sm font-semibold">
             Give the marks

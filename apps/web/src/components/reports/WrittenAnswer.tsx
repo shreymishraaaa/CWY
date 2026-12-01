@@ -46,6 +46,39 @@ export function TranscriptBlock({ transcript }: { transcript: string | null }) {
   );
 }
 
+/**
+ * Every page of a scanned answer, in order, each opening full size. Shared by
+ * the report drawer and the teacher's review queue.
+ */
+export function ScanPages({ urls, label }: { urls: readonly string[]; label: string }) {
+  if (urls.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {urls.map((url, i) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="block"
+          title="Open this page full size"
+        >
+          {urls.length > 1 && (
+            <span className="mb-1 block text-xs font-semibold text-ink-soft">
+              Page {i + 1} of {urls.length}
+            </span>
+          )}
+          <img
+            src={url}
+            alt={urls.length > 1 ? `${label}, page ${i + 1}` : label}
+            className="max-h-96 w-full rounded-card border border-line object-contain"
+          />
+        </a>
+      ))}
+    </div>
+  );
+}
+
 /** One try's scan reading: its confidence and what was read. */
 function ScanReading({ attempt }: { attempt: WrittenAnswerTryDTO }) {
   return (
@@ -213,21 +246,10 @@ export function WrittenAnswerPanel({
             </p>
           )}
 
-          {attempt.scanUrl && (
-            <a
-              href={attempt.scanUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block"
-              title="Open the scan full size"
-            >
-              <img
-                src={attempt.scanUrl}
-                alt={`Scanned answer, try ${attempt.attemptIndex}`}
-                className="max-h-96 w-full rounded-card border border-line object-contain"
-              />
-            </a>
-          )}
+          <ScanPages
+            urls={attempt.scanUrls ?? (attempt.scanUrl ? [attempt.scanUrl] : [])}
+            label={`Scanned answer, try ${attempt.attemptIndex}`}
+          />
 
           {attempt.answerMethod === 'SCAN' && <ScanReading attempt={attempt} />}
         </div>

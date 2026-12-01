@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { LEVEL_CODE_RE } from '../constants';
 import { QUESTION_VIDEOS, SIMILAR_PER_QUESTION } from './authoring';
+import { MAX_SCAN_PAGES } from './grading';
 import type { PaperFigureRef, QuestionImageItem, VideoDTO } from './domain';
 
 /**
@@ -601,8 +602,10 @@ export const attemptBody = z.object({
   answerMethod: z.enum(['OPTION', 'SCAN', 'TYPED', 'SKIPPED']),
   /** Selected option index (OPTION) or free text (TYPED). */
   answer: z.string().max(8_000).nullable().optional(),
-  /** Object key returned by the presign endpoint (SCAN). */
+  /** Object key returned by the presign endpoint (SCAN) — a one-page scan. */
   s3Key: z.string().max(300).optional(),
+  /** Every page of a scan, in order, each a key from the presign endpoint. */
+  s3Keys: z.array(z.string().max(300)).min(1).max(MAX_SCAN_PAGES).optional(),
   secondsTaken: z.number().int().min(0).max(86_400),
 });
 

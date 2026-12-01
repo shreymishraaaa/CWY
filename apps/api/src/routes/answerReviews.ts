@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
-import { teacherMarksBody, type AnswerReviewDTO } from '@cwy/config/contracts';
+import { scanKeysOf, teacherMarksBody, type AnswerReviewDTO } from '@cwy/config/contracts';
 import { binForTeacherMarks, resolveStudentNames, setQuestionMarks } from '@cwy/core';
 import {
   answerReviewJobId,
@@ -71,7 +71,8 @@ answerReviewsRouter.get(
         questionNumber: review.studentPaper.paper.questionIds.indexOf(review.questionId) + 1,
         questionText: question?.prompt ?? 'Question unavailable',
         submittedAnswer: review.answerMethod === 'SCAN' ? null : review.submittedAnswer,
-        hasScan: Boolean(review.s3Key),
+        hasScan: scanKeysOf(review).length > 0,
+        scanPages: scanKeysOf(review).length,
         scanConfidence: review.scanConfidence,
         transcript: review.scanTranscript,
         reviewReason: review.reviewReason!,
@@ -163,14 +164,20 @@ answerReviewsRouter.get(
         reviewReason: { not: null },
         studentPaper: await answerReviewScope(req),
       },
-      select: { s3Key: true, studentPaper: { select: { studentId: true } } },
+      select: { s3Key: true, scanKeys: true, studentPaper: { select: { studentId: true } } },
     });
+    // The key's prefix is the ownership check: the student's own scan, every page.
+    const pages = review ? scanKeysOf(review) : [];
     if (
-      !review?.s3Key ||
-      !isKeyOwnedBy(review.s3Key, req.tenant!.id, review.studentPaper.studentId, 'scans')
+      !review ||
+      pages.length === 0 ||
+      pages.some(
+        (key) => !isKeyOwnedBy(key, req.tenant!.id, review.studentPaper.studentId, 'scans'),
+      )
     )
       return fail(res, 404, 'Scan not found.');
-    return ok(res, { url: await presignGet(review.s3Key, 300) });
+    const urls = await Promise.all(pages.map((key) => presignGet(key, 300)));
+    return ok(res, { url: urls[0], urls });
   }),
 );
 

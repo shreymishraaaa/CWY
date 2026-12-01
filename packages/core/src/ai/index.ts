@@ -30,5 +30,6 @@ export * from './conceptTag';
 export * from './similarQuestions';
 export * from './markingSchemes';
 export * from './similarPictures';
+export * from './scaffoldPictures';
 export * from './handwriting';
 export * from './subject-prompts';
