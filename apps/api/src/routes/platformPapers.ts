@@ -24,6 +24,7 @@ import {
   teacherPaperTagBody,
   teacherPaperVideosBody,
   teamDraftBody,
+  timerModeForPaper,
   platformBankListQuery,
   type ConceptOption,
   type CustomPaperItem,
@@ -1131,7 +1132,8 @@ platformPapersRouter.post(
           totalSeconds: paperSeconds(
             items.map((item) => ({ ...item, type: questionTypeFor(item) })),
           ),
-          timerMode: 'ADVISORY',
+          // A past paper is sat against its clock (`timerModeForPaper`).
+          timerMode: timerModeForPaper({ examYear }),
           mode: 'EXAM',
           examYear,
           source: 'PLATFORM_UPLOAD',

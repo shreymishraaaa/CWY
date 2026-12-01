@@ -37,7 +37,7 @@ import {
   type Board,
   type Grade,
 } from '@cwy/config';
-import { isEnabledQuestionType } from '@cwy/config/contracts';
+import { isEnabledQuestionType, timerModeForPaper } from '@cwy/config/contracts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -380,7 +380,14 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
         );
         await prisma.paper.upsert({
           where: { id: `pyq_${key}_${year}` },
-          update: { title, questionIds: qids, totalMarks, totalSeconds, examYear: year },
+          update: {
+            title,
+            questionIds: qids,
+            totalMarks,
+            totalSeconds,
+            examYear: year,
+            timerMode: timerModeForPaper({ examYear: year }),
+          },
           create: {
             id: `pyq_${key}_${year}`,
             title,
@@ -390,7 +397,8 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
             questionIds: qids,
             totalMarks,
             totalSeconds,
-            timerMode: TimerMode.ADVISORY,
+            // A past paper is sat against its clock.
+            timerMode: timerModeForPaper({ examYear: year }),
             mode: PaperMode.EXAM,
             examYear: year,
             createdBy,

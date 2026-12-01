@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { boardGradeLabel, decodeClaims } from '@/lib/auth';
 import { readGarden } from '@/hooks/useGarden';
 import { Icon } from '@/components/garden';
-import type { TimerMode } from '@/types';
 
 interface ExamHeaderProps {
   total: number;
@@ -14,9 +13,11 @@ interface ExamHeaderProps {
   submitted: number;
   elapsedSeconds: number;
   totalSeconds: number;
-  timerMode: TimerMode;
-  /** Fired once in ENFORCED mode when elapsed reaches totalSeconds. */
-  onTimeUp?: () => void;
+  /**
+   * The paper ends when its time is up (an enforced clock): the bar counts the
+   * time LEFT. The page owns the submit; this only shows the clock.
+   */
+  timed: boolean;
 }
 
 function fmt(seconds: number): string {
@@ -32,8 +33,7 @@ export function ExamHeader({
   submitted,
   elapsedSeconds,
   totalSeconds,
-  timerMode,
-  onTimeUp,
+  timed,
 }: ExamHeaderProps) {
   const label = useMemo(() => boardGradeLabel(decodeClaims()), []);
   const streak = useMemo(() => readGarden().streak, []);
@@ -42,16 +42,9 @@ export function ExamHeader({
   const timePct = totalSeconds > 0 ? Math.min(100, (elapsedSeconds / totalSeconds) * 100) : 0;
   const timeWarning = timePct >= 80;
 
-  // ENFORCED auto-submit.
-  useEffect(() => {
-    if (timerMode === 'ENFORCED' && totalSeconds > 0 && elapsedSeconds >= totalSeconds) {
-      onTimeUp?.();
-    }
-  }, [timerMode, elapsedSeconds, totalSeconds, onTimeUp]);
-
   return (
     <div className="sticky top-0 z-30">
-      <LeaveExam attempted={attempted} />
+      <LeaveExam attempted={attempted} timed={timed} />
       <header className="border-b border-slate-200 bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:gap-4">
           {/* Left: counts + board/grade */}
@@ -106,9 +99,13 @@ export function ExamHeader({
           {/* Right: time bar */}
           <div className="sm:w-44">
             <div className="mb-1 flex justify-between text-fs-11 text-slate-500">
-              <span>{timerMode === 'ENFORCED' ? 'Time (enforced)' : 'Time'}</span>
+              <span title={timed ? 'The paper is submitted when the time runs out' : undefined}>
+                {timed ? 'Time left' : 'Time'}
+              </span>
               <span style={timeWarning ? { fontWeight: 700, color: 'var(--danger)' } : undefined}>
-                {fmt(elapsedSeconds)} / {fmt(totalSeconds)}
+                {timed
+                  ? fmt(totalSeconds - elapsedSeconds)
+                  : `${fmt(elapsedSeconds)} / ${fmt(totalSeconds)}`}
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -137,7 +134,7 @@ export function ExamHeader({
  * back to it; only an answer typed and not yet submitted is lost, and the
  * confirmation says so.
  */
-function LeaveExam({ attempted }: { attempted: number }) {
+function LeaveExam({ attempted, timed }: { attempted: number; timed: boolean }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -196,8 +193,17 @@ function LeaveExam({ attempted }: { attempted: number }) {
               {attempted > 0
                 ? `Your ${attempted} answered question${attempted === 1 ? ' is' : 's are'} saved.`
                 : 'You haven’t answered anything yet.'}{' '}
-              The paper stays open — choose <strong>Resume</strong> on it to carry on where you left
-              off.
+              {timed ? (
+                <>
+                  The paper stays open, but its clock keeps running — it is submitted when the time
+                  is up, whether or not you come back.
+                </>
+              ) : (
+                <>
+                  The paper stays open — choose <strong>Resume</strong> on it to carry on where you
+                  left off.
+                </>
+              )}
             </p>
             <p className="mt-2 text-xs text-slate-400">
               An answer you have typed but not submitted won’t be kept. Leaving doesn’t submit the

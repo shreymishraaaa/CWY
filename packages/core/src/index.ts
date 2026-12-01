@@ -11,6 +11,7 @@ export * from './binAssignment';
 export * from './redaction';
 export * from './support';
 export * from './finalizeAttempt';
+export * from './submitSitting';
 export * from './ladderRungs';
 export * from './resolveAnswerReview';
 export * from './confidenceBand';

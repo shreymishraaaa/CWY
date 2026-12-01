@@ -71,6 +71,13 @@ export function PastPapersPage() {
                   </span>
                 </div>
                 <p className="text-xs text-ink-soft">{p.title}</p>
+                {/* Sat against the clock: it submits itself when the time is up. */}
+                {p.totalSeconds > 0 && (
+                  <p className="text-xs text-ink-faint" data-numeric="">
+                    {Math.max(1, Math.round(p.totalSeconds / 60))} min · submits itself when time
+                    runs out
+                  </p>
+                )}
                 <div className="mt-auto pt-2">
                   <Button
                     size="sm"

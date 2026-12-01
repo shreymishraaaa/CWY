@@ -48,6 +48,16 @@ reading window that once ran before the latter is retired; its column
 (`Question.answerUnlockSeconds`) awaits a contract migration and must not be
 read again.
 
+**A past paper is sat against its clock.** `timerModeForPaper` makes a paper
+with an exam year `ENFORCED` at publish (and in the seed); every other paper is
+`ADVISORY`. An enforced sitting ends at `startedAt + totalSeconds`
+(`contracts/paperClock.ts`), counted by the server — the exam screen counts down
+from the `clock` that `GET /student-papers/:spId` reports, never from its own
+start, and submits at zero. Past the end and `PAPER_CLOCK_GRACE_SECONDS`, the
+attempt route refuses answers and submits, opening the sitting submits it, and
+the `paper-clock` sweep submits any left open. Every submit, the student's and
+the clock's, goes through `submitSitting` in core.
+
 **Tries 2 and 3 show a similar question, not the same one again.** A sitting's
 `journey` is fixed when it starts: new code sets `SIMILAR_QUESTIONS`
 (`NEW_SITTING_JOURNEY`) at every create; the column's default stays

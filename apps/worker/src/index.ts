@@ -5,6 +5,7 @@ import {
   CLASS_MOVE_JOBS,
   COMMON_ERRORS_JOBS,
   NOTIFICATION_JOBS,
+  PAPER_CLOCK_JOBS,
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
@@ -16,7 +17,12 @@ import {
   schoolCreatedJobSchema,
   topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
-import { applyClassMove, applyDueClassMoves, processDailyStudyPlans } from '@cwy/core';
+import {
+  applyClassMove,
+  applyDueClassMoves,
+  processDailyStudyPlans,
+  submitTimedOutSittings,
+} from '@cwy/core';
 import { prisma } from '@cwy/db';
 import {
   closeQueues,
@@ -258,6 +264,22 @@ async function main(): Promise<void> {
       { connection },
     ),
     'class-moves',
+  );
+
+  // The paper's clock: submits a timed sitting left open past its time.
+  // Idempotent by construction — each sitting is claimed atomically, so an
+  // overlapping tick or a second worker submits nothing twice.
+  register(
+    new Worker(
+      QUEUE_NAMES.PAPER_CLOCK,
+      async (job: Job) => {
+        if (job.name === PAPER_CLOCK_JOBS.SWEEP) return submitTimedOutSittings();
+        logger.warn('Unknown paper-clock job', { name: job.name });
+        return null;
+      },
+      { connection },
+    ),
+    'paper-clock',
   );
 
   await scheduleRepeatableJobs();

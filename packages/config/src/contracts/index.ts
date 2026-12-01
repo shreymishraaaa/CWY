@@ -10,6 +10,7 @@ export * from './grading';
 export * from './commonErrors';
 export * from './platformPapers';
 export * from './questionBank';
+export * from './paperClock';
 
 /**
  * Browser-safe constants, re-exported for `@cwy/config/contracts`.

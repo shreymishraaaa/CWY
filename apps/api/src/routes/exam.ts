@@ -2,9 +2,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma, scaffoldLevelsOf } from '@cwy/db';
 import { logger } from '@cwy/config';
-import { attemptBody, isEnabledQuestionType, videoSearchFor } from '@cwy/config/contracts';
+import {
+  attemptBody,
+  isEnabledQuestionType,
+  paperClockEnforced,
+  paperSecondsLeft,
+  videoSearchFor,
+} from '@cwy/config/contracts';
 import type {
   AttemptJourney,
+  PaperClockDTO,
   ExamRungDTO,
   ExamScaffoldDTO,
   Question as QuestionDTO,
@@ -12,15 +19,14 @@ import type {
 } from '@cwy/config/contracts';
 import {
   NEW_SITTING_JOURNEY,
-  closeOpenLadders,
   finalizeAttempt,
   openRung,
   questionAskedAgain,
-  recomputeConfidenceBands,
   servedQuestionIdFor,
   QUESTION_BANK_PAPER_PREFIX,
-  startClassMoveCountdown,
   stripQuestionForExam,
+  submitIfTimeUp,
+  submitSitting,
   studentInClassroomNow,
   supportAfterAttempt,
   supportPayloadFor,
@@ -33,9 +39,6 @@ import {
   getOrSetScaffoldSteps,
   getOrSetTheoryHint,
   getOrSetVideoHint,
-  enqueueClassMoveApply,
-  enqueueReportGeneration,
-  invalidateTeacherOverview,
   isKeyOwnedBy,
   publishExamEvent,
   recordJobQueued,
@@ -228,7 +231,10 @@ examRouter.post(
         status: 'in_progress',
       },
     });
-    if (existing) {
+    // A timed paper whose clock ran out while the student was away was over
+    // then: it is submitted now, and a new sitting starts below — a past paper
+    // can be sat again.
+    if (existing && !(await submitIfTimeUp(existing, paper))) {
       logger.info('StudentPaper resumed', { studentPaperId: existing.id, paperId: paper.id });
       return ok(res, existing, 200);
     }
@@ -292,8 +298,19 @@ examRouter.get(
   requireAuth,
   requireTenantContext,
   asyncHandler(async (req, res) => {
-    const session = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
-    if (!session) return fail(res, 404, 'Session not found.');
+    const found = await loadOwnedSession(param(req, 'spId'), req.tenant!.id, req.user!.id);
+    if (!found) return fail(res, 404, 'Session not found.');
+
+    // A timed sitting whose clock ran out while the student was away is
+    // submitted on the way in, so the exam screen goes straight to the report.
+    const paper = await prisma.paper.findUnique({
+      where: { id: found.paperId },
+      select: { timerMode: true, totalSeconds: true },
+    });
+    const session =
+      paper && (await submitIfTimeUp(found, paper))
+        ? await prisma.studentPaper.findUniqueOrThrow({ where: { id: found.id } })
+        : found;
 
     const [attempts, results] = await Promise.all([
       prisma.attempt.findMany({
@@ -302,7 +319,19 @@ examRouter.get(
       }),
       prisma.questionResult.findMany({ where: { studentPaperId: session.id } }),
     ]);
-    ok(res, { session, attempts, results });
+    // The time left, counted by the server: the screen counts down from it
+    // rather than from its own start, which a reload or a second device reset.
+    const clock: PaperClockDTO | null =
+      paper && paperClockEnforced(paper)
+        ? {
+            totalSeconds: paper.totalSeconds,
+            secondsLeft:
+              session.status === 'in_progress'
+                ? paperSecondsLeft(session.startedAt, paper.totalSeconds, new Date())
+                : 0,
+          }
+        : null;
+    ok(res, { session, attempts, results, clock });
   }),
 );
 
@@ -927,78 +956,15 @@ examRouter.post(
     if (!session) return fail(res, 404, 'Session not found.');
     if (session.status === 'submitted') return ok(res, session);
 
-    // Atomic claim: two concurrent submits can both pass the read above, but only
-    // one flips the row — and only that one enqueues the report.
-    const claimed = await prisma.studentPaper.updateMany({
-      where: { id: session.id, status: { not: 'submitted' } },
-      data: { status: 'submitted', submittedAt: new Date() },
-    });
-    const updated = await prisma.studentPaper.findUniqueOrThrow({ where: { id: session.id } });
-    if (claimed.count === 0) return ok(res, updated);
-
-    // Every question the student worked on becomes a card: a ladder left open
-    // (wrong, tries remaining) closes as Pink. After the claim, so no attempt
-    // can land behind it; before the report, so the report counts it. A
-    // failure here must not strand the report, so it is logged, not thrown.
-    try {
-      await closeOpenLadders({
-        tenantId: session.tenantId,
-        studentPaperId: session.id,
-        studentId: session.studentId,
-      });
-    } catch (err) {
-      logger.error('Closing open ladders at submit failed', {
-        studentPaperId: session.id,
-        err: (err as Error).message,
-      });
-    }
-
-    await recordJobQueued({
-      id: session.id,
-      type: 'REPORT_GENERATION',
-      tenantId: session.tenantId,
-      studentId: req.user!.id,
-      studentPaperId: session.id,
-    });
-    await enqueueReportGeneration({
-      tenantId: session.tenantId,
-      studentPaperId: session.id,
-      studentId: req.user!.id,
-    });
-
-    // A class move staff made during this test: the report screen now counts
-    // down two minutes, and the move is timed for the end of it. If the timed
-    // job cannot be queued, the worker's sweep applies the move a minute late.
-    const countdowns = await startClassMoveCountdown(session.tenantId, session.id);
-    for (const hold of countdowns) {
-      await enqueueClassMoveApply(
-        { tenantId: session.tenantId, holdId: hold.id },
-        hold.effectiveAt,
-      ).catch((err) =>
-        logger.warn('Class move could not be timed; the sweep will apply it', {
-          holdId: hold.id,
-          err: (err as Error).message,
-        }),
-      );
-    }
-
-    // A new submission changes class-wide stats.
-    void invalidateTeacherOverview(session.tenantId, session.paperId);
-
-    // Recompute confidence bands off the request path: the student is waiting on
-    // a redirect, not on this.
     const { board, grade } = req.membership!;
-    if (board && grade) {
-      void recomputeConfidenceBands(req.tenant!.id, req.user!.id, board, grade).catch((err) =>
-        logger.error('Confidence band recompute failed', {
-          studentPaperId: session.id,
-          err: (err as Error).message,
-        }),
-      );
-    }
-
-    logger.info('StudentPaper submitted', { studentPaperId: session.id });
-    ok(res, updated);
+    await submitSitting({
+      tenantId: session.tenantId,
+      studentPaperId: session.id,
+      studentId: session.studentId,
+      paperId: session.paperId,
+      scope: board && grade ? { board, grade } : null,
+    });
+    ok(res, await prisma.studentPaper.findUniqueOrThrow({ where: { id: session.id } }));
   }),
 );
 
@@ -1032,6 +998,16 @@ examRouter.post(
     if (!session) return fail(res, 404, 'Session not found.');
     if (session.status !== 'in_progress') {
       return fail(res, 409, 'Session is locked; no further attempts allowed.');
+    }
+
+    const paper = await prisma.paper.findUnique({
+      where: { id: session.paperId },
+      select: { questionIds: true, timerMode: true, totalSeconds: true },
+    });
+    // Pens down: past the paper's clock and its grace, no answer is taken, and
+    // the paper is submitted as the student left it.
+    if (paper && (await submitIfTimeUp(session, paper))) {
+      return fail(res, 409, 'Time is up. Your paper has been submitted.');
     }
 
     // The question must not already be finalized.
@@ -1128,10 +1104,6 @@ examRouter.post(
     const paperQuestion = await prisma.question.findUnique({ where: { id: body.questionId } });
     if (!paperQuestion) return fail(res, 404, 'Question not found.');
 
-    const paper = await prisma.paper.findUnique({
-      where: { id: session.paperId },
-      select: { questionIds: true },
-    });
     // A question of a type papers no longer carry is answered as though it were
     // not in the paper at all — a sitting started before the restriction must
     // not reach a grader the product has switched off.

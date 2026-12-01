@@ -17,6 +17,7 @@ export const QUEUE_NAMES = {
   STUDY_PLAN: 'study-plan',
   COMMON_ERRORS: 'common-errors',
   CLASS_MOVES: 'class-moves',
+  PAPER_CLOCK: 'paper-clock',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -164,6 +165,15 @@ export const classMoveJobSchema = z.object({
   holdId: z.string().min(1).max(64),
 });
 export type ClassMoveJobData = z.infer<typeof classMoveJobSchema>;
+
+/**
+ * The paper's clock (`contracts/paperClock.ts`). SWEEP is the once-a-minute cron
+ * that submits every timed sitting whose clock ran out with nobody on the exam
+ * screen to submit it — a closed tab, a dead battery.
+ */
+export const PAPER_CLOCK_JOBS = {
+  SWEEP: 'submit-timed-out-sittings',
+} as const;
 
 /** Discriminator for `Job` rows, mirroring the queue that produced them. */
 export const JOB_TYPES = ['AI_GRADE', 'REPORT_GENERATION', 'CUSTOM_PAPER_EXTRACT'] as const;

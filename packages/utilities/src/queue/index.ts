@@ -22,6 +22,7 @@ import {
   COMMON_ERRORS_JOBS,
   JOB_RETENTION,
   NOTIFICATION_JOBS,
+  PAPER_CLOCK_JOBS,
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
@@ -257,6 +258,7 @@ export async function scheduleRepeatableJobs(): Promise<void> {
   const studyPlan = getQueue(QUEUE_NAMES.STUDY_PLAN);
   const commonErrors = getQueue(QUEUE_NAMES.COMMON_ERRORS);
   const classMoves = getQueue(QUEUE_NAMES.CLASS_MOVES);
+  const paperClock = getQueue(QUEUE_NAMES.PAPER_CLOCK);
 
   const cron = (pattern: string): JobsOptions => ({
     repeat: { pattern, tz: 'Asia/Kolkata' },
@@ -290,11 +292,21 @@ export async function scheduleRepeatableJobs(): Promise<void> {
   // Every minute: the safety net under each move's own timed job, and what
   // releases a move whose test was abandoned.
   await classMoves.add(CLASS_MOVE_JOBS.SWEEP, {}, { repeat: { every: 60_000 }, ...JOB_RETENTION });
+  // Every minute: a timed paper left open past its clock is submitted for the
+  // student, at most a minute after its grace ran out.
+  await paperClock.add(PAPER_CLOCK_JOBS.SWEEP, {}, { repeat: { every: 60_000 }, ...JOB_RETENTION });
 
   logger.info('Repeatable jobs registered');
 }
 
-export { QUEUE_NAMES, NOTIFICATION_JOBS, STUDY_PLAN_JOB, COMMON_ERRORS_JOBS, CLASS_MOVE_JOBS };
+export {
+  QUEUE_NAMES,
+  NOTIFICATION_JOBS,
+  STUDY_PLAN_JOB,
+  COMMON_ERRORS_JOBS,
+  CLASS_MOVE_JOBS,
+  PAPER_CLOCK_JOBS,
+};
 export type {
   AiGradeJobData,
   ReportJobData,
