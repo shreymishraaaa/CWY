@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @cwy/db migrate",
     "db:deploy": "pnpm --filter @cwy/db run deploy",
     "db:seed": "pnpm --filter @cwy/db seed",
+    "db:seed:syllabus": "pnpm --filter @cwy/db seed:syllabus",
     "db:seed:users": "pnpm --filter @cwy/api seed:users",
     "db:status": "pnpm --filter @cwy/db status"
   },

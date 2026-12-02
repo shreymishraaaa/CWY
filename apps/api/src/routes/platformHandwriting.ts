@@ -149,8 +149,15 @@ platformHandwritingRouter.post(
       ok(res, body);
     } catch (err) {
       if (err instanceof OpenRouterNotConfigured) {
-        logger.error('Handwriting read requested but OPENROUTER_API_KEY is not configured');
-        return fail(res, 503, 'The handwriting reader is not set up: no AI key is configured.');
+        // Also a key OpenRouter rejected (`OpenRouterKeyRejected`), whose own
+        // log line says which. This reader is the super admin's, so it names
+        // the setting to fix.
+        logger.error('Handwriting read failed: no working OPENROUTER_API_KEY', { err: err.name });
+        return fail(
+          res,
+          503,
+          'The handwriting reader cannot use AI: OPENROUTER_API_KEY is missing or was rejected.',
+        );
       }
       if (err instanceof OpenRouterQuotaExhausted) {
         return fail(res, 503, 'The AI credit or key budget is spent. Check OpenRouter billing.');

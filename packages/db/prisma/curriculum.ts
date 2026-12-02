@@ -1,9 +1,11 @@
 /**
- * CWY curriculum backbone — **Mathematics only** for the four MVP board·grade
- * combinations (CBSE 10, CBSE 12, ICSE 10, ISC 12), from the official
- * NCERT/CISCE syllabi. Consumed by seed.ts to build the
- * year → subject → unit → chapter → subtopic tree; the full tagged question bank
- * for each lives in `prisma/data/math-*.json` (authored separately).
+ * CWY curriculum backbone for the four MVP board·grade combinations (CBSE 10,
+ * CBSE 12, ICSE 10, ISC 12), from the official NCERT/CISCE syllabi. Consumed by
+ * seed.ts to build the year → subject → unit → chapter → subtopic tree.
+ *
+ * Mathematics is written here, because the seed's question banks and past
+ * papers hang off it (`prisma/data/math-*.json`, `prisma/data/pyq`). Every
+ * other subject's syllabus is in `syllabus/`, one file per board·grade.
  *
  * NOTE: ISC (Class 12, CISCE) is modelled as board=ICSE, grade=TWELVE — the
  * schema only has two Board values.
@@ -31,6 +33,12 @@ export interface SeedUnit {
 export interface SeedSubject {
   name: string;
   units: SeedUnit[];
+  /**
+   * Other names an installation may already hold this subject under — one an
+   * operator created in the console before its syllabus was written. The
+   * syllabus-only seed fills that row instead of passing it by.
+   */
+  alsoKnownAs?: readonly string[];
 }
 export interface SeedCurriculum {
   board: Board;
@@ -49,6 +57,23 @@ export interface SeedCurriculum {
 export const ACADEMIC_YEARS: { label: string; isActive: boolean }[] = [
   { label: '2026-27', isActive: true },
 ];
+
+/**
+ * The subjects every board·grade above has, in the order a subject list shows
+ * them. Each exists even before its syllabus is written, so a teacher can be
+ * given it and publish into it; teacher-published content lives under these
+ * rows — NEVER delete a name from this list. A syllabus for a subject not named
+ * here is refused by the seed rather than quietly made a new subject.
+ */
+export const SUBJECT_SHELLS = [
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'AI',
+  'Computer Science',
+  'Science',
+] as const;
 
 export const CURRICULUM: SeedCurriculum[] = [
   // ─────────────────────────────── CBSE · Class 10 · Mathematics ───────────────────────────────

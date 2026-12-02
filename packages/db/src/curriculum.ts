@@ -328,11 +328,15 @@ export async function academicYearOfTenant(
  * than deleted, because student history, task cards and papers hang off it.
  * Retiring a chapter is an explicit archival action, not a side effect of
  * editing a syllabus file.
+ *
+ * `keepSubjectOrder` leaves each subject where it is in its list — for filling
+ * subjects an operator has already arranged, rather than laying a list out.
  */
 export async function syncCurriculum(
   db: Db,
   academicYear: { id: string; slug: string },
   input: CurriculumInput,
+  options: { keepSubjectOrder?: boolean } = {},
 ): Promise<SyncedNodeCounts> {
   const counts: SyncedNodeCounts = { subjects: 0, units: 0, chapters: 0, subtopics: 0 };
   const { board, grade } = input;
@@ -342,7 +346,7 @@ export async function syncCurriculum(
       db,
       academicYear,
       { board, grade, ...subjectInput },
-      { order: subjectOrder },
+      { order: options.keepSubjectOrder ? undefined : subjectOrder },
     );
     counts.subjects += 1;
 

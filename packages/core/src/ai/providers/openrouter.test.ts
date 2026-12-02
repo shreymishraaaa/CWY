@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { APIConnectionError, APIError } from 'openai';
 
-const { create, constructed, env } = vi.hoisted(() => ({
+const { create, constructed, env, logger } = vi.hoisted(() => ({
   create: vi.fn(),
   constructed: [] as unknown[],
   env: {
@@ -18,12 +18,10 @@ const { create, constructed, env } = vi.hoisted(() => ({
     OPENROUTER_MODEL: 'google/gemini-3.6-flash',
     OPENROUTER_IMAGE_MODEL: 'google/gemini-3.1-flash-image',
   },
-}));
-
-vi.mock('@cwy/config', () => ({
-  env,
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+
+vi.mock('@cwy/config', () => ({ env, logger }));
 
 vi.mock('openai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('openai')>();
@@ -37,11 +35,13 @@ vi.mock('openai', async (importOriginal) => {
 });
 
 import {
+  checkOpenRouterKey,
   generateImage,
   generateJson,
   imageFromDataUrl,
   OpenRouterRefused,
   generateOpenRouterJson,
+  OpenRouterKeyRejected,
   OpenRouterNotConfigured,
   OpenRouterQuotaExhausted,
   userContent,
@@ -300,10 +300,26 @@ describe('OpenRouter multimodal and gateway failures', () => {
     expect(body.plugins).toBeUndefined();
   });
 
-  it.each([401, 403])('does not retry HTTP %s', async (status) => {
-    create.mockRejectedValue(httpError(status));
+  it('does not retry HTTP 403', async () => {
+    create.mockRejectedValue(httpError(403));
     expect((await settle(generateOpenRouterJson(args))).error).toBeInstanceOf(APIError);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  // As staging answered for days once its key's account was gone: every
+  // upload said "try again in a few minutes", which no retry could fix.
+  it('reads a rejected key (401) as no working key, and never retries it', async () => {
+    create.mockRejectedValue(httpError(401, { message: 'User not found.' }));
+    const { error } = await settle(generateOpenRouterJson(args));
+    expect(error).toBeInstanceOf(OpenRouterKeyRejected);
+    // Every route already answers these with "not available".
+    expect(error).toBeInstanceOf(OpenRouterNotConfigured);
+    expect(error).toBeInstanceOf(AiNotConfigured);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('rejected OPENROUTER_API_KEY'),
+      expect.objectContaining({ surface: 'tutor' }),
+    );
   });
 
   it('does not retry spent OpenRouter credit (402)', async () => {
@@ -442,6 +458,12 @@ describe('generateImage', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('never retries a rejected key', async () => {
+    create.mockRejectedValue(httpError(401, { message: 'User not found.' }));
+    expect((await settle(generateImage(imageArgs))).error).toBeInstanceOf(OpenRouterKeyRejected);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it('reads only a base64 image data URL', () => {
     expect(imageFromDataUrl(dataUrl)).toEqual({ data: png, mimeType: 'image/png' });
     expect(imageFromDataUrl('https://example.com/a.png')).toBeNull();
@@ -472,5 +494,59 @@ describe('the user turn of a call with several pictures', () => {
   it('sends pictures unlabelled when no labels are given', () => {
     const parts = userContent({ user: 'Read this.', images: [page(1)] }) as { type: string }[];
     expect(parts.map((part) => part.type)).toEqual(['image_url', 'text']);
+  });
+});
+
+describe('checkOpenRouterKey', () => {
+  const answer = (status: number, body: unknown = {}) =>
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+  beforeEach(() => {
+    logger.info.mockClear();
+    logger.warn.mockClear();
+    logger.error.mockClear();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks OpenRouter about the configured key, and says so when it is accepted', async () => {
+    const fetch = answer(200, { data: { limit_remaining: null } });
+    await checkOpenRouterKey();
+    expect(fetch).toHaveBeenCalledWith(
+      'https://openrouter.ai/api/v1/key',
+      expect.objectContaining({ headers: { Authorization: 'Bearer sk-test' } }),
+    );
+    expect(logger.info).toHaveBeenCalledWith('OpenRouter key accepted', { limitRemaining: null });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('logs a rejected key as an error, and never throws', async () => {
+    answer(401, { error: { message: 'User not found.', code: 401 } });
+    await expect(checkOpenRouterKey()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('rejected OPENROUTER_API_KEY'),
+    );
+  });
+
+  it('logs a key that has spent its limit', async () => {
+    answer(200, { data: { limit_remaining: 0 } });
+    await checkOpenRouterKey();
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('spent its limit'));
+  });
+
+  it('only warns when OpenRouter cannot be reached', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('getaddrinfo ENOTFOUND'));
+    await expect(checkOpenRouterKey()).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith('Could not check the OpenRouter key', {
+      err: 'getaddrinfo ENOTFOUND',
+    });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing without a key', async () => {
+    env.OPENROUTER_API_KEY = undefined;
+    const fetch = answer(200);
+    await checkOpenRouterKey();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('not set'));
   });
 });

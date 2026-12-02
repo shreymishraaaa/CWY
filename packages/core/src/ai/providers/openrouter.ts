@@ -28,10 +28,30 @@ const ATTEMPT_TIMEOUT_MS = 60_000;
 const MIN_ATTEMPT_MS = 15_000;
 const MAX_SCHEMA_RETRIES = 1;
 
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+
 export class OpenRouterNotConfigured extends AiNotConfigured {
-  constructor() {
-    super('openrouter', 'OPENROUTER_API_KEY is not configured.');
+  constructor(message = 'OPENROUTER_API_KEY is not configured.') {
+    super('openrouter', message);
     this.name = 'OpenRouterNotConfigured';
+  }
+}
+
+const KEY_REJECTED =
+  'OpenRouter rejected OPENROUTER_API_KEY (401) — it is mistyped, revoked, or its account was deleted ("User not found"). Every AI call fails until a working key is set.';
+
+/**
+ * OpenRouter refused the key itself. Nothing a retry or another minute fixes,
+ * so to every surface it is the same as having no key — a subclass of
+ * `OpenRouterNotConfigured`, which each route already answers with "not
+ * available" — and to an operator it says which. Left unclassified, a dead
+ * staging key once failed every paper upload as "the AI could not read this
+ * paper — try again in a few minutes", which no retry could ever fix.
+ */
+export class OpenRouterKeyRejected extends OpenRouterNotConfigured {
+  constructor() {
+    super(KEY_REJECTED);
+    this.name = 'OpenRouterKeyRejected';
   }
 }
 
@@ -56,7 +76,7 @@ function getClient(): OpenAI {
   if (!isOpenRouterConfigured()) throw new OpenRouterNotConfigured();
   client ??= new OpenAI({
     apiKey: env.OPENROUTER_API_KEY,
-    baseURL: 'https://openrouter.ai/api/v1',
+    baseURL: OPENROUTER_BASE_URL,
     maxRetries: 0,
     timeout: ATTEMPT_TIMEOUT_MS,
   });
@@ -65,6 +85,43 @@ function getClient(): OpenAI {
 
 export function isOpenRouterConfigured(): boolean {
   return Boolean(env.OPENROUTER_API_KEY);
+}
+
+/**
+ * Ask OpenRouter, once at start-up, whether it knows the configured key — the
+ * AI counterpart of the API's `checkMailSender`. A rejected key is otherwise
+ * found by the first teacher whose upload fails. Logged, never thrown: the
+ * process still serves everything that needs no AI.
+ */
+export async function checkOpenRouterKey(): Promise<void> {
+  if (!isOpenRouterConfigured()) {
+    logger.warn('OPENROUTER_API_KEY is not set — every AI feature is off.');
+    return;
+  }
+  try {
+    const res = await fetch(`${OPENROUTER_BASE_URL}/key`, {
+      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status === 401) {
+      logger.error(KEY_REJECTED);
+      return;
+    }
+    if (!res.ok) {
+      logger.warn('Could not check the OpenRouter key', { status: res.status });
+      return;
+    }
+    const { data } = (await res.json()) as { data?: { limit_remaining?: number | null } };
+    // Null is a key with no spending cap.
+    const remaining = data?.limit_remaining ?? null;
+    if (remaining !== null && remaining <= 0) {
+      logger.error('The OpenRouter key has spent its limit — every AI call will be refused.');
+      return;
+    }
+    logger.info('OpenRouter key accepted', { limitRemaining: remaining });
+  } catch (err) {
+    logger.warn('Could not check the OpenRouter key', { err: (err as Error).message });
+  }
 }
 
 export interface AiMedia {
@@ -261,6 +318,10 @@ async function withRetryLadder<R>(
       return await call();
     } catch (error) {
       lastError = error;
+      if (error instanceof APIError && error.status === 401) {
+        logger.error(KEY_REJECTED, { surface: args.surface });
+        throw new OpenRouterKeyRejected();
+      }
       if (isQuotaError(error)) {
         logger.error('OpenRouter credit or quota exhausted', { surface: args.surface });
         throw new OpenRouterQuotaExhausted();
