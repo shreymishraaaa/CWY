@@ -664,6 +664,10 @@ export const tutorSessionBody = z.object({
 export const tutorTopicBody = z.object({
   subtopicId: z.string().min(1),
   studentHistory: z.array(tutorTurnSchema).max(8),
+  /** The question the chat is about — a report row's, a helpline's — so it is never asked for. */
+  questionId: z.string().min(1).optional(),
+  /** The sitting it was answered in, on a student's report: its tries go with the question. */
+  studentPaperId: z.string().min(1).optional(),
 });
 
 // ── Handwriting reader (platform console) ───────────────────────────────────

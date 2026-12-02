@@ -18,10 +18,19 @@
 
 import { env, type Board, type Grade } from '@cwy/config';
 import { TUTOR_AI_LIMITS } from '@cwy/config/contracts';
-import { generateOpenRouterJson, type OpenRouterJsonResult } from './providers/openrouter';
-import { tutorHumanPrompt, tutorSystemPrompt } from './prompts';
-import { tutorResponseJsonSchema, tutorResponseSchema } from './schemas';
-import type { TutorResponse, TutorTurn } from './schemas';
+import {
+  generateOpenRouterJson,
+  type AiMedia,
+  type OpenRouterJsonResult,
+} from './providers/openrouter';
+import { questionFigureLabels, tutorHumanPrompt, tutorSystemPrompt } from './prompts';
+import {
+  pinkTutorResponseJsonSchema,
+  pinkTutorResponseSchema,
+  tutorResponseJsonSchema,
+  tutorResponseSchema,
+} from './schemas';
+import type { PinkTutorResponse, TutorResponse, TutorTurn } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
 import { INPUT_LIMITS, clamp } from './textguard';
 
@@ -35,7 +44,33 @@ export interface TutorQuestion {
   options: string[] | null;
   topicName: string;
   subtopicName: string;
+  /** What the question is out of; a written answer's marks are read against it. */
+  maxMarks?: number | null;
 }
+
+/**
+ * One try at the question, as the tutor is told it: what the student was
+ * asked (a similar question at tries 2 and 3), what they answered, and what
+ * came of it. Their own work — never the answer key.
+ */
+export interface TutorTry {
+  attemptIndex: number;
+  /** The question this try showed, when it was not THE QUESTION itself. */
+  shownQuestion?: string | null;
+  shownOptions?: string[] | null;
+  /** Their answer as words: the choice's letter and text, the typed reply, or what was read in a scan. */
+  answer: string | null;
+  /** How it was answered: `Attempt.answerMethod`. */
+  method: 'OPTION' | 'TYPED' | 'SCAN' | 'AUDIO' | 'SKIPPED';
+  result: 'right' | 'not right' | 'waiting for a teacher' | 'being graded';
+  /** Marks this try earned, for a written answer. */
+  marks?: number | null;
+  /** The hint the student was shown after it. */
+  hint?: string | null;
+}
+
+/** The student's tries, clamped as a whole: a ten-page transcript must not crowd out the chat. */
+const STUDENT_WORK_CHARS = 6_000;
 
 /** Labelled, delimited question data for the human prompt. */
 export function formatTutorQuestion(question: TutorQuestion): string {
@@ -44,6 +79,7 @@ export function formatTutorQuestion(question: TutorQuestion): string {
     `Sub-topic: ${question.subtopicName}`,
     `Question: ${question.prompt?.trim() || '(question text unavailable)'}`,
   ];
+  if (question.maxMarks) lines.push(`Marks: ${question.maxMarks}`);
   if (question.options?.length) {
     lines.push('Options:');
     question.options.forEach((option, index) => {
@@ -53,9 +89,50 @@ export function formatTutorQuestion(question: TutorQuestion): string {
   return clamp(lines.join('\n'), INPUT_LIMITS.tutor, { surface: 'tutor' });
 }
 
+/**
+ * The student's tries, in order, for the human prompt. An answer the input
+ * screen trips on is left out rather than refusing the whole chat: the student
+ * is asking for help now, and their old answer is only background.
+ */
+export function formatTutorTries(tries: readonly TutorTry[], maxMarks?: number | null): string {
+  const blocks = tries.map((t) => {
+    const lines = [`Try ${t.attemptIndex}:`];
+    if (t.shownQuestion?.trim()) {
+      lines.push(`  It showed a similar question instead: ${t.shownQuestion.trim()}`);
+      t.shownOptions?.forEach((option, index) => {
+        lines.push(`    ${String.fromCharCode(65 + index)}. ${option}`);
+      });
+    }
+    const answer = t.answer?.trim();
+    const safe = answer && !screenInput(answer, { surface: 'tutor' }).tripped ? answer : null;
+    const how = t.method === 'SCAN' ? ' (handwritten, as read from the scan)' : '';
+    lines.push(
+      t.method === 'SKIPPED'
+        ? '  The student skipped it.'
+        : safe
+          ? `  The student answered${how}: ${safe}`
+          : answer
+            ? '  The student answered: [not shown]'
+            : '  The student gave no answer.',
+    );
+    const marks = t.marks != null && maxMarks ? `, ${t.marks} of ${maxMarks} marks` : '';
+    lines.push(`  Result: ${t.result}${marks}.`);
+    if (t.hint?.trim()) lines.push(`  Hint they were shown after it: ${t.hint.trim()}`);
+    return lines.join('\n');
+  });
+  return clamp(blocks.join('\n'), STUDENT_WORK_CHARS, { surface: 'tutor' });
+}
+
 export const REFUSAL_TUTOR =
   "Let's stay with the question you're working on. Tell me which step is " +
   'giving you trouble and we’ll take it from there.';
+
+/**
+ * What the Pink-card tutor says to a message about anything but its question
+ * — the server's words, whatever the model wrote (`offTopic`).
+ */
+export const REFUSAL_OFF_TOPIC =
+  'I can only help with this question here. Which part of it shall we work on?';
 
 /**
  * Phrases suggesting the student is lost — belt and braces on top of the model's
@@ -109,22 +186,40 @@ export function tutorInputTripped(turns: TutorTurn[], topic?: string | null): bo
   return screenInput(`${text} ${topic ?? ''}`, { surface: 'tutor' }).tripped;
 }
 
-/** Tutor calls keep their shorter timeout and strict response schema. */
+/**
+ * Tutor calls keep their shorter timeout and strict response schema. The
+ * Pink-card tutor's schema also says whether the message was off topic. The
+ * question's figure goes with the call, named as the question's.
+ */
 async function generateTutorJson(
   system: string,
   user: string,
-): Promise<OpenRouterJsonResult<TutorResponse>> {
-  return generateOpenRouterJson({
+  { pink, figures }: { pink: boolean; figures: AiMedia[] },
+): Promise<OpenRouterJsonResult<TutorResponse & Partial<PinkTutorResponse>>> {
+  const media = figures.length
+    ? { images: figures, imageLabels: questionFigureLabels(figures.length) }
+    : {};
+  const common = {
     system,
     user,
-    schema: tutorResponseSchema,
-    jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
+    ...media,
     model: env.OPENROUTER_TUTOR_MODEL,
-    reasoningEffort: 'medium',
+    reasoningEffort: 'medium' as const,
     maxOutputTokens: TUTOR_AI_LIMITS.maxOutputTokens,
     interactive: true,
     surface: 'tutor',
-  });
+  };
+  return pink
+    ? generateOpenRouterJson({
+        ...common,
+        schema: pinkTutorResponseSchema,
+        jsonSchema: { name: 'tutor_reply', schema: pinkTutorResponseJsonSchema },
+      })
+    : generateOpenRouterJson({
+        ...common,
+        schema: tutorResponseSchema,
+        jsonSchema: { name: 'tutor_reply', schema: tutorResponseJsonSchema },
+      });
 }
 
 export async function tutorReply({
@@ -133,13 +228,22 @@ export async function tutorReply({
   grade,
   topic,
   question,
+  tries,
+  figures,
 }: {
   history: TutorTurn[];
   board: Board;
   grade: Grade;
   topic?: string | null;
-  /** Pink-card mode: the question the student is stuck on, loaded server-side. */
+  /**
+   * The question the chat is about, loaded server-side: the Pink card's, or —
+   * with a topic — a report row's or a helpline's.
+   */
   question?: TutorQuestion | null;
+  /** A student's own tries at it, in order, loaded server-side. */
+  tries?: readonly TutorTry[] | null;
+  /** The question's own pictures, attached so the tutor sees what the student saw. */
+  figures?: AiMedia[] | null;
 }): Promise<TutorResponse> {
   // Clamp defence-in-depth, even though the API already bounds turn count and
   // length.
@@ -156,9 +260,13 @@ export async function tutorReply({
     return { tutorMessage: REFUSAL_TUTOR, suggestScaffold: false };
   }
 
+  // The Pink card's tutor: one question, and nothing else (`offTopic`).
+  const pink = !clampedTopic;
+  const work = question && tries?.length ? formatTutorTries(tries, question.maxMarks) : null;
   const result = await generateTutorJson(
-    tutorSystemPrompt(board, grade, clampedTopic, Boolean(question)),
-    tutorHumanPrompt(formatHistory(turns), question ? formatTutorQuestion(question) : null),
+    tutorSystemPrompt(board, grade, clampedTopic, Boolean(question), Boolean(work)),
+    tutorHumanPrompt(formatHistory(turns), question ? formatTutorQuestion(question) : null, work),
+    { pink, figures: question ? (figures ?? []) : [] },
   );
 
   // A model refusal reads to the student exactly like a guardrail trip.
@@ -166,6 +274,12 @@ export async function tutorReply({
     return { tutorMessage: REFUSAL_TUTOR, suggestScaffold: false };
   }
   const reply = result.value;
+
+  // Off topic on the Pink card: the server's own words, whatever the model
+  // wrote — a model talked into answering cannot have its answer shown.
+  if (pink && reply.offTopic) {
+    return { tutorMessage: REFUSAL_OFF_TOPIC, suggestScaffold: false };
+  }
 
   // Layer 2.
   if (screenOutput(reply.tutorMessage, { surface: 'tutor' }).tripped) {

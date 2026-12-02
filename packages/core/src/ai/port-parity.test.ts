@@ -280,6 +280,12 @@ describe('tutor prompt selection', () => {
     expect(prompt).toContain('NEVER state the final answer');
   });
 
+  it('keeps the Pink-bucket tutor to its question', () => {
+    const prompt = tutorSystemPrompt('CBSE', 'TEN');
+    expect(prompt).toContain('Talk only about this question');
+    expect(prompt).toContain('set offTopic to true');
+  });
+
   it('uses the topic prompt when a topic is given', () => {
     const prompt = tutorSystemPrompt('CBSE', 'TEN', 'Quadratic Equations');
     expect(prompt).toContain('Quadratic Equations');

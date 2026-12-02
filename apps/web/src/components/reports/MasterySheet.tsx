@@ -748,6 +748,8 @@ export function MasterySheet({
               <AITutorTopicPanel
                 subtopicId={openRow.subtopicId}
                 topicLabel={openRow.subtopicName}
+                questionId={openRow.questionId}
+                studentPaperId={spId}
               />
             )}
 
