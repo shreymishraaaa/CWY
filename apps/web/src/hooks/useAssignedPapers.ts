@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import { useClaims } from '@/hooks/useSession';
+import { pendingPapers, unstartedPapers } from '@/lib/teacherPapers';
 import type { TeacherPaperSummaryDTO } from '@/types';
 
 /** How often a visible tab re-checks, so a paper set during the day arrives without a reload. */
@@ -33,14 +34,9 @@ export function useAssignedPapers() {
   });
 
   const papers = useMemo(() => query.data ?? [], [query.data]);
-  // Newest first — the paper just set is the one to lead with.
-  const unstarted = useMemo(
-    () =>
-      papers
-        .filter((paper) => !paper.attempt)
-        .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)),
-    [papers],
-  );
+  const unstarted = useMemo(() => unstartedPapers(papers), [papers]);
+  // What the bell shows: every paper still to finish.
+  const pending = useMemo(() => pendingPapers(papers), [papers]);
 
-  return { ...query, papers, unstarted };
+  return { ...query, papers, unstarted, pending };
 }
