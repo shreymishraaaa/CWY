@@ -12,7 +12,10 @@ import { fail } from '../lib/envelope';
 export interface RateLimitOptions {
   windowMs: number;
   max: number;
-  /** Short label used in the 429 message and the Redis key, e.g. "auth-login". */
+  /**
+   * Short label for the Redis key, e.g. "auth-login". Not in the 429 message:
+   * it is the limiter's internal name, and meant nothing to the person who met it.
+   */
   label: string;
   /** Bucket by client IP (default) or by authenticated user, falling back to IP. */
   keyBy?: 'ip' | 'user';
@@ -31,7 +34,7 @@ export function rateLimit({ windowMs, max, label, keyBy = 'ip' }: RateLimitOptio
 
     if (!verdict.allowed) {
       res.setHeader('Retry-After', String(verdict.resetSeconds));
-      fail(res, 429, `Too many requests (${label}). Please slow down and retry shortly.`);
+      fail(res, 429, 'You’re going a little fast. Wait a moment and try again.');
       return;
     }
     next();

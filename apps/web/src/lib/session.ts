@@ -10,6 +10,7 @@
 import { PASSWORD_MIN_LENGTH } from '@cwy/config/contracts';
 import { authClient } from '@/lib/authClient';
 import { clearAccount } from '@/lib/auth';
+import { FALLBACK_ERROR_TEXT, httpErrorText } from '@/lib/httpErrors';
 import { LOGIN_PATH, currentSurface, tenantPath } from '@/lib/tenant';
 import { resetIdentityQueries } from '@/hooks/useSession';
 
@@ -30,10 +31,15 @@ function emailVerificationCallbackURL(): string {
   return `${window.location.origin}/email-verification?status=success`;
 }
 
-/** Better Auth returns `{ data, error }` rather than throwing. */
-function assertOk<T>(result: { data: T; error: { message?: string } | null }): T {
+/**
+ * Better Auth returns `{ data, error }` rather than throwing. Its error carries
+ * the status, so a refused sign-in reads like any other failed call:
+ * "Error 401: Invalid email or password".
+ */
+function assertOk<T>(result: { data: T; error: { message?: string; status?: number } | null }): T {
   if (result.error) {
-    throw new Error(result.error.message ?? 'Something went wrong. Please try again.');
+    const { status, message } = result.error;
+    throw new Error(status ? httpErrorText(status, message) : (message ?? FALLBACK_ERROR_TEXT));
   }
   return result.data;
 }

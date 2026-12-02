@@ -9,6 +9,7 @@
  */
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ds';
+import { apiErrorMessage } from '@/lib/api';
 
 export interface QueryStateProps {
   isPending: boolean;
@@ -23,18 +24,18 @@ function messageFor(error: unknown): { title: string; detail: string } {
   const status = (error as { response?: { status?: number } })?.response?.status;
   if (status === 403) {
     return {
-      title: 'You don’t have access to this',
+      title: 'Error 403: You don’t have access to this',
       detail:
         'Managing the platform does not include seeing inside a school. A school’s own admins and teachers can see this page.',
     };
   }
   if (status === 404) {
-    return { title: 'Not found', detail: 'This workspace does not exist, or is suspended.' };
+    return {
+      title: 'Error 404: Not found',
+      detail: 'This workspace does not exist, or is suspended.',
+    };
   }
-  return {
-    title: 'Could not load this',
-    detail: error instanceof Error ? error.message : 'Please try again in a moment.',
-  };
+  return { title: 'Could not load this', detail: apiErrorMessage(error) };
 }
 
 export function QueryState({ isPending, error, empty, isEmpty, children }: QueryStateProps) {

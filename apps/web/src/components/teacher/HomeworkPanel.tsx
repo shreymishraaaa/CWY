@@ -21,7 +21,7 @@
  */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { apiPost } from '@/lib/api';
+import { apiErrorMessage, apiPost } from '@/lib/api';
 import { HOMEWORK_CAP_SECONDS, type HomeworkDraft, type HomeworkItem } from '@cwy/config/contracts';
 
 /** The band each item answers — the reason this is "bucket" homework. */
@@ -39,12 +39,6 @@ const FLAG_LABEL: Record<string, string> = {
 };
 
 const mins = (seconds: number): number => Math.round(seconds / 60);
-
-/** The API's own sentence, when it sent one — a stale draft says what to do next. */
-function serverMessage(err: unknown): string | null {
-  const message = (err as { response?: { data?: { error?: unknown } } }).response?.data?.error;
-  return typeof message === 'string' ? message : null;
-}
 
 export function HomeworkPanel({
   previews,
@@ -231,7 +225,8 @@ export function HomeworkPanel({
 
       {send.isError && (
         <p className="px-4 py-2 text-xs" style={{ color: 'var(--danger)' }}>
-          {serverMessage(send.error) ?? "Some lists didn't send. Try again."}
+          {/* The API's own sentence and its code — a stale draft says what to do next. */}
+          Some lists didn&apos;t send. {apiErrorMessage(send.error)}
         </p>
       )}
     </div>

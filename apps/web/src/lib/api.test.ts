@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AxiosAdapter } from 'axios';
+import { AxiosError, type AxiosAdapter } from 'axios';
 import { TUTOR_REQUEST_TIMEOUT_MS } from '@cwy/config/contracts';
 
 vi.mock('@/lib/apiOrigin', () => ({ apiOrigin: 'http://localhost:4000' }));
@@ -13,6 +13,7 @@ import { api, apiPost } from './api';
 const originalAdapter = api.defaults.adapter;
 afterEach(() => {
   api.defaults.adapter = originalAdapter;
+  vi.unstubAllGlobals();
 });
 
 describe('API request timeouts', () => {
@@ -32,6 +33,28 @@ describe('API request timeouts', () => {
       expect(result).toEqual({ tutorMessage: 'What have you tried?' });
     },
   );
+
+  it('shows a failed call as its code and a sentence, not axios’s message', async () => {
+    // The response interceptor reads the page's path to decide on a 401.
+    vi.stubGlobal('window', { location: { pathname: '/today', assign: vi.fn() } });
+    api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = {
+        config,
+        status: 404,
+        statusText: 'Not Found',
+        headers: {},
+        data: { success: false, error: 'Paper not found.' },
+      };
+      throw new AxiosError(
+        'Request failed with status code 404',
+        'ERR_BAD_REQUEST',
+        config,
+        null,
+        response,
+      );
+    });
+    await expect(apiPost('/practice', {})).rejects.toThrow('Error 404: Paper not found.');
+  });
 
   it('keeps the standard timeout for other requests', async () => {
     const adapter = vi.fn<AxiosAdapter>(async (config) => ({

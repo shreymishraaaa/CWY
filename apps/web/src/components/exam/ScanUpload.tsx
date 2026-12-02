@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import Webcam from 'react-webcam';
 import axios from 'axios';
 import { MAX_SCAN_PAGES, UPLOAD_CONTENT_TYPES } from '@cwy/config/contracts';
-import { api, uploadToS3 } from '@/lib/api';
+import { api, apiErrorMessage, uploadToS3 } from '@/lib/api';
+import { httpErrorText } from '@/lib/httpErrors';
 
 interface ScanUploadProps {
   questionId: string;
@@ -76,16 +77,13 @@ async function shrinkPage(blob: Blob): Promise<Blob> {
 function uploadErrorMessage(err: unknown, stage: 'presign' | 'put'): string {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
-    const serverMessage = (err.response?.data as { error?: string } | undefined)?.error;
 
     if (stage === 'presign') {
-      if (serverMessage) return serverMessage;
-      if (status === 429) return 'Too many uploads just now. Wait a moment and try again.';
-      if (status) return `Could not start the upload (${status}). Please try again.`;
+      if (status) return apiErrorMessage(err);
     } else if (status) {
       // The PUT reached S3 and was refused — a bucket or credential problem, not
       // anything the student can fix by retrying.
-      return `The file was rejected by storage (${status}). Please report this.`;
+      return httpErrorText(status, 'The file was rejected by storage. Please report this.');
     }
 
     if (err.code === 'ECONNABORTED') {

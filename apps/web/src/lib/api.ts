@@ -18,6 +18,7 @@ import {
   type ApiEnvelope,
 } from '@cwy/config/contracts';
 import { apiOrigin } from '@/lib/apiOrigin';
+import { errorText, FALLBACK_ERROR_TEXT } from '@/lib/httpErrors';
 import { LOGIN_PATH, supportSchoolSlug, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
 
 export const api = axios.create({
@@ -76,6 +77,12 @@ api.interceptors.response.use(
       // them at the student sign-in.
       window.location.assign(tenantPath(LOGIN_PATH[surfaceForPath(withinTenant)]));
     }
+    // Most screens show `err.message`, which axios sets to "Request failed with
+    // status code 403". Rewritten here, once, so every one of them shows the code
+    // and a sentence instead. A cancelled request is left alone: nobody sees it.
+    if (axios.isAxiosError(error) && error.code !== 'ERR_CANCELED') {
+      error.message = errorText(error);
+    }
     return Promise.reject(error);
   },
 );
@@ -83,7 +90,7 @@ api.interceptors.response.use(
 /** Unwrap the `{ success, data, error }` envelope, throwing on failure. */
 export function unwrap<T>(envelope: ApiEnvelope<T>): T {
   if (!envelope.success || envelope.data === undefined) {
-    throw new Error(envelope.error ?? 'Request failed');
+    throw new Error(envelope.error ?? FALLBACK_ERROR_TEXT);
   }
   return envelope.data;
 }
@@ -114,21 +121,12 @@ export async function apiDelete<T>(url: string): Promise<T> {
 }
 
 /**
- * The sentence to show a person when a call fails.
- *
- * axios rejects a 4xx before `unwrap` sees the envelope, so its own message —
- * "Request failed with status code 422" — is what reaches the screen unless the
- * envelope's `error` is read off the response. The server writes those for
- * people; use them.
+ * The sentence to show a person when a call fails: its code and what it means —
+ * "Error 409: That book is already on this class’s shelf." Read from the
+ * response, so it holds for a call made outside `api` too (an S3 upload).
  */
 export function apiErrorMessage(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const envelope = (err as { response?: { data?: { error?: unknown } } }).response?.data;
-    if (typeof envelope?.error === 'string' && envelope.error) return envelope.error;
-    const message = (err as { message?: string }).message;
-    if (message) return message;
-  }
-  return 'Something went wrong. Please try again.';
+  return errorText(err);
 }
 
 /**

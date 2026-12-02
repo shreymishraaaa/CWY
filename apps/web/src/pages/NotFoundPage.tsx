@@ -26,7 +26,7 @@ export function NotFoundPage() {
   return (
     <AuthLayout>
       <div className="flex flex-col gap-5">
-        <AuthHeading title="Page not found">
+        <AuthHeading title="Error 404: Page not found">
           This address doesn’t exist{claims ? ' on your account' : ''}. Check the link, or head back
           to where you were.
         </AuthHeading>
