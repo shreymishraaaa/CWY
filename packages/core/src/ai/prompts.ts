@@ -42,6 +42,21 @@ export const TRANSCRIPTION_RULES = `- Transcribe only what is written by hand. L
   separate paragraphs or answers, and numbering (Q1, (a), i.) where it was written.
 - Write mathematics as plain text, as it appears on the page: x², √2, 3/4, ×, ÷, π, θ,
   ≤, ≥. Use (a+b)/(c+d) for a fraction written over a line.
+- A drawing cannot be copied line by line: a fixture, a table, a flow chart, a tree, a
+  number line, a graph or a labelled figure. Copy what is drawn, every word and number
+  exactly, and add no word that is not written on it. Start with one line, [Diagram:
+  the headings written on it], the only place its headings go, and end with
+  [End of diagram]. A number drawn in a box is [n]; a line drawn across is ---. Each
+  line, arrow or bracket that joins things goes on its own line, under the heading of
+  the column it is drawn in: what it joins with +, and what is written where it ends
+  after →. A later line that starts from an earlier joining names it by the number at
+  its end, in round brackets.
+  A fixture: first the teams written down its side, in order, on one line, each as
+  written, a boxed one in its box: [1] [2] [3] 4 5 6 --- [11]; then its matches round
+  by round: R1: 4 + 5 → 1, and later R2: [3] + (1) → 5.
+  A table: row by row, its cells between |. A labelled figure: each label, and the
+  part it points to.
+  Never correct, complete or judge a drawing: copy what it shows, even where it is wrong.
 - Writing in Hindi or another script is transcribed in its own script.
 - A word or symbol you cannot read at all is written as [illegible]. A word you can
   only partly read is your best reading followed by [?].`;

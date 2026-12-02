@@ -171,6 +171,15 @@ describe('transcription', () => {
     expect(gradingSystemPrompt('CBSE', 'TEN')).toContain(TRANSCRIPTION_RULES);
   });
 
+  it('copies a drawing by what each line joins, not line by line', () => {
+    // A knockout fixture read line by line came back as stray brackets that
+    // named no match; it is copied as its matches, round by round, as drawn.
+    expect(TRANSCRIPTION_RULES).toContain('[Diagram:');
+    expect(TRANSCRIPTION_RULES).toContain('[End of diagram]');
+    expect(TRANSCRIPTION_RULES).toContain('R2: [3] + (1) → 5');
+    expect(TRANSCRIPTION_RULES).toContain('add no word that is not written on it');
+  });
+
   it('tells the grader the threshold it is held to', () => {
     expect(gradingSystemPrompt('CBSE', 'TEN')).toContain('If scanConfidence is below 0.8');
   });
