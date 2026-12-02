@@ -375,7 +375,12 @@ export async function processCustomPaperExtract(
   const { tenantId, customPaperId } = job.data;
 
   const paper = await prisma.customPaper.findUnique({ where: { id: customPaperId } });
-  if (!paper) throw new Error(`CustomPaper ${customPaperId} not found`);
+  // Removed by its teacher before it was read (My papers' Remove): nothing to
+  // read, and a retry would find nothing either.
+  if (!paper) {
+    logger.info('custom-paper-extract: paper removed before it was read', { customPaperId });
+    return;
+  }
 
   // Verified before the paid solve, not after.
   if (paper.tenantId !== tenantId) {

@@ -21,6 +21,7 @@ import type {
 } from '@/types';
 import { CustomPaperPanel } from '@/components/teacher/CustomPaperPanel';
 import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { RemovePaperButton } from '@/components/teacher/RemovePaperButton';
 import { PreviousYearNotice } from '@/components/teacher/TeacherYearSwitcher';
 import { MathText } from '@/components/exam/MathText';
 import { messageFor } from '@/components/teacher/paper/editorItems';
@@ -234,6 +235,14 @@ function PaperList() {
                           >
                             View analytics
                           </button>
+                        )}
+                        {/* TEMPORARY — see RemovePaperButton.tsx. */}
+                        {!paper.readOnly && (
+                          <RemovePaperButton
+                            id={paper.id}
+                            title={paper.title}
+                            status={paper.status}
+                          />
                         )}
                       </div>
                     </td>

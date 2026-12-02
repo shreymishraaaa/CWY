@@ -89,6 +89,7 @@ import {
 import { teacherReportsRouter } from './teacherReports';
 import { teacherAuthoringRouter } from './teacherAuthoring';
 import { answerReviewsRouter } from './answerReviews';
+import { teacherPaperRemovalRouter } from './teacherPaperRemoval';
 
 /**
  * Teacher surfaces: custom-paper upload and publish, class overview, roster,
@@ -124,6 +125,8 @@ teacherRouter.use(teacherReportsRouter);
 // authoring into the bank.
 teacherRouter.use(teacherAuthoringRouter);
 teacherRouter.use(answerReviewsRouter);
+// TEMPORARY — My papers' Remove; see teacherPaperRemoval.ts.
+teacherRouter.use(teacherPaperRemovalRouter);
 
 /** Drafts and extracted papers that are safe for a teacher to edit or publish. */
 const REVIEWABLE = ['draft', 'review', 'done'] as const;
@@ -1827,12 +1830,15 @@ teacherRouter.get(
     });
 
     // Keep older teacher-created papers visible if they predate the staging row.
+    // A withdrawn one has been removed from this list (and its row deleted), so
+    // it does not come back here as one with no row.
     const represented = new Set(publishedIds);
     const legacy = await prisma.paper.findMany({
       where: {
         createdBy: req.user!.id,
         visibility: 'TENANT',
         ownerTenantId: req.tenant!.id,
+        withdrawnAt: null,
         ...papersOfYear(year),
         ...(represented.size ? { id: { notIn: [...represented] } } : {}),
         ...(parsed.data.board ? { board: parsed.data.board } : {}),
