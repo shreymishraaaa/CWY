@@ -63,6 +63,7 @@ import { subjectGuidanceFor } from './subject-prompts';
 import { toSourceNotation, usesLatex } from './plainMath';
 import { PICTURE_BRIEF_CHARS, drawSimilarPicture } from './similarPictures';
 import { inPool } from './pool';
+import { fitScheme } from '../paperAuthoring';
 
 /** Questions per drafting call: small enough to finish well inside one attempt's timeout. */
 export const SIMILAR_CHUNK_SIZE = 6;
@@ -280,9 +281,6 @@ export function normalizeSimilarDraft(raw: unknown, source: SimilarSource): Simi
           marks: Number((s as { marks?: unknown })?.marks),
         }))
         .filter((s) => s.step && Number.isFinite(s.marks) && s.marks > 0);
-  // A scheme that does not total the marks is dropped, not the draft: grading
-  // then marks against the model answer, as it does for any row without one.
-  const schemeTotal = scheme.reduce((sum, s) => sum + s.marks, 0);
 
   const draft: SimilarQuestionItem = {
     question: text(record.question),
@@ -293,7 +291,11 @@ export function normalizeSimilarDraft(raw: unknown, source: SimilarSource): Simi
     correctOptionIdx,
     lightHint: text(record.lightHint),
     explanation: text(record.explanation),
-    markingScheme: Math.abs(schemeTotal - marks) < 1e-9 ? scheme : [],
+    // Fitted to the marks, as a row's drafted scheme is (`fitScheme`): a
+    // similar question's tries 2 and 3 are marked against it, and one dropped
+    // for being half a mark out left those tries marked against the model
+    // answer alone.
+    markingScheme: fitScheme(scheme, marks),
     mistakes: (Array.isArray(record.mistakes) ? record.mistakes.map(text) : []).filter(Boolean),
     // The source's own pictures, under another question about them. No alt:
     // words that say what a picture shows would say which choice is right.

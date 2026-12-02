@@ -22,12 +22,17 @@ of up to `MAX_SCAN_PAGES` (10) pages read and graded together as one answer:
 `Attempt.scanKeys` holds every page in order, `s3Key` keeps the first for code
 from before pages, and `scanKeysOf` is the one reading of both. The worker takes
 the pages from the attempt row, and each goes to the grader under its label
-("Page 2 of 3", `scanPageLabels`) in the student's order. A worker from before
+("Page 2 of 3", `scanPageLabels`) in the student's order; each stored file is
+named by its place too (`page-03-…`, `scanKey`). A worker from before
 pages grades page 1 only, so check the Worker's deploy after any change here.
 Every scan is read by ONE model, `ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`),
 pinned in `contracts/grading.ts` — deliberately not a setting, so no deployment
-can swap the reader of a student's copy. The grader is given the question and
-its maximum, and in the same call returns the verdict, its marks out of that
+can swap the reader of a student's copy. The grader is given the question, its
+marking scheme and model answer, its maximum, and the question's own pictures
+— of the question that try showed, through `figureMediaFor`, attached ahead of
+the answer as "Question figure" (`gradingImageLabels`), for a typed answer too.
+Without the figure, an answer built on the wrong lengths of a triangle was
+marked full. It returns, in the same call, the verdict, its marks out of that
 maximum (`partialMarks`), a reading-confidence score from 0 to 1, and a
 transcript of the handwriting (`Attempt.scanTranscript`) copied by the
 handwriting reader's own rules (`TRANSCRIPTION_RULES`): word for word, layout
@@ -70,7 +75,9 @@ drafts one per written row beside its similar questions (`draftMarkingSchemes`,
 built on the row's own answer, fitted to its marks by `fitScheme`), and the
 paper editor's **Generate marking scheme with AI** writes one row's, or every
 missing one (`POST …/marking-schemes`, teacher and platform). An MCQ never has
-one (`lacksMarkingScheme`).
+one (`lacksMarkingScheme`). A similar question's drafted scheme is fitted to its
+marks the same way (`normalizeSimilarDraft`), never dropped, because tries 2
+and 3 are marked against it.
 
 **Tries 2 and 3 show a similar question, not the same one again.** A sitting's
 `journey` is fixed when it starts: new code sets `SIMILAR_QUESTIONS`

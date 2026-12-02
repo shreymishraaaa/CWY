@@ -257,21 +257,31 @@ function ownerPrefix(tenantId: string, category: ObjectCategory, userId: string)
   return `${categoryPrefix(tenantId, category)}${userId}/`;
 }
 
-/** `{env}/tenants/{tenantId}/scans/{userId}/{studentPaperId}/{questionId}/{uuid}.{ext}` */
+/**
+ * `{env}/tenants/{tenantId}/scans/{userId}/{studentPaperId}/{questionId}/page-{nn}-{uuid}.{ext}`
+ * — `page-{nn}-` when the upload says which page of the answer it is (a client
+ * from before pages does not). The order a page is graded in is
+ * `Attempt.scanKeys`; the number in its name is that order as the page was
+ * uploaded, so the stored files read in series too.
+ */
 export function scanKey({
   tenantId,
   userId,
   studentPaperId,
   questionId,
   contentType,
+  page,
 }: {
   tenantId: string;
   userId: string;
   studentPaperId: string;
   questionId: string;
   contentType: string;
+  /** Which page of the answer this is, from 1. */
+  page?: number;
 }): string {
-  const name = `${randomUUID()}.${extensionFor(contentType)}`;
+  const series = page ? `page-${String(page).padStart(2, '0')}-` : '';
+  const name = `${series}${randomUUID()}.${extensionFor(contentType)}`;
   return `${ownerPrefix(tenantId, 'scans', userId)}${studentPaperId}/${questionId}/${name}`;
 }
 

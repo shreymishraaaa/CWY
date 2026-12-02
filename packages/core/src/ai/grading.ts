@@ -23,7 +23,7 @@ import {
   generateJson,
   type AiMedia,
 } from './providers/openrouter';
-import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
+import { gradingHumanPrompt, gradingSystemPrompt, questionFigureLabels } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
@@ -42,7 +42,14 @@ export interface GradeArgs {
   board: Board;
   grade: Grade;
   attemptIndex: number;
+  /** The answer's scanned pages, in order. None for a typed answer. */
   images?: AiMedia[];
+  /**
+   * The question's own pictures, as the student was shown them: attached ahead
+   * of the answer, so a written answer about a figure is marked by a model that
+   * can see the figure.
+   */
+  questionImages?: AiMedia[];
 }
 
 /** A question is a paragraph or two; a pasted wall of text is not a question. */
@@ -54,6 +61,27 @@ const QUESTION_TEXT_LIMIT = 4_000;
  * mid-transcript is no reply at all. A one-page scan keeps the default.
  */
 export const TOKENS_PER_EXTRA_SCAN_PAGE = 1_536;
+
+/**
+ * A transcript's room: the typed-answer limit for one page, and as much again
+ * as a page's share of the output for each page past the first, so the last
+ * page of a long answer is shown to the student and teacher as it was read.
+ */
+export const TRANSCRIPT_CHARS_PER_EXTRA_SCAN_PAGE = 6_000;
+
+export function transcriptLimit(pages: number): number {
+  return INPUT_LIMITS.ocr + Math.max(0, pages - 1) * TRANSCRIPT_CHARS_PER_EXTRA_SCAN_PAGE;
+}
+
+/**
+ * What the grader is told each attachment is, in the order they go: the
+ * question's figures, then the answer's pages. A one-page answer is named
+ * only when a figure goes before it.
+ */
+export function gradingImageLabels(figures: number, pages: number): string[] {
+  const answer = figures > 0 && pages === 1 ? ['Page 1 of 1'] : scanPageLabels(pages);
+  return [...questionFigureLabels(figures), ...answer];
+}
 
 /** The grader's output cap for an answer of `pages` scanned pages (0 for typed). */
 export function gradingOutputTokens(pages: number): number {
@@ -121,6 +149,10 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
   }
 
   const hasImage = Boolean(args.images?.length);
+  const pages = args.images?.length ?? 0;
+  const figures = args.questionImages ?? [];
+  // The question's figures first, then the answer's pages, each under its label.
+  const attachments = [...figures, ...(args.images ?? [])];
 
   const result = await generateJson({
     system: gradingSystemPrompt(args.board, args.grade),
@@ -133,17 +165,21 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
       idealAnswer: args.idealAnswer,
       hintStrength: hintStrengthForAttempt(args.attemptIndex),
       hasImage,
-      pages: args.images?.length ?? 0,
+      pages,
+      figures: figures.length,
     }),
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
-    images: args.images,
+    images: attachments.length ? attachments : undefined,
     // Every page of a scan is named as it is attached, so the order the
-    // student put them in is the order the grader reads them.
-    imageLabels: scanPageLabels(args.images?.length ?? 0),
-    // One reader for every answer copy, pinned in code (ANSWER_SCAN_MODEL).
+    // student put them in is the order the grader reads them; and a figure of
+    // the question is named as the question's, so it is never read as theirs.
+    imageLabels: gradingImageLabels(figures.length, pages),
+    // One reader for every answer copy, pinned in code (ANSWER_SCAN_MODEL). A
+    // typed answer to a question with a figure goes to the default model, which
+    // sees pictures too.
     model: hasImage ? ANSWER_SCAN_MODEL : undefined,
-    timeoutMs: hasImage ? MULTIMODAL_TIMEOUT_MS : undefined,
+    timeoutMs: attachments.length ? MULTIMODAL_TIMEOUT_MS : undefined,
     // A student is watching a spinner for this call, and the task is closed-book:
     // compare an answer against a marking scheme that is already in the prompt.
     // LOW keeps that comparison intact while cutting the model's default thinking
@@ -155,37 +191,30 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     // would be three minutes of spinner. Thinking budget is not what resolves a
     // smudged character anyway; image resolution is. Same level for both.
     reasoningEffort: 'low',
-    maxOutputTokens: gradingOutputTokens(args.images?.length ?? 0),
+    maxOutputTokens: gradingOutputTokens(pages),
     surface: 'grading',
   });
 
   // What the model read in a scan. A typed answer has nothing to read: whatever
   // the model put here is dropped rather than shown as "what was read".
   const transcript = hasImage
-    ? clamp(result.transcript.trim(), INPUT_LIMITS.ocr, { surface: 'grading' })
+    ? clamp(result.transcript.trim(), transcriptLimit(pages), { surface: 'grading' })
     : '';
+  // Reading confidence is about a scan's handwriting. A typed answer has none,
+  // whatever the model said looking at the question's figure.
+  const scanConfidence = hasImage ? result.scanConfidence : null;
 
   // Enforce the reading threshold here even if the model supplies a verdict.
   // An omitted or malformed score cannot turn an unreadable scan into a grade.
-  if (hasImage && (result.scanConfidence === null || result.scanConfidence < MIN_SCAN_CONFIDENCE)) {
-    return toManualReview(
-      ['low_scan_confidence'],
-      result.confidence,
-      result.scanConfidence,
-      transcript,
-    );
+  if (hasImage && (scanConfidence === null || scanConfidence < MIN_SCAN_CONFIDENCE)) {
+    return toManualReview(['low_scan_confidence'], result.confidence, scanConfidence, transcript);
   }
 
   // Layer 1 for handwriting. A typed answer was screened before the call; the
   // words of a scan are only known now, and the same words must not fare
   // differently for being written by hand rather than typed.
   if (transcript && screenInput(transcript, { surface: 'grading' }).tripped) {
-    return toManualReview(
-      ['guardrail_input'],
-      result.confidence,
-      result.scanConfidence,
-      transcript,
-    );
+    return toManualReview(['guardrail_input'], result.confidence, scanConfidence, transcript);
   }
 
   // Layer 2. The response shape is already schema-validated, so this screens the
@@ -194,12 +223,7 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     ' ',
   );
   if (screenOutput(echoed, { surface: 'grading' }).tripped) {
-    return toManualReview(
-      ['guardrail_output'],
-      result.confidence,
-      result.scanConfidence,
-      transcript,
-    );
+    return toManualReview(['guardrail_output'], result.confidence, scanConfidence, transcript);
   }
 
   // The marks are what an AI-graded written answer earns (`scaledMarks`), so a
@@ -211,13 +235,8 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     ((result.isCorrect === true && partialMarks === 0) ||
       (result.isCorrect === false && partialMarks >= args.maxMarks))
   ) {
-    return toManualReview(
-      ['marks_inconsistent'],
-      result.confidence,
-      result.scanConfidence,
-      transcript,
-    );
+    return toManualReview(['marks_inconsistent'], result.confidence, scanConfidence, transcript);
   }
 
-  return { ...result, partialMarks, transcript };
+  return { ...result, partialMarks, transcript, scanConfidence };
 }

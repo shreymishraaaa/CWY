@@ -182,6 +182,8 @@ export function ScanUpload({ questionId, studentPaperId, disabled, onUploaded }:
           studentPaperId,
           questionId,
           contentType,
+          // Its place in the answer, which names the stored file: page-01, page-02…
+          page: i + 1,
         });
         const { uploadUrl, s3Key } = data.data;
 

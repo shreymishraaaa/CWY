@@ -43,6 +43,24 @@ describe('key construction', () => {
     );
   });
 
+  it('names a page of an answer by its place in the series', () => {
+    const page = (n: number) =>
+      scanKey({
+        tenantId: TENANT,
+        userId: USER,
+        studentPaperId: 'sp1',
+        questionId: 'q1',
+        contentType: 'image/jpeg',
+        page: n,
+      });
+    expect(page(3)).toMatch(
+      new RegExp(`^${S3_ENV}/tenants/${TENANT}/scans/${USER}/sp1/q1/page-03-[0-9a-f-]{36}[.]jpg$`),
+    );
+    expect(page(10)).toMatch(/[/]page-10-[0-9a-f-]{36}[.]jpg$/);
+    // Still the student's own key: the name never moves the prefix.
+    expect(isKeyOwnedBy(page(1), TENANT, USER, 'scans')).toBe(true);
+  });
+
   it('puts the tenant above the category so one prefix bounds a workspace', () => {
     // A per-tenant export or deletion has to be expressible as a single prefix
     // operation rather than a bucket scan.

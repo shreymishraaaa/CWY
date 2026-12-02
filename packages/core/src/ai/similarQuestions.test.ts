@@ -68,7 +68,7 @@ describe('normalizeSimilarDraft', () => {
     ).toBeNull();
   });
 
-  it('keeps a written draft, with its scheme only when it totals the marks', () => {
+  it('keeps a written draft, with its scheme fitted to the marks', () => {
     const base = {
       question: 'Find the HCF of 867 and 255 by Euclid’s division algorithm.',
       options: null,
@@ -88,13 +88,25 @@ describe('normalizeSimilarDraft', () => {
       },
       written,
     );
-    expect(good?.markingScheme).toHaveLength(2);
+    expect(good?.markingScheme).toEqual([
+      { step: 'Division steps', marks: 1.5 },
+      { step: 'HCF', marks: 0.5 },
+    ]);
+    // Out by a mark: kept, and made to total the question rather than dropped.
     const off = normalizeSimilarDraft(
-      { ...base, markingScheme: [{ step: 'Division steps', marks: 3 }] },
+      {
+        ...base,
+        markingScheme: [
+          { step: 'Division steps', marks: 2 },
+          { step: 'HCF', marks: 1 },
+        ],
+      },
       written,
     );
     expect(off).not.toBeNull();
-    expect(off?.markingScheme).toEqual([]);
+    const fitted = off?.markingScheme ?? [];
+    expect(fitted.reduce((sum, s) => sum + s.marks, 0)).toBe(2);
+    expect(fitted.map((s) => s.step)).toEqual(['Division steps', 'HCF']);
   });
 
   it('drops a written draft with options, or with no answer', () => {

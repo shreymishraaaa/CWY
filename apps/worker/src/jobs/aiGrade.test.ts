@@ -13,11 +13,13 @@ const mocks = vi.hoisted(() => ({
   finalize: vi.fn(),
   publish: vi.fn(),
   read: vi.fn(),
+  figures: vi.fn(),
 }));
 vi.mock('@cwy/db', () => ({ prisma: mocks.db }));
 vi.mock('@cwy/config', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@cwy/core/ai', () => ({ gradeAnswer: mocks.grade, mimeForKey: () => 'image/png' }));
 vi.mock('@cwy/core', () => ({
+  figureMediaFor: mocks.figures,
   finalizeAttempt: mocks.finalize,
   questionAskedAgain: vi.fn(() => false),
   servedQuestionIdFor: vi.fn(async () => null),
@@ -54,6 +56,7 @@ beforeEach(() => {
     grade: 'TEN',
     allocatedSeconds: 60,
     maxMarks: 2,
+    images: [],
   });
   mocks.db.attempt.findUnique.mockResolvedValue({
     id: 'attempt',
@@ -174,5 +177,35 @@ describe('an answer scanned over several pages', () => {
   it('falls back to the job’s key for an attempt from before pages', async () => {
     await processAiGrade(job);
     expect(mocks.read.mock.calls.map(([key]) => key)).toEqual(['scan.png']);
+  });
+});
+
+describe('a question with a picture', () => {
+  const figure = { data: Buffer.from('figure'), mimeType: 'image/png' };
+
+  it('is graded with the picture the try showed, ahead of the answer', async () => {
+    const images = [{ key: 'question-images/fig.png', width: 10, height: 10, alt: null }];
+    mocks.db.question.findUnique.mockResolvedValue({
+      id: 'question',
+      prompt: 'In the figure, find x.',
+      board: 'CBSE',
+      grade: 'TEN',
+      allocatedSeconds: 60,
+      maxMarks: 2,
+      images,
+    });
+    mocks.figures.mockResolvedValue({ figures: [figure] });
+    await processAiGrade(job);
+    expect(mocks.figures).toHaveBeenCalledWith(expect.objectContaining({ images, figures: [] }));
+    const args = mocks.grade.mock.calls[0]![0];
+    expect(args.questionImages).toEqual([figure]);
+    // The answer's pages stay the answer's: the figure is never one of them.
+    expect(args.images).toHaveLength(1);
+  });
+
+  it('fetches nothing for a question without one', async () => {
+    await processAiGrade(job);
+    expect(mocks.figures).not.toHaveBeenCalled();
+    expect(mocks.grade.mock.calls[0]![0].questionImages).toEqual([]);
   });
 });

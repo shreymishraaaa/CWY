@@ -53,7 +53,7 @@ uploadsRouter.post(
         'studentPaperId, questionId and a supported contentType are required (JPEG, PNG, WEBP, HEIC).',
       );
     }
-    const { studentPaperId, questionId, contentType } = parsed.data;
+    const { studentPaperId, questionId, contentType, page } = parsed.data;
 
     // The session must exist, belong to the caller, and still be open. Signing a
     // URL for a submitted paper would let a student attach work after the fact.
@@ -82,6 +82,7 @@ uploadsRouter.post(
       studentPaperId,
       questionId,
       contentType,
+      page,
     });
     const uploadUrl = await presignPut(s3Key, contentType);
 

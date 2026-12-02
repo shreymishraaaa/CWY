@@ -133,6 +133,8 @@ export const scanPresignBody = z.object({
   studentPaperId: z.string().min(1),
   questionId: z.string().min(1),
   contentType: z.enum(Object.keys(UPLOAD_CONTENT_TYPES) as [keyof typeof UPLOAD_CONTENT_TYPES]),
+  /** Which page of the answer is being uploaded, from 1: it names the stored file. */
+  page: z.number().int().min(1).max(MAX_SCAN_PAGES).optional(),
 });
 
 export const doubtPresignBody = z.object({

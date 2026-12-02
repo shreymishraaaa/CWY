@@ -7,9 +7,11 @@ import {
   scanKeysOf,
   type AiGradeJobData,
   type AiGradeJobResult,
+  type QuestionImageItem,
 } from '@cwy/config/contracts';
 import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
 import {
+  figureMediaFor,
   finalizeAttempt,
   questionAskedAgain,
   servedQuestionIdFor,
@@ -25,7 +27,8 @@ import { getObjectBytes, ObjectTooLargeError, publishExamEvent } from '@cwy/util
  * either receives the verdict over SSE or polls `GET /jobs/:jobId`. This worker:
  *
  *   1. loads the question (with its answer key) and the pending attempt,
- *   2. attaches the original scan directly when there is one, then grades,
+ *   2. attaches the question's own pictures, then every page of the scan when
+ *      there is one, in order, and grades against the marking scheme,
  *   3. leaves the attempt pending for a human on an inconclusive result,
  *   4. otherwise runs the SAME ladder and persistence as the MCQ path.
  *
@@ -272,6 +275,27 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
         : '[The student answer is supplied in the attached image.]';
   }
 
+  // The question's own pictures — of the question this try showed, as the
+  // student was shown them — go ahead of the answer, so an answer about a
+  // figure is marked by a model that can see it. Within what one request can
+  // carry after the answer's pages; a picture that cannot be read is left out
+  // (`figureMediaFor` never throws), and the answer is marked without it.
+  const questionImages: AiMedia[] = [];
+  if (question.images.length > 0) {
+    const { figures = [] } = await figureMediaFor({
+      images: question.images as unknown as QuestionImageItem[],
+      figures: [],
+      options: [],
+    });
+    let room =
+      MAX_SCAN_BYTES - (gradingImages ?? []).reduce((sum, page) => sum + page.data.byteLength, 0);
+    for (const figure of figures) {
+      if (figure.data.byteLength > room) break;
+      room -= figure.data.byteLength;
+      questionImages.push(figure);
+    }
+  }
+
   const startedAt = Date.now();
   const grade = await gradeAnswer({
     // Marked against the question this try showed, out of the paper question's
@@ -287,6 +311,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     grade: question.grade,
     attemptIndex,
     images: gradingImages,
+    questionImages,
   });
 
   logger.info('ai-grade graded', {
@@ -305,6 +330,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     answerMethod,
     imageBytes: gradingImages?.reduce((sum, page) => sum + page.data.byteLength, 0) ?? null,
     pages: gradingImages?.length ?? 0,
+    figures: questionImages.length,
   });
 
   // Inconclusive — a guardrail trip, an unsupported language, or the model

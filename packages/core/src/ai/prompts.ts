@@ -168,6 +168,39 @@ export interface CommonError {
   code?: string | null;
 }
 
+/** What the grader is told a picture of the question is, as it is attached. */
+export const QUESTION_FIGURE_LABEL = 'Question figure';
+
+/** The labels of a question's `figures` pictures, in the order they are attached. */
+export function questionFigureLabels(figures: number): string[] {
+  if (figures <= 0) return [];
+  if (figures === 1) return [QUESTION_FIGURE_LABEL];
+  return Array.from(
+    { length: figures },
+    (_, i) => `${QUESTION_FIGURE_LABEL} ${i + 1} of ${figures}`,
+  );
+}
+
+/**
+ * The note that a question's own pictures are attached ahead of the answer:
+ * they are what the student was shown, and the answer is marked against them,
+ * but they are never the student's work, never transcribed and never what the
+ * reading confidence is about.
+ */
+function questionFiguresNote(figures: number): string {
+  if (figures <= 0) return '';
+  const many = figures > 1;
+  const label = many ? `${QUESTION_FIGURE_LABEL} n of ${figures}` : QUESTION_FIGURE_LABEL;
+  const them = many ? 'them' : 'it';
+  return (
+    `The question's own ${many ? `${figures} figures are` : 'figure is'} attached first, ` +
+    `labelled "${label}". ${many ? 'They are' : 'It is'} part of the question as the student ` +
+    `was shown it, not the student's work: use ${them} to understand the question and to check ` +
+    `the answer against it, never give ${them} credit as the student's, and leave ${them} out ` +
+    `of the transcript and of scanConfidence.\n`
+  );
+}
+
 export function gradingHumanPrompt({
   questionText,
   maxMarks,
@@ -178,6 +211,7 @@ export function gradingHumanPrompt({
   hintStrength,
   hasImage = false,
   pages = 1,
+  figures = 0,
 }: {
   /** The question the answer answers — a similar one at a later try. */
   questionText: string;
@@ -191,6 +225,8 @@ export function gradingHumanPrompt({
   hasImage?: boolean;
   /** How many images the answer is: the pages of one answer, in order. */
   pages?: number;
+  /** How many of the question's own pictures are attached ahead of the answer. */
+  figures?: number;
 }): string {
   const errorsJson = JSON.stringify(commonErrors);
   return (
@@ -203,10 +239,11 @@ export function gradingHumanPrompt({
     `IDEAL ANSWER:\n${idealAnswer}\n\n` +
     `COMMON ERRORS (with deduction weights):\n${errorsJson}\n\n` +
     `HINT LEVEL: ${hintStrength}\n` +
+    questionFiguresNote(figures) +
     (hasImage && pages > 1
       ? `The student's handwritten answer is attached as ${pages} images: pages 1 to ${pages} of ONE answer, in order, each image preceded by its label "Page n of ${pages}". Read every page and grade them together as the authoritative answer, including the working, diagrams and mathematical layout on every page. scanConfidence is for the least readable page. In the transcript, copy every page in order and start each page after the first on its own line reading [Page n]. If a page is genuinely unreadable, set manualReview to true.\n\n`
       : hasImage
-        ? `An image of the student's handwritten answer is attached. Grade the image directly as the authoritative answer, including its working, diagrams and mathematical layout. If it is genuinely unreadable, set manualReview to true.\n\n`
+        ? `An image of the student's handwritten answer is attached${figures > 0 ? `, labelled "Page 1 of 1"` : ''}. Grade the image directly as the authoritative answer, including its working, diagrams and mathematical layout. If it is genuinely unreadable, set manualReview to true.\n\n`
         : '\n') +
     `STUDENT ANSWER:\n<student_answer>\n${answerText}\n</student_answer>\n`
   );

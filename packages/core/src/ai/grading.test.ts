@@ -7,7 +7,7 @@ vi.mock('./providers/openrouter', () => ({
   DEFAULT_MAX_OUTPUT_TOKENS: 2_048,
 }));
 import { ANSWER_SCAN_MODEL } from '@cwy/config/contracts';
-import { gradeAnswer, gradingOutputTokens } from './grading';
+import { gradeAnswer, gradingOutputTokens, transcriptLimit } from './grading';
 import {
   gradingHumanPrompt,
   gradingSystemPrompt,
@@ -123,12 +123,14 @@ describe('scan reading confidence', () => {
 });
 
 describe('marks', () => {
-  it('sends the question and its maximum to the grader', async () => {
+  it('sends the question, its maximum and its marking scheme to the grader', async () => {
     generate.mockResolvedValue(verdict(0.9));
     await gradeAnswer(input);
     const { user } = generate.mock.calls[0]![0] as { user: string };
     expect(user).toContain('QUESTION:\nSolve 2x = 8.');
     expect(user).toContain('MAX MARKS: 2');
+    expect(user).toContain('MARKING SCHEME:\nOne mark for the correct solution.');
+    expect(user).toContain('IDEAL ANSWER:\nx = 4');
   });
 
   it.each([
@@ -209,5 +211,70 @@ describe('an answer scanned over several pages', () => {
     });
     expect(one).toContain("An image of the student's handwritten answer is attached.");
     expect(one).not.toContain('[Page n]');
+    expect(one).not.toContain('Question figure');
+  });
+
+  it('keeps the whole transcript of a long answer, page by page', async () => {
+    const long = 'x = 4 '.repeat(4_000).trim();
+    expect(long.length).toBeGreaterThan(transcriptLimit(1));
+    generate.mockResolvedValueOnce(verdict(0.93, { transcript: long }));
+    const result = await gradeAnswer({ ...input, images: [page, page, page] });
+    expect(result.transcript).toBe(long);
+    expect(transcriptLimit(10)).toBeGreaterThan(transcriptLimit(3));
+  });
+});
+
+describe('a question with a picture', () => {
+  const figure = { data: Buffer.from('figure'), mimeType: 'image/png' };
+  const page = { data: Buffer.from('page'), mimeType: 'image/jpeg' };
+
+  it('shows the grader the figure ahead of the answer, each named for what it is', async () => {
+    generate.mockResolvedValueOnce(verdict(0.93));
+    await gradeAnswer({ ...input, questionImages: [figure] });
+    const call = generate.mock.calls[0]![0];
+    expect(call.images).toEqual([figure, input.images[0]]);
+    expect(call.imageLabels).toEqual(['Question figure', 'Page 1 of 1']);
+    expect(call.model).toBe(ANSWER_SCAN_MODEL);
+    expect(call.user).toContain(
+      `The question's own figure is attached first, labelled "Question figure".`,
+    );
+    expect(call.user).toContain('leave it out of the transcript and of scanConfidence');
+    expect(call.user).toContain('answer is attached, labelled "Page 1 of 1"');
+  });
+
+  it('puts every figure before every page, in order', async () => {
+    generate.mockResolvedValueOnce(verdict(0.93));
+    await gradeAnswer({ ...input, images: [page, page], questionImages: [figure, figure] });
+    const call = generate.mock.calls[0]![0];
+    expect(call.images).toHaveLength(4);
+    expect(call.imageLabels).toEqual([
+      'Question figure 1 of 2',
+      'Question figure 2 of 2',
+      'Page 1 of 2',
+      'Page 2 of 2',
+    ]);
+    expect(call.maxOutputTokens).toBe(gradingOutputTokens(2));
+  });
+
+  it('shows the figure with a typed answer too, which is still not a scan', async () => {
+    generate.mockResolvedValueOnce(verdict(0.9));
+    const result = await gradeAnswer({
+      ...input,
+      images: undefined,
+      answerText: 'x = 4',
+      questionImages: [figure],
+    });
+    const call = generate.mock.calls[0]![0];
+    expect(call.images).toEqual([figure]);
+    expect(call.imageLabels).toEqual(['Question figure']);
+    // The default model reads it; the answer-scan model is for a student's copy.
+    expect(call.model).toBeUndefined();
+    expect(call.timeoutMs).toBe(60_000);
+    expect(result).toMatchObject({
+      isCorrect: true,
+      manualReview: false,
+      scanConfidence: null,
+      transcript: '',
+    });
   });
 });
