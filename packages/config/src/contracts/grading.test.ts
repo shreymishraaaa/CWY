@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SCAN_PAGES, scanKeysOf } from './grading';
+import { MAX_SCAN_PAGES, scanKeysOf, scanPageLabels } from './grading';
 
 describe('the pages of a scanned answer', () => {
   it('are every page, in order, when the attempt has pages', () => {
@@ -15,7 +15,13 @@ describe('the pages of a scanned answer', () => {
     expect(scanKeysOf({ s3Key: null, scanKeys: [] })).toEqual([]);
   });
 
-  it('stop at a few sides of a copy', () => {
-    expect(MAX_SCAN_PAGES).toBe(5);
+  it('stop at ten sides of a copy', () => {
+    expect(MAX_SCAN_PAGES).toBe(10);
+  });
+
+  it('are named to the grader in order, and a one-page scan is not named at all', () => {
+    expect(scanPageLabels(3)).toEqual(['Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3']);
+    expect(scanPageLabels(1)).toEqual([]);
+    expect(scanPageLabels(0)).toEqual([]);
   });
 });

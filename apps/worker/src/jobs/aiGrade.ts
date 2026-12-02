@@ -4,6 +4,7 @@ import { logger } from '@cwy/config';
 import {
   MAX_IMAGE_BYTES,
   MAX_SCAN_BYTES,
+  scanKeysOf,
   type AiGradeJobData,
   type AiGradeJobResult,
 } from '@cwy/config/contracts';
@@ -43,8 +44,6 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
     s3Key,
     s3Keys,
   } = job.data;
-  // A scan's pages, in order. A job from before pages carries one key.
-  const scanPages = s3Keys?.length ? s3Keys : s3Key ? [s3Key] : [];
 
   const [session, paperQuestion, attempt] = await Promise.all([
     prisma.studentPaper.findUnique({ where: { id: studentPaperId } }),
@@ -69,6 +68,19 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJ
       : await prisma.question.findUnique({ where: { id: servedQuestionId } });
   if (!question) throw new Error(`Question ${servedQuestionId} not found for grade job`);
   const journey = session.journey;
+
+  // A scan's pages, in order — read from the attempt the API wrote before it
+  // queued this job, so every page reaches the grader whichever API version
+  // queued it. The job's own keys are the fallback; one from before pages
+  // carries only the first.
+  const attemptPages = attempt ? scanKeysOf(attempt) : [];
+  const scanPages = attemptPages.length
+    ? attemptPages
+    : s3Keys?.length
+      ? s3Keys
+      : s3Key
+        ? [s3Key]
+        : [];
 
   /**
    * The payload's tenant must match the root record's.

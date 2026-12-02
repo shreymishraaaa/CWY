@@ -185,13 +185,14 @@ describe('an answer scanned over several pages', () => {
     expect(call.model).toBe(ANSWER_SCAN_MODEL);
     expect(call.maxOutputTokens).toBe(gradingOutputTokens(3));
     expect(call.user).toContain('attached as 3 images: pages 1 to 3 of ONE answer, in order');
+    expect(call.imageLabels).toEqual(['Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3']);
     expect(call.user).toContain('[Page n]');
   });
 
   it('keeps a one-page scan and a typed answer at the default output cap', () => {
     expect(gradingOutputTokens(1)).toBe(2_048);
     expect(gradingOutputTokens(0)).toBe(2_048);
-    expect(gradingOutputTokens(5)).toBeGreaterThan(gradingOutputTokens(2));
+    expect(gradingOutputTokens(10)).toBeGreaterThan(gradingOutputTokens(2));
   });
 
   it('asks a one-page scan exactly as before', () => {

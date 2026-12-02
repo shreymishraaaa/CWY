@@ -149,3 +149,30 @@ describe('answers flagged for teacher review', () => {
     expect(mocks.finalize).not.toHaveBeenCalled();
   });
 });
+
+describe('an answer scanned over several pages', () => {
+  it('grades every page the attempt holds, in order, even from a job that carries one key', async () => {
+    mocks.db.attempt.findUnique.mockResolvedValue({
+      id: 'attempt',
+      isCorrect: null,
+      reviewReason: null,
+      secondsTaken: 10,
+      answerMethod: 'SCAN',
+      s3Key: 'page-1.png',
+      scanKeys: ['page-1.png', 'page-2.png', 'page-3.png'],
+    });
+    await processAiGrade(job);
+    expect(mocks.read.mock.calls.map(([key]) => key)).toEqual([
+      'page-1.png',
+      'page-2.png',
+      'page-3.png',
+    ]);
+    expect(mocks.grade.mock.calls[0]![0].images).toHaveLength(3);
+    expect(mocks.grade.mock.calls[0]![0].answerText).toContain('3 attached images');
+  });
+
+  it('falls back to the job’s key for an attempt from before pages', async () => {
+    await processAiGrade(job);
+    expect(mocks.read.mock.calls.map(([key]) => key)).toEqual(['scan.png']);
+  });
+});

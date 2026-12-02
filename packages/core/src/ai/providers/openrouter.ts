@@ -90,6 +90,11 @@ export interface GenerateJsonArgs<T> {
    */
   deadline?: number;
   images?: AiMedia[];
+  /**
+   * A label sent just before each image, in the same order — what that image
+   * is ("Page 2 of 3"), so a model shown several cannot take them out of order.
+   */
+  imageLabels?: readonly string[];
   /** Tutors keep their existing three-attempt, 30s-per-attempt budget. */
   interactive?: boolean;
   surface?: string;
@@ -122,18 +127,25 @@ function isRetryable(error: unknown): boolean {
   return error.status === 429 || (error.status >= 500 && error.status < 600);
 }
 
-function userContent(args: {
+/** The user turn: each attachment (after its label, when it has one), then the text. */
+export function userContent(args: {
   user: string;
   images?: AiMedia[];
+  imageLabels?: readonly string[];
 }): string | ChatCompletionContentPart[] {
   if (!args.images?.length) return args.user;
-  const parts: ChatCompletionContentPart[] = args.images.map((media, index) => {
+  const parts: ChatCompletionContentPart[] = args.images.flatMap((media, index) => {
     const url = `data:${media.mimeType};base64,${Buffer.from(media.data).toString('base64')}`;
+    const label = args.imageLabels?.[index]?.trim();
+    const labelled: ChatCompletionContentPart[] = label ? [{ type: 'text', text: label }] : [];
     if (media.mimeType === 'application/pdf') {
-      return { type: 'file', file: { filename: `document-${index + 1}.pdf`, file_data: url } };
+      return [
+        ...labelled,
+        { type: 'file', file: { filename: `document-${index + 1}.pdf`, file_data: url } },
+      ];
     }
     if (media.mimeType.startsWith('image/')) {
-      return { type: 'image_url', image_url: { url } };
+      return [...labelled, { type: 'image_url', image_url: { url } }];
     }
     throw new UnsupportedMedia(`Unsupported AI input type: ${media.mimeType}`);
   });

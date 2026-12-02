@@ -16,7 +16,7 @@
  */
 
 import { type Board, type Grade } from '@cwy/config';
-import { ANSWER_SCAN_MODEL, MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
+import { ANSWER_SCAN_MODEL, MIN_SCAN_CONFIDENCE, scanPageLabels } from '@cwy/config/contracts';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   MULTIMODAL_TIMEOUT_MS,
@@ -138,6 +138,9 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
     images: args.images,
+    // Every page of a scan is named as it is attached, so the order the
+    // student put them in is the order the grader reads them.
+    imageLabels: scanPageLabels(args.images?.length ?? 0),
     // One reader for every answer copy, pinned in code (ANSWER_SCAN_MODEL).
     model: hasImage ? ANSWER_SCAN_MODEL : undefined,
     timeoutMs: hasImage ? MULTIMODAL_TIMEOUT_MS : undefined,

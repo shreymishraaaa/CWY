@@ -204,7 +204,7 @@ export function gradingHumanPrompt({
     `COMMON ERRORS (with deduction weights):\n${errorsJson}\n\n` +
     `HINT LEVEL: ${hintStrength}\n` +
     (hasImage && pages > 1
-      ? `The student's handwritten answer is attached as ${pages} images: pages 1 to ${pages} of ONE answer, in order. Grade them together as the authoritative answer, including the working, diagrams and mathematical layout on every page. scanConfidence is for the least readable page. In the transcript, copy every page in order and start each page after the first on its own line reading [Page n]. If a page is genuinely unreadable, set manualReview to true.\n\n`
+      ? `The student's handwritten answer is attached as ${pages} images: pages 1 to ${pages} of ONE answer, in order, each image preceded by its label "Page n of ${pages}". Read every page and grade them together as the authoritative answer, including the working, diagrams and mathematical layout on every page. scanConfidence is for the least readable page. In the transcript, copy every page in order and start each page after the first on its own line reading [Page n]. If a page is genuinely unreadable, set manualReview to true.\n\n`
       : hasImage
         ? `An image of the student's handwritten answer is attached. Grade the image directly as the authoritative answer, including its working, diagrams and mathematical layout. If it is genuinely unreadable, set manualReview to true.\n\n`
         : '\n') +

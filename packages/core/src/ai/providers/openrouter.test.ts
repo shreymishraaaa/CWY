@@ -44,6 +44,7 @@ import {
   generateOpenRouterJson,
   OpenRouterNotConfigured,
   OpenRouterQuotaExhausted,
+  userContent,
 } from './openrouter';
 import { AiNotConfigured, AiQuotaExhausted } from './errors';
 
@@ -447,5 +448,29 @@ describe('generateImage', () => {
     expect(imageFromDataUrl('data:text/html;base64,PGI+')).toBeNull();
     expect(imageFromDataUrl('data:image/png;base64,')).toBeNull();
     expect(imageFromDataUrl(42)).toBeNull();
+  });
+});
+
+describe('the user turn of a call with several pictures', () => {
+  const page = (n: number) => ({ data: Buffer.from(`page ${n}`), mimeType: 'image/jpeg' });
+
+  it('names each picture just before it, in order, then gives the text', () => {
+    const parts = userContent({
+      user: 'Grade this.',
+      images: [page(1), page(2)],
+      imageLabels: ['Page 1 of 2', 'Page 2 of 2'],
+    }) as { type: string; text?: string }[];
+    expect(parts.map((part) => (part.type === 'text' ? part.text : part.type))).toEqual([
+      'Page 1 of 2',
+      'image_url',
+      'Page 2 of 2',
+      'image_url',
+      'Grade this.',
+    ]);
+  });
+
+  it('sends pictures unlabelled when no labels are given', () => {
+    const parts = userContent({ user: 'Read this.', images: [page(1)] }) as { type: string }[];
+    expect(parts.map((part) => part.type)).toEqual(['image_url', 'text']);
   });
 });

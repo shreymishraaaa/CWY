@@ -23,12 +23,12 @@ export const MIN_SCAN_CONFIDENCE = 0.8;
  * a copy; the pages are read and graded together, in the order the student
  * added them, as one answer.
  */
-export const MAX_SCAN_PAGES = 5;
+export const MAX_SCAN_PAGES = 10;
 
 /**
  * Every page of one scan together, as the grader is sent them in one call. The
- * exam screen shrinks a photo before it uploads it, so a five-page answer is a
- * few megabytes; past this, the answer goes to the teacher instead.
+ * exam screen shrinks a photo before it uploads it, so even a ten-page answer
+ * is several megabytes; past this, the answer goes to the teacher instead.
  */
 export const MAX_SCAN_BYTES = 30 * 1024 * 1024;
 
@@ -37,6 +37,11 @@ export const MAX_SCAN_BYTES = 30 * 1024 * 1024;
  * from before pages has only `s3Key`, its one page. The one reading of both —
  * grading, the report drawer and the review queue all take pages from here.
  */
+/** What the grader is told each page is, in the order the pages are attached. */
+export function scanPageLabels(pages: number): string[] {
+  return pages > 1 ? Array.from({ length: pages }, (_, i) => `Page ${i + 1} of ${pages}`) : [];
+}
+
 export function scanKeysOf(attempt: {
   s3Key?: string | null;
   scanKeys?: readonly string[] | null;

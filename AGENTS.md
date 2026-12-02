@@ -18,9 +18,12 @@ because every curriculum key is built from it (`gradeLabel()` turns `TEN` into
 `ENABLED_QUESTION_TYPES` in `packages/config/src/contracts/authoring.ts` is the
 single allowlist for publishing, seed content and authoring pickers. Written
 answers can be typed or uploaded as a scan (a photo from the camera or a file),
-of up to `MAX_SCAN_PAGES` (5) pages read and graded together as one answer:
+of up to `MAX_SCAN_PAGES` (10) pages read and graded together as one answer:
 `Attempt.scanKeys` holds every page in order, `s3Key` keeps the first for code
-from before pages, and `scanKeysOf` is the one reading of both.
+from before pages, and `scanKeysOf` is the one reading of both. The worker takes
+the pages from the attempt row, and each goes to the grader under its label
+("Page 2 of 3", `scanPageLabels`) in the student's order. A worker from before
+pages grades page 1 only, so check the Worker's deploy after any change here.
 Every scan is read by ONE model, `ANSWER_SCAN_MODEL` (`google/gemini-3.8-flash`),
 pinned in `contracts/grading.ts` — deliberately not a setting, so no deployment
 can swap the reader of a student's copy. The grader is given the question and
