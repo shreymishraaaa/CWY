@@ -36,7 +36,9 @@ marked full. It returns, in the same call, the verdict, its marks out of that
 maximum (`partialMarks`), a reading-confidence score from 0 to 1, and a
 transcript of the handwriting (`Attempt.scanTranscript`) copied by the
 handwriting reader's own rules (`TRANSCRIPTION_RULES`): word for word, layout
-kept, never corrected. The student sees the AI's marks for every graded written
+kept, never corrected. A drawing is copied as drawn — a fixture's matches, a
+circuit's wiring, a graph's plot — and marked as part of the answer, part by
+part, by what it shows (`GRADING_DRAWING_ADDENDUM`). The student sees the AI's marks for every graded written
 try, right or not, with that transcript and the confidence, as each try is
 graded (`ExamWrittenTries`), and both they and their teacher see it on the
 report's question drawer (`GET /reports/:spId/answers/:questionId`). Below

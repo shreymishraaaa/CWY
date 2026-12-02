@@ -180,6 +180,23 @@ describe('transcription', () => {
     expect(TRANSCRIPTION_RULES).toContain('add no word that is not written on it');
   });
 
+  it('copies a circuit by its wiring and a graph by its plot', () => {
+    // Two circuits, one with the voltmeter in series, once read as the same
+    // list of labels: the wiring is what tells them apart.
+    expect(TRANSCRIPTION_RULES).toContain('Voltmeter (V): joined to both ends of Bulb');
+    expect(TRANSCRIPTION_RULES).toContain('each point plotted');
+  });
+});
+
+describe('drawings', () => {
+  it('are marked like any other step, part by part, by what they show', () => {
+    const prompt = gradingSystemPrompt('CBSE', 'TEN');
+    expect(prompt).toContain('is part of the answer and is marked like any other step');
+    expect(prompt).toContain('Mark each part of the marking scheme on its own.');
+    expect(prompt).toContain('a drawing that shows the same\n  thing earns the same marks');
+    expect(prompt).toContain('When the question asks for a drawing and none is drawn');
+  });
+
   it('tells the grader the threshold it is held to', () => {
     expect(gradingSystemPrompt('CBSE', 'TEN')).toContain('If scanConfidence is below 0.8');
   });

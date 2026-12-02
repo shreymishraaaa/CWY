@@ -43,8 +43,8 @@ export const TRANSCRIPTION_RULES = `- Transcribe only what is written by hand. L
 - Write mathematics as plain text, as it appears on the page: x², √2, 3/4, ×, ÷, π, θ,
   ≤, ≥. Use (a+b)/(c+d) for a fraction written over a line.
 - A drawing cannot be copied line by line: a fixture, a table, a flow chart, a tree, a
-  number line, a graph or a labelled figure. Copy what is drawn, every word and number
-  exactly, and add no word that is not written on it. Start with one line, [Diagram:
+  circuit, a number line, a graph or a labelled figure. Copy what is drawn, every word
+  and number exactly, and add no word that is not written on it. Start with one line, [Diagram:
   the headings written on it], the only place its headings go, and end with
   [End of diagram]. A number drawn in a box is [n]; a line drawn across is ---. Each
   line, arrow or bracket that joins things goes on its own line, under the heading of
@@ -54,6 +54,13 @@ export const TRANSCRIPTION_RULES = `- Transcribe only what is written by hand. L
   A fixture: first the teams written down its side, in order, on one line, each as
   written, a boxed one in its box: [1] [2] [3] 4 5 6 --- [11]; then its matches round
   by round: R1: 4 + 5 → 1, and later R2: [3] + (1) → 5.
+  A circuit, or parts joined by wires or arrows: each part by its label or symbol, in
+  the order the wire or arrow joins them, round to where it started: Cell → Key (K) →
+  Bulb → Ammeter (A) → Cell; a part joined to both ends of another on a line of its own:
+  Voltmeter (V): joined to both ends of Bulb.
+  A graph: its axes with their labels and the scale written, each point plotted, with
+  the values it is labelled or sits at on the grid, what is drawn through the points
+  (a straight line, a curve, a bar), and any line drawn to read a value off it.
   A table: row by row, its cells between |. A labelled figure: each label, and the
   part it points to.
   Never correct, complete or judge a drawing: copy what it shows, even where it is wrong.
@@ -166,6 +173,29 @@ ${TRANSCRIPTION_RULES}
 Return the transcript whatever scanConfidence is, even when manualReview is true.
 For a typed answer, transcript is "".`;
 
+/**
+ * How a drawing in an answer is marked: a diagram, a graph, a circuit, a fixture.
+ * It is part of the answer and earns marks like any written step — by what it
+ * shows, part by part, so one wrong wire costs that wire's mark and not the
+ * marks of everything drawn right. The model answer can only describe a drawing
+ * in words, so a drawing is held to what it shows, not to that wording.
+ */
+const GRADING_DRAWING_ADDENDUM = `A drawing in the answer (a diagram, a graph, a circuit, a map, a fixture, a table,
+a flow chart) is part of the answer and is marked like any other step:
+- Mark it against what the question asks to be drawn and the marks the marking scheme
+  gives it: the right kind of drawing with the standard symbols, every part asked for,
+  each label and the part it points to, and how the parts are joined. A graph: axes
+  drawn and labelled, a uniform scale, each point plotted at its values, the line or
+  curve drawn through them, and any value read off it.
+- Mark each part of the marking scheme on its own. A fault in one part of a drawing
+  costs that part's marks and the marks of what is read from it, never the marks of
+  the parts drawn correctly.
+- Mark what is drawn, not how neatly. Words written beside a drawing earn nothing that
+  the drawing itself contradicts.
+- The ideal answer can only describe a drawing in words: a drawing that shows the same
+  thing earns the same marks.
+- When the question asks for a drawing and none is drawn, its marks are not earned.`;
+
 const defaultBoardAddendum =
   (board: Board) =>
   (grade: string): string =>
@@ -174,7 +204,7 @@ const defaultBoardAddendum =
 
 export function gradingSystemPrompt(board: Board, grade: Grade): string {
   const addendum = (BOARD_ADDENDUM[board] ?? defaultBoardAddendum(board))(gradeLabel(grade));
-  return `${GRADING_SYSTEM_PROMPT}\n${addendum}\n${GRADING_INJECTION_GUARD}\n${GRADING_HINT_ADDENDUM}\n${GRADING_SCAN_ADDENDUM}`;
+  return `${GRADING_SYSTEM_PROMPT}\n${addendum}\n${GRADING_INJECTION_GUARD}\n${GRADING_HINT_ADDENDUM}\n${GRADING_SCAN_ADDENDUM}\n${GRADING_DRAWING_ADDENDUM}`;
 }
 
 export interface CommonError {
