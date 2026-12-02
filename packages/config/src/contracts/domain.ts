@@ -398,6 +398,12 @@ export interface TaskCardDTO {
   subtopicId: string;
   subtopicName: string;
   questionText: string;
+  /**
+   * The question's pictures, signed: its figures, and a picture choice's
+   * picture (`option`). Part of the question — a card about a figure cannot
+   * be revised from its text alone.
+   */
+  images?: QuestionImageDTO[];
   questionType?: QuestionType;
   /** MCQ choice text only (no answer key) — powers the one-click reattempt. */
   options?: string[] | null;

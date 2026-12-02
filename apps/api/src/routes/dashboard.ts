@@ -21,6 +21,7 @@ import {
   scopeOfStudent,
 } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
 /**
  * The student dashboard: task cards (the spaced-repetition queue), confidence
@@ -97,6 +98,9 @@ dashboardRouter.get(
             prompt: true,
             maxMarks: true,
             type: true,
+            // Stored keys, signed below (`withPictures`): a figure is part of
+            // the question, so a card about one shows it.
+            images: true,
             // Display text only. The answer key (`correctOptionIdx`) is NOT
             // selected here; the one-click reattempt route loads it separately,
             // server-side.
@@ -165,8 +169,9 @@ dashboardRouter.get(
       }
     }
 
-    ok(
-      res,
+    // Each card's question pictures signed, as every route that shows a student
+    // a question signs them — a stored key shows nothing.
+    const shown = await withPictures(
       cards.map((card) => ({
         id: card.id,
         questionId: card.questionId,
@@ -183,6 +188,7 @@ dashboardRouter.get(
         subtopicId: card.question.subtopic.id,
         subtopicName: card.question.subtopic.name,
         questionText: card.question.prompt ?? '',
+        images: card.question.images,
         questionType: card.question.type,
         options: (card.question.options as unknown as string[] | null) ?? null,
         correctAnswer: withheld.has(card.questionId) ? null : (card.question.correctAnswer ?? null),
@@ -195,6 +201,7 @@ dashboardRouter.get(
         scaffoldSetRef: card.question.scaffoldSetRef ?? null,
       })),
     );
+    ok(res, shown);
   }),
 );
 

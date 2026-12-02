@@ -20,6 +20,7 @@ import { AnimatePresence, motion, useAnimationControls, type PanInfo } from 'fra
 import type { BinColor, TaskCardDTO } from '@/types';
 import { BIN_FILL, BIN_LABEL, BIN_ORDER } from '@/lib/bins';
 import { MathText } from '@/components/exam/MathText';
+import { QuestionFigures } from '@/components/exam/QuestionFigures';
 import { AITutorPanel } from '@/components/exam/AITutorPanel';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
@@ -103,6 +104,9 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
   useEffect(() => {
     if (!flipped) return;
     function handleOutside(e: MouseEvent) {
+      // A figure opened full size sits outside the card, on the page body;
+      // looking at it is not leaving the card.
+      if ((e.target as Element | null)?.closest?.('[data-figure-viewer]')) return;
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setFlipped(false);
       }
@@ -300,6 +304,12 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                   {expanded ? 'Show less' : 'read more'}
                 </motion.button>
               )}
+              {/* The question's figure, small on the front; a tap opens it full size. */}
+              <QuestionFigures
+                images={card.images}
+                className="mt-2 justify-center"
+                imageClassName="max-h-28"
+              />
             </motion.div>
 
             {/* Tab panel — fades/slides in whenever the selected pill changes. */}
@@ -386,6 +396,7 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                   {backExpanded ? 'Show less' : 'Read more'}
                 </button>
               )}
+              <QuestionFigures images={card.images} className="mt-2" imageClassName="max-h-48" />
             </div>
 
             <AnimatePresence mode="wait">
@@ -433,17 +444,30 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                           Reattempt — pick an option
                         </p>
                         <div className="flex flex-col gap-1.5">
-                          {card.options!.map((opt, i) => (
-                            <motion.button
-                              key={i}
-                              whileTap={{ scale: 0.97 }}
-                              disabled={reattempting}
-                              onClick={() => handleReattempt(i)}
-                              className="rounded-lg border border-slate-200 bg-card px-3 py-1.5 text-left text-sm hover:border-slate-400 disabled:opacity-50"
-                            >
-                              <MathText>{opt}</MathText>
-                            </motion.button>
-                          ))}
+                          {card.options!.map((opt, i) => {
+                            // A choice that is a picture is shown as one; a tap
+                            // on it chooses it, as in the exam.
+                            const picture = card.images?.find((image) => image.option === i);
+                            return (
+                              <motion.button
+                                key={i}
+                                whileTap={{ scale: 0.97 }}
+                                disabled={reattempting}
+                                onClick={() => handleReattempt(i)}
+                                className="rounded-lg border border-slate-200 bg-card px-3 py-1.5 text-left text-sm hover:border-slate-400 disabled:opacity-50"
+                              >
+                                <MathText>{opt}</MathText>
+                                {picture && (
+                                  <img
+                                    src={picture.url}
+                                    alt={picture.alt || `Option ${'ABCDEF'[i] ?? i + 1}`}
+                                    draggable={false}
+                                    className="mt-1.5 block h-auto max-h-28 w-auto max-w-full rounded-lg border border-line bg-white p-1 object-contain"
+                                  />
+                                )}
+                              </motion.button>
+                            );
+                          })}
                         </div>
                         <AnimatePresence>
                           {reattemptResult === 'correct' && (

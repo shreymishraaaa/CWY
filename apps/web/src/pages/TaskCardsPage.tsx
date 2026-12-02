@@ -39,6 +39,7 @@ function CardTile({
 }: CardTileProps) {
   const controls = useAnimationControls();
   const key = BIN_VAR_KEY[card.currentBin];
+  const figure = card.images?.find((image) => image.option == null);
 
   // Single source of truth for this tile's opacity/position — handles the
   // mount-in pop AND the fade when its expanded modal is open, without
@@ -106,6 +107,16 @@ function CardTile({
       <div className="line-clamp-2 text-fs-13" style={{ color: 'var(--text-body)' }}>
         <MathText>{card.questionText || 'Question'}</MathText>
       </div>
+      {/* A small look at the figure, so a picture question is known in the
+          column; the opened card shows it full and tappable. */}
+      {figure && (
+        <img
+          src={figure.url}
+          alt={figure.alt || 'Figure'}
+          draggable={false}
+          className="mt-1.5 block h-auto max-h-16 w-auto max-w-full rounded-md border border-line bg-white p-0.5 object-contain"
+        />
+      )}
     </motion.div>
   );
 }
