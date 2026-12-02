@@ -22,6 +22,7 @@ import { requireAuth, requireTenantContext, capabilityContext } from '../middlew
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
+import { papersRemovedByTeacher } from '../lib/access';
 
 /**
  * The caller's own profile.
@@ -459,7 +460,13 @@ profileRouter.get(
   '/homework',
   requireTenantContext,
   asyncHandler(async (req, res) => {
-    ok(res, await listStudentHomework(req.tenant!.id, req.user!.id));
+    const lists = await listStudentHomework(req.tenant!.id, req.user!.id);
+    // TEMPORARY — homework on a paper its teacher removed goes with the paper.
+    const removed = await papersRemovedByTeacher(lists.map((list) => list.paperId));
+    ok(
+      res,
+      lists.filter((list) => !removed.has(list.paperId)),
+    );
   }),
 );
 

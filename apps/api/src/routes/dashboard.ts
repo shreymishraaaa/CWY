@@ -16,6 +16,7 @@ import { param } from '../lib/params';
 import {
   canAccessStudent,
   questionInOpenSitting,
+  questionsOfRemovedPapers,
   questionOnUnsatTeacherPaper,
   questionsWithAnswerWithheld,
   scopeOfStudent,
@@ -67,12 +68,18 @@ dashboardRouter.get(
           ?.conceptKey ?? null)
       : null;
 
+    // TEMPORARY — the cards of a paper its teacher removed leave its student's
+    // board; a teacher reading the same board still sees them.
+    const removedQuestions =
+      req.user!.id === studentId ? await questionsOfRemovedPapers(req.tenant!.id) : [];
+
     const cards = await prisma.taskCard.findMany({
       where: {
         // This workspace's cards only: the same person keeps a separate board
         // in each workspace, and a teacher here is not entitled to the others.
         tenantId: req.tenant!.id,
         studentId,
+        ...(removedQuestions.length ? { questionId: { notIn: removedQuestions } } : {}),
         // Scoped strictly to one board+grade — combinations are never mixed.
         question: {
           board: scope.board,

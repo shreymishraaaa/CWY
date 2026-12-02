@@ -8,11 +8,12 @@
  *
  *  - A paper never published (still being read, failed, or ready to publish)
  *    is deleted. A read still running finds nothing when it ends, and stops.
- *  - A published paper is WITHDRAWN, never deleted (`Paper.withdrawnAt`, the
- *    rule CWY's own past papers follow): it leaves every list and cannot be
- *    started, a student part-way through can still finish, and every report
- *    and review card that points at it keeps working. Its upload leaves the
- *    teacher's list with it.
+ *  - A published paper is WITHDRAWN, never deleted (`Paper.withdrawnAt`; its
+ *    sittings forbid deleting it): it leaves the teacher's list, and its
+ *    students' side entirely — Assigned, homework, their results and reports,
+ *    reopening the exam, its review cards (`removedTeacherPaperWhere` in
+ *    `lib/access.ts`, and its call sites, each marked TEMPORARY). The rows all
+ *    stay, and the teacher's analytics keep the results.
  *
  * Only the teacher who set it, in this workspace, and never a paper of a
  * previous year's class, which is read-only.

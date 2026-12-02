@@ -15,7 +15,12 @@ import { capabilityContext, requireAuth, requireTenantContext } from '../middlew
 import { answerReviewScope } from '../lib/answerReviewScope';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
-import { canAccessPaper, canAccessStudent, scopeOfStudent } from '../lib/access';
+import {
+  canAccessPaper,
+  canAccessStudent,
+  papersRemovedByTeacher,
+  scopeOfStudent,
+} from '../lib/access';
 import { subjectsReadableForStudent } from '../lib/teacherScope';
 import { fail, ok } from '../lib/envelope';
 
@@ -279,7 +284,13 @@ studentReportsRouter.get(
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
     const subjects = await subjectsReadableForStudent(req, studentId);
     const inputs = await loadStudentSheetInputs(req.tenant!.id, studentId, subjects);
-    ok(res, inputs.map(sheetOption));
+    // TEMPORARY — a paper its teacher removed leaves its student's results; the
+    // teacher's view of the same student keeps it.
+    const removed =
+      req.user!.id === studentId
+        ? await papersRemovedByTeacher(inputs.map((input) => input.paperId))
+        : new Set<string>();
+    ok(res, inputs.filter((input) => !removed.has(input.paperId)).map(sheetOption));
   }),
 );
 

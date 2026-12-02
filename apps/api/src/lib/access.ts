@@ -80,12 +80,14 @@ export async function canAccessPaper(req: Request, studentPaperId: string): Prom
   // would be evaluating a row the caller was never entitled to know exists.
   const session = await prisma.studentPaper.findFirst({
     where: { id: studentPaperId, tenantId: tenant.id },
-    select: { studentId: true, paper: { select: { classroomId: true } } },
+    select: { studentId: true, paperId: true, paper: { select: { classroomId: true } } },
   });
   if (!session) return false;
   const classroomId = session.paper.classroomId;
 
   if (req.user?.id === session.studentId) {
+    // TEMPORARY — a paper its teacher removed is gone from its students' side.
+    if ((await papersRemovedByTeacher([session.paperId])).size > 0) return false;
     return !classroomId || studentInClassroomNow(tenant.id, session.studentId, classroomId);
   }
   if (await canAccessStudent(req, session.studentId)) return true;
@@ -311,3 +313,54 @@ export const beatYourBestPaperWhere = {
   withdrawnAt: null,
   NOT: [teacherSetPaperWhere, { id: { startsWith: DIAGNOSTIC_PAPER_PREFIX } }],
 } satisfies Prisma.PaperWhereInput;
+
+// ───────────── TEMPORARY: papers a teacher removed (teacherPaperRemoval.ts) ─────────────
+
+/**
+ * TEMPORARY — a paper its teacher removed from My papers: a teacher-set paper
+ * that has been withdrawn. Only that Remove withdraws one; CWY's own past
+ * papers are withdrawn from the platform console, and theirs is a different
+ * rule (their sittings and reports stay). Its students no longer meet it
+ * anywhere — not in Assigned or homework, not in their results or reports,
+ * not by reopening the exam, not as review cards. Nothing is deleted, and its
+ * teachers keep their records. Taken out with the Remove button.
+ */
+export const removedTeacherPaperWhere = {
+  AND: [teacherSetPaperWhere, { withdrawnAt: { not: null } }],
+} satisfies Prisma.PaperWhereInput;
+
+/** TEMPORARY — of these papers, the ones their teacher removed. */
+export async function papersRemovedByTeacher(paperIds: readonly string[]): Promise<Set<string>> {
+  if (paperIds.length === 0) return new Set();
+  const removed = await prisma.paper.findMany({
+    where: { id: { in: [...new Set(paperIds)] }, ...removedTeacherPaperWhere },
+    select: { id: true },
+  });
+  return new Set(removed.map((paper) => paper.id));
+}
+
+/**
+ * TEMPORARY — the questions whose review cards leave a student's board: on a
+ * paper this workspace's teacher removed, and on no paper still standing that
+ * the workspace can see. A mini test spun off a class paper shares its
+ * questions, and removing the mini test must not take the class paper's
+ * cards with it.
+ */
+export async function questionsOfRemovedPapers(tenantId: string): Promise<string[]> {
+  const removed = await prisma.paper.findMany({
+    where: { ownerTenantId: tenantId, ...removedTeacherPaperWhere },
+    select: { questionIds: true },
+  });
+  const ids = [...new Set(removed.flatMap((paper) => paper.questionIds))];
+  if (ids.length === 0) return [];
+  const standing = await prisma.paper.findMany({
+    where: {
+      questionIds: { hasSome: ids },
+      OR: [{ ownerTenantId: tenantId }, { visibility: 'GLOBAL' }],
+      NOT: removedTeacherPaperWhere,
+    },
+    select: { questionIds: true },
+  });
+  const kept = new Set(standing.flatMap((paper) => paper.questionIds));
+  return ids.filter((id) => !kept.has(id));
+}

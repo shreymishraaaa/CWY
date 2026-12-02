@@ -62,7 +62,7 @@ import {
 import { requireAuth, requireVerified, requireTenantContext } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
-import { teacherSetPaperWhere } from '../lib/access';
+import { papersRemovedByTeacher, teacherSetPaperWhere } from '../lib/access';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 import { withPictures } from '../lib/questionImages';
@@ -94,6 +94,8 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
   // 404, never 403: the existence of another student's session is not ours to
   // confirm.
   if (!session || session.studentId !== studentId) return null;
+  // TEMPORARY — a paper its teacher removed cannot be reopened, even part-sat.
+  if ((await papersRemovedByTeacher([session.paperId])).size > 0) return null;
   const paper = await prisma.paper.findUnique({
     where: { id: session.paperId },
     select: { classroomId: true },

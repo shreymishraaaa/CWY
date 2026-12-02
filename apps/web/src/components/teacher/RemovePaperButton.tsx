@@ -3,9 +3,11 @@
 // `teacherPaperRemoval.ts`, and their one use and one mount line: removing the
 // feature is deleting the two files and those two lines.
 //
-// A paper never published is deleted. A published one is withdrawn: students
-// can no longer start it, and what they have already done — reports, marks,
-// review cards — stays. The confirmation says which before anything happens.
+// A paper never published is deleted. A published one is withdrawn and leaves
+// its students' side entirely — Assigned, their results and reports, its review
+// cards (`removedTeacherPaperWhere` in the API) — while nothing is deleted and
+// the teacher's analytics keep it. The confirmation says which before anything
+// happens.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiDelete, apiErrorMessage } from '@/lib/api';
 import type { CustomPaperStatus } from '@/types';
@@ -36,7 +38,7 @@ export function RemovePaperButton({
   const published = status === 'published';
   const confirm = () => {
     const message = published
-      ? `Remove “${title}”?\n\nIt will be withdrawn: students can no longer start it, and it leaves your list. What students have already done — their reports, marks and review cards — stays.`
+      ? `Remove “${title}”?\n\nIt leaves your list and your students’ dashboards: they can no longer start or reopen it, and its results and review cards disappear from their side. Nothing is deleted — your analytics keep their results.`
       : `Remove “${title}”?\n\nThis upload will be deleted. This cannot be undone.`;
     if (window.confirm(message)) remove.mutate();
   };
