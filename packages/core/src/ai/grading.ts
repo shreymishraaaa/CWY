@@ -16,7 +16,12 @@
  */
 
 import { type Board, type Grade } from '@cwy/config';
-import { ANSWER_SCAN_MODEL, MIN_SCAN_CONFIDENCE, scanPageLabels } from '@cwy/config/contracts';
+import {
+  ANSWER_SCAN_MODEL,
+  MIN_SCAN_CONFIDENCE,
+  passesWrittenAnswer,
+  scanPageLabels,
+} from '@cwy/config/contracts';
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   MULTIMODAL_TIMEOUT_MS,
@@ -238,5 +243,19 @@ export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
     return toManualReview(['marks_inconsistent'], result.confidence, scanConfidence, transcript);
   }
 
-  return { ...result, partialMarks, transcript, scanConfidence };
+  // Right is the pass mark's to say (`passesWrittenAnswer`), not the marker's
+  // yes or no: 3 of 5 is below the pass mark whatever the model called it, and
+  // 4 of 5 above it. A right answer carries no hint.
+  const isCorrect =
+    result.isCorrect === null || args.maxMarks <= 0
+      ? result.isCorrect
+      : passesWrittenAnswer(partialMarks, args.maxMarks);
+  return {
+    ...result,
+    isCorrect,
+    hint: isCorrect ? '' : result.hint,
+    partialMarks,
+    transcript,
+    scanConfidence,
+  };
 }

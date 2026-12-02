@@ -118,17 +118,26 @@ describe('an AI-graded written answer', () => {
 });
 
 describe("the bucket a teacher's marks give a flagged try", () => {
-  const at = (attemptIndex: number, marks: number, secondsTaken = 30) =>
-    binForTeacherMarks({ marks, attemptIndex, secondsTaken, allocatedSeconds: 60 });
+  // A 5-mark question: its pass mark is 3.5 (70%).
+  const at = (attemptIndex: number, marks: number, secondsTaken = 30, maxMarks = 5) =>
+    binForTeacherMarks({ marks, maxMarks, attemptIndex, secondsTaken, allocatedSeconds: 60 });
 
-  it('is Pink for no marks, at any try', () => {
+  it('is Pink below the pass mark, at any try', () => {
     expect([at(1, 0), at(2, 0), at(3, 0)]).toEqual(['PINK', 'PINK', 'PINK']);
+    expect([at(1, 3), at(2, 3.4), at(3, 1)]).toEqual(['PINK', 'PINK', 'PINK']);
   });
 
-  it('is where a right answer at that try lands, for any marks', () => {
-    expect(at(1, 0.5)).toBe('GREEN');
+  it('is where a right answer at that try lands, at or above the pass mark', () => {
+    expect(at(1, 3.5)).toBe('GREEN');
     expect(at(1, 5, 90)).toBe('PURPLE');
-    expect(at(2, 2)).toBe('BLUE');
+    expect(at(2, 4)).toBe('BLUE');
     expect(at(3, 5)).toBe('ORANGE');
+  });
+
+  it('holds a 1-mark question to all of it, and a 2-mark one to half', () => {
+    expect(at(1, 0.5, 30, 1)).toBe('PINK');
+    expect(at(1, 1, 30, 1)).toBe('GREEN');
+    expect(at(1, 0.5, 30, 2)).toBe('PINK');
+    expect(at(1, 1, 30, 2)).toBe('GREEN');
   });
 });

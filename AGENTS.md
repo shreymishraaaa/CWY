@@ -50,12 +50,15 @@ report's question drawer (`GET /reports/:spId/answers/:questionId`). Below
 flagged for teacher review — as it is when the verdict and the marks contradict
 each other (`marks_inconsistent`). A flagged answer has no grade, hint or
 mastery bucket, and is excluded from marks and averages until a teacher gives
-its marks. **A written answer earns marks, not just a bucket**: an AI-graded
+its marks. **A written answer is right at its pass mark**, decided by the marks
+alone, never the model's yes or no (`writtenPassMark` / `passesWrittenAnswer`,
+`WRITTEN_PASS_SHARES` in `contracts/grading.ts`): all of a 1-mark question,
+half of a 2-mark one, 70% from 3 marks up. **A written answer earns marks, not just a bucket**: an AI-graded
 one earns the AI's marks scaled by the try that closed it (`scaledMarks` — 4 of
 5 on a first try is 4, on a second 2); a teacher's marks count exactly as
 given. A teacher gives a flagged answer marks, not a bucket (the bucket follows,
-`binForTeacherMarks`: any marks put it where a right answer at that try lands, 0
-is Pink), and may change the marks of a graded written answer
+`binForTeacherMarks`: marks at the pass mark put it where a right answer at
+that try lands, below it is Pink), and may change the marks of a graded written answer
 (`setQuestionMarks`), which leaves the bucket and the card alone;
 `QuestionResult.markedById` says a teacher marked it. `Attempt.reviewReason`
 persists the flag; the review queue, a re-mark and the drawer's marks box share

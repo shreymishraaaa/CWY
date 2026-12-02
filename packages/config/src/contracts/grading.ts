@@ -19,6 +19,35 @@ export const ANSWER_SCAN_MODEL = 'google/gemini-3.8-flash';
 export const MIN_SCAN_CONFIDENCE = 0.8;
 
 /**
+ * The pass mark of a written question, by its maximum: the share of its marks
+ * an answer must earn to count as right. One mark is all or nothing; two need
+ * half; three and more need 70%. Below it the try is not right — the next try
+ * opens, or the question closes in Pink — whatever the marker's own yes or no.
+ * Decided by the marks alone so that the same marks always mean the same
+ * thing, from the AI and from a teacher. An MCQ is right by its key and has
+ * none.
+ */
+export const WRITTEN_PASS_SHARES: readonly {
+  readonly upToMarks: number;
+  readonly share: number;
+}[] = [
+  { upToMarks: 1, share: 1 },
+  { upToMarks: 2, share: 0.5 },
+  { upToMarks: Number.POSITIVE_INFINITY, share: 0.7 },
+];
+
+/** The marks a written answer needs to pass, to the hundredth, as marks are kept. */
+export function writtenPassMark(maxMarks: number): number {
+  const band = WRITTEN_PASS_SHARES.find((b) => maxMarks <= b.upToMarks)!;
+  return Math.round(maxMarks * band.share * 100) / 100;
+}
+
+/** Whether marks out of `maxMarks` pass a written question. */
+export function passesWrittenAnswer(marks: number, maxMarks: number): boolean {
+  return maxMarks > 0 && Number.isFinite(marks) && marks >= writtenPassMark(maxMarks);
+}
+
+/**
  * Pages one scanned answer may have. A long answer runs over several sides of
  * a copy; the pages are read and graded together, in the order the student
  * added them, as one answer.

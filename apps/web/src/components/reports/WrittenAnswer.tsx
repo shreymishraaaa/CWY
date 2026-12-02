@@ -10,6 +10,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { writtenPassMark } from '@cwy/config/contracts';
 import type {
   ResolveAnswerReviewResponse,
   WrittenAnswerDTO,
@@ -164,8 +165,9 @@ export function ExamWrittenTries({
       ))}
       {marked && (
         <p className="text-xs text-ink-faint">
-          The AI marks each answer out of {data.maxMarks}. A question you get right on your first
-          try keeps all of its marks, on a second try half, on a third a quarter.
+          The AI marks each answer out of {data.maxMarks}, and {writtenPassMark(data.maxMarks)} or
+          more counts as right. A question you get right on your first try keeps all of its marks,
+          on a second try half, on a third a quarter.
         </p>
       )}
       {scanned && (
@@ -359,7 +361,7 @@ function MarksForm({ spId, answer }: { spId: string; answer: WrittenAnswerDTO })
       </div>
       <p className="text-xs text-ink-faint">
         {answer.pendingReviewId
-          ? 'Your marks count exactly as given. Any marks place it in the bucket a right answer at this try gets; 0 is Pink.'
+          ? `Your marks count exactly as given. ${writtenPassMark(answer.maxMarks)} or more (the pass mark) places it in the bucket a right answer at this try gets; below that is Pink.`
           : 'Your marks replace the AI’s for this question. The bucket and review card stay as they are.'}
       </p>
       {save.isSuccess && !answer.pendingReviewId && (

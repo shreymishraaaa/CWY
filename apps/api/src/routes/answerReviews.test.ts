@@ -128,6 +128,21 @@ describe('resolving a flagged answer', () => {
     );
   });
 
+  it('puts marks below the pass mark in Pink, marks and all', async () => {
+    // The question is out of 2: its pass mark is 1.
+    const initial = await mocks.find();
+    mocks.find
+      .mockReset()
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, teacherBin: 'PINK', teacherMarks: 0.5 });
+    await request(app).post('/answer-reviews/attempt/resolve').send({ marks: 0.5 });
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ teacherBin: 'PINK', teacherMarks: 0.5 }),
+      }),
+    );
+  });
+
   it('does not write when the answer is outside the teacher roster or tenant', async () => {
     mocks.find.mockResolvedValue(null);
     expect(

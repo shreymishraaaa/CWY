@@ -143,7 +143,8 @@ describe('marks', () => {
     if (held >= input.maxMarks) {
       expect(result).toMatchObject({ manualReview: true, errorFlags: ['marks_inconsistent'] });
     } else {
-      expect(result).toMatchObject({ isCorrect: false, partialMarks: held });
+      // Out of 2, the pass mark is 1: the marks decide, not the model's "wrong".
+      expect(result).toMatchObject({ isCorrect: held >= 1, partialMarks: held });
     }
   });
 
@@ -162,6 +163,51 @@ describe('marks', () => {
   it('keeps partial credit on a right answer', async () => {
     generate.mockResolvedValue(verdict(0.9, { partialMarks: 1.5 }));
     expect(await gradeAnswer(input)).toMatchObject({ isCorrect: true, partialMarks: 1.5 });
+  });
+});
+
+describe('the pass mark', () => {
+  const fiveMarks = { ...input, maxMarks: 5 };
+
+  it('is told to the grader', async () => {
+    generate.mockResolvedValue(verdict(0.9, { partialMarks: 4 }));
+    await gradeAnswer(fiveMarks);
+    const { user } = generate.mock.calls[0]![0] as { user: string };
+    expect(user).toContain(
+      'PASS MARK: 3.5. isCorrect is true only when partialMarks is at least 3.5',
+    );
+  });
+
+  it('makes marks below it not right, whatever the model said, and keeps the hint', async () => {
+    generate.mockResolvedValue(verdict(0.9, { isCorrect: true, partialMarks: 3 }));
+    expect(await gradeAnswer(fiveMarks)).toMatchObject({
+      isCorrect: false,
+      partialMarks: 3,
+      manualReview: false,
+      hint: 'An untrusted proposed hint',
+    });
+  });
+
+  it('makes marks at or above it right, whatever the model said, with no hint', async () => {
+    generate.mockResolvedValue(verdict(0.9, { isCorrect: false, partialMarks: 3.5 }));
+    expect(await gradeAnswer(fiveMarks)).toMatchObject({
+      isCorrect: true,
+      partialMarks: 3.5,
+      hint: '',
+    });
+  });
+
+  it('is the whole mark on a 1-mark question', async () => {
+    generate.mockResolvedValue(verdict(0.9, { isCorrect: true, partialMarks: 0.5 }));
+    expect(await gradeAnswer({ ...input, maxMarks: 1 })).toMatchObject({
+      isCorrect: false,
+      partialMarks: 0.5,
+    });
+  });
+
+  it('leaves an abstention to a teacher', async () => {
+    generate.mockResolvedValue(verdict(0.9, { isCorrect: null, partialMarks: 4 }));
+    expect((await gradeAnswer(fiveMarks)).isCorrect).toBeNull();
   });
 });
 

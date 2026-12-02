@@ -7,7 +7,11 @@ import { Button, Card, Input } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
 import { ScanConfidencePill } from '@/components/exam/ScanConfidence';
 import { ScanPages, TranscriptBlock } from '@/components/reports/WrittenAnswer';
-import type { AnswerReviewDTO, ResolveAnswerReviewResponse } from '@cwy/config/contracts';
+import {
+  writtenPassMark,
+  type AnswerReviewDTO,
+  type ResolveAnswerReviewResponse,
+} from '@cwy/config/contracts';
 
 interface ReportQuestion {
   id: string;
@@ -211,8 +215,10 @@ function AnswerReviewCard({ answer }: { answer: AnswerReviewDTO }) {
             )}
           </div>
           <p className="text-sm text-ink-soft">
-            Your marks count exactly as given. Saving closes this review and places the answer in
-            the bucket a right answer at this attempt gets — 0 marks is Pink — with its review card.
+            Your marks count exactly as given. Saving closes this review:{' '}
+            {writtenPassMark(answer.maxMarks)} or more (the pass mark) places the answer in the
+            bucket a right answer at this attempt gets, and below that in Pink, with its review
+            card.
           </p>
         </form>
         {applying && (

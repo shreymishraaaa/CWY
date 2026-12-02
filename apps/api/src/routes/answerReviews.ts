@@ -133,6 +133,7 @@ answerReviewsRouter.post(
       return fail(res, 400, `This question is out of ${question.maxMarks} marks.`);
     const bin = binForTeacherMarks({
       marks,
+      maxMarks: question.maxMarks,
       attemptIndex: review.attemptIndex,
       secondsTaken: review.secondsTaken,
       allocatedSeconds: question.allocatedSeconds,

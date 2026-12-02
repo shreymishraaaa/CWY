@@ -20,7 +20,7 @@
 
 import type { Board, Grade } from '@cwy/config';
 import { gradeLabel } from '@cwy/config';
-import { MIN_SCAN_CONFIDENCE, SIMILAR_PER_QUESTION } from '@cwy/config/contracts';
+import { MIN_SCAN_CONFIDENCE, SIMILAR_PER_QUESTION, writtenPassMark } from '@cwy/config/contracts';
 
 // ─────────────────────────────── Grading ───────────────────────────────
 
@@ -279,7 +279,10 @@ export function gradingHumanPrompt({
     `MAX MARKS: ${maxMarks}\n` +
     `partialMarks is the marks this answer earns out of ${maxMarks}, awarded step by step ` +
     `against the marking scheme: ${maxMarks} for a complete, correct answer, 0 when nothing ` +
-    `in it earns credit. Never more than ${maxMarks}.\n\n` +
+    `in it earns credit. Never more than ${maxMarks}.\n` +
+    `PASS MARK: ${writtenPassMark(maxMarks)}. isCorrect is true only when partialMarks is at ` +
+    `least ${writtenPassMark(maxMarks)}; below it the answer is not yet right, and it gets the ` +
+    `hint for its HINT LEVEL.\n\n` +
     `MARKING SCHEME:\n${markingScheme}\n\n` +
     `IDEAL ANSWER:\n${idealAnswer}\n\n` +
     `COMMON ERRORS (with deduction weights):\n${errorsJson}\n\n` +

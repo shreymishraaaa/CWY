@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SCAN_PAGES, scanKeysOf, scanPageLabels } from './grading';
+import {
+  MAX_SCAN_PAGES,
+  passesWrittenAnswer,
+  scanKeysOf,
+  scanPageLabels,
+  writtenPassMark,
+} from './grading';
 
 describe('the pages of a scanned answer', () => {
   it('are every page, in order, when the attempt has pages', () => {
@@ -23,5 +29,25 @@ describe('the pages of a scanned answer', () => {
     expect(scanPageLabels(3)).toEqual(['Page 1 of 3', 'Page 2 of 3', 'Page 3 of 3']);
     expect(scanPageLabels(1)).toEqual([]);
     expect(scanPageLabels(0)).toEqual([]);
+  });
+});
+
+describe('the pass mark of a written question', () => {
+  it('is all of a 1-mark question, half of a 2-mark one and 70% from 3 marks up', () => {
+    expect(writtenPassMark(1)).toBe(1);
+    expect(writtenPassMark(2)).toBe(1);
+    expect(writtenPassMark(3)).toBe(2.1);
+    expect(writtenPassMark(4)).toBe(2.8);
+    expect(writtenPassMark(5)).toBe(3.5);
+    expect(writtenPassMark(10)).toBe(7);
+    expect(writtenPassMark(12)).toBe(8.4);
+  });
+
+  it('is passed at it and failed below it', () => {
+    expect([passesWrittenAnswer(1, 1), passesWrittenAnswer(0.5, 1)]).toEqual([true, false]);
+    expect([passesWrittenAnswer(1, 2), passesWrittenAnswer(0.5, 2)]).toEqual([true, false]);
+    expect([passesWrittenAnswer(3.5, 5), passesWrittenAnswer(3, 5)]).toEqual([true, false]);
+    expect([passesWrittenAnswer(2.5, 3), passesWrittenAnswer(2, 3)]).toEqual([true, false]);
+    expect(passesWrittenAnswer(Number.NaN, 5)).toBe(false);
   });
 });

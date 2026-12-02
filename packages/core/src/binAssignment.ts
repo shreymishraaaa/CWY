@@ -1,5 +1,5 @@
 import type { BinColor } from '@cwy/config';
-import { marksForBin, type AttemptJourney } from '@cwy/config/contracts';
+import { marksForBin, passesWrittenAnswer, type AttemptJourney } from '@cwy/config/contracts';
 
 /**
  * Attempt Ladder — pure, server-only bin assignment.
@@ -288,20 +288,23 @@ export function assignBin(
 /**
  * The bucket a teacher's marks put a flagged try in.
  *
- * A teacher gives marks, not a bucket: any marks at all make the try a right
- * one, and it lands where a right answer at that try lands — Green or Purple
- * (by the time it took) on try 1, Blue on try 2, Orange on try 3 — through the
- * ladder's own rule, so the two cannot disagree. No marks is Pink. The marks
- * themselves count exactly as given (`finalizeAttempt`'s `teacherMarks`); the
- * bucket only records how the question was reached.
+ * A teacher gives marks, not a bucket: marks at or above the question's pass
+ * mark (`passesWrittenAnswer`, the same rule the AI's marks meet) make the try
+ * a right one, and it lands where a right answer at that try lands — Green or
+ * Purple (by the time it took) on try 1, Blue on try 2, Orange on try 3 —
+ * through the ladder's own rule, so the two cannot disagree. Below the pass
+ * mark is Pink. The marks themselves count exactly as given
+ * (`finalizeAttempt`'s `teacherMarks`); the bucket only records how the
+ * question was reached.
  */
 export function binForTeacherMarks(input: {
   marks: number;
+  maxMarks: number;
   attemptIndex: number;
   secondsTaken: number;
   allocatedSeconds: number;
 }): BinColor {
-  if (!(input.marks > 0)) return 'PINK';
+  if (!passesWrittenAnswer(input.marks, input.maxMarks)) return 'PINK';
   return assignBin(
     { attemptIndex: input.attemptIndex, isCorrect: true, secondsTaken: input.secondsTaken },
     { allocatedSeconds: input.allocatedSeconds, maxMarks: 0 },
