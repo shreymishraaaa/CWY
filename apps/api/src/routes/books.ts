@@ -44,7 +44,7 @@ import { fail, ok } from '../lib/envelope';
  *   - `studentBooksRouter`, under `/me/books`: a student reads the books of the
  *     classes they are enrolled in now, with an ordinary membership.
  *
- * The bytes never touch Express (AGENTS.md rule 7). The API picks the key —
+ * The bytes never touch Express (presigned, straight to S3). The API picks the key —
  * `{env}/tenants/{tenantId}/books/{classroomId}/{uuid}.pdf` — and registering
  * re-checks that prefix against the classroom in the path, so the prefix check
  * IS the ownership check: a key from another class, another school or another

@@ -74,7 +74,7 @@ async function resolveIdentifier(tenantId: string, loginId: string): Promise<str
  * secret, to see exactly what that student or teacher sees. It does NOT elevate
  * the target's role, skip their membership checks, or apply anywhere but login.
  *
- * AGENTS.md records why this is fenced so hard: the pre-migration codebase
+ * Why this is fenced so hard: the pre-migration codebase
  * shipped a `/auth/dev-session` endpoint that was found ENABLED IN PRODUCTION,
  * minting admin tokens for anyone who knew the URL. Three controls make that
  * unreachable here rather than merely unlikely:

@@ -19,7 +19,7 @@
  *
  * The renderer (pdfjs-dist, drawing on @napi-rs/canvas) is loaded on the first
  * paper that needs it, never at import: a worker that never sees a figure
- * never loads it (AGENTS.md rule 9).
+ * never loads it.
  */
 
 import path from 'node:path';

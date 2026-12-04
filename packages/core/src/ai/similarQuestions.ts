@@ -1,6 +1,6 @@
 /**
  * Similar questions — what a student meets at tries 2 and 3 instead of the same
- * question again (docs/attempt-journey).
+ * question again.
  *
  * Drafted while a teacher's upload is read, after the paper is solved and
  * tagged, so the teacher reviews them with the rest of the paper; and again on

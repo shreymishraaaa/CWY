@@ -79,7 +79,6 @@ enum TimerMode {
 /// SAME_QUESTION: every try is the paper's question, and help opens only after
 /// a wrong try. SIMILAR_QUESTIONS: tries 2 and 3 are similar questions from the
 /// paper question's group, and help follows every try, right or wrong.
-/// See docs/attempt-journey.
 enum AttemptJourney {
   SAME_QUESTION
   SIMILAR_QUESTIONS

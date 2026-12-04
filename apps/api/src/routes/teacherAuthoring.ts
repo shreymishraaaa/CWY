@@ -257,8 +257,8 @@ teacherAuthoringRouter.get(
 /**
  * POST /api/v1/teacher/content-ingest — "From your content".
  *
- * Pasted material only: a file would have to arrive presigned (AGENTS.md rule
- * 7), and the reader for it is the paper extractor's job, not this route's.
+ * Pasted material only: a file would have to arrive presigned, never through
+ * Express, and the reader for it is the paper extractor's job, not this route's.
  * Gemini reads the text; when AI is unavailable the plain reading in
  * `@cwy/core` stands in and the page is told so. Nothing is stored — the
  * teacher ticks rows, and only those reach `POST /custom-papers`.

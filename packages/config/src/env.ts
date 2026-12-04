@@ -110,7 +110,7 @@ const schema = z.object({
   // teacher's exact view. It does not elevate the target, skip membership
   // checks, or apply to anything but login.
   //
-  // AGENTS.md records why this is fenced this hard: the pre-migration codebase
+  // Why this is fenced this hard: the pre-migration codebase
   // shipped a `/auth/dev-session` endpoint that was found ENABLED IN
   // PRODUCTION, where it minted admin tokens for anyone who knew the URL. The
   // refinement below makes the same outcome impossible to reach by

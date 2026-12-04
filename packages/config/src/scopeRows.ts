@@ -8,7 +8,7 @@
  * @cwy/core's `tenancy/classrooms.ts` call it, and so does the prototype's mock,
  * which is why it sits in @cwy/config rather than next to them.
  *
- * The rule (AGENTS.md rule 5): a null `unitId` is the whole subject. It absorbs
+ * The rule: a null `unitId` is the whole subject. It absorbs
  * any unit row for the same teacher, classroom and subject — holding both says
  * nothing the null row does not, and the pair reads as a narrower scope than it
  * is. And rows are deduplicated HERE rather than by the unique index, which does

@@ -217,7 +217,7 @@ export const auth = betterAuth({
       adminRoles: ['PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'],
       // The plugin calls its column `role`; ours is `platformRole`. Remapped
       // rather than adding a second column, because two role columns is exactly
-      // the "one rule, two copies" failure AGENTS.md warns about — they would
+      // the "one rule, two copies" failure — they would
       // drift, and the one the plugin read would not be the one the capability
       // module read.
       schema: {
