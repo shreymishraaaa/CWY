@@ -10,7 +10,9 @@ type IconName =
   // Administration. The product is deliberately icon-light — the bin dots are
   // its iconography — but a sidebar needs one glyph per destination, and these
   // three name people, a person and configuration.
-  | 'users' | 'user' | 'settings';
+  | 'users' | 'user' | 'settings'
+  // The Syllabus viewer: an outline, nested the way the syllabus is.
+  | 'list-tree';
 
 const PATHS: Record<IconName, string> = {
   flame: 'M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z',
@@ -31,6 +33,7 @@ const PATHS: Record<IconName, string> = {
   book: 'M4 5a2 2 0 0 1 2-2h9v16H6a2 2 0 0 0-2 2Z M15 3h3a1 1 0 0 1 1 1v15',
   layers: 'M12 3l8 4.5-8 4.5-8-4.5Z M4 12.5l8 4.5 8-4.5',
   menu: 'M3 6h18 M3 12h18 M3 18h18',
+  'list-tree': 'M21 12h-8 M21 6H8 M21 18h-8 M3 6v4c0 1.1.9 2 2 2h3 M3 10v6c0 1.1.9 2 2 2h3',
   x: 'M18 6 6 18 M6 6l12 12',
   'chevron-left': 'M15 18l-6-6 6-6',
   'chevron-right': 'M9 18l6-6-6-6',

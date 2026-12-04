@@ -367,7 +367,9 @@ export function placeOf(
   grade: string,
   subjectName: string,
   fallbackChapter: string,
-  tagged: ConceptOption | undefined,
+  // Only the names: a caller that has a sub-topic row in hand, not a picker
+  // option, should not have to invent the ids a place never reads.
+  tagged: Pick<ConceptOption, 'name' | 'chapterName'> | undefined,
   concept: string,
 ): QuestionPlace {
   return {
@@ -562,7 +564,11 @@ export interface BankRow {
   images: unknown[];
   wordLimit: number | null;
   ownerTenantId: string | null;
-  subtopic: { id: string; name: string; topic: { id: string; name: string } };
+  subtopic: {
+    id: string;
+    name: string;
+    topic: { id: string; name: string; unit: { name: string } };
+  };
 }
 
 /** A bank Question, back in the editor's terms. Teacher-only — it carries the key. */
@@ -579,6 +585,7 @@ export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
     subtopicName: row.subtopic.name,
     chapterId: row.subtopic.topic.id,
     chapterName: row.subtopic.topic.name,
+    unitName: row.subtopic.topic.unit.name,
     options: type === 'MCQ' ? options : null,
     correctOptionIdx: type === 'MCQ' ? row.correctOptionIdx : null,
     correctAnswer: row.correctAnswer ?? '',

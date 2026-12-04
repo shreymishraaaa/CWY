@@ -24,8 +24,17 @@ export type ReportType =
  * `studentId` alone does NOT imply a workspace.
  */
 function reportKey(scopeId: string, type: ReportType): string {
-  return `report:${scopeId}:${type}`;
+  const shape = REPORT_SHAPE[type];
+  return `report:${scopeId}:${type}${shape ? `:s${shape}` : ''}`;
 }
+
+/**
+ * Bumped when a cached report gains a field, so a copy cached before the change
+ * — up to an hour old — is recomputed rather than served without it. Every
+ * read and invalidation goes through `reportKey`, so they move together.
+ * Topic-wise is at 2: its topics carry their unit.
+ */
+const REPORT_SHAPE: Partial<Record<ReportType, number>> = { 'topic-wise': 2 };
 
 /**
  * The teacher overview cache key.

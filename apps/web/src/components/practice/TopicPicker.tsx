@@ -81,8 +81,20 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
               </span>
               <FrequencyBadge tier={tiers.get(t) ?? 'Low'} />
             </div>
-            <span className="text-fs-16 font-extrabold tracking-tight" style={{ color: 'var(--text-strong)' }}>
-              {t.name}
+            {/* The grid is ranked by frequency or band, not filed under units,
+                so each card names its unit. Its own line, not a second chip:
+                a unit's name can run to "Chemical Substances - Nature and
+                Behaviour". */}
+            <span className="flex flex-col gap-0.5">
+              <span className="text-fs-11.5 font-semibold" style={{ color: 'var(--ink-3)' }}>
+                {t.unitName}
+              </span>
+              <span
+                className="text-fs-16 font-extrabold tracking-tight"
+                style={{ color: 'var(--text-strong)' }}
+              >
+                {t.name}
+              </span>
             </span>
             {t.confidenceBand && (
               <span

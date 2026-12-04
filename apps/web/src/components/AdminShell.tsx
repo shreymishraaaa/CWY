@@ -24,6 +24,8 @@ import { isFirstParty } from '@/lib/tenant';
 const PLATFORM_NAV: ShellNavItem[] = [
   { to: '/admin/schools', label: 'Schools', icon: 'home' },
   { to: '/admin/curriculum', label: 'Curriculum', icon: 'book' },
+  // The same tree read whole, one board and grade at a time — no editing.
+  { to: '/admin/syllabus', label: 'Syllabus', icon: 'list-tree' },
   // CWY's own board papers, for every school — authored like the curriculum.
   { to: '/admin/papers', label: 'Past papers', icon: 'file-text' },
   // CWY's questions with no paper around them, filed by sub-topic.

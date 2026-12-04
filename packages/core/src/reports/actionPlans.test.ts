@@ -40,7 +40,7 @@ const MARK_FRACTION: Record<BinColor, number> = {
   PINK: 0,
 };
 
-function question(n: number, topic: string, maxMarks = 4): SittingQuestion {
+function question(n: number, topic: string, maxMarks = 4, unit = 1): SittingQuestion {
   return {
     id: `q${n}`,
     qNumber: n,
@@ -51,6 +51,10 @@ function question(n: number, topic: string, maxMarks = 4): SittingQuestion {
     subtopicName: `Sub-topic ${topic}`,
     topicId: `t-${topic}`,
     topicName: `Topic ${topic}`,
+    topicOrder: n,
+    unitId: `u-${unit}`,
+    unitName: `Unit ${unit}`,
+    unitOrder: unit,
     commonErrors: [
       { description: 'Sign error', weight: 3 },
       { description: 'Dropped units', weight: 1 },
@@ -179,6 +183,12 @@ describe('class action plan', () => {
   it('ranks topics strongest first', () => {
     const averages = plan.topics.map((t) => t.averagePercent);
     expect([...averages].sort((a, b) => b - a)).toEqual(averages);
+  });
+
+  it('names the unit of every topic block and every topic it lifts to the top', () => {
+    for (const topic of plan.topics)
+      expect(topic).toMatchObject({ unitId: 'u-1', unitName: 'Unit 1' });
+    expect(plan.startHere.every((t) => t.unitName === 'Unit 1')).toBe(true);
   });
 });
 
@@ -332,7 +342,7 @@ describe('repeat strugglers and the term report', () => {
     const rows = listRepeatStrugglers(papers);
     expect(rows.map((r) => r.studentId)).toEqual(['s1']);
     expect(rows[0]!.repeatTopics).toEqual([
-      expect.objectContaining({ topicId: 't-A', papers: 3, opportunities: 3 }),
+      expect.objectContaining({ topicId: 't-A', unitName: 'Unit 1', papers: 3, opportunities: 3 }),
     ]);
   });
 
@@ -355,6 +365,37 @@ describe('repeat strugglers and the term report', () => {
       report.pressurePoints.filter((p) => p.kind === 'recurring').map((p) => p.topicName),
     ).toEqual(['Topic A']);
     expect(report.strengths.map((s) => s.topicName)).toEqual(['Topic B']);
+    expect(report.strengths[0]).toMatchObject({ unitId: 'u-1', unitName: 'Unit 1' });
+  });
+
+  it('reads how each topic moved in syllabus order, unit by unit', () => {
+    // Asked in paper order B (unit 2), C (unit 1), A (unit 1): the sheet files
+    // them by unit, then topic, whatever order the papers met them in.
+    const mixed = [question(1, 'B', 4, 2), question(2, 'C', 4, 1), question(3, 'A', 4, 1)];
+    mixed[1]!.topicOrder = 5;
+    mixed[2]!.topicOrder = 2;
+    const sittings = [1, 2].map((n) =>
+      sittingFrom([['GREEN', 'PINK', 'BLUE']], mixed, `p${n}`, `2026-0${n}-01T00:00:00.000Z`),
+    );
+    const report = buildTermReport(
+      {
+        id: 's1',
+        name: 'Student 1',
+        rollNumber: '01',
+        gradeSection: 'Grade 10 · A',
+        board: 'CBSE',
+        grade: 'TEN',
+      },
+      sittings,
+      null,
+      { totalHours: 0, avgSessionMin: 0, daysPerWeek: 0 },
+    );
+    expect(report.progress.map((t) => [t.unitName, t.topicName])).toEqual([
+      ['Unit 1', 'Topic A'],
+      ['Unit 1', 'Topic C'],
+      ['Unit 2', 'Topic B'],
+    ]);
+    expect(report.growth[0]).toMatchObject({ topicName: 'Topic C', unitName: 'Unit 1' });
   });
 });
 
@@ -388,6 +429,8 @@ const sheetQuestion = (n: number) => ({
   subtopicId: 'st',
   subtopicName: 'St',
   topicName: 'T',
+  unitId: 'u',
+  unitName: 'U',
   frequencyCount: 0,
   commonError: 'Sign error',
   videosOnHand: 0,
@@ -416,6 +459,8 @@ describe('mastery sheet', () => {
         subtopicId: 'st',
         subtopicName: 'St',
         topicName: 'T',
+        unitId: 'u',
+        unitName: 'U',
         frequencyCount: 0,
         commonError: 'Sign error',
         videosOnHand: 0,
@@ -439,6 +484,7 @@ describe('mastery sheet', () => {
       [1, null],
     ]);
     expect(sheet.rows[0]!.hints).toBe(1);
+    expect(sheet.rows[0]).toMatchObject({ topicName: 'T', unitId: 'u', unitName: 'U' });
     expect(sheet.footer.marksWaiting).toBe(1);
     expect(sheet.footer.notAttempted).toBe(1);
     expect(sheet.rows[1]!.commonError).toBeNull();

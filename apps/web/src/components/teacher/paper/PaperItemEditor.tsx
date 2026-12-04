@@ -9,7 +9,7 @@
 // YouTube videos found for it, and a video of the teacher's own; a concept tag
 // that points at a real sub-topic; and, in a paper, the similar questions a
 // student meets at tries 2 and 3.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   QUESTION_VIDEOS,
   TEAM_PART_LABEL,
@@ -26,6 +26,7 @@ import type { ConceptOption, CustomPaperItem, TeamPart } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES, type PaperQuestionType } from './editorItems';
 import { SimilarQuestionsEditor } from './SimilarQuestionsEditor';
+import { SubtopicOptions } from './SyllabusOptions';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
 import type { PictureEndpoints } from '@/lib/questionPictures';
 import { OptionPicture, QuestionPictureList, useQuestionPictures } from './QuestionPictures';
@@ -824,11 +825,6 @@ function ConceptTag({
 }) {
   const [editing, setEditing] = useState(false);
   const tagged = concepts.find((c) => c.subtopicId === item.subtopicId);
-  const byChapter = useMemo(() => {
-    const groups = new Map<string, ConceptOption[]>();
-    for (const c of concepts) groups.set(c.chapterName, [...(groups.get(c.chapterName) ?? []), c]);
-    return [...groups];
-  }, [concepts]);
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -852,21 +848,16 @@ function ConceptTag({
           className="rounded-lg border border-line bg-card px-2 py-1.5 text-xs outline-none focus:border-forest"
         >
           <option value="">Choose a sub-topic</option>
-          {byChapter.map(([chapter, list]) => (
-            <optgroup key={chapter} label={chapter}>
-              {list.map((c) => (
-                <option key={c.subtopicId} value={c.subtopicId}>
-                  {c.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          <SubtopicOptions concepts={concepts} />
         </select>
       ) : item.concept?.trim() ? (
         <span className="rounded-full border border-line bg-paper-sunk px-2.5 py-1 text-xs text-ink">
           <strong>{item.concept}</strong>
           {tagged ? (
-            <span className="text-slate-500"> · {tagged.chapterName}</span>
+            <span className="text-slate-500">
+              {' '}
+              · {tagged.chapterName} · {tagged.unitName}
+            </span>
           ) : (
             <span className="text-slate-400"> · not on the syllabus yet</span>
           )}

@@ -179,7 +179,13 @@ export function TickBox({ label }: { label: string }) {
 export function TopicRankBars({
   topics,
 }: {
-  topics: { topicId: string; topicName: string; averagePercent: number; bin: BinColor }[];
+  topics: {
+    topicId: string;
+    topicName: string;
+    unitName?: string;
+    averagePercent: number;
+    bin: BinColor;
+  }[];
 }) {
   return (
     <ul className="flex flex-col gap-1.5">
@@ -187,10 +193,12 @@ export function TopicRankBars({
         const ramp = binRamp(topic.bin);
         return (
           <li key={topic.topicId} className="flex items-center gap-2">
+            {/* The label has room for the topic alone; its block below names the
+                unit, and the hover says it here. */}
             <span
               className="w-40 flex-none truncate text-fs-11.5 font-semibold sm:w-56"
               style={{ color: 'var(--text-body)' }}
-              title={topic.topicName}
+              title={topic.unitName ? `${topic.topicName} · ${topic.unitName}` : topic.topicName}
             >
               {topic.topicName}
             </span>
@@ -233,7 +241,13 @@ export function StartHere({
   items,
 }: {
   title: string;
-  items: { topicName: string; averagePercent: number; bin: BinColor; action: string }[];
+  items: {
+    topicName: string;
+    unitName?: string;
+    averagePercent: number;
+    bin: BinColor;
+    action: string;
+  }[];
 }) {
   if (items.length === 0) return null;
   return (
@@ -256,6 +270,12 @@ export function StartHere({
             <BandTag bin={item.bin} size={12} />
             <span className="text-fs-13 font-bold" style={{ color: 'var(--text-strong)' }}>
               {item.topicName}
+              {item.unitName && (
+                <span className="text-xs font-semibold" style={{ color: 'var(--ink-3)' }}>
+                  {' '}
+                  · {item.unitName}
+                </span>
+              )}
             </span>
             <span data-numeric="" className="text-xs font-bold" style={{ color: 'var(--ink-2)' }}>
               {item.averagePercent}%
@@ -318,16 +338,21 @@ export function SheetFrame({ id, children }: { id: string; children: ReactNode }
   );
 }
 
-/** The heading that opens each topic block: rank, name, band, average. */
+/**
+ * The heading that opens each topic block: rank, name and unit, band, average.
+ * The blocks are ranked rather than filed under units, so each says its own.
+ */
 export function TopicHeading({
   index,
   topicName,
+  unitName,
   averagePercent,
   bin,
   right,
 }: {
   index: number;
   topicName: string;
+  unitName?: string;
   averagePercent: number;
   bin: BinColor;
   right?: ReactNode;
@@ -343,6 +368,7 @@ export function TopicHeading({
           {index}.
         </span>
         <span className="text-fs-13 font-extrabold">{topicName}</span>
+        {unitName && <span className="text-fs-11 font-semibold opacity-80">· {unitName}</span>}
       </span>
       <span className="flex items-center gap-1.5 text-fs-11 font-bold">
         <BinGlyph bin={DS_BIN[bin]} size={9} color="currentColor" title={null} />

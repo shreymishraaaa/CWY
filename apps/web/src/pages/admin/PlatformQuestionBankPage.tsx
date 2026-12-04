@@ -10,7 +10,7 @@
  *  - a PDF, which AI reads, solves and files under sub-topics, exactly as a
  *    past paper's is read;
  *  - a sheet (CSV, or a paste from Excel or Google Sheets), one question per
- *    row, filed by the topic and sub-topic names it gives.
+ *    row, filed by the unit, topic and sub-topic names it gives.
  *
  * Publishing needs every row filed under a real sub-topic. A published set is
  * the bank's: it is not edited or deleted from here.
@@ -30,6 +30,7 @@ import {
 import { apiDelete, apiErrorMessage, apiGet, apiPost, uploadToS3 } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import {
+  QUESTION_SHEET_COLUMNS,
   QUESTION_SHEET_GUIDE,
   parseQuestionSheet,
   questionSheetSample,
@@ -89,7 +90,7 @@ export function PlatformQuestionBankPage() {
     <StudentPage>
       <StudentPageHeader
         title="Question bank"
-        subtitle="CWY’s own questions, filed by topic and sub-topic — no paper around them. Published, they reach every student on the board and grade under Practice → Question bank, where practising one counts to mastery."
+        subtitle="CWY’s own questions, filed by unit, topic and sub-topic — no paper around them. Published, they reach every student on the board and grade under Practice → Question bank, where practising one counts to mastery."
         action={
           <Button onClick={() => setAdding((v) => !v)}>
             {adding ? 'Cancel' : 'Add questions'}
@@ -343,7 +344,7 @@ function AddSetForm({
         <p className="text-xs text-ink-soft">
           {how === 'upload'
             ? 'AI reads the PDF, solves each question and files it under a topic and sub-topic. Nothing reaches a student until you have reviewed every row and published.'
-            : 'One question per row, filed by the topic and sub-topic it names. Rows whose names match nothing come in untagged, for you to file before publishing.'}
+            : 'One question per row, filed by the unit, topic and sub-topic it names. Rows whose names match nothing come in untagged, for you to file before publishing.'}
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -464,7 +465,7 @@ function AddSetForm({
                   id={id}
                   rows={6}
                   value={sheet}
-                  placeholder="Type, Question, Option A, Option B, Option C, Option D, Correct option, Answer, Marks, Topic, Sub-topic"
+                  placeholder={QUESTION_SHEET_COLUMNS.join(', ')}
                   onChange={(e) => {
                     setSheet(e.target.value);
                     if (!sheetName) setSheetName('Pasted sheet');

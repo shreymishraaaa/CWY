@@ -151,6 +151,7 @@ questionBankRouter.get(
       subtopicId: node.id,
       name: node.name,
       topicName: node.topic.name,
+      unitName: node.topic.unit.name,
       subjectName: node.topic.unit.subject.name,
       items,
     };

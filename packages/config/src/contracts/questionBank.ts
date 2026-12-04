@@ -102,6 +102,7 @@ export interface QuestionBankSubtopicDTO {
   subtopicId: string;
   name: string;
   topicName: string;
+  unitName: string;
   subjectName: string;
   items: QuestionBankItemDTO[];
 }

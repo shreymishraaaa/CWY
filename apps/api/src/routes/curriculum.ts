@@ -3,6 +3,7 @@ import {
   getActiveAcademicYear,
   offerChapterToFollowers,
   prisma,
+  UPLOAD_UNIT_NAME,
   upsertChapter,
   upsertSubject,
   upsertSubTopic,
@@ -18,6 +19,7 @@ import {
   curriculumTreeQuery,
   describeTheoryNoteErrors,
   renameCurriculumNodeBody,
+  syllabusQuery,
   theoryNoteQuery,
   theoryNoteSchema,
   theoryNoteUploadBody,
@@ -27,6 +29,7 @@ import type {
   CurriculumLevelDTO,
   CurriculumLevelsDTO,
   CurriculumTreeDTO,
+  SyllabusDTO,
   TheoryNoteContent,
   TheoryNoteDTO,
   TheoryNoteLevel,
@@ -254,6 +257,16 @@ curriculumRouter.get(
 
 // ── The tree ────────────────────────────────────────────────────────────────
 
+/** The year a read is for: the one asked for, else the active one. Null for an unknown id. */
+function readYear(academicYearId: string | undefined) {
+  return academicYearId
+    ? prisma.academicYear.findUnique({
+        where: { id: academicYearId },
+        select: { id: true, label: true, slug: true, isActive: true },
+      })
+    : getActiveAcademicYear(prisma).then((y) => ({ ...y, isActive: true }));
+}
+
 /**
  * GET /api/v1/curriculum/tree?board=&grade=&academicYearId=
  *
@@ -272,12 +285,7 @@ curriculumRouter.get(
     if (!parsed.success) return fail(res, 400, 'Invalid curriculum filter.');
     const { board, grade } = parsed.data;
 
-    const year = parsed.data.academicYearId
-      ? await prisma.academicYear.findUnique({
-          where: { id: parsed.data.academicYearId },
-          select: { id: true, label: true, slug: true, isActive: true },
-        })
-      : await getActiveAcademicYear(prisma).then((y) => ({ ...y, isActive: true }));
+    const year = await readYear(parsed.data.academicYearId);
     if (!year) return fail(res, 404, 'Not found');
 
     // The finder's Board and Grade columns: every board and grade there is, in
@@ -357,6 +365,55 @@ curriculumRouter.get(
         })),
       })),
     } satisfies CurriculumTreeDTO);
+  }),
+);
+
+/**
+ * GET /api/v1/curriculum/syllabus?board=&grade=&academicYearId=
+ *
+ * One board · grade · year whole — every subject, unit, topic and sub-topic —
+ * for the console's Syllabus viewer. `/tree` stops at topics and the studio
+ * loads sub-topics one topic at a time, which suits editing one node and not
+ * reading a syllabus end to end.
+ *
+ * Operators only, unlike the tree's other reads: at a few thousand sub-topics
+ * it is the heaviest read here, and no school or student screen needs it. The
+ * 'Uploaded papers' unit is left out — its topics are teachers' past papers,
+ * not syllabus (see UPLOAD_UNIT_NAME).
+ */
+curriculumRouter.get(
+  '/syllabus',
+  requireCapability('manage:curriculum'),
+  asyncHandler(async (req, res) => {
+    const parsed = syllabusQuery.safeParse(req.query);
+    if (!parsed.success) return fail(res, 400, 'Choose a board and a grade.');
+    const { board, grade } = parsed.data;
+
+    const year = await readYear(parsed.data.academicYearId);
+    if (!year) return fail(res, 404, 'Not found');
+
+    const byOrder = [{ order: 'asc' as const }, { name: 'asc' as const }];
+    const named = { id: true, name: true } as const;
+    const subjects = await prisma.subject.findMany({
+      where: { academicYearId: year.id, board, grade },
+      orderBy: byOrder,
+      select: {
+        ...named,
+        units: {
+          where: { name: { not: UPLOAD_UNIT_NAME } },
+          orderBy: byOrder,
+          select: {
+            ...named,
+            topics: {
+              orderBy: byOrder,
+              select: { ...named, subtopics: { orderBy: byOrder, select: named } },
+            },
+          },
+        },
+      },
+    });
+
+    ok(res, { academicYear: year, board, grade, subjects } satisfies SyllabusDTO);
   }),
 );
 

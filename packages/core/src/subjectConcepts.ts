@@ -39,7 +39,11 @@ export async function subjectConcepts(
       ...visible,
       topic: { subjectId, unit: { name: { not: UPLOAD_UNIT_NAME } } },
     },
-    select: { id: true, name: true, topic: { select: { id: true, name: true } } },
+    select: {
+      id: true,
+      name: true,
+      topic: { select: { id: true, name: true, unit: { select: { id: true, name: true } } } },
+    },
     orderBy: [{ topic: { unit: { order: 'asc' } } }, { topic: { order: 'asc' } }, { order: 'asc' }],
   });
   return rows.map((row) => ({
@@ -47,5 +51,7 @@ export async function subjectConcepts(
     name: row.name,
     chapterId: row.topic.id,
     chapterName: row.topic.name,
+    unitId: row.topic.unit.id,
+    unitName: row.topic.unit.name,
   }));
 }

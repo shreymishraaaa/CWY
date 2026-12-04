@@ -2,15 +2,20 @@
  * A question-bank sheet — the platform console's "Import a sheet".
  *
  * One question per row: its type, the question, up to four choices and which
- * is correct, the answer, marks, and the topic and sub-topic it is filed
+ * is correct, the answer, marks, and the unit, topic and sub-topic it is filed
  * under. Read here, in the browser, through the roster imports' tokenizer, so
  * a CSV file and a paste from Excel or Google Sheets are the same thing.
  * Nothing is uploaded: the rows become a draft set, reviewed in the editor
  * like a PDF's before anything is published.
  *
- * Topic and sub-topic are matched by name to the subject's own curriculum. A
- * row whose names match nothing still imports — untagged, for the reviewer to
- * file (or re-tag with AI) — because a typo must not cost the whole row.
+ * Unit, topic and sub-topic are matched by name to the subject's own
+ * curriculum. A row whose names match nothing still imports — untagged, for
+ * the reviewer to file (or re-tag with AI) — because a typo must not cost the
+ * whole row.
+ *
+ * A sheet with its header row is read by the header's names, not by position:
+ * the Unit column came later, and a sheet laid out before it — Topic where
+ * Unit now sits — must still file its rows where it says.
  */
 import {
   MAX_DRAFT_ROWS,
@@ -35,6 +40,7 @@ export const QUESTION_SHEET_COLUMNS = [
   'Correct option',
   'Answer',
   'Marks',
+  'Unit',
   'Topic',
   'Sub-topic',
 ] as const;
@@ -73,6 +79,11 @@ export const QUESTION_SHEET_GUIDE: Record<Column, ImportColumnGuide> = {
     help: 'The model answer. Needed for Short, Medium and Long; for an MCQ the correct choice is used when blank.',
   },
   Marks: { required: false, example: '1', help: 'A number up to 100. Blank means 1.' },
+  Unit: {
+    required: false,
+    example: 'Algebra',
+    help: 'The unit as the curriculum names it. With the topic, tells apart sub-topics that share a name.',
+  },
   Topic: {
     required: false,
     example: 'Quadratic Equations',
@@ -100,16 +111,60 @@ const key = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
+/** The names a row files itself under. Blank unit or topic means "any". */
+export interface SheetPlace {
+  unit: string;
+  topic: string;
+  subtopic: string;
+}
+
 /** The sub-topic a row's names point at, or null when none — or more than one — does. */
 export function matchConcept(
   concepts: readonly ConceptOption[],
-  topic: string,
-  subtopic: string,
+  { unit, topic, subtopic }: SheetPlace,
 ): ConceptOption | null {
   if (!subtopic.trim()) return null;
-  const named = concepts.filter((c) => key(c.name) === key(subtopic));
-  const inTopic = topic.trim() ? named.filter((c) => key(c.chapterName) === key(topic)) : named;
-  return inTopic.length === 1 ? inTopic[0]! : null;
+  const named = concepts.filter(
+    (c) =>
+      key(c.name) === key(subtopic) &&
+      (!topic.trim() || key(c.chapterName) === key(topic)) &&
+      (!unit.trim() || key(c.unitName) === key(unit)),
+  );
+  return named.length === 1 ? named[0]! : null;
+}
+
+/** A header cell as a column: "Sub topic", "Subtopic" and "SUB-TOPIC" are one name. */
+const columnKey = (text: string) => key(text).replace(/ /g, '');
+const COLUMN_BY_KEY = new Map<string, Column>(
+  QUESTION_SHEET_COLUMNS.map((column) => [columnKey(column), column]),
+);
+
+/**
+ * Where each column sits: by the header's names when the first row is one,
+ * otherwise in `QUESTION_SHEET_COLUMNS` order. A first row is a header when it
+ * names the Question column — no question is the single word "Question".
+ */
+function sheetLayout(firstRow: readonly string[] | undefined): {
+  header: boolean;
+  width: number;
+  at: Map<Column, number>;
+  unknown: string[];
+} {
+  const named = (firstRow ?? []).map((cell) => COLUMN_BY_KEY.get(columnKey(cell)));
+  if (!named.includes('Question')) {
+    return {
+      header: false,
+      width: QUESTION_SHEET_COLUMNS.length,
+      at: new Map(QUESTION_SHEET_COLUMNS.map((column, i) => [column, i])),
+      unknown: [],
+    };
+  }
+  const at = new Map<Column, number>();
+  named.forEach((column, i) => {
+    if (column && !at.has(column)) at.set(column, i);
+  });
+  const unknown = (firstRow ?? []).filter((cell, i) => cell.trim() && !named[i]);
+  return { header: true, width: firstRow!.length, at, unknown };
 }
 
 function typeOf(cell: string, hasChoices: boolean): PaperQuestionType | null {
@@ -148,18 +203,23 @@ export function parseQuestionSheet(
   const { records, error } = readDelimited(text);
   const questions: SheetQuestion[] = [];
   const errors: string[] = [];
+  const layout = sheetLayout(records[0]?.cells);
+  for (const name of layout.unknown) {
+    errors.push(`Column “${name}” is not one this sheet reads, so it was left out.`);
+  }
 
   for (const [position, { line, cells }] of records.entries()) {
-    if (position === 0 && /^type$/i.test(cells[0] ?? '') && /^question$/i.test(cells[1] ?? '')) {
-      continue;
-    }
-    if (cells.length > QUESTION_SHEET_COLUMNS.length) {
+    if (position === 0 && layout.header) continue;
+    if (cells.length > layout.width) {
       errors.push(
-        `Row ${line}: more than ${QUESTION_SHEET_COLUMNS.length} columns. Quote a cell that contains a comma.`,
+        `Row ${line}: more than ${layout.width} columns. Quote a cell that contains a comma.`,
       );
       continue;
     }
-    const cell = (column: Column) => (cells[QUESTION_SHEET_COLUMNS.indexOf(column)] ?? '').trim();
+    const cell = (column: Column) => {
+      const at = layout.at.get(column);
+      return at === undefined ? '' : (cells[at] ?? '').trim();
+    };
 
     const question = cell('Question');
     if (!question) {
@@ -203,7 +263,11 @@ export function parseQuestionSheet(
       continue;
     }
 
-    const concept = matchConcept(concepts, cell('Topic'), cell('Sub-topic'));
+    const concept = matchConcept(concepts, {
+      unit: cell('Unit'),
+      topic: cell('Topic'),
+      subtopic: cell('Sub-topic'),
+    });
     questions.push({
       line,
       tagged: concept !== null,
@@ -251,6 +315,7 @@ export function sheetSets(
  */
 export function questionSheetSample(concepts: readonly ConceptOption[]): string[][] {
   const first = concepts[0];
+  const unit = first?.unitName ?? QUESTION_SHEET_GUIDE.Unit.example;
   const topic = first?.chapterName ?? QUESTION_SHEET_GUIDE.Topic.example;
   const subtopic = first?.name ?? QUESTION_SHEET_GUIDE['Sub-topic'].example;
   return [
@@ -265,6 +330,7 @@ export function questionSheetSample(concepts: readonly ConceptOption[]): string[
       'C',
       '',
       '1',
+      unit,
       topic,
       subtopic,
     ],
@@ -278,6 +344,7 @@ export function questionSheetSample(concepts: readonly ConceptOption[]): string[
       '',
       'A prime has exactly two factors; 1 has only one.',
       '2',
+      unit,
       topic,
       subtopic,
     ],

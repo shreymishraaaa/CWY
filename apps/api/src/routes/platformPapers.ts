@@ -276,6 +276,7 @@ async function tagOne(args: {
             subtopicId: tag.subtopicId,
             name: tag.name,
             chapterName: tag.chapterName,
+            unitName: tag.unitName,
             sure: tag.confidence === 'high',
           },
           by: 'ai',
@@ -298,6 +299,7 @@ async function tagOne(args: {
             subtopicId: guess.subtopicId,
             name: guess.name,
             chapterName: guess.chapterName,
+            unitName: guess.unitName,
             sure: guess.sure,
           }
         : null,
@@ -1292,7 +1294,13 @@ const QUESTION_SELECT = {
   wordLimit: true,
   ownerTenantId: true,
   variantGroupId: true,
-  subtopic: { select: { id: true, name: true, topic: { select: { id: true, name: true } } } },
+  subtopic: {
+    select: {
+      id: true,
+      name: true,
+      topic: { select: { id: true, name: true, unit: { select: { name: true } } } },
+    },
+  },
 } satisfies Prisma.QuestionSelect;
 
 type QuestionRow = Prisma.QuestionGetPayload<{ select: typeof QUESTION_SELECT }>;
@@ -1483,7 +1491,7 @@ platformPapersRouter.patch(
         paper.grade,
         paper.subject.name,
         place.chapter,
-        { subtopicId: place.id, name: place.name, chapterId: '', chapterName: place.chapter },
+        { name: place.name, chapterName: place.chapter },
         place.name,
       ),
     );

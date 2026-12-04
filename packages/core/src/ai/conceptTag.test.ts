@@ -29,19 +29,30 @@ const { OpenRouterNotConfigured } = await import('./providers/openrouter');
 const { conceptTagHumanPrompt, conceptTagSystemPrompt } = await import('./prompts');
 const { screenInput } = await import('./guardrails');
 
+const NUMBER_SYSTEMS = { unitId: 'u_numbers', unitName: 'Number Systems' };
+const ALGEBRA = { unitId: 'u_algebra', unitName: 'Algebra' };
+
 const CONCEPTS: ConceptOption[] = [
   {
     subtopicId: 'st_euclid',
     name: "Euclid's division lemma",
     chapterId: 'ch_real',
     chapterName: 'Real Numbers',
+    ...NUMBER_SYSTEMS,
   },
-  { subtopicId: 'st_hcf', name: 'HCF and LCM', chapterId: 'ch_real', chapterName: 'Real Numbers' },
+  {
+    subtopicId: 'st_hcf',
+    name: 'HCF and LCM',
+    chapterId: 'ch_real',
+    chapterName: 'Real Numbers',
+    ...NUMBER_SYSTEMS,
+  },
   {
     subtopicId: 'st_zeroes',
     name: 'Zeroes of a polynomial',
     chapterId: 'ch_poly',
     chapterName: 'Polynomials',
+    ...ALGEBRA,
   },
 ];
 

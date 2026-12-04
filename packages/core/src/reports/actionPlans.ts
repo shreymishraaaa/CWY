@@ -52,6 +52,7 @@ import type {
   StudentQuestionRow,
   StudentTopicSection,
   TermReport,
+  TopicPlace,
 } from '@cwy/config/contracts';
 import {
   BAND_ACTION,
@@ -77,6 +78,11 @@ export interface SittingQuestion {
   /** A CHAPTER id — the UI calls it a topic. */
   topicId: string;
   topicName: string;
+  /** The topic's place in its unit, and the unit's in its subject: syllabus order. */
+  topicOrder: number;
+  unitId: string;
+  unitName: string;
+  unitOrder: number;
   commonErrors: { description: string; weight: number }[];
   markingScheme: string | null;
 }
@@ -153,14 +159,19 @@ const resultOf = (
   questionId: string,
 ): SittingResult | null => sitting.sittings.get(studentId)?.results.get(questionId) ?? null;
 
+/** Where a topic sits — what a topic block, chip or line names besides its rows. */
+const placeOf = (q: SittingQuestion): TopicPlace => ({
+  topicId: q.topicId,
+  topicName: q.topicName,
+  unitId: q.unitId,
+  unitName: q.unitName,
+});
+
 /** Group rows under their topic, keeping the paper's order inside each group. */
-function groupByTopic<R>(
-  questions: SittingQuestion[],
-  rows: R[],
-): { topicId: string; topicName: string; rows: R[] }[] {
-  const groups = new Map<string, { topicId: string; topicName: string; rows: R[] }>();
+function groupByTopic<R>(questions: SittingQuestion[], rows: R[]): (TopicPlace & { rows: R[] })[] {
+  const groups = new Map<string, TopicPlace & { rows: R[] }>();
   questions.forEach((q, i) => {
-    const group = groups.get(q.topicId) ?? { topicId: q.topicId, topicName: q.topicName, rows: [] };
+    const group = groups.get(q.topicId) ?? { ...placeOf(q), rows: [] };
     group.rows.push(rows[i]);
     groups.set(q.topicId, group);
   });
@@ -168,15 +179,16 @@ function groupByTopic<R>(
 }
 
 /** The weakest topics, lifted to the top of a sheet that ranks best first. */
-function focusFrom<T extends { topicName: string; averagePercent: number; bin: BinColor }>(
-  topics: T[],
-): FocusTopic[] {
+function focusFrom<
+  T extends { topicName: string; unitName: string; averagePercent: number; bin: BinColor },
+>(topics: T[]): FocusTopic[] {
   const weakest = topics.filter((t) => isReteach(t.bin));
   return (weakest.length > 0 ? weakest : topics.slice(-2))
     .slice(-3)
     .reverse()
     .map((t) => ({
       topicName: t.topicName,
+      unitName: t.unitName,
       averagePercent: t.averagePercent,
       bin: t.bin,
       action: BAND_ACTION[t.bin],
@@ -305,6 +317,8 @@ export function buildClassActionPlan(sitting: PaperSitting): ClassActionPlanRepo
       return {
         topicId: group.topicId,
         topicName: group.topicName,
+        unitId: group.unitId,
+        unitName: group.unitName,
         averagePercent: percent(earned, possible),
         bin: medianBin(binCounts),
         binCounts,
@@ -464,6 +478,8 @@ export function buildStudentActionPlan(
       return {
         topicId: group.topicId,
         topicName: group.topicName,
+        unitId: group.unitId,
+        unitName: group.unitName,
         earned: round1(earned),
         possible,
         averagePercent: percent(earned, possible),
@@ -755,8 +771,7 @@ function tallyRepeats(sittings: PaperSitting[]): Map<string, RepeatTally> {
         tally.reteachQuestions += 1;
         wrong.set(q.topicId, (wrong.get(q.topicId) ?? 0) + 1);
         const topic = tally.topics.get(q.topicId) ?? {
-          topicId: q.topicId,
-          topicName: q.topicName,
+          ...placeOf(q),
           papers: 0,
           opportunities: 0,
           questions: 0,
@@ -842,11 +857,15 @@ export function buildTermReport(
     string,
     { papers: number; earned: number; possible: number; percents: number[]; binCounts: BinCounts }
   >();
-  const topicRuns = new Map<string, { topicName: string; subject: string; bands: BinColor[] }>();
+  /** A topic as the term met it: where it sits, and its band on each paper that asked it. */
+  const topicRuns = new Map<
+    string,
+    TopicPlace & { subject: string; unitOrder: number; topicOrder: number; bands: BinColor[] }
+  >();
   const reteachByTopic = new Map<string, number>();
   const timeByTopic = new Map<
     string,
-    { topicName: string; subject: string; over: number; reached: number }
+    TopicPlace & { subject: string; over: number; reached: number }
   >();
   const sat: PaperSitting[] = [];
 
@@ -882,7 +901,7 @@ export function buildTermReport(
         reteachByTopic.set(q.topicId, (reteachByTopic.get(q.topicId) ?? 0) + 1);
       }
       const time = timeByTopic.get(q.topicId) ?? {
-        topicName: q.topicName,
+        ...placeOf(q),
         subject: subjectName,
         over: 0,
         reached: 0,
@@ -892,7 +911,13 @@ export function buildTermReport(
       timeByTopic.set(q.topicId, time);
 
       if (!topicRuns.has(q.topicId)) {
-        topicRuns.set(q.topicId, { topicName: q.topicName, subject: subjectName, bands: [] });
+        topicRuns.set(q.topicId, {
+          ...placeOf(q),
+          subject: subjectName,
+          unitOrder: q.unitOrder,
+          topicOrder: q.topicOrder,
+          bands: [],
+        });
       }
     }
 
@@ -906,37 +931,66 @@ export function buildTermReport(
     for (const [topicId, counts] of perTopic) topicRuns.get(topicId)!.bands.push(medianBin(counts));
   }
 
-  const progress = [...topicRuns]
+  // In syllabus order — subject, unit, topic — so the sheet reads as one list
+  // per unit. The unit's name breaks a tie in its order, which keeps a unit's
+  // topics together where an operator left every unit at the default order.
+  const progress = [...topicRuns.values()]
     // One paper is a reading, not a movement — a start and an end need two.
-    .filter(([, run]) => run.bands.length > 1)
-    .map(([topicId, run]) => ({
-      topicId,
+    .filter((run) => run.bands.length > 1)
+    .sort(
+      (a, b) =>
+        a.subject.localeCompare(b.subject) ||
+        a.unitOrder - b.unitOrder ||
+        a.unitName.localeCompare(b.unitName) ||
+        a.topicOrder - b.topicOrder,
+    )
+    .map((run) => ({
+      topicId: run.topicId,
       topicName: run.topicName,
+      unitId: run.unitId,
+      unitName: run.unitName,
       subject: run.subject,
       start: run.bands[0]!,
       end: run.bands.at(-1)!,
       papers: run.bands.length,
-    }))
+    }));
+
+  // Strengths stay ranked by band within a subject, Green before Purple: the
+  // three named are the strongest, not the first three in the syllabus.
+  const strengths = [...progress]
+    .filter((t) => t.end === 'GREEN' || t.end === 'PURPLE')
     .sort(
       (a, b) =>
         a.subject.localeCompare(b.subject) ||
         REPORT_BIN_ORDER.indexOf(a.end) - REPORT_BIN_ORDER.indexOf(b.end),
-    );
-
-  const strengths = progress
-    .filter((t) => t.end === 'GREEN' || t.end === 'PURPLE')
+    )
     .slice(0, 3)
-    .map(({ topicId, topicName, subject }) => ({ topicId, topicName, subject }));
+    .map(({ topicId, topicName, unitId, unitName, subject }) => ({
+      topicId,
+      topicName,
+      unitId,
+      unitName,
+      subject,
+    }));
 
   const growth = [...reteachByTopic]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
-    .map(([topicId, questions]) => ({
-      topicId,
-      topicName: topicRuns.get(topicId)?.topicName ?? '',
-      subject: topicRuns.get(topicId)?.subject ?? '',
-      questions,
-    }));
+    .flatMap(([topicId, questions]) => {
+      const run = topicRuns.get(topicId);
+      return run
+        ? [
+            {
+              topicId,
+              topicName: run.topicName,
+              unitId: run.unitId,
+              unitName: run.unitName,
+              subject: run.subject,
+              questions,
+            },
+          ]
+        : [];
+    });
 
   const tally = tallyRepeats(sat).get(student.id);
   const recurring = tally ? recurringTopics(tally) : [];
@@ -945,6 +999,8 @@ export function buildTermReport(
     ...recurring.map((t) => ({
       kind: 'recurring' as const,
       topicName: t.topicName,
+      unitId: t.unitId,
+      unitName: t.unitName,
       subject: subjectOf(t.topicId),
       detail: `Went wrong in ${t.papers} of the ${t.opportunities} papers that asked it.`,
     })),
@@ -955,6 +1011,8 @@ export function buildTermReport(
       .map((t) => ({
         kind: 'time' as const,
         topicName: t.topicName,
+        unitId: t.unitId,
+        unitName: t.unitName,
         subject: t.subject,
         detail: `Ran past the time on ${t.over} of ${t.reached} questions.`,
       })),

@@ -6,11 +6,12 @@
 // arrive in the paper with its TEAM already written.
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BANK_PAGE } from '@cwy/config/contracts';
+import { BANK_PAGE, conceptPlaceLabel } from '@cwy/config/contracts';
 import { apiGet } from '@/lib/api';
 import type { BankQuestionDTO, QuestionBankPage } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { QUESTION_TYPES, messageFor } from './editorItems';
+import { TopicOptions } from './SyllabusOptions';
 
 const TYPE_LABEL: Record<BankQuestionDTO['type'], string> = {
   MCQ: 'MCQ',
@@ -85,7 +86,7 @@ export function QuestionBankPicker({
           <input
             value={q}
             onChange={(event) => setQ(event.target.value)}
-            placeholder="Search question text, topic or sub-topic"
+            placeholder="Search question text, unit, topic or sub-topic"
             className="min-w-[200px] flex-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-sm outline-none focus:border-forest"
           />
           <select
@@ -94,11 +95,7 @@ export function QuestionBankPicker({
             className="rounded-lg border border-line bg-card px-2 py-1.5 text-xs outline-none focus:border-forest"
           >
             <option value="">All topics</option>
-            {data?.chapters.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            <TopicOptions topics={data?.chapters ?? []} />
           </select>
           <select
             value={type}
@@ -151,7 +148,11 @@ export function QuestionBankPicker({
                     <MathText>{b.text}</MathText>
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {b.subtopicName} · {b.chapterName}
+                    {conceptPlaceLabel({
+                      name: b.subtopicName,
+                      chapterName: b.chapterName,
+                      unitName: b.unitName,
+                    })}
                   </p>
                 </div>
                 <button

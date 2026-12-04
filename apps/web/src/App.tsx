@@ -53,6 +53,7 @@ import { PlatformPapersPage } from '@/pages/admin/PlatformPapersPage';
 import { PlatformPaperEditorPage } from '@/pages/admin/PlatformPaperEditorPage';
 import { PlatformQuestionBankPage } from '@/pages/admin/PlatformQuestionBankPage';
 import { PlatformHandwritingPage } from '@/pages/admin/PlatformHandwritingPage';
+import { PlatformSyllabusPage } from '@/pages/admin/PlatformSyllabusPage';
 import { SchoolSettingsPage } from '@/pages/admin/SchoolSettingsPage';
 import { SchoolAuditPage } from '@/pages/admin/SchoolAuditPage';
 import { SchoolBooksPage } from '@/pages/admin/SchoolBooksPage';
@@ -273,6 +274,12 @@ export default function App() {
                   CurriculumPage picks which controls to draw; the server decides
                   which it will accept. */}
               <Route path="/admin/curriculum" element={<CurriculumPage />} />
+              {/* The same tree, read whole — CWY's syllabus, not a school's
+                  selection of it, so platform only. */}
+              <Route
+                path="/admin/syllabus"
+                element={tenant.slug ? <NotFoundPage /> : <PlatformSyllabusPage />}
+              />
               {/* Past papers for every school. Platform only: at a school URL the
                   console has no business authoring CWY's own papers. */}
               <Route

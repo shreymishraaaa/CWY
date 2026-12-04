@@ -22,6 +22,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   PAPER_HELP_MAX_BYTES,
   TEAM_PART_LABEL,
+  conceptPlaceLabel,
   gradeLabel,
   lacksMarkingScheme,
   paperSeconds,
@@ -66,7 +67,7 @@ function useConcepts(subjectId: string | null | undefined) {
 function tagMessage(index: number, result: PlatformTagResult): string {
   if (!result.tag)
     return `Q${index}: ${result.note ?? 'No sub-topic found — choose one with ✎ Change.'}`;
-  const where = `${result.tag.name} · ${result.tag.chapterName}`;
+  const where = conceptPlaceLabel(result.tag);
   const how = result.by === 'ai' ? 'AI filed it under' : 'Matched on its words to';
   return `Q${index}: ${how} ${where}${result.tag.sure ? '.' : ' — a best guess, check it.'}${result.note && result.by !== 'ai' ? ` ${result.note}` : ''}`;
 }
