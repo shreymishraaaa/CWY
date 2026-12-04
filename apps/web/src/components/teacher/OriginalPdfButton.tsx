@@ -1,7 +1,7 @@
 // "Download original PDF" — the file a paper was read from.
 //
 // The API checks who may have it and answers with a five-minute presigned
-// link; the browser fetches the file from S3 directly (AGENTS.md rule 7). The
+// link; the browser fetches the file from S3 directly, never through Express. The
 // link carries `Content-Disposition: attachment` with the uploaded name, so it
 // saves as "Term 1 Maths.pdf" rather than opening a uuid. It is asked for on
 // the click — never prefetched — so an expired link is never what is clicked.

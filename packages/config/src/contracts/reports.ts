@@ -167,7 +167,7 @@ export interface MasterySheetRow {
   secondsTaken: number;
   allocatedSeconds: number;
   overTime: boolean;
-  /** A CHAPTER. The UI says Topic; the schema says chapter. See AGENTS.md. */
+  /** A CHAPTER. The UI says Topic; the schema says chapter. */
   topicName: string;
   /** The unit the topic sits in — the level between the subject and the topic. */
   unitId: string;

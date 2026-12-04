@@ -167,7 +167,7 @@ export type WorkedExample = { step?: string; explanation?: string } & Record<str
  * How a sitting's attempt ladder runs, fixed when it starts — the
  * `AttemptJourney` enum in schema.prisma. SAME_QUESTION is the original ladder
  * (one question, help after a wrong try); SIMILAR_QUESTIONS shows a similar
- * question at tries 2 and 3 and help after every try. See docs/attempt-journey.
+ * question at tries 2 and 3 and help after every try.
  */
 export const ATTEMPT_JOURNEYS = ['SAME_QUESTION', 'SIMILAR_QUESTIONS'] as const;
 export type AttemptJourney = (typeof ATTEMPT_JOURNEYS)[number];

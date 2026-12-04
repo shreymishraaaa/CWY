@@ -20,8 +20,8 @@ export type { SubjectPrompt } from './types';
 export { GENERIC_GUIDANCE } from './generic';
 
 /**
- * Every subject-and-class prompt there is. Add a file, then add it here — see
- * ./README.md. This is a list of prompts that exist, not of the subjects or
+ * Every subject-and-class prompt there is. Add a file, then add it here. This
+ * is a list of prompts that exist, not of the subjects or
  * classes CWY teaches: those are rows in the database, and one without a file
  * here is served `GENERIC_GUIDANCE`.
  */

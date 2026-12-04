@@ -117,8 +117,8 @@ uploadsRouter.post(
  * New in this architecture. The old flow multiparted the PDF through Express (or
  * base64'd it into a JSON body, because API Gateway mangled multipart), parsed it
  * in-process, and stored nothing. Now the teacher uploads to S3 and the worker
- * fetches and parses it, which is what `docs/ARCHITECTURE.md` requires and what
- * lets `multer` leave the dependency tree.
+ * fetches and parses it: Express never carries a file body, which is what lets
+ * `multer` leave the dependency tree.
  */
 uploadsRouter.post(
   '/paper-presign',

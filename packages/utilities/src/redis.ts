@@ -5,8 +5,8 @@
  * module load, which meant merely importing anything downstream of it opened a
  * socket — that is why a route file in the old codebase duplicated a helper
  * rather than importing it, and why the integration tests had to close six
- * queues by hand. `docs/ARCHITECTURE.md` requires that packages not start
- * anything at import time, and these accessors are how that is honoured.
+ * queues by hand. Packages must not start anything at import time, and these
+ * accessors are how that is honoured.
  */
 
 import IORedis, { type RedisOptions } from 'ioredis';

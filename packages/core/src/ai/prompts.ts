@@ -996,7 +996,7 @@ export function conceptTagHumanPrompt(args: {
 //
 // While a teacher's upload is read, each solved question gets SIMILAR_PER_QUESTION
 // siblings: what a student meets at tries 2 and 3 instead of the same question
-// again (docs/attempt-journey). The base below is fixed; the middle is the
+// again. The base below is fixed; the middle is the
 // subject-and-class guidance from ./subject-prompts, chosen by the paper's subject
 // and class. The source question's answer is given — the teacher's own paper —
 // because a sibling is only "the same idea" if the writer knows what the idea is.

@@ -977,7 +977,7 @@ teacherRouter.get(
  * GET /api/v1/teacher/custom-papers/:id/original — a short-lived link to the
  * PDF this paper was read from.
  *
- * Presigned, never proxied (AGENTS.md rule 7): the API decides whether the
+ * Presigned, never proxied: the API decides whether the
  * caller may have the file and hands back a URL that expires in five minutes.
  * The paper is re-loaded WITH the tenant; then its author, a whole-school
  * reader, or the class teacher of the class it was set for may have it — the

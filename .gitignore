@@ -42,3 +42,9 @@ GEMINI.md
 .windsurfrules
 .mcp.json
 .github/copilot-instructions.md
+
+# Documentation (Markdown anywhere, and the docs folder) is kept on each
+# machine, never committed.
+*.md
+*.MD
+/docs/
