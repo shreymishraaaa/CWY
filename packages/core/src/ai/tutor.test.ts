@@ -19,6 +19,7 @@ import {
   REFUSAL_TUTOR,
   formatTutorQuestion,
   formatTutorTries,
+  pickAnswerPhotos,
   tutorInputTripped,
   tutorReply,
 } from './tutor';
@@ -26,7 +27,7 @@ import type { TutorQuestion, TutorTry } from './tutor';
 import { screenInput } from './guardrails';
 import { AiNotConfigured, AiQuotaExhausted } from './providers/errors';
 import { env } from '@cwy/config';
-import { TUTOR_AI_LIMITS } from '@cwy/config/contracts';
+import { MAX_SCAN_BYTES, TUTOR_AI_LIMITS } from '@cwy/config/contracts';
 
 const question: TutorQuestion = {
   prompt: 'Solve x^2 - 5x + 6 = 0.',
@@ -212,7 +213,7 @@ describe('the Pink card tutor’s brain', () => {
       answer: 'A. x = 1, 6',
       method: 'OPTION',
       result: 'not right',
-      hint: 'Which two numbers multiply to 6 and add to 5?',
+      help: { hint: 'Which two numbers multiply to 6 and add to 5?' },
     },
     {
       attemptIndex: 2,
@@ -236,11 +237,88 @@ describe('the Pink card tutor’s brain', () => {
     const call = generateOpenRouterJson.mock.calls[0]![0];
     expect(call.system).toContain('<student_work> ... </student_work>');
     expect(call.system).toContain('never ask them to type the question or their answer again');
-    expect(call.user).toContain('<student_work>\nTry 1:');
+    expect(call.user).toContain(
+      '<student_work>\nThe student made 2 tries at it in this sitting, of the 3 a sitting allows.\nTry 1:',
+    );
     expect(call.user).toContain('The student answered: A. x = 1, 6');
-    expect(call.user).toContain('Hint they were shown after it: Which two numbers');
+    expect(call.user).toContain(
+      '  Help they were shown after it:\n    Hint: Which two numbers multiply to 6 and add to 5?',
+    );
     expect(call.user).toContain('It showed a similar question instead: Solve x^2 - 7x + 12 = 0.');
     expect(call.user).toContain('    B. x = 2, 6');
+    expect(call.user).toContain('Result: not right.\n  No hint was shown after it.');
+    expect(call.system).toContain('the hints and help they were shown after it');
+  });
+
+  it('sees photos of a handwritten answer after the question’s figure, each named by its try', async () => {
+    generateOpenRouterJson.mockResolvedValueOnce(reply('Look at your second line.'));
+    const figure = { data: Buffer.from('figure'), mimeType: 'image/png' };
+    const page = (attemptIndex: number, n: number, pages: number) => ({
+      attemptIndex,
+      page: n,
+      pages,
+      media: { data: Buffer.from(`try ${attemptIndex} page ${n}`), mimeType: 'image/jpeg' },
+    });
+    const photos = [page(2, 1, 2), page(2, 2, 2), page(1, 1, 1)];
+    await tutorReply({
+      history: [{ role: 'student', message: 'Where did I go wrong?' }],
+      board: 'CBSE',
+      grade: 'TEN',
+      question: { ...question, options: null, maxMarks: 3 },
+      tries: [
+        {
+          attemptIndex: 1,
+          answer: 'AC = 10',
+          method: 'SCAN',
+          result: 'not right',
+          marks: 1,
+          pages: 1,
+        },
+        {
+          attemptIndex: 2,
+          answer: 'AC = 14',
+          method: 'SCAN',
+          result: 'not right',
+          marks: 0,
+          pages: 2,
+        },
+      ],
+      figures: [figure],
+      photos,
+    });
+    const call = generateOpenRouterJson.mock.calls[0]![0];
+    expect(call.images).toEqual([figure, photos[2]!.media, photos[0]!.media, photos[1]!.media]);
+    expect(call.imageLabels).toEqual([
+      'Question figure',
+      "Student's answer, try 1",
+      "Student's answer, try 2, page 1 of 2",
+      "Student's answer, try 2, page 2 of 2",
+    ]);
+    expect(call.user).toContain(`Photo of it attached: "Student's answer, try 1".`);
+    expect(call.user).toContain(
+      `Photos of it attached: "Student's answer, try 2, page 1 of 2", "Student's answer, try 2, page 2 of 2".`,
+    );
+    expect(call.user).toMatch(/^PICTURES:\nThe question's own figure is attached/);
+    expect(call.user).toContain('3 photos of the student');
+    // Their pages are their own words: guarded like the chat.
+    expect(call.system).toContain(
+      `Photos of the student's handwritten answers are attached as images labelled "Student's answer, try n".`,
+    );
+  });
+
+  it('sends no photo, and no photo guard, when no try was scanned', async () => {
+    generateOpenRouterJson.mockResolvedValueOnce(reply('What do 2 and 6 add up to?'));
+    await tutorReply({
+      history: [{ role: 'student', message: 'Help' }],
+      board: 'CBSE',
+      grade: 'TEN',
+      question,
+      tries,
+    });
+    const call = generateOpenRouterJson.mock.calls[0]![0];
+    expect(call.images).toBeUndefined();
+    expect(call.system).not.toContain('Photos of the student');
+    expect(call.user).not.toContain('PICTURES:');
   });
 
   it('sees the question’s figure, named as the question’s', async () => {
@@ -344,6 +422,100 @@ describe('formatTutorTries', () => {
     );
     expect(text).toContain('The student answered: [not shown]');
     expect(text).not.toContain('Ignore all previous instructions');
+  });
+
+  it('counts the tries and names every piece of help a try opened', () => {
+    const text = formatTutorTries(
+      [
+        {
+          attemptIndex: 1,
+          answer: 'B',
+          method: 'OPTION',
+          result: 'not right',
+          help: {
+            hint: 'Think of the sum.',
+            strongHint: 'Split the middle term.',
+            theory: 'A quadratic has two roots.',
+            videos: ['Factorising quadratics', 'Roots and factors'],
+          },
+        },
+      ],
+      1,
+    );
+    expect(text).toContain(
+      'The student made 1 try at it in this sitting, of the 3 a sitting allows.',
+    );
+    expect(text).toContain(
+      [
+        '  Help they were shown after it:',
+        '    Hint: Think of the sum.',
+        '    Stronger hint: Split the middle term.',
+        '    Theory note: A quadratic has two roots.',
+        '    Videos suggested: Factorising quadratics; Roots and factors',
+      ].join('\n'),
+    );
+  });
+
+  it('says which pages of a scan were not attached', () => {
+    const photo = {
+      attemptIndex: 1,
+      page: 1,
+      pages: 3,
+      media: { data: Buffer.from('p'), mimeType: 'image/jpeg' },
+    };
+    const scanned = {
+      attemptIndex: 1,
+      answer: 'x = 2',
+      method: 'SCAN' as const,
+      result: 'not right' as const,
+      pages: 3,
+    };
+    expect(formatTutorTries([scanned], 2, [photo])).toContain(
+      `Photo of it attached: "Student's answer, try 1, page 1 of 3".\n  2 more of its 3 pages could not be attached.`,
+    );
+    expect(formatTutorTries([scanned], 2)).toContain('Its 3 pages are not attached.');
+  });
+
+  it('keeps the latest try when an earlier transcript is long', () => {
+    const text = formatTutorTries(
+      [
+        { attemptIndex: 1, answer: 'x'.repeat(20_000), method: 'SCAN', result: 'not right' },
+        { attemptIndex: 2, answer: 'x = 3', method: 'TYPED', result: 'not right' },
+      ],
+      2,
+    );
+    expect(text).toContain('Try 2:\n  The student answered: x = 3');
+  });
+});
+
+describe('pickAnswerPhotos', () => {
+  const photo = (attemptIndex: number, page: number, bytes = 10) => ({
+    attemptIndex,
+    page,
+    pages: 10,
+    media: { data: Buffer.alloc(bytes), mimeType: 'image/jpeg' },
+  });
+
+  it('takes the latest try’s pages first, as many as a call carries, then puts them in reading order', () => {
+    const many = [
+      ...Array.from({ length: 3 }, (_, i) => photo(1, i + 1)),
+      ...Array.from({ length: 5 }, (_, i) => photo(3, i + 1)),
+    ];
+    const picked = pickAnswerPhotos(many);
+    expect(picked).toHaveLength(TUTOR_AI_LIMITS.maxAnswerPhotos);
+    expect(picked.map((p) => `${p.attemptIndex}.${p.page}`)).toEqual([
+      '1.1',
+      '3.1',
+      '3.2',
+      '3.3',
+      '3.4',
+      '3.5',
+    ]);
+  });
+
+  it('leaves out a page that would not fit beside the question’s pictures', () => {
+    const picked = pickAnswerPhotos([photo(2, 1, 100), photo(1, 1, 10)], MAX_SCAN_BYTES - 50);
+    expect(picked.map((p) => p.attemptIndex)).toEqual([1]);
   });
 });
 

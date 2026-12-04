@@ -650,6 +650,12 @@ export const TUTOR_AI_LIMITS = {
   maxOutputTokens: 16_384,
   maxAttempts: 3,
   attemptTimeoutMs: 30_000,
+  /**
+   * Photos of a student's handwritten answers sent with one turn, the latest
+   * try's first. The chat is stateless, so every turn carries them again:
+   * three tries of ten pages each would be thirty pictures a message.
+   */
+  maxAnswerPhotos: 6,
 } as const;
 
 /** Cover every server attempt, with headroom for backoff and HTTP transit. */

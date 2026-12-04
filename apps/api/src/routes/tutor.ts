@@ -27,8 +27,9 @@ import { readableTargets, readsWholeTenant } from '../lib/teacherScope';
  *     is what stops this from being a free-form chatbot on arbitrary content —
  *     with the tutor's own `offTopic` verdict, which the server answers in its
  *     own words. The question is loaded here, tenant-scoped, with its figure and
- *     the student's own tries at it (`lib/tutorContext.ts`), so the tutor never
- *     asks for either — and never with its answer key.
+ *     the student's own tries at it — the help each opened, and photos of a
+ *     written answer (`lib/tutorContext.ts`) — so the tutor never asks for any
+ *     of it, and never with its answer key.
  *   - POST /tutor/topic — topic-level, for a student browsing rather than stuck.
  *     There is no bucket to gate on, so the guardrail is scope: the subtopic must
  *     belong to the caller's own board and grade, and be one this workspace
@@ -121,8 +122,9 @@ tutorRouter.post(
     // key never enters the prompt at all.
     const context = await loadTutorQuestion(req.tenant!.id, questionId);
     if (!context) return fail(res, 404, 'Question not found.');
-    // What the student answered, try by try, in their latest sitting with it.
-    const tries = await loadStudentTries({
+    // What the student answered, try by try, in their latest sitting with it,
+    // the help each try opened, and photos of what they wrote.
+    const work = await loadStudentTries({
       tenantId: req.tenant!.id,
       studentId: req.user!.id,
       questionId,
@@ -147,8 +149,10 @@ tutorRouter.post(
           board,
           grade,
           question: context.question,
-          tries,
+          tries: work.tries,
           figures: context.figures,
+          choicePictures: context.choicePictures,
+          photos: work.photos,
         }),
       );
     } catch (err) {
@@ -244,7 +248,7 @@ tutorRouter.post(
     // one they have answered, never one still ahead of them; on a report, the
     // sitting's tries go with it, for whoever may read that sitting.
     let context: Awaited<ReturnType<typeof loadTutorQuestion>> = null;
-    let tries: Awaited<ReturnType<typeof loadStudentTries>> = [];
+    let work: Awaited<ReturnType<typeof loadStudentTries>> = { tries: [], photos: [] };
     if (questionId) {
       if (studentPaperId && !(await canAccessPaper(req, studentPaperId))) {
         return fail(res, 404, 'Question not found.');
@@ -257,14 +261,14 @@ tutorRouter.post(
         : null;
       const studentId = sitting?.studentId ?? (isStudent ? req.user!.id : null);
       if (studentId) {
-        tries = await loadStudentTries({
+        work = await loadStudentTries({
           tenantId: req.tenant!.id,
           studentId,
           questionId,
           studentPaperId,
         });
       }
-      if (isStudent && tries.length === 0) return fail(res, 404, 'Question not found.');
+      if (isStudent && work.tries.length === 0) return fail(res, 404, 'Question not found.');
       if (!isStudent && !sitting && !(await staffMayDiscuss(req, questionId))) {
         return fail(res, 404, 'Question not found.');
       }
@@ -292,8 +296,10 @@ tutorRouter.post(
           grade,
           topic: `${subtopic.topic.name} — ${subtopic.name}`,
           question: context?.question ?? null,
-          tries,
+          tries: work.tries,
           figures: context?.figures ?? null,
+          choicePictures: context?.choicePictures ?? null,
+          photos: work.photos,
         }),
       );
     } catch (err) {

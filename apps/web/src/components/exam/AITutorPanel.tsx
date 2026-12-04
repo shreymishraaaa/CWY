@@ -72,8 +72,9 @@ export function AITutorPanel({
       <div className="max-h-56 space-y-2 overflow-y-auto p-3">
         {history.length === 0 && (
           <p className="text-sm text-slate-400">
-            Stuck? Ask the tutor — it can already see this question and your answers to it,
-            and it will guide you, not give the answer. It only talks about this question.
+            Stuck? Ask the tutor — it can already see this question, each of your tries at it
+            (photos of written answers too) and the hints you were shown. It will guide you,
+            not give the answer, and it only talks about this question.
           </p>
         )}
         {history.map((turn, i) => (
