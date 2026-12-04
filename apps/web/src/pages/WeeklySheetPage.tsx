@@ -1,9 +1,3 @@
-// Personalized weekly cheat sheet / revision sheet / formula sheet — one per
-// ISO week (src/jobs/notificationBatch.ts's processWeeklySheets, Mondays
-// 06:00 IST), generated from the student's own last 7 days of struggle
-// (missed exam + practice attempts): formulas/tips, common errors, and a
-// worked example per weak sub-topic. Rendered in-app for V1 (no PDF/S3, like
-// the PTM report gets — a natural follow-up if wanted).
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';

@@ -1,19 +1,3 @@
-/**
- * Curriculum persistence — the one implementation of "write this tree".
- *
- * Lives in `@cwy/db` rather than `@cwy/core` for a dependency reason, not a
- * taste one: the seed script sits inside this package, and `core` depends on
- * `db`, so anything the seed and the API must share has to live at or below
- * this level. Splitting it would put the same upsert in two places, and two
- * copies of a key-derivation rule is precisely the failure that makes content
- * silently not appear.
- *
- * Everything here is IDEMPOTENT on the node key. Re-running the seed, replaying
- * an import, or an admin repeating an authoring step converges on the same rows
- * — no duplicate chapters, and no orphaned questions, because a question is
- * bound to a chapter by `conceptKey` rather than by a row id that a re-run
- * would change.
- */
 import type { PrismaClient, Prisma } from '@prisma/client';
 import type { Board, Grade } from '@cwy/config';
 import {
@@ -24,11 +8,6 @@ import {
   isValidCurriculumSlug,
 } from '@cwy/config';
 
-/** The shape a caller describes a tree in — seed data, or an authoring request. */
-/**
- * A subtopic is usually just a name; the object form exists for the rare case
- * where an author needs to pin a slug that the name would not produce.
- */
 export type CurriculumSubTopicInput = string | { name: string; slug?: string };
 
 export interface CurriculumChapterInput {
@@ -53,7 +32,6 @@ export interface CurriculumInput {
   subjects: CurriculumSubjectInput[];
 }
 
-/** Slug the caller gave, or one derived from the display name. */
 function slugOf(name: string, explicit?: string): string {
   const slug = explicit ? explicit.trim().toLowerCase() : curriculumSlug(name);
   if (!isValidCurriculumSlug(slug)) {
@@ -64,19 +42,11 @@ function slugOf(name: string, explicit?: string): string {
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/** A node's identity, as every caller needs it: the row, and what it teaches. */
 export interface CurriculumNode {
   id: string;
   key: string;
   conceptKey: string;
 }
-
-// ── Node primitives ─────────────────────────────────────────────────────────
-//
-// One upsert per level, each deriving its own keys from its parent's. Callers
-// that need a whole tree compose them through `syncCurriculum`; callers that
-// need one path — a teacher's uploaded paper materializing a chapter — compose
-// them through `ensureUploadChapter`. Neither builds a key itself.
 
 export async function upsertSubject(
   db: Db,
@@ -155,8 +125,6 @@ export async function upsertChapter(
       conceptKey: `${unit.conceptKey}.${slug}`,
       order: options.order ?? 0,
     },
-    // `unitId` is updatable: moving a chapter between units is a real syllabus
-    // revision, and it does not change the chapter's own key.
     update:
       options.order === undefined
         ? { name, unitId: unit.id }
@@ -191,20 +159,6 @@ export async function upsertSubTopic(
   });
 }
 
-/**
- * The chapter a teacher's uploaded paper hangs off.
- *
- * An upload is not syllabus — it is one teacher's paper, which may cut across
- * chapters or across none — so it lands in a per-subject 'Uploaded papers' unit
- * rather than being wedged into the printed syllabus. It still gets real keys,
- * because the questions inside it are tagged by conceptKey like everything else
- * and must survive the year roll-over the same way.
- *
- * Idempotent on the paper title: re-publishing finds the same chapter.
- */
-// Exported so the concept picker can leave these out: a paper's own sub-topics
-// are not syllabus, and tagging a new question with one would file it under
-// somebody's old test.
 export const UPLOAD_UNIT_NAME = 'Uploaded papers';
 
 export async function ensureUploadChapter(
@@ -234,10 +188,6 @@ export interface SyncedNodeCounts {
   subtopics: number;
 }
 
-/**
- * Create the academic year if absent and return it. `label` is what a school
- * writes; the slug is the key segment, so '2026-27' and '2026 - 27' converge.
- */
 export async function ensureAcademicYear(
   db: PrismaClient | Prisma.TransactionClient,
   label: string,
@@ -247,23 +197,11 @@ export async function ensureAcademicYear(
   return db.academicYear.upsert({
     where: { slug },
     create: { label: label.trim(), slug, isActive },
-    // `isActive` is deliberately NOT updated here. Which year is current is a
-    // decision made by the activation endpoint, which also has to clear the
-    // previous one; a seed re-run must not quietly move it.
     update: { label: label.trim() },
     select: { id: true, label: true, slug: true, isActive: true },
   });
 }
 
-/**
- * The year everything new is created into.
- *
- * A partial unique index guarantees at most one row is active, so this cannot
- * quietly pick between two. It throws rather than returning null: a workspace
- * with no active year cannot create a classroom or enrol anyone, and a null
- * threaded through those call sites would surface as a foreign-key error far
- * from the cause.
- */
 export async function getActiveAcademicYear(
   db: Db,
 ): Promise<{ id: string; label: string; slug: string }> {
@@ -275,25 +213,6 @@ export async function getActiveAcademicYear(
   return year;
 }
 
-/**
- * Which academic year a workspace is IN — the one question every tenant-scoped
- * "this year" read asks, answered here and nowhere else.
- *
- * A SCHOOL's year is `Tenant.currentAcademicYearId`, set when the school is
- * created; the global active year is only the fallback for a row that
- * predates the column. Neither console can change a year: opening the next
- * one, making it current and moving a school onto it were taken out, so a
- * school stays on the year it was created in. A school that moved before then
- * keeps the year it moved to, and its earlier classes stay archived and
- * read-only.
- *
- * Every other workspace (CWY's own first-party one) follows the global active
- * year.
- *
- * Returns the year id, or null for "the global active year". Pure, so the
- * synchronous where-fragments in ./offerings and the async lookup below read
- * the rule from one place.
- */
 export function ownYearIdOf(tenant: {
   type: string;
   currentAcademicYearId?: string | null;
@@ -301,7 +220,6 @@ export function ownYearIdOf(tenant: {
   return tenant.type === 'SCHOOL' ? (tenant.currentAcademicYearId ?? null) : null;
 }
 
-/** The academic year a workspace is in. See `ownYearIdOf`. */
 export async function academicYearOfTenant(
   db: Db,
   tenantId: string,
@@ -320,18 +238,6 @@ export async function academicYearOfTenant(
   return getActiveAcademicYear(db);
 }
 
-/**
- * Write one board·grade subtree for one academic year, upserting every node on
- * its key.
- *
- * Additive: a node that has been removed from the input is left in place rather
- * than deleted, because student history, task cards and papers hang off it.
- * Retiring a chapter is an explicit archival action, not a side effect of
- * editing a syllabus file.
- *
- * `keepSubjectOrder` leaves each subject where it is in its list — for filling
- * subjects an operator has already arranged, rather than laying a list out.
- */
 export async function syncCurriculum(
   db: Db,
   academicYear: { id: string; slug: string },
@@ -350,9 +256,6 @@ export async function syncCurriculum(
     );
     counts.subjects += 1;
 
-    // A chapter's `order` is its sequence within the SUBJECT, not within its
-    // unit: Scaffold Mode's "everything you were taught before this" walks the
-    // subject in teaching order and would otherwise restart at each unit.
     let chapterOrder = 0;
 
     for (const [unitOrder, unitInput] of subjectInput.units.entries()) {

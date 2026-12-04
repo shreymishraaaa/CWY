@@ -1,12 +1,9 @@
-// (4) Pre-session briefing: formulas to brush up + the topic's common errors at
-// this school → Start.
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import { isFirstParty } from '@/lib/tenant';
 import type { FormulaItem, PracticeTopic, TopicCommonErrorsDTO } from '@/types';
 import { Card } from '@/components/ds';
 
-/** "Updated 5 hours ago" — the summary is rebuilt nightly, so hours and days suffice. */
 function updatedAgo(iso: string): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
   const rtf = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
@@ -24,8 +21,6 @@ function CommonErrors({ topic }: { topic: PracticeTopic }) {
     queryFn: () => apiGet<TopicCommonErrorsDTO>(`/practice/topics/${topic.topicId}/common-errors`),
   });
   const data = query.data;
-  // The pool is the workspace: a school's own students, or everyone practising
-  // on CWY directly.
   const where = isFirstParty ? 'among students on CWY' : 'at your school';
   const peers = isFirstParty ? 'a few students' : 'a few classmates';
 
@@ -95,7 +90,6 @@ export function PreSessionBriefing({
 
   return (
     <div className="space-y-4">
-      {/* Formulas to brush up */}
       <section
         className="rounded-2xl p-4"
         style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}

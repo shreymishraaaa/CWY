@@ -1,4 +1,3 @@
-// (g) Shown while async AI grading is pending. Calm, reassuring copy.
 import { motion } from 'framer-motion';
 
 export function GradingSpinner({ label = 'Grading your answer…' }: { label?: string }) {

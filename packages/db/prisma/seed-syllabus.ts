@@ -1,17 +1,3 @@
-/**
- * `pnpm db:seed:syllabus` — the curriculum tree and nothing else.
- *
- * For an installation people already use (staging, production): it writes the
- * units, topics and sub-topics of every subject the installation ALREADY HAS,
- * and offers each new topic to the schools that follow its board·grade. It
- * never creates, renames, re-orders or deletes a subject — the list is the
- * operator's (`fill-existing` in syllabus/sync.ts) — and it does not touch
- * questions, papers, workspaces or anyone's work. The full `pnpm db:seed`
- * also re-creates the bundled Mathematics questions, and deleting a question
- * takes every student's result and review card on it with it — not something
- * to run against students' history to deliver a syllabus. Safe to run again:
- * a second run creates nothing.
- */
 import { prisma } from '../src/index';
 import { seedYear, syncEverySubject } from './syllabus/sync';
 

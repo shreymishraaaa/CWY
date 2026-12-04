@@ -1,8 +1,3 @@
-/**
- * Filing a paper's questions under the syllabus. The model is mocked: what is
- * tested is everything around it — what the prompt is allowed to contain, how
- * an answer is read back, and what happens when there is no answer at all.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConceptOption } from '@cwy/config/contracts';
 
@@ -84,7 +79,6 @@ describe('the prompt', () => {
     expect(human).toContain('S2. Real Numbers › HCF and LCM');
     expect(human).toContain('Q2: If one zero of $x^2 - 5x + k$ is 2, find k.');
     expect(human).not.toContain('st_hcf');
-    // Delimited like every other surface, and the delimiter is guarded.
     expect(human.startsWith('<paper_questions>')).toBe(true);
     expect(human.trimEnd().endsWith('</paper_questions>')).toBe(true);
   });
@@ -260,16 +254,12 @@ describe('applying tags', () => {
   it('applies the model’s tags and leaves the rest untagged, without a word-match second guess', () => {
     const out = applyConceptTags(rows, CONCEPTS, new Map([[1, CONCEPTS[1]!]]));
     expect(out[0]).toMatchObject({ subtopicId: 'st_hcf', concept: 'HCF and LCM' });
-    // Q3 names Euclid and HCF — the word-match would be sure — but the model
-    // was asked and declined, so a person chooses.
     expect(out[2]!.subtopicId).toBeNull();
   });
 
   it('falls back to the word-match when the model could not be asked — sure matches only', () => {
     const out = applyConceptTags(rows, CONCEPTS, null);
-    // "Euclid's division ... HCF": two shared words → sure.
     expect(out[2]!.subtopicId).toBe('st_euclid');
-    // "If one zero of … find k" shares one word with "Zeroes of a polynomial" — a lead, not a tag.
     expect(out[1]!.subtopicId).toBeNull();
   });
 

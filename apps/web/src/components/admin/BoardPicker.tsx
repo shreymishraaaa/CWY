@@ -1,11 +1,3 @@
-/**
- * Which boards a school teaches — the ticks on the platform console's "Add a
- * school" form and on its "Edit school" panel, one component so the two offer
- * exactly the same choice.
- *
- * The list is data, read live from `/curriculum/levels`: a board a platform
- * operator adds in the curriculum console appears here on its next fetch.
- */
 import type { Board } from '@cwy/config/contracts';
 import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
 

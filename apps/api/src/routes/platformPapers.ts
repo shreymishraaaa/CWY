@@ -91,47 +91,20 @@ import {
   withDraftedSchemes,
 } from '../lib/paperAuthoring';
 
-/**
- * Past papers for every school — `domain.com/admin/papers`.
- *
- * A platform operator stages a board paper (typed in, or a PDF the worker reads
- * and tags), reviews every row, and publishes it GLOBAL with its exam year, so
- * it reaches every student on that board and grade. A published GLOBAL paper —
- * one this console made, or one seeded with the curriculum — stays editable
- * here for its HELP (hints, theory line, worked steps, video, mistakes) and its
- * sub-topic tag, one question at a time or as a whole `cwy.paperhelp/1` file.
- * Its key is protected: once anyone has sat it, changing a question, its
- * options or its answer needs an explicit confirm, because results already
- * recorded are not re-marked.
- *
- * Platform-scoped, not tenant-scoped, like `routes/platform.ts`: no route here
- * reads a school's roster, sittings or reports. "How many sittings" is a count.
- *
- * The stage is a `CustomPaper` with `isGlobal`, held in the first-party
- * workspace — what CWY itself owns lives there — with the operator as its
- * author and no classroom. Every lookup carries both, so a school's draft id is
- * never found here and a past-paper draft never surfaces in a teacher's list.
- */
 export const platformPapersRouter: Router = Router();
 
-// Authoring CWY's shared content is curriculum work: the platform operators
-// who hold `manage:curriculum`, and nobody inside a school.
 platformPapersRouter.use(
   requireAuth,
   requirePlatformOperator,
   requireCapability('manage:curriculum'),
 );
 
-/** Statuses a draft can be edited or published from. `failed` can be edited — by hand. */
 const REVIEWABLE = ['draft', 'review', 'done'] as const;
 const EDITABLE = [...REVIEWABLE, 'failed'] as const;
 
 const UNTAGGED_MSG = (indexes: number[], subject: string) =>
   `Questions ${indexes.join(', ')} are not filed under a sub-topic of ${subject}. A past paper reaches every school, so choose one for each before publishing.`;
 
-// ─────────────────────────── loaders ───────────────────────────
-
-/** The first-party workspace's id, or a 500 — a fresh install bootstraps it at API boot. */
 async function firstPartyId(res: Response): Promise<string | null> {
   const tenant = await findFirstPartyTenant();
   if (!tenant) {
@@ -142,7 +115,6 @@ async function firstPartyId(res: Response): Promise<string | null> {
   return tenant.id;
 }
 
-/** A subject of CWY's shared tree. A school's own subject is not a past paper's. */
 function loadGlobalSubject(subjectId: string) {
   return prisma.subject.findFirst({
     where: { id: subjectId, visibility: 'GLOBAL' },
@@ -171,7 +143,6 @@ const DRAFT_SELECT = {
 
 type DraftRow = Prisma.CustomPaperGetPayload<{ select: typeof DRAFT_SELECT }>;
 
-/** A staged past paper — always the first-party workspace's, always `isGlobal`. */
 function loadDraft(tenantId: string, id: string) {
   return prisma.customPaper.findFirst({
     where: { id, tenantId, isGlobal: true },
@@ -179,7 +150,6 @@ function loadDraft(tenantId: string, id: string) {
   });
 }
 
-/** A live GLOBAL paper. A school's own paper is never found here. */
 function loadGlobalPaper(id: string) {
   return prisma.paper.findFirst({
     where: { id, visibility: 'GLOBAL' },
@@ -234,7 +204,6 @@ async function sendDraft(res: Response, row: DraftRow, status = 200): Promise<vo
   ok(res, draftDTO(row, await subjectName(row.subjectId)), status);
 }
 
-/** Sittings of these papers across every school — counts only. */
 async function sittingCounts(paperIds: string[]): Promise<Map<string, number>> {
   if (paperIds.length === 0) return new Map();
   const rows = await prisma.studentPaper.groupBy({
@@ -245,14 +214,6 @@ async function sittingCounts(paperIds: string[]): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [row.paperId, row._count._all]));
 }
 
-// ─────────────────────────── tagging one question ───────────────────────────
-
-/**
- * Re-read one question and file it under a sub-topic: the model first, the
- * word-match when the model cannot be asked. An explicit click, so a word-match
- * that is only a lead is still offered — marked unsure, for the operator to
- * check — where the bulk pass at extraction would have left the row alone.
- */
 async function tagOne(args: {
   board: string;
   grade: string;
@@ -311,14 +272,6 @@ async function tagOne(args: {
   }
 }
 
-// ─────────────────────────── the list ───────────────────────────
-
-/**
- * GET /api/v1/platform/papers?board=&grade=&year=&status=
- *
- * Drafts not yet published, then every live GLOBAL past paper (seeded or
- * published here), newest year first.
- */
 platformPapersRouter.get(
   '/',
   asyncHandler(async (req, res) => {
@@ -335,7 +288,6 @@ platformPapersRouter.get(
             where: {
               tenantId,
               isGlobal: true,
-              // A question-bank set is not a paper: it lists under Question bank.
               kind: 'PAPER',
               publishedPaperId: null,
               ...cohort,
@@ -381,7 +333,6 @@ platformPapersRouter.get(
     const paperIds = papers.map((p) => p.id);
     const [sittings, origins, names] = await Promise.all([
       sittingCounts(paperIds),
-      // How a paper published here was made: typed in, or read from a PDF.
       prisma.customPaper.findMany({
         where: { tenantId, isGlobal: true, publishedPaperId: { in: paperIds } },
         select: { publishedPaperId: true, s3Key: true },
@@ -439,13 +390,6 @@ platformPapersRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/platform/papers/bank-sets?board=&grade=
- *
- * CWY's question-bank sets — staged and published, newest first. A set is a
- * `BANK` draft: its questions reach students through Practice → Question bank
- * once published, and there is no paper to list beside it.
- */
 platformPapersRouter.get(
   '/bank-sets',
   asyncHandler(async (req, res) => {
@@ -465,7 +409,6 @@ platformPapersRouter.get(
       orderBy: { updatedAt: 'desc' },
       select: DRAFT_SELECT,
     });
-    // Each subject's tree once: "untagged" is read against it, as publish reads it.
     const subjectIds = [
       ...new Set(sets.map((s) => s.subjectId).filter((id): id is string => !!id)),
     ];
@@ -508,7 +451,6 @@ platformPapersRouter.get(
   }),
 );
 
-/** GET /api/v1/platform/papers/concepts?subjectId= — CWY's own sub-topics of one subject. */
 platformPapersRouter.get(
   '/concepts',
   asyncHandler(async (req, res) => {
@@ -520,9 +462,6 @@ platformPapersRouter.get(
   }),
 );
 
-// ─────────────────────────── staging ───────────────────────────
-
-/** POST /api/v1/platform/papers/drafts — "Type manually": a blank draft, or one with rows. */
 platformPapersRouter.post(
   '/drafts',
   asyncHandler(async (req, res) => {
@@ -535,7 +474,6 @@ platformPapersRouter.post(
     const subject = await loadGlobalSubject(parsed.data.subjectId);
     if (!subject) return fail(res, 404, 'Subject not found.');
 
-    // Renumbered from 1 whatever the client sent: every per-row call finds its row by `index`.
     const items = (parsed.data.items ?? []).map((item, i) => ({ ...item, index: i + 1 }));
     const row = await prisma.customPaper.create({
       data: {
@@ -545,12 +483,10 @@ platformPapersRouter.post(
         kind: parsed.data.kind,
         examYear: parsed.data.examYear ?? null,
         classroomId: null,
-        // Read from the subject, never the body: the cohort is the subject's.
         board: subject.board,
         grade: subject.grade,
         subjectId: subject.id,
         title: parsed.data.title,
-        // A sheet import names its file; rows typed here have none.
         fileName: parsed.data.fileName ?? 'Manual entry',
         status: items.length ? 'review' : 'draft',
         s3Key: null,
@@ -563,14 +499,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/presign — a PUT URL for a past-paper PDF.
- *
- * The key is chosen here, under the operator's own prefix in the first-party
- * workspace's `past-papers` category (rule 7). Registering it afterwards checks
- * that prefix, so a teacher's upload key can never be registered as a paper
- * for every school.
- */
 platformPapersRouter.post(
   '/presign',
   requireVerified,
@@ -601,11 +529,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/image-presign — a PUT URL for a picture in one
- * of CWY's papers: one an operator adds, or a crop drawn in the editor. Kept
- * with the first-party workspace, like everything CWY publishes.
- */
 platformPapersRouter.post(
   '/image-presign',
   requireVerified,
@@ -633,7 +556,6 @@ platformPapersRouter.post(
   }),
 );
 
-/** POST /api/v1/platform/papers/image-urls — URLs for the pictures the editor shows. CWY's only. */
 platformPapersRouter.post(
   '/image-urls',
   rateLimit({ windowMs: 60_000, max: 120, label: 'platform-image-urls', keyBy: 'user' }),
@@ -646,14 +568,9 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/drafts/from-pdf — register an uploaded PDF and
- * queue the read: extract, solve, then file every row under a sub-topic.
- */
 platformPapersRouter.post(
   '/drafts/from-pdf',
   requireVerified,
-  // Every upload is a paid AI read.
   rateLimit({ windowMs: 60_000, max: 5, label: 'past-paper-upload', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = platformPaperUploadBody.safeParse(req.body);
@@ -662,7 +579,6 @@ platformPapersRouter.post(
     }
     const tenantId = await firstPartyId(res);
     if (!tenantId) return;
-    // The prefix IS the ownership check.
     if (!isKeyOwnedBy(parsed.data.s3Key, tenantId, req.user!.id, 'past-papers')) {
       return fail(res, 403, 'Upload does not belong to you.');
     }
@@ -700,7 +616,6 @@ platformPapersRouter.post(
   }),
 );
 
-/** GET /api/v1/platform/papers/drafts/:id — poll while the PDF is read. */
 platformPapersRouter.get(
   '/drafts/:id',
   asyncHandler(async (req, res) => {
@@ -712,13 +627,6 @@ platformPapersRouter.get(
   }),
 );
 
-/**
- * PATCH /api/v1/platform/papers/drafts/:id — save the rows, title or year.
- *
- * A draft whose PDF could not be read is still a draft: saving rows into it
- * turns it into a typed-in paper, so a missing AI key or a spent quota never
- * strands the work.
- */
 platformPapersRouter.patch(
   '/drafts/:id',
   asyncHandler(async (req, res) => {
@@ -746,7 +654,6 @@ platformPapersRouter.patch(
     if (row.kind === 'BANK' && examYear !== undefined) {
       return fail(res, 400, 'A question-bank set has no exam year.');
     }
-    // A past paper's pictures are CWY's own: nothing from a school's prefix.
     const items = parsed.data.items ? withStoredPictures(parsed.data.items, row.items) : null;
     if (items) {
       const foreign = rowWithForeignPicture(items, [tenantId]);
@@ -766,7 +673,6 @@ platformPapersRouter.patch(
               })) as unknown as Prisma.InputJsonValue,
             }
           : {}),
-        // Typed rows into a failed read: it is a manual draft now.
         ...(row.status === 'failed' && items ? { status: 'draft', error: null } : {}),
       },
       select: DRAFT_SELECT,
@@ -775,7 +681,6 @@ platformPapersRouter.patch(
   }),
 );
 
-/** Find one row of a reviewable draft by its 1-based index. */
 async function draftRowFor(req: Request, res: Response, index: number) {
   const tenantId = await firstPartyId(res);
   if (!tenantId) return null;
@@ -806,11 +711,6 @@ async function draftRowFor(req: Request, res: Response, index: number) {
   return { row, items, at, subject, tenantId };
 }
 
-/**
- * POST /api/v1/platform/papers/drafts/:id/figures — find the figures in the
- * uploaded PDF and cut each into its question or option, as the teacher's
- * paper editor does. Answers the Job id to poll.
- */
 platformPapersRouter.post(
   '/drafts/:id/figures',
   requireVerified,
@@ -835,7 +735,6 @@ platformPapersRouter.post(
   }),
 );
 
-/** POST /api/v1/platform/papers/drafts/:id/tag — re-tag one row with AI. */
 platformPapersRouter.post(
   '/drafts/:id/tag',
   requireVerified,
@@ -875,7 +774,6 @@ platformPapersRouter.post(
   }),
 );
 
-/** POST /api/v1/platform/papers/drafts/:id/generate-content — draft TEAM for one row. */
 platformPapersRouter.post(
   '/drafts/:id/generate-content',
   requireVerified,
@@ -910,13 +808,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/drafts/:id/marking-schemes — the editor's
- * "Generate marking scheme" (the teacher editor's route, for a past paper or
- * the bank): one written row's (`index`), or every written row without one.
- * Each is built on its row's own answer. Merged into the rows as they stand
- * when the AI answers, so an edit saved meanwhile is kept.
- */
 platformPapersRouter.post(
   '/drafts/:id/marking-schemes',
   requireVerified,
@@ -987,11 +878,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/drafts/:id/videos — find one row's YouTube
- * videos again (the teacher editor's route, for a past paper). Replaces them
- * only when it finds some.
- */
 platformPapersRouter.post(
   '/drafts/:id/videos',
   requireVerified,
@@ -1022,11 +908,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/drafts/:id/similar — draft one row's similar
- * questions again (the teacher editor's route, for a past paper). Replaces
- * them only when AI wrote some that passed.
- */
 platformPapersRouter.post(
   '/drafts/:id/similar',
   requireVerified,
@@ -1050,7 +931,6 @@ platformPapersRouter.post(
         subjectId: subject.id,
         item,
         pdfKey: row.s3Key,
-        // CWY's own pictures, like the ones an operator uploads here.
         owner: { tenantId, userId: req.user!.id },
       });
     } catch (err) {
@@ -1073,22 +953,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/drafts/:id/publish — go live for every school.
- *
- * The teacher's publish rule (`publishableItems`) plus one more: every row is
- * filed under a REAL sub-topic of CWY's tree. A teacher's untagged row lands in
- * her school's "Uploaded papers"; a GLOBAL paper has no school to hold such a
- * node, and a question no report can place is not one to give every student.
- *
- * A `BANK` set publishes the same questions — with their similar questions,
- * which a practice sitting asks at tries 2 and 3 — and no paper: they reach
- * students through Practice → Question bank, filed by sub-topic. No exam year,
- * and no board-paper frequency, because no board set them.
- *
- * Idempotent: an atomic claim on the draft, so a double-click or a retry
- * cannot publish twice.
- */
 platformPapersRouter.post(
   '/drafts/:id/publish',
   requireVerified,
@@ -1119,8 +983,6 @@ platformPapersRouter.post(
     if (!prepared.ok) return fail(res, 400, prepared.error);
     const { items } = prepared;
 
-    // Re-checked against CWY's own tree rather than trusted: a stale or
-    // foreign id is as good as no tag.
     const concepts = await subjectConcepts(subject.id, 'GLOBAL');
     const conceptById = new Map(concepts.map((c) => [c.subtopicId, c]));
     const untagged = items
@@ -1136,12 +998,9 @@ platformPapersRouter.post(
       ).map((row) => [row.id, row.conceptKey]),
     );
     const examYear = cp.examYear;
-    // How every question of this draft is found again: where it was made, and from which draft.
     const origin = [bank ? 'platform_bank' : 'platform_upload', `custom:${cp.id}`];
 
-    // `{ paperId }` once published — null for a bank set, which makes no paper.
     const published = await prisma.$transaction(async (tx) => {
-      // Atomic claim: only one concurrent publish can flip the status.
       const claimed = await tx.customPaper.updateMany({
         where: { id: cp.id, publishedPaperId: null, status: { in: [...REVIEWABLE] } },
         data: { status: 'publishing' },
@@ -1152,8 +1011,6 @@ platformPapersRouter.post(
       let totalMarks = 0;
       for (const item of items) {
         const tagged = conceptById.get(item.subtopicId!)!;
-        // The row's question, and beside it the similar questions a student
-        // meets at tries 2 and 3, grouped with it.
         const row = await publishRowWithSimilar(tx, {
           item,
           type: questionTypeFor(item),
@@ -1176,15 +1033,10 @@ platformPapersRouter.post(
             images: fields.images as unknown as Prisma.InputJsonValue[],
             subtopicId: tagged.subtopicId,
             conceptKey: keys.get(tagged.subtopicId)!,
-            // CWY's own content, for every school. The CHECK constraint
-            // requires the pair to agree.
             visibility: 'GLOBAL',
             ownerTenantId: null,
             board: subject.board,
             grade: subject.grade,
-            // A similar question was written for this paper, not set in that
-            // year's board exam: no exam year, and no frequency to rank by.
-            // Nor is a bank question: no board set it.
             ...(role === 'paper'
               ? {
                   tags: origin,
@@ -1210,17 +1062,14 @@ platformPapersRouter.post(
           grade: subject.grade,
           questionIds,
           totalMarks,
-          // The sum of the questions' own times — what the editor showed.
           totalSeconds: paperSeconds(
             items.map((item) => ({ ...item, type: questionTypeFor(item) })),
           ),
-          // A past paper is sat against its clock (`timerModeForPaper`).
           timerMode: timerModeForPaper({ examYear }),
           mode: 'EXAM',
           examYear,
           source: 'PLATFORM_UPLOAD',
           createdBy: req.user!.id,
-          // A cohort's, not a class's: every school on this board and grade.
           visibility: 'GLOBAL',
           ownerTenantId: null,
           classroomId: null,
@@ -1246,14 +1095,11 @@ platformPapersRouter.post(
   }),
 );
 
-/** DELETE /api/v1/platform/papers/drafts/:id — remove a draft that never went live. */
 platformPapersRouter.delete(
   '/drafts/:id',
   asyncHandler(async (req, res) => {
     const tenantId = await firstPartyId(res);
     if (!tenantId) return;
-    // Never-published only: a published paper is withdrawn, not deleted — its
-    // sittings and reports point at it.
     const removed = await prisma.customPaper.deleteMany({
       where: {
         id: param(req, 'id'),
@@ -1270,8 +1116,6 @@ platformPapersRouter.delete(
     ok(res, { deleted: true });
   }),
 );
-
-// ─────────────────────────── published papers ───────────────────────────
 
 const QUESTION_SELECT = {
   id: true,
@@ -1305,7 +1149,6 @@ const QUESTION_SELECT = {
 
 type QuestionRow = Prisma.QuestionGetPayload<{ select: typeof QUESTION_SELECT }>;
 
-/** A stored Question, back as an editor row — the bank's own reading of one. */
 function itemFromQuestion(row: QuestionRow, index: number): PublishedPaperItem {
   const b = bankQuestionFrom(row as BankRow);
   const keyed =
@@ -1346,12 +1189,10 @@ async function paperQuestions(questionIds: string[]): Promise<QuestionRow[]> {
   return questionIds.map((id) => byId.get(id)).filter((row): row is QuestionRow => Boolean(row));
 }
 
-/** Sittings of ANY paper carrying this question — the key is shared, so is the risk. */
 function sittingsWithQuestion(questionId: string): Promise<number> {
   return prisma.studentPaper.count({ where: { paper: { questionIds: { has: questionId } } } });
 }
 
-/** GET /api/v1/platform/papers/published/:paperId — a live GLOBAL paper, in the editor. */
 platformPapersRouter.get(
   '/published/:paperId',
   asyncHandler(async (req, res) => {
@@ -1379,16 +1220,10 @@ platformPapersRouter.get(
   }),
 );
 
-/**
- * Withdraw or restore. A paper students have sat is never deleted — their
- * reports and cards point at it — so "remove" means it leaves every list and
- * cannot be started, while every existing sitting and report keeps working.
- */
 function setWithdrawn(withdraw: boolean) {
   return asyncHandler(async (req, res) => {
     const paper = await loadGlobalPaper(param(req, 'paperId'));
     if (!paper) return fail(res, 404, 'Paper not found.');
-    // Idempotent: withdrawing a withdrawn paper keeps the first date.
     if (withdraw !== Boolean(paper.withdrawnAt)) {
       await prisma.paper.update({
         where: { id: paper.id },
@@ -1404,9 +1239,7 @@ function setWithdrawn(withdraw: boolean) {
   });
 }
 
-/** POST /api/v1/platform/papers/published/:paperId/withdraw */
 platformPapersRouter.post('/published/:paperId/withdraw', setWithdrawn(true));
-/** POST /api/v1/platform/papers/published/:paperId/restore */
 platformPapersRouter.post('/published/:paperId/restore', setWithdrawn(false));
 
 const trimmed = (s: string | null | undefined): string => (s ?? '').trim();
@@ -1417,17 +1250,6 @@ const steps = (scheme: CustomPaperItem['markingScheme']): string =>
     (scheme ?? []).filter((s) => s.step.trim()).map((s) => [s.step.trim(), Number(s.marks) || 0]),
   );
 
-/**
- * PATCH /api/v1/platform/papers/published/:paperId/questions/:questionId
- *
- * One question of a live GLOBAL paper, written to the Question row itself —
- * which every paper carrying it shares. Only what CHANGED is written, part by
- * part, so a save that only touched the hints leaves a seeded worked solution,
- * a mistake's grading weight or a chosen video exactly as they were.
- *
- * Marks, time and type are the paper's once published and are not taken from
- * the body: changing them would move totals students were marked against.
- */
 platformPapersRouter.patch(
   '/published/:paperId/questions/:questionId',
   asyncHandler(async (req, res) => {
@@ -1452,9 +1274,6 @@ platformPapersRouter.patch(
       allocatedSeconds: row.allocatedSeconds,
       wordLimit: row.wordLimit,
     });
-    // An MCQ's answer IS its marked option. Blank, or still the text of the
-    // option that WAS marked, it follows the mark — or re-marking B as C would
-    // leave "B" written as the answer the report shows.
     if (type === 'MCQ' && next.correctOptionIdx != null) {
       const wasMarked =
         current.correctOptionIdx != null ? (current.options?.[current.correctOptionIdx] ?? '') : '';
@@ -1466,7 +1285,6 @@ platformPapersRouter.patch(
     const data: Prisma.QuestionUpdateInput = {};
     const changed: string[] = [];
 
-    // ── The tag ── only ever to another real sub-topic of CWY's tree.
     let place = { id: row.subtopic.id, name: row.subtopic.name, chapter: row.subtopic.topic.name };
     if (next.subtopicId && next.subtopicId !== row.subtopic.id) {
       const concepts = await subjectConcepts(paper.subjectId, 'GLOBAL');
@@ -1496,7 +1314,6 @@ platformPapersRouter.patch(
       ),
     );
 
-    // ── Help ──
     if (trimmed(next.lightHint) !== trimmed(current.lightHint)) {
       data.tipsText = fields.tipsText;
       changed.push('light hint');
@@ -1517,12 +1334,9 @@ platformPapersRouter.patch(
       changed.push('mistakes');
     }
     if (trimmed(next.videoRef) !== trimmed(current.videoRef)) {
-      // Cleared means the sub-topic search, as at publish.
       data.videoRef = fields.videoRef;
       changed.push('video');
     }
-    // Written to the whole group, below: a similar question's try shows ITS
-    // help, and the videos are the row's, not one question's.
     const videosChanged =
       next.videos !== undefined &&
       JSON.stringify(fields.videos) !== JSON.stringify(current.videos ?? []);
@@ -1531,7 +1345,6 @@ platformPapersRouter.patch(
       changed.push('videos');
     }
 
-    // ── The key ──
     const keyChanged =
       trimmed(next.question) !== trimmed(current.question) ||
       trimmed(next.answer) !== trimmed(current.answer) ||
@@ -1601,7 +1414,6 @@ platformPapersRouter.patch(
   }),
 );
 
-/** POST /api/v1/platform/papers/tag — tag one question that is not a draft row (the published editor). */
 platformPapersRouter.post(
   '/tag',
   requireVerified,
@@ -1629,11 +1441,6 @@ platformPapersRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/platform/papers/team-draft — draft TEAM for one question that is
- * not a draft row (the published editor). Nothing is saved: the editor shows
- * the draft, and the operator's Save writes it.
- */
 platformPapersRouter.post(
   '/team-draft',
   requireVerified,
@@ -1665,9 +1472,6 @@ platformPapersRouter.post(
   }),
 );
 
-// ─────────────────────────── the help file ───────────────────────────
-
-/** A stored worked step, if it is one. Seeded rows are `{ step, explanation }`. */
 function workedStepsOf(raw: unknown[]): { step: string; explanation: string }[] {
   return raw.flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return [];
@@ -1677,7 +1481,6 @@ function workedStepsOf(raw: unknown[]): { step: string; explanation: string }[] 
   });
 }
 
-/** A stored mistake, weight and all, so a download → upload round-trip changes nothing. */
 function commonErrorsOf(raw: unknown[]): { description: string; weight: number }[] {
   return raw.flatMap((entry) => {
     if (typeof entry === 'string')
@@ -1690,7 +1493,6 @@ function commonErrorsOf(raw: unknown[]): { description: string; weight: number }
   });
 }
 
-/** GET /api/v1/platform/papers/published/:paperId/help — the `cwy.paperhelp/1` file. */
 platformPapersRouter.get(
   '/published/:paperId/help',
   asyncHandler(async (req, res) => {
@@ -1719,14 +1521,6 @@ platformPapersRouter.get(
   }),
 );
 
-/**
- * PUT /api/v1/platform/papers/published/:paperId/help — upload the file.
- *
- * Validated whole before anything is written: the format, that it is THIS
- * paper's file, and that every question it names is on this paper. A key that
- * is present replaces the field (empty clears it); an absent key leaves it
- * alone. Answer keys are not in the format and cannot be reached through it.
- */
 platformPapersRouter.put(
   '/published/:paperId/help',
   rateLimit({ windowMs: 60_000, max: 30, label: 'past-paper-help', keyBy: 'user' }),
@@ -1803,7 +1597,6 @@ platformPapersRouter.put(
       if (Object.keys(data).length) writes.push({ id: row.id, data });
     }
 
-    // All or nothing: half a file applied is a paper nobody can describe.
     if (writes.length) {
       await prisma.$transaction(
         writes.map((w) => prisma.question.update({ where: { id: w.id }, data: w.data })),

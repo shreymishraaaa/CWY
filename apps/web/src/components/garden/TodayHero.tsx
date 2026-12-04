@@ -1,12 +1,3 @@
-// Today banner — the greeting, overall mastery, and the daily goal ring.
-//
-// Replaces GardenHero, which drew a sky-to-grass gradient scene with cartoon
-// plants. Two reasons it had to go. It broke the design system's own "flat
-// only — no gradients, photos or textures" rule, and it aimed the product at
-// the wrong age: the users are 15- and 17-year-olds sitting board exams, and
-// the screen is also what a parent sees over their shoulder. The mechanic that
-// actually drives behaviour — a daily goal, a ring, a streak — is kept intact;
-// only the costume is gone.
 import { Ring } from './Ring';
 
 function greetingWord(): string {
@@ -17,9 +8,7 @@ function greetingWord(): string {
 }
 
 export interface TodayHeroProps {
-  /** First name (or a safe fallback) to greet the student by. */
   name: string;
-  /** 0–100, share of cards mastered. */
   pctMastered: number;
   masteredCount: number;
   totalCount: number;

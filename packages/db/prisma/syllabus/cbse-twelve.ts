@@ -1,75 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 12 — every subject but Mathematics (../curriculum.ts), for the
- * 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own Senior School Curriculum 2026-27, listed at
- * cbseacademic.nic.in/curriculum_2027.html, and only its CLASS XII part — each
- * of the academic documents spans Classes XI and XII:
- *
- *   - Physics (042)          cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Physics_SecP2_2026-27.pdf
- *   - Chemistry (043)        cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Chemistry_SecP2_2026-27.pdf
- *   - Biology (044)          cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Biology_SecP2_2026-27.pdf
- *   - Computer Science (083) cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Computer_Science_SecP2_2026-27.pdf
- *   - AI, Artificial Intelligence (843), a skill subject:
- *                            cbseacademic.nic.in/web_material/Curriculum27/SrSec/843-AI-XII.pdf
- *     and its Part A,        cbseacademic.nic.in/web_material/Curriculum27/SrSec/EmployabilitySkills_XII.pdf
- *
- * Chapter titles of the three sciences are checked against the contents pages
- * of NCERT's rationalised books, Reprint 2026-27 (ncert.nic.in/textbook/pdf/
- * leph1ps.pdf, leph2ps.pdf, lech1ps.pdf, lech2ps.pdf, lebo1ps.pdf).
- *
- * UNITS are the syllabus's own top-level divisions, unnumbered. CHAPTERS are
- * the NCERT chapter titles for the sciences, and what a teacher calls each part
- * of the syllabus elsewhere. SUB-TOPICS are the content points the syllabus
- * lists, read against the book's section headings, at the grain one exam
- * question tests. Practicals, projects, viva and internal assessment are left
- * out.
- *
- * Judgement calls, each where the documents allow more than one reading:
- *
- *   - Chemistry prints ten "units", each one NCERT chapter, with nothing above
- *     them. They are grouped as Physical, Inorganic and Organic Chemistry —
- *     NCERT's own division of the book (Part I is the first two, Part II the
- *     third) and the way a school splits the subject between teachers.
- *     Biomolecules is Part II's, so it sits under Organic Chemistry.
- *   - Topics the 2026-27 documents keep "in the syllabus but assessed only
- *     formatively" are left out: Chemistry's Surface Chemistry, Isolation of
- *     Elements, Polymers and Chemistry in Everyday Life, and Biology's
- *     Environmental Issues. None is in the board paper or the rationalised book.
- *   - Physics: Polarisation is still printed in NCERT's Wave Optics but is not
- *     in the 2026-27 syllabus, so it is not here. The AC generator is under
- *     Alternating Current, where CBSE lists it (NCERT prints it at the end of
- *     Electromagnetic Induction).
- *   - Biology's units are CBSE's names ("Biology and Human Welfare"); NCERT's
- *     book heads the same chapters "Biology in Human Welfare", "Biotechnology"
- *     and "Ecology". Chapter titles are NCERT's ("Human Health and Disease",
- *     "Biodiversity and Conservation") where CBSE words them slightly apart.
- *     Stem cell technology is CBSE's, not the book's, and is kept.
- *   - Computer Science lists bullets, not chapters. They are grouped as the
- *     NCERT book and teachers do (Functions, Exception Handling, File Handling,
- *     Stack; Computer Networks, Data Communication, Web Services; Database
- *     Concepts, SQL, the Python–SQL interface). "Revision of Python topics
- *     covered in Class XI" is the syllabus's first item and examined, so it is
- *     a chapter.
- *   - The class-level suffixes CBSE prints ("Programming – 2", "Python
- *     Programming – II", "Communication Skills – IV") are numbering across
- *     Classes XI and XII and are dropped; within Class 12 they name nothing.
- *   - AI is the whole skill subject: Part A Employability Skills as one unit,
- *     a chapter per skill, then each Part B unit as one chapter of the same
- *     name. Part B's Python Programming and AI with Orange Data Mining Tool are
- *     assessed in the practical examination only; they are kept because they
- *     are units of the syllabus. Sub-units marked "For Advanced Learners"
- *     (linear regression, OpenCV, Keras, the Gemini API) are never assessed and
- *     are left out.
- *
- * Science is not written here: it is derived from Physics, Chemistry and
- * Biology in ./index.ts, which puts every chapter of each side by side under
- * one unit — so a chapter name is never repeated within any of the three.
- */
 export const CBSE_TWELVE: SeedSubject[] = [
-  // ─────────────────────────────── Physics (042) ───────────────────────────────
   {
     name: 'Physics',
     units: [
@@ -275,7 +206,6 @@ export const CBSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Chemistry (043) ───────────────────────────────
   {
     name: 'Chemistry',
     units: [
@@ -415,7 +345,6 @@ export const CBSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Biology (044) ───────────────────────────────
   {
     name: 'Biology',
     units: [
@@ -598,7 +527,6 @@ export const CBSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Computer Science (083) ───────────────────────────────
   {
     name: 'Computer Science',
     units: [
@@ -734,7 +662,6 @@ export const CBSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── AI — Artificial Intelligence (843) ───────────────────────────────
   {
     name: 'AI',
     units: [

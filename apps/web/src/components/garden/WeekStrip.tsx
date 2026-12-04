@@ -1,9 +1,7 @@
-// Seven-day streak strip — a flame on each day the daily goal was met.
 import { Icon } from './icons';
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-/** `active` is a 7-length boolean array (Mon→Sun); defaults to first `count` on. */
 export function WeekStrip({ active, count }: { active?: boolean[]; count?: number }) {
   const on = active ?? DAYS.map((_, i) => i < (count ?? 0));
   return (

@@ -1,16 +1,3 @@
-// Author a question into the bank — for every teacher.
-//
-// In CWY's own workspace that is the shared bank every school draws on; in a
-// school it is that school's OWN bank, visible to its teachers and nobody
-// else's. The server decides which from the caller's capability — this page
-// only says where the question will land.
-//
-// The question itself is edited by the paper editor's own `PaperItemEditor`
-// (type, marks, time, word limit, maths preview, TEAM with AI,
-// video, concept tag), so a question authored here and one written into a
-// paper cannot drift: they are one component. Around it: which subject, the
-// other sub-topics it also tests, and difficulty. Saved questions come back in
-// the paper editor's "Add from bank".
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -56,14 +43,8 @@ export function AuthorQuestionPage() {
     ? 'CWY’s shared question bank'
     : `${account.data?.tenant?.name ?? 'your school'}’s question bank`;
 
-  // Where the subject list comes from differs by workspace, because so does
-  // what the server will accept: a school teacher authors in a subject they
-  // teach here; CWY's content authors curate every cohort.
   const [board, setBoard] = useState<Board>('CBSE');
   const [grade, setGrade] = useState<Grade>('TEN');
-  // The cohorts CWY's tree teaches — a board·grade with subjects — from the
-  // tables, never a fixed list: a grade an operator adds appears here once its
-  // syllabus has a subject, as it does in onboarding.
   const levels = useCurriculumLevels(isFirstParty);
   const cohorts = levels.data?.cohorts ?? [];
   const boardChoices = (levels.data?.boards ?? []).filter((b) =>
@@ -97,7 +78,6 @@ export function AuthorQuestionPage() {
   }, [catalogue.data, classrooms.data, board, grade]);
 
   const [pickedSubject, setPickedSubject] = useState('');
-  // The first subject until one is picked — derived, so no effect has to set it.
   const subject = subjects.find((s) => s.id === pickedSubject) ?? subjects[0] ?? null;
 
   const [item, setItem] = useState<CustomPaperItem>(blank);
@@ -112,7 +92,6 @@ export function AuthorQuestionPage() {
   });
   const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
-  /** A new subject is a new syllabus: the tags no longer apply. */
   const resetTags = () => {
     setItem((prev) => ({ ...prev, concept: '', subtopicId: null }));
     setAlsoTests([]);
@@ -163,8 +142,6 @@ export function AuthorQuestionPage() {
         board: subject!.board,
         grade: subject!.grade,
         difficulty,
-        // Extra sub-topics are tags, not a second home: every report files a
-        // question under ONE sub-topic, and two would count it twice.
         tags: alsoTests.map((id) => concepts.find((c) => c.subtopicId === id)?.name ?? id),
       }),
     onSuccess: () => {
@@ -190,8 +167,6 @@ export function AuthorQuestionPage() {
       : item.answer.trim().length > 0);
   const busy = generate.isPending || tag.isPending || save.isPending;
 
-  // What "Also tests" can still add: not the question's own sub-topic, and not
-  // one already added. Filtered before grouping, so no empty topic is listed.
   const alsoTestable = useMemo(
     () =>
       concepts.filter((c) => c.subtopicId !== item.subtopicId && !alsoTests.includes(c.subtopicId)),
@@ -222,7 +197,6 @@ export function AuthorQuestionPage() {
               onChange={(e) => {
                 const next = e.target.value as Board;
                 setBoard(next);
-                // Keep the grade when the new board teaches it; otherwise its first.
                 if (!cohorts.some((c) => c.board === next && c.grade === grade)) {
                   const first = (levels.data?.grades ?? []).find((g) =>
                     cohorts.some((c) => c.board === next && c.grade === g.code),
@@ -322,8 +296,6 @@ export function AuthorQuestionPage() {
             onTag={() => tag.mutate()}
           />
 
-          {/* A board question often tests two ideas at once. The concept above
-              is where every report files it; these say what else it asks. */}
           <div className="rounded-xl border border-line bg-card p-3">
             <p className="mb-2 text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
               Also tests

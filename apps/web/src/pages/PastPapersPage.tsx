@@ -1,5 +1,3 @@
-// (Exam Mode) Past board papers — the last ~20 years of year-tagged practice
-// papers for the student's board+grade. Pick a year → starts an exam session.
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -71,7 +69,6 @@ export function PastPapersPage() {
                   </span>
                 </div>
                 <p className="text-xs text-ink-soft">{p.title}</p>
-                {/* Sat against the clock: it submits itself when the time is up. */}
                 {p.totalSeconds > 0 && (
                   <p className="text-xs text-ink-faint" data-numeric="">
                     {Math.max(1, Math.round(p.totalSeconds / 60))} min · submits itself when time

@@ -28,49 +28,20 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 
-/**
- * Class books — PDFs a school gives one classroom, read by that class's students.
- *
- * Two routers, because there are two audiences and neither may borrow the
- * other's guard:
- *
- *   - `classBooksRouter`, under `/tenant-admin`: the principal (a school admin)
- *     uploads, lists and removes, and so does CWY support through the audited
- *     support flow — `manage:classrooms`, which a teacher does not hold. It is
- *     part of the school console, so it is the one other place
- *     `requireTenantContextOrSupport` runs, and it runs PER ROUTE: mounted
- *     beside `tenantAdminRouter` at the same prefix, a `router.use` here would
- *     run the guard (and its support audit) for every `/tenant-admin` request.
- *   - `studentBooksRouter`, under `/me/books`: a student reads the books of the
- *     classes they are enrolled in now, with an ordinary membership.
- *
- * The bytes never touch Express (presigned, straight to S3). The API picks the key —
- * `{env}/tenants/{tenantId}/books/{classroomId}/{uuid}.pdf` — and registering
- * re-checks that prefix against the classroom in the path, so the prefix check
- * IS the ownership check: a key from another class, another school or another
- * category is refused before a row exists. Reading is a short-lived presigned
- * GET handed out only after the enrolment is re-read with the tenant.
- *
- * Audit rows are `TENANT_UPDATED` with an `event` in the metadata: the audit
- * enum is a Postgres type, and a book of its own needs a migration.
- */
 export const classBooksRouter: Router = Router();
 export const studentBooksRouter: Router = Router();
 
-/** The guards every console route carries, in order. */
 const consoleGuards = [
   requireAuth,
   requireTenantContextOrSupport,
   requireCapability('manage:classrooms'),
 ] as const;
 
-/** How long a book link lasts. Long enough to open, short enough not to share. */
 const BOOK_URL_TTL_SECONDS = 5 * 60;
 
 const UPLOADS_DOWN = 'Uploads are not available right now. Please try again later.';
 const READS_DOWN = 'Books cannot be opened right now. Please try again later.';
 
-/** A live classroom of THIS school, or null. The tenant is part of the lookup. */
 function loadClassroom(req: Request) {
   return prisma.classroom.findFirst({
     where: { id: param(req, 'classroomId'), tenantId: req.tenant!.id, archivedAt: null },
@@ -120,9 +91,6 @@ async function sendPresignedGet(res: Response, s3Key: string, logLabel: string):
   }
 }
 
-// ── The school console ──────────────────────────────────────────────────────
-
-/** POST /api/v1/tenant-admin/classrooms/:classroomId/books/presign */
 classBooksRouter.post(
   '/classrooms/:classroomId/books/presign',
   ...consoleGuards,
@@ -150,7 +118,6 @@ classBooksRouter.post(
   }),
 );
 
-/** POST /api/v1/tenant-admin/classrooms/:classroomId/books — register an uploaded PDF. */
 classBooksRouter.post(
   '/classrooms/:classroomId/books',
   ...consoleGuards,
@@ -164,13 +131,10 @@ classBooksRouter.post(
     const classroom = await loadClassroom(req);
     if (!classroom) return fail(res, 404, 'Not found');
 
-    // The prefix IS the ownership check: this school, this class, a book.
     if (!isKeyOwnedBy(parsed.data.s3Key, tenantId, classroom.id, 'books')) {
       return fail(res, 403, 'That upload does not belong to this class.');
     }
 
-    // The size the client declared is a claim; the stored object is the fact.
-    // An oversized one is deleted rather than left on the bucket unrecorded.
     let sizeBytes: number | null;
     try {
       sizeBytes = await getObjectSize(parsed.data.s3Key);
@@ -201,8 +165,6 @@ classBooksRouter.post(
         select: BOOK_SELECT,
       });
     } catch (err) {
-      // A double-click: the key is unique, so the second register is refused
-      // rather than listing the same book twice.
       if ((err as { code?: string }).code === 'P2002') {
         return fail(res, 409, 'That book is already on this class’s shelf.');
       }
@@ -227,7 +189,6 @@ classBooksRouter.post(
   }),
 );
 
-/** GET /api/v1/tenant-admin/classrooms/:classroomId/books */
 classBooksRouter.get(
   '/classrooms/:classroomId/books',
   ...consoleGuards,
@@ -244,7 +205,6 @@ classBooksRouter.get(
   }),
 );
 
-/** GET /api/v1/tenant-admin/books/:bookId/url — the console's own preview link. */
 classBooksRouter.get(
   '/books/:bookId/url',
   ...consoleGuards,
@@ -259,13 +219,6 @@ classBooksRouter.get(
   }),
 );
 
-/**
- * DELETE /api/v1/tenant-admin/books/:bookId
- *
- * The row is kept with `removedAt` — the audit trail names it — and the object
- * is deleted best-effort: a failed S3 delete leaves an unreachable file, never
- * a book still on a student's shelf.
- */
 classBooksRouter.delete(
   '/books/:bookId',
   ...consoleGuards,
@@ -277,7 +230,6 @@ classBooksRouter.delete(
     });
     if (!book) return fail(res, 404, 'Not found');
 
-    // Conditional on still being live, so two removals record one.
     const removed = await prisma.classBook.updateMany({
       where: { id: book.id, tenantId, removedAt: null },
       data: { removedAt: new Date() },
@@ -306,14 +258,8 @@ classBooksRouter.delete(
   }),
 );
 
-// ── The student's shelf ─────────────────────────────────────────────────────
-
 studentBooksRouter.use(requireAuth, requireTenantContext, requireCapability('read:own-data'));
 
-/**
- * The classes the caller sits in NOW: enrolled, not left, in a live classroom
- * of this workspace. The one definition both student routes read through.
- */
 function enrolledIn(req: Request) {
   return {
     archivedAt: null,
@@ -324,7 +270,6 @@ function enrolledIn(req: Request) {
   };
 }
 
-/** GET /api/v1/me/books */
 studentBooksRouter.get(
   '/',
   asyncHandler(async (req, res) => {
@@ -348,12 +293,6 @@ studentBooksRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/me/books/:bookId/url — a short-lived link to read one book.
- *
- * "Not found" for a book in a class the caller is not in, exactly as for one
- * that does not exist: which books another class has is not theirs to learn.
- */
 studentBooksRouter.get(
   '/:bookId/url',
   rateLimit({ windowMs: 60_000, max: 60, label: 'student-book-url', keyBy: 'user' }),

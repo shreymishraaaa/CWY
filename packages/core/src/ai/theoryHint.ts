@@ -1,22 +1,3 @@
-/**
- * The third-attempt theory note, written for the question itself.
- *
- * The "Read Theory" drawer shows CWY's stored note for the question's
- * sub-topic — and a paper read out of a teacher's PDF usually lands on a
- * sub-topic that has no note, or under one made for the upload, so the drawer
- * showed only the sub-topic's name. This explains the idea THIS question tests,
- * beside whatever stored note there is, never instead of it.
- *
- * The same shape as the video hint (`videoHint.ts`): asked for separately once
- * the CONTENT tier is open, so the attempt response never waits on a model,
- * and every failure falls back to what the drawer already shows.
- *
- * The model is never given the answer key, and the student still has a try
- * left: on top of both guardrail layers, a deterministic check drops any
- * sentence or point that quotes an option, and the whole note when its title
- * does.
- */
-
 import { z } from 'zod';
 import type { Board, Grade } from '@cwy/config';
 import {
@@ -28,9 +9,7 @@ import { theoryHintHumanPrompt, theoryHintSystemPrompt } from './prompts';
 import { screenInput, screenOutput } from './guardrails';
 import { quotesAnOption } from './videoHint';
 
-/** A title, a few sentences and three points. A runaway response is cut, not billed. */
 export const THEORY_HINT_MAX_OUTPUT_TOKENS = 600;
-/** The student is mid-paper; past this, the stored note is the better answer. */
 const THEORY_HINT_TIMEOUT_MS = 15_000;
 
 const QUESTION_CHARS = 1_200;
@@ -39,8 +18,6 @@ const LABEL_CHARS = 120;
 const MAX_OPTIONS = 6;
 const MAX_POINTS = 3;
 
-// The JSON Schema constrains what the model emits; the Zod schema is what
-// actually validates it. Kept adjacent so the two cannot drift apart.
 export const theoryHintResponseSchema = z.object({
   title: z.string().trim().min(2).max(120),
   explanation: z.string().trim().min(10).max(1_200),
@@ -66,7 +43,6 @@ export interface TheoryHint {
   keyPoints: string[];
 }
 
-/** `text` with every sentence that quotes an option taken out; empty when none survives. */
 export function sentencesWithoutOptionQuotes(text: string, options: readonly string[]): string {
   return (text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [])
     .map((sentence) => sentence.trim())
@@ -74,11 +50,6 @@ export function sentencesWithoutOptionQuotes(text: string, options: readonly str
     .join(' ');
 }
 
-/**
- * The model's note with every part that quotes an option taken out, or null
- * when nothing safe is left: a title that quotes one discards the lot, since it
- * frames everything below it.
- */
 export function withoutOptionQuotes(
   note: TheoryHintResponse,
   options: readonly string[],
@@ -93,13 +64,6 @@ export function withoutOptionQuotes(
   return { title: note.title, explanation, keyPoints };
 }
 
-/**
- * A short note on the idea the question tests, or null when the drawer should
- * keep to the stored note: a guardrail tripped, or nothing usable survived.
- *
- * Throws `OpenRouterNotConfigured` without a key and the provider's errors once its
- * retries are spent; the route treats every throw as "fall back".
- */
 export async function theoryHintFor(args: {
   board: Board;
   grade: Grade;
@@ -120,8 +84,6 @@ export async function theoryHintFor(args: {
   };
   if (!input.question) return null;
 
-  // Layer 1. Question text is teacher- or CWY-authored, not the student's —
-  // but a school's own upload is still content from outside this prompt.
   const everythingIn = [
     input.subject,
     input.topic,
@@ -142,7 +104,6 @@ export async function theoryHintFor(args: {
     surface: 'theory_hint',
   });
 
-  // Layer 2, over every field: one trip discards the lot.
   const everythingOut = [result.title, result.explanation, ...result.keyPoints].join('\n');
   if (screenOutput(everythingOut, { surface: 'theory_hint' }).tripped) return null;
 

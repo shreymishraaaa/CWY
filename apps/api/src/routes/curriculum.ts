@@ -40,39 +40,14 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
 import { fail, ok } from '../lib/envelope';
 
-/**
- * The CWY-maintained curriculum tree — `/api/v1/curriculum`.
- *
- * READS are open to any signed-in caller. The tree is a syllabus: chapter names
- * printed in every textbook, carrying no student data and no answer key. Gating
- * it would mean a school admin choosing what they teach, a teacher choosing what
- * they are assigned, and a student's practice picker each needing their own
- * copy of the same list.
- *
- * WRITES require `manage:curriculum`, which only a platform operator holds. A
- * school does not author curriculum — it selects from this tree, which is a
- * different verb, a different capability, and lives in the tenant-admin router.
- * When schools eventually author their own units, they will arrive here as
- * TENANT-visibility nodes rather than as a second tree.
- */
 export const curriculumRouter: Router = Router();
 
 curriculumRouter.use(requireAuth);
 
-// ── Boards and grades ───────────────────────────────────────────────────────
-//
-// The two levels above the year-versioned tree. Rows, not enums, so a platform
-// operator adds one here instead of a developer adding a migration. A code is
-// permanent once anything is filed under it — every curriculum key is built
-// from it — so there is a rename for the LABEL and nothing for the code.
-
 const isLevelKind = (kind: string): kind is 'BOARD' | 'GRADE' =>
   kind === 'BOARD' || kind === 'GRADE';
 
-/** Which boards and grades something is filed under — the ones that cannot go. */
 async function levelsInUse(): Promise<{ boards: Set<string>; grades: Set<string> }> {
-  // Subjects (the syllabus) and student profiles (people) are where a board or
-  // grade is first used; every other row that holds one descends from those.
   const [subjects, profiles] = await Promise.all([
     prisma.subject.findMany({ select: { board: true, grade: true }, distinct: ['board', 'grade'] }),
     prisma.studentMembershipProfile.findMany({
@@ -84,7 +59,6 @@ async function levelsInUse(): Promise<{ boards: Set<string>; grades: Set<string>
   return { boards: new Set(all.map((r) => r.board)), grades: new Set(all.map((r) => r.grade)) };
 }
 
-/** GET /api/v1/curriculum/levels — every board and grade, in display order. */
 curriculumRouter.get(
   '/levels',
   asyncHandler(async (_req, res) => {
@@ -116,7 +90,6 @@ curriculumRouter.get(
   }),
 );
 
-/** POST /api/v1/curriculum/levels — add a board or a grade. */
 curriculumRouter.post(
   '/levels',
   requireCapability('manage:curriculum'),
@@ -136,11 +109,13 @@ curriculumRouter.post(
         data: { code, label, sortOrder: (count + 1) * 10 },
       });
       logger.info('Curriculum board created', { code, by: req.user!.id });
-      return ok(res, { code: row.code, label: row.label, sortOrder: row.sortOrder, inUse: false }, 201);
+      return ok(
+        res,
+        { code: row.code, label: row.label, sortOrder: row.sortOrder, inUse: false },
+        201,
+      );
     }
 
-    // Two grades that read the same in a key would build the same keys, and the
-    // whole tree under one would collide with the other's.
     const grades = await prisma.curriculumGrade.findMany({ select: { code: true } });
     if (grades.some((g) => g.code === code)) {
       return fail(res, 409, `There is already a grade ${code}.`);
@@ -153,7 +128,6 @@ curriculumRouter.post(
         `${code} would read as grade ${gradeLabel(code)}, which is already ${clash.code}.`,
       );
     }
-    // A numbered grade sorts by its number; anything else goes after them.
     const number = Number(gradeLabel(code));
     const row = await prisma.curriculumGrade.create({
       data: { code, label, sortOrder: Number.isFinite(number) ? number : 1000 + grades.length },
@@ -163,7 +137,6 @@ curriculumRouter.post(
   }),
 );
 
-/** PATCH /api/v1/curriculum/levels/:kind/:code — rename the label. Never the code. */
 curriculumRouter.patch(
   '/levels/:kind/:code',
   requireCapability('manage:curriculum'),
@@ -183,12 +156,6 @@ curriculumRouter.patch(
   }),
 );
 
-/**
- * DELETE /api/v1/curriculum/levels/:kind/:code — only one nothing is filed
- * under. The foreign keys are the real guard (ON DELETE RESTRICT on every
- * board/grade column); the check first is so the answer is a sentence rather
- * than a constraint name.
- */
 curriculumRouter.delete(
   '/levels/:kind/:code',
   requireCapability('manage:curriculum'),
@@ -207,7 +174,6 @@ curriculumRouter.delete(
           : await prisma.curriculumGrade.deleteMany({ where: { code } });
       if (removed.count === 0) return fail(res, 404, 'Not found.');
     } catch (err) {
-      // P2003: a row the check above does not look at still points here.
       if ((err as { code?: string }).code === 'P2003') {
         return fail(res, 409, `${code} is still in use, so it stays.`);
       }
@@ -218,14 +184,6 @@ curriculumRouter.delete(
   }),
 );
 
-// ── Academic years ──────────────────────────────────────────────────────────
-
-/**
- * GET /api/v1/curriculum/years — with how much syllabus each holds and how many
- * schools run it, so the console can say "2027-28 · ready · 0 schools" before
- * anyone is asked to start it. Counts only: which school is on which year is
- * the platform schools list's to show, not a curriculum read's.
- */
 curriculumRouter.get(
   '/years',
   asyncHandler(async (_req, res) => {
@@ -255,9 +213,6 @@ curriculumRouter.get(
   }),
 );
 
-// ── The tree ────────────────────────────────────────────────────────────────
-
-/** The year a read is for: the one asked for, else the active one. Null for an unknown id. */
 function readYear(academicYearId: string | undefined) {
   return academicYearId
     ? prisma.academicYear.findUnique({
@@ -267,17 +222,6 @@ function readYear(academicYearId: string | undefined) {
     : getActiveAcademicYear(prisma).then((y) => ({ ...y, isActive: true }));
 }
 
-/**
- * GET /api/v1/curriculum/tree?board=&grade=&academicYearId=
- *
- * The Finder's columns in one response. Board and grade come back as the enum
- * values because they ARE the MVP scope boundary — the database column type
- * forbids anything else, so offering them as an editable list would promise
- * something the schema refuses.
- *
- * Subjects come back only once a board and grade are chosen: without them the
- * answer is every subject of every cohort, which is not a column anyone reads.
- */
 curriculumRouter.get(
   '/tree',
   asyncHandler(async (req, res) => {
@@ -288,8 +232,6 @@ curriculumRouter.get(
     const year = await readYear(parsed.data.academicYearId);
     if (!year) return fail(res, 404, 'Not found');
 
-    // The finder's Board and Grade columns: every board and grade there is, in
-    // display order — including one just created that has nothing under it yet.
     const levels = await Promise.all([
       prisma.curriculumBoard.findMany({
         orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
@@ -368,19 +310,6 @@ curriculumRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/curriculum/syllabus?board=&grade=&academicYearId=
- *
- * One board · grade · year whole — every subject, unit, topic and sub-topic —
- * for the console's Syllabus viewer. `/tree` stops at topics and the studio
- * loads sub-topics one topic at a time, which suits editing one node and not
- * reading a syllabus end to end.
- *
- * Operators only, unlike the tree's other reads: at a few thousand sub-topics
- * it is the heaviest read here, and no school or student screen needs it. The
- * 'Uploaded papers' unit is left out — its topics are teachers' past papers,
- * not syllabus (see UPLOAD_UNIT_NAME).
- */
 curriculumRouter.get(
   '/syllabus',
   requireCapability('manage:curriculum'),
@@ -417,7 +346,6 @@ curriculumRouter.get(
   }),
 );
 
-/** GET /api/v1/curriculum/chapters/:chapterId/subtopics */
 curriculumRouter.get(
   '/chapters/:chapterId/subtopics',
   asyncHandler(async (req, res) => {
@@ -430,16 +358,6 @@ curriculumRouter.get(
   }),
 );
 
-// ── Authoring ───────────────────────────────────────────────────────────────
-
-/**
- * POST /api/v1/curriculum/nodes — add a subject, unit, chapter or subtopic.
- *
- * `parentId` is loaded AT THE LEVEL the request claims, so a chapter cannot be
- * hung off a subject by passing the wrong id: the lookup simply does not find
- * it. The node's keys are derived from the parent it actually resolved to, never
- * from anything in the body.
- */
 curriculumRouter.post(
   '/nodes',
   requireCapability('manage:curriculum'),
@@ -459,8 +377,6 @@ curriculumRouter.post(
           select: { id: true, slug: true },
         });
         if (!year) return fail(res, 404, 'Not found');
-        // Boards and grades are rows; a code nobody created is refused here
-        // with its name, not as a constraint error further down.
         const [boardRow, gradeRow] = await Promise.all([
           prisma.curriculumBoard.findUnique({ where: { code: board }, select: { code: true } }),
           prisma.curriculumGrade.findUnique({ where: { code: grade }, select: { code: true } }),
@@ -491,12 +407,8 @@ curriculumRouter.post(
           select: { id: true, key: true, conceptKey: true, subjectId: true },
         });
         if (!unit) return fail(res, 404, 'Not found');
-        // Chapter order is a sequence within the SUBJECT — Scaffold Mode walks
-        // the subject in teaching order and would restart at each unit.
         const order = await prisma.topic.count({ where: { subjectId: unit.subjectId } });
         const created = await upsertChapter(prisma, unit, name, { order });
-        // Schools follow the curriculum for their board: a new topic is theirs
-        // the moment it exists, without every school admin ticking it.
         const schools = await offerChapterToFollowers(prisma, created.id);
         logger.info('Curriculum topic created', { key: created.key, offeredToSchools: schools });
         return ok(res, created, 201);
@@ -512,9 +424,6 @@ curriculumRouter.post(
       });
       return ok(res, created, 201);
     } catch (err) {
-      // The unique index on (parent, slug) is what rejects a duplicate, and its
-      // message is not one to show a person. Anything else is not a duplicate
-      // and must not be reported as one.
       if ((err as { code?: string }).code !== 'P2002') throw err;
       logger.warn('Curriculum node create rejected', { level, name, err: String(err) });
       return fail(res, 409, 'Something with that name already exists here.');
@@ -522,14 +431,6 @@ curriculumRouter.post(
   }),
 );
 
-/**
- * PATCH /api/v1/curriculum/nodes/:nodeId — rename.
- *
- * The display name only. A slug is a path segment baked into every descendant's
- * key and into the `conceptKey` of every question beneath it, so changing one
- * would detach that content with no error anywhere — the same reason
- * `Tenant.slug` is immutable.
- */
 curriculumRouter.patch(
   '/nodes/:nodeId',
   requireCapability('manage:curriculum'),
@@ -539,8 +440,6 @@ curriculumRouter.patch(
     const nodeId = param(req, 'nodeId');
     const { level, name } = parsed.data;
 
-    // A switch rather than a table of delegates: the four are different types,
-    // and a union of them is not callable.
     const select = { id: true, name: true, slug: true, key: true } as const;
     const rename = async () => {
       switch (level) {
@@ -558,24 +457,11 @@ curriculumRouter.patch(
     try {
       ok(res, await rename());
     } catch {
-      // Prisma throws when the id does not exist at that level — which is also
-      // the answer when a caller names a chapter id as a unit.
       fail(res, 404, 'Not found');
     }
   }),
 );
 
-/**
- * DELETE /api/v1/curriculum/nodes/:nodeId?level= — remove a node and its subtree.
- *
- * Only an EMPTY one. Every level cascades to the one below, and a sub-topic
- * cascades to its questions — so deleting "Algebra" with content under it would
- * take the question bank, every attempt graded against it and every task card
- * built from it, with no error and no undo. That is never what "remove a unit"
- * means. A node with questions, scaffold content, a paper or a teacher assigned
- * to it is refused with what is in the way; the operator moves or retires that
- * first. Schools offering the node lose it with it, which is the point.
- */
 curriculumRouter.delete(
   '/nodes/:nodeId',
   requireCapability('manage:curriculum'),
@@ -586,7 +472,6 @@ curriculumRouter.delete(
     const nodeId = param(req, 'nodeId');
     const { level } = parsed.data;
 
-    // The subtree as a sub-topic filter, so one set of counts serves all four levels.
     const under =
       level === 'SUBJECT'
         ? { topic: { subjectId: nodeId } }
@@ -650,14 +535,6 @@ curriculumRouter.delete(
   }),
 );
 
-// ── Theory notes ────────────────────────────────────────────────────────────
-//
-// The JSON a student reads at "Read Theory", one per topic or sub-topic. Read,
-// written and removed only by whoever authors the curriculum: a student reaches
-// a note through the exam's theory route, where the attempt ladder decides
-// WHEN — this console route must not be a way round that.
-
-/** The node at the level the request claims, as the key its note is filed by. */
 async function theoryNode(level: TheoryNoteLevel, nodeId: string) {
   return level === 'CHAPTER'
     ? prisma.topic.findUnique({ where: { id: nodeId }, select: { conceptKey: true } })
@@ -680,7 +557,6 @@ function theoryDTO(row: {
   };
 }
 
-/** GET /api/v1/curriculum/theory?level=&nodeId= — the note on one node, or null. */
 curriculumRouter.get(
   '/theory',
   requireCapability('manage:curriculum'),
@@ -694,13 +570,6 @@ curriculumRouter.get(
   }),
 );
 
-/**
- * PUT /api/v1/curriculum/theory — upload or replace one node's note.
- *
- * The file is read in the browser and sent as JSON, then checked against
- * `theoryNoteSchema` here. A rejected file answers with the fields that are
- * wrong, in the author's own terms, so it can be fixed without guessing.
- */
 curriculumRouter.put(
   '/theory',
   requireCapability('manage:curriculum'),
@@ -731,8 +600,6 @@ curriculumRouter.put(
       fileName: fileName ?? null,
       updatedBy: req.user!.id,
     };
-    // Upserted on the concept key: replacing a note is the same write as the
-    // first upload, and a double-click converges on one row.
     const row = await prisma.theoryNote.upsert({
       where: { conceptKey: node.conceptKey },
       create: { conceptKey: node.conceptKey, ...data },
@@ -743,7 +610,6 @@ curriculumRouter.put(
   }),
 );
 
-/** DELETE /api/v1/curriculum/theory?level=&nodeId= — remove one node's note. */
 curriculumRouter.delete(
   '/theory',
   requireCapability('manage:curriculum'),

@@ -1,18 +1,3 @@
-/**
- * My papers, with a third way to start one: from your own material.
- *
- * Shadows `@/pages/TeacherPapersPage` by wrapping it. The list and the editor
- * routes are the product's page, imported by file path; only `/new` is this
- * file's, because the new-paper form is where the third mode goes. The form's
- * first two modes — enter manually, upload a question paper — are the
- * product's, restated.
- *
- * "From your content" takes teaching material rather than a finished paper —
- * pasted notes, or a chapter or booklet — and makes one of three things of it:
- * new questions from what it says, the questions it already asks, or similar
- * ones. The teacher then **ticks** which to keep, and only those reach the
- * paper. See `mock/contentIngest.ts` for what the prototype can honestly read.
- */
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -82,7 +67,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
 
-  // From your content
   const [source, setSource] = useState<'TEXT' | 'FILES'>('TEXT');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -97,7 +81,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
     queryFn: () => apiGet<TeacherClassroomDTO[]>('/teacher/classrooms'),
   });
   const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);
-  // First room and its first subject until picked — derived, so no effect sets them.
   const classroom = classrooms.find((c) => c.id === pickedRoom) ?? classrooms[0] ?? null;
   const subjectId =
     classroom?.subjects.find((s) => s.id === pickedSubject)?.id ?? classroom?.subjects[0]?.id ?? '';
@@ -173,8 +156,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
     },
     onSuccess: (r) => {
       setResult(r);
-      // Everything starts ticked: the review is for taking out, which is the
-      // quicker job when most of a reading is usable.
       setTicked(new Set(r.candidates.map((c) => c.key)));
       setError('');
     },
@@ -190,7 +171,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
       return next;
     });
 
-  /** Changing the material or the ask makes the last reading stale. */
   const stale = () => setResult(null);
 
   const continueLabel = create.isPending

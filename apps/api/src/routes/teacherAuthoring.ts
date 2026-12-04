@@ -33,23 +33,8 @@ import { fail, ok } from '../lib/envelope';
 import { pictureTenants, rowWithForeignPicture } from '../lib/questionImages';
 import { aiFailure, conceptsForSubject, draftRowTeam, placeOf } from '../lib/paperAuthoring';
 
-/**
- * Setting questions outside one paper: the syllabus a question is tagged
- * with, TEAM drafts for a question not on a paper yet, the question bank,
- * "From your content", and authoring into the bank.
- *
- * Mounted inside `teacherRouter`, so every route here already has a session, an
- * ACTIVE membership in the resolved workspace and `read:assigned-students`.
- * Each adds the capability for its own kind of consequence on top.
- *
- * The bank is the one place a teacher reads answer keys outside their own
- * papers, so it is the one place that checks a relationship beyond the
- * capability: GLOBAL questions and this workspace's own — never another
- * school's — and only in a subject the caller actually teaches here.
- */
 export const teacherAuthoringRouter: Router = Router();
 
-/** A subject this workspace can see, with what a prompt and a tag need. */
 async function loadSubject(req: Request, subjectId: string) {
   return prisma.subject.findFirst({
     where: { id: subjectId, ...visibleTo(req.tenant!.id) },
@@ -57,14 +42,6 @@ async function loadSubject(req: Request, subjectId: string) {
   });
 }
 
-/**
- * Does the caller teach this subject in this workspace?
- *
- * CWY's own content authors curate the shared bank and hold no classrooms, so
- * `author:content` stands in for a scope there. Everyone else needs a
- * classroom in which they hold the subject — the same relation that decides
- * who may set a paper.
- */
 async function teachesSubject(req: Request, subjectId: string): Promise<boolean> {
   if (can(capabilityContext(req), 'author:content')) return true;
   const scope = await prisma.classroomTeacherScope.findFirst({
@@ -74,7 +51,6 @@ async function teachesSubject(req: Request, subjectId: string): Promise<boolean>
   return Boolean(scope);
 }
 
-/** GET /api/v1/teacher/concepts?subjectId= — the sub-topics a question can be tagged with. */
 teacherAuthoringRouter.get(
   '/concepts',
   requireCapability('create:paper'),
@@ -87,7 +63,6 @@ teacherAuthoringRouter.get(
   }),
 );
 
-/** POST /api/v1/teacher/tag — tag a question that is not on a paper yet (the Author page). */
 teacherAuthoringRouter.post(
   '/tag',
   requireCapability('create:paper'),
@@ -102,7 +77,6 @@ teacherAuthoringRouter.post(
   }),
 );
 
-/** POST /api/v1/teacher/team-draft — draft TEAM for a question that is not on a paper yet. */
 teacherAuthoringRouter.post(
   '/team-draft',
   requireCapability('create:paper'),
@@ -138,15 +112,6 @@ teacherAuthoringRouter.post(
   }),
 );
 
-/**
- * GET /api/v1/teacher/question-bank?subjectId=&q=&chapterId=&type=
- *
- * "Add from bank". Teacher-only, and that is load-bearing: a bank question
- * carries its answer key and scheme, which is what lets it arrive in a paper
- * with its TEAM written. Scoped twice — by workspace in the query (GLOBAL or
- * this tenant's own, never another school's), and by relation before it (a
- * subject the caller teaches here). This workspace's own questions first.
- */
 teacherAuthoringRouter.get(
   '/question-bank',
   requireCapability('create:paper'),
@@ -163,9 +128,6 @@ teacherAuthoringRouter.get(
 
     const tenantId = req.tenant!.id;
     const needle = q?.trim();
-    // By concept, not by row: the bank stays filed under the year each
-    // question was written in, and this subject (and chapter) may be a later
-    // year's copy of the one it was written against.
     const chapter = chapterId
       ? await prisma.topic.findFirst({
           where: { id: chapterId, subjectId: subject.id },
@@ -176,13 +138,10 @@ teacherAuthoringRouter.get(
       ...visibleTo(tenantId),
       board: subject.board,
       grade: subject.grade,
-      // Only what a paper may carry: a written question picked from the bank
-      // would arrive in a paper that cannot be published.
       type: { in: ENABLED_QUESTION_TYPES.filter((t) => !type || t === type) },
       subtopic: {
         topic: {
           subject: { conceptKey: subject.conceptKey },
-          // A chapter id that is not this subject's finds nothing, as before.
           ...(chapterId ? { conceptKey: chapter?.conceptKey ?? { in: [] } } : {}),
         },
       },
@@ -210,9 +169,6 @@ teacherAuthoringRouter.get(
       prisma.question.count({ where }),
       prisma.question.findMany({
         where,
-        // TENANT sorts after GLOBAL in the enum, so desc puts this
-        // workspace's own questions first — the one she wrote this morning
-        // should not need paging for.
         orderBy: [{ visibility: 'desc' }, { frequencyCount: 'desc' }, { createdAt: 'desc' }],
         take: BANK_PAGE,
         select: {
@@ -268,15 +224,6 @@ teacherAuthoringRouter.get(
   }),
 );
 
-/**
- * POST /api/v1/teacher/content-ingest — "From your content".
- *
- * Pasted material only: a file would have to arrive presigned, never through
- * Express, and the reader for it is the paper extractor's job, not this route's.
- * Gemini reads the text; when AI is unavailable the plain reading in
- * `@cwy/core` stands in and the page is told so. Nothing is stored — the
- * teacher ticks rows, and only those reach `POST /custom-papers`.
- */
 teacherAuthoringRouter.post(
   '/content-ingest',
   requireCapability('create:paper'),
@@ -327,15 +274,6 @@ teacherAuthoringRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/teacher/questions — author one question into the bank.
- *
- * Where it goes is the server's decision, from the caller's capability, never
- * the body's: CWY's own content authors (`author:content`, first-party only)
- * write the shared GLOBAL bank; every other teacher (`author:tenant-content`)
- * writes their OWN workspace's bank, TENANT-visible and owned by it, so it
- * comes back in that school's "Add from bank" and nowhere else.
- */
 teacherAuthoringRouter.post(
   '/questions',
   requireVerified,
@@ -355,8 +293,6 @@ teacherAuthoringRouter.post(
       return fail(res, 400, 'That picture cannot be used here.');
     }
 
-    // The sub-topic is a candidate from the body; the relation decides. It must
-    // be in the named cohort, visible here, and in a subject the caller teaches.
     const sub = await prisma.subTopic.findFirst({
       where: {
         id: subtopicId,
@@ -391,8 +327,6 @@ teacherAuthoringRouter.post(
         sub.name,
       ),
     );
-    // `qa_` marks an authored question — `GET /admin/questions?authoredOnly`
-    // filters on it.
     const id = `qa_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
     const created = await prisma.question.create({
       data: {
@@ -405,8 +339,6 @@ teacherAuthoringRouter.post(
         images: fields.images as unknown as Prisma.InputJsonValue[],
         id,
         subtopicId: sub.id,
-        // Read from the subtopic rather than rebuilt from the request: the two
-        // must describe the same node, and only one of them can be authoritative.
         conceptKey: sub.conceptKey,
         board,
         grade,
@@ -414,7 +346,6 @@ teacherAuthoringRouter.post(
         tags: [...new Set([...(tags ?? []), 'authored'])],
         boardYears: [],
         frequencyCount: 1,
-        // The CHECK constraint requires the pair to agree.
         visibility: shared ? 'GLOBAL' : 'TENANT',
         ownerTenantId: shared ? null : tenantId,
       },

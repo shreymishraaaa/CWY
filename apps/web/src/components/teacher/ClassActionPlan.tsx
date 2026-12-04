@@ -1,22 +1,3 @@
-/**
- * The class action plan — one paper, one class, grouped by topic.
- *
- * This is the teacher's half of the report pair. The student's mastery sheet
- * answers "how did I do"; this answers the only two questions a teacher can act
- * on before Monday — WHICH topic do I go back to, and WHO do I go back to it
- * with. So the paper is cut by topic rather than by question order, the topics
- * are ranked, and every row carries the band distribution and the names.
- *
- * It is the schools' printed Teacher Report re-cut to CWY's five bands. The
- * original spends four columns on 90-100 / 60-90 / 0-60 / QNA; those become the
- * five bands plus QNA, because a band already says how the mark was earned and a
- * percentage cannot — 100% on the second attempt is Blue, and the printed report
- * files it next to a first-attempt solve.
- *
- * The bands ARE the reading order, as on the mastery sheet: a topic's heading
- * takes the colour of the middle of the class, and the ranking runs best to
- * worst, with the work lifted back to the top by the "Start here" strip.
- */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -65,19 +46,9 @@ import { HELPLINE_BLURB, HELPLINE_LABEL, HELPLINE_ORDER, type HelplineKind } fro
 import { HelplineStack, panelKey, type OpenPanel } from '@/components/teacher/HelplineStack';
 import { fontPx } from '@/lib/fontSize';
 
-/**
- * Pink to Green — the teacher reads this sheet the other way round from a
- * student's own copy. Nothing else on the page is worth reordering for that
- * (a proportional strip has no reading order), but every column list, chart
- * and legend below does, so they all read the weakest band first.
- */
 const TEACHER_BIN_ORDER: BinColor[] = [...BIN_ORDER].reverse();
 
-/** The sheet's column order, and the width each one is allowed to take. */
 const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[] = [
-  // Band is a shape, not a word — the glyph and the fill say which one, and the
-  // legend at the foot says what it means. Printing "Orange" beside an orange
-  // triangle on an orange row was the label saying it a third time.
   { key: 'band', label: 'Band', width: 40, align: 'center' },
   { key: 'q', label: 'Q', width: 46 },
   { key: 'mm', label: 'MM', width: 40, align: 'center' },
@@ -86,31 +57,16 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
   { key: 'descriptor', label: 'Sub-topic & descriptor', width: 186 },
 ];
 
-// The Next action column is gone: BAND_ACTION says the same sentence in the
-// legend below, once, instead of repeating it on every row of the same band.
 const TAIL: { key: string; label: string; width: number; align?: 'center' }[] = [
   { key: 'qna', label: 'QNA', width: 42, align: 'center' },
   { key: 'names', label: 'Re-teach to these students', width: 204 },
-  // The client asked for four helpline COLUMNS here. Four of them cost ~184px
-  // and put the sheet back into sideways scrolling, which they asked for in the
-  // same breath not to do. One column carrying all four openers costs 150px and
-  // keeps both asks — the four are still per question, still on the right, and
-  // each still opens its own panel.
   { key: 'helplines', label: 'Helplines', width: 138 },
 ];
 
-/** Minutes, rounded — a class report is planned in minutes, not seconds. */
 function mins(seconds: number): string {
   return `${Math.round(seconds / 60)}m`;
 }
 
-/**
- * What the paper allowed against what the class spent.
- *
- * The variation is the point, so it is the loud part: over its allocation is
- * the signal that a question cost more of the lesson than it was worth, and
- * well under it usually means they gave up rather than raced.
- */
 function TimeSpent({ allocated, average }: { allocated: number; average: number }) {
   if (!average) {
     return (
@@ -138,18 +94,6 @@ function TimeSpent({ allocated, average }: { allocated: number; average: number 
   );
 }
 
-/**
- * The share of the class in each band, as a number.
- *
- * The ramp above it is a proportional strip, which answers "roughly how much"
- * and nothing else — the counts were only ever in its `aria-label`, so a sighted
- * teacher could not read them at all. Percentages rather than counts because
- * the question is what share of the room, and a room is not always twenty.
- *
- * Rounded by largest remainder so the five add to 100. Five independently
- * rounded percentages that total 99 is the kind of thing a teacher spots and
- * then stops trusting the rest of the sheet over.
- */
 function BandShare({ counts }: { counts: Record<BinColor, number> }) {
   const total = TEACHER_BIN_ORDER.reduce((sum, b) => sum + counts[b], 0);
   if (!total) return null;
@@ -177,7 +121,6 @@ function BandShare({ counts }: { counts: Record<BinColor, number> }) {
   );
 }
 
-/** The four helplines for one question, each opening its own stacked panel. */
 function HelplineCell({
   row,
   onOpen,
@@ -207,7 +150,6 @@ function HelplineCell({
   );
 }
 
-/** One direction of travel through the bands, as shapes rather than words. */
 function WorkOrder({ label, order, note }: { label: string; order: BinColor[]; note?: string }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
@@ -228,7 +170,6 @@ function WorkOrder({ label, order, note }: { label: string; order: BinColor[]; n
   );
 }
 
-/** One band's count on a question. A zero is a dash — see the mastery sheet. */
 function Count({ value, bin }: { value: number; bin: BinColor }) {
   if (!value) {
     return (
@@ -253,14 +194,6 @@ function Count({ value, bin }: { value: number; bin: BinColor }) {
   );
 }
 
-/**
- * Who the re-teach is for.
- *
- * Named, not counted: "8 students" sends a teacher back to the matrix to find
- * out which eight, and that round trip is the reason the printed report lists
- * them. Past half the class the list stops being useful and the instruction
- * changes — that is the original's ORANGE legend, made explicit.
- */
 function ReteachList({
   row,
   onOpenStudent,
@@ -278,9 +211,6 @@ function ReteachList({
   return (
     <>
       {row.wholeClass && (
-        // Half the room or more: this is not a list of names any more, it is
-        // feedback to the whole class at once — the client's "collective
-        // feedback", which is the accurate name for it.
         <span
           className="mb-1 inline-block rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
           style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
@@ -317,7 +247,6 @@ function ReteachList({
   );
 }
 
-/** The two re-teach bands' colour stops. */
 const TONE: Record<
   ReteachBin,
   { bg: string; border: string; text: string; fill: string; deep: string }
@@ -338,7 +267,6 @@ const TONE: Record<
   },
 };
 
-/** What each group means, and what to do with it. Pink first: it is the worse. */
 const SPLIT: { bin: ReteachBin; title: string; meaning: string }[] = [
   {
     bin: 'PINK',
@@ -452,14 +380,6 @@ function BandGroup({
   );
 }
 
-/**
- * The class bifurcated into Pink and Orange — who the teacher goes back to.
- *
- * The per-question "Re-teach to" lists answer "who, for this question"; this
- * answers "who, for this paper", which is the list a teacher calls a group
- * from. Each child appears once, under the worse band they reached, with every
- * question that put them there.
- */
 function BandSplit({
   data,
   onOpenStudent,
@@ -503,14 +423,8 @@ interface TopicBandDatum {
   topicId: string;
   topicName: string;
   unitName?: string;
-  /** Raw answers per band — what the tooltip reports. */
   counts: Record<BinColor, number>;
-  /** How many answers are behind this bar. */
   total: number;
-  // The BARS carry share, not count. A topic with five questions used to draw a
-  // bar two and a half times the length of a three-question topic at identical
-  // class performance, and length is the one thing a stacked bar invites you to
-  // compare across rows. The counts live on, in the tooltip and in the sheet.
   GREEN: number;
   PURPLE: number;
   BLUE: number;
@@ -540,20 +454,6 @@ function BandTooltip({ active, payload }: TooltipProps<number, string>) {
   );
 }
 
-/**
- * How the class split across the five bands, topic by topic.
- *
- * Every row already carries a `BandRamp` proportional strip, but a strip has
- * no axis and no per-band count on hover — this is the one place on the sheet
- * a teacher can read "6 of 22 in Pink on Trigonometry" without doing the sum
- * by eye. Stacked Pink nearest the axis, Green furthest — the teacher's own
- * reading order, same as the rest of this sheet.
- *
- * Every bar runs 0–100%, because the question the title asks — how did the
- * class SPLIT, topic by topic — is a part-to-whole one, and topics carry
- * different numbers of questions. On counts, the longest bar meant the topic
- * with the most questions on the paper, which is not a fact about the class.
- */
 function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
   const data: TopicBandDatum[] = topics.map((t) => {
     const total = BIN_ORDER.reduce((sum, b) => sum + t.binCounts[b], 0) || 1;
@@ -632,14 +532,9 @@ export function ClassActionPlan({
   onOpenStudent,
 }: {
   paperId: string;
-  /** The class this sheet reads — a paper is read one class at a time. */
   classroomId: string;
-  /** Every name on the sheet opens that child's own report. */
   onOpenStudent?: (studentId: string) => void;
 }) {
-  // Several panels can be open at once — that is the whole point of the stack.
-  // Keyed per question AND kind, so re-clicking the same opener re-focuses it
-  // rather than stacking a duplicate on top of itself.
   const [panels, setPanels] = useState<OpenPanel[]>([]);
   const openHelpline = (questionId: string, qNumber: number, kind: HelplineKind) =>
     setPanels((prev) => {
@@ -672,7 +567,6 @@ export function ClassActionPlan({
   return (
     <>
       <SheetFrame id="cwy-class-action-plan">
-        {/* ── Name strip ── */}
         <div
           className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
           style={{
@@ -727,7 +621,6 @@ export function ClassActionPlan({
 
         <StartHere title="Start here — the weakest topics on this paper" items={data.startHere} />
 
-        {/* ── The ranking ── */}
         <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
           <p
             className="mb-2 text-fs-10 font-bold uppercase tracking-[0.08em]"
@@ -738,7 +631,6 @@ export function ClassActionPlan({
           <TopicRankBars topics={topics} />
         </div>
 
-        {/* ── One block per topic ── */}
         {topics.map((topic, index) => (
           <div key={topic.topicId} style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
             <TopicHeading
@@ -754,7 +646,6 @@ export function ClassActionPlan({
               }
             />
 
-            {/* Desktop: the ruled grid. */}
             <div className="hidden overflow-x-auto sm:block">
               <table
                 className="text-left text-fs-12.5"
@@ -941,7 +832,6 @@ export function ClassActionPlan({
               </table>
             </div>
 
-            {/* Phone: the same rows, one card each. */}
             <div className="sm:hidden">
               {topic.rows.map((row) => {
                 const ramp = binRamp(row.bin);
@@ -1020,7 +910,6 @@ export function ClassActionPlan({
               })}
             </div>
 
-            {/* ── This chapter's own totals ── */}
             <div
               className="grid grid-cols-2 sm:grid-cols-4"
               style={{
@@ -1068,7 +957,6 @@ export function ClassActionPlan({
           </div>
         ))}
 
-        {/* ── Overall: the whole paper, after every chapter's own report ── */}
         <div
           className="mt-4 px-4 py-2.5"
           style={{
@@ -1138,9 +1026,6 @@ export function ClassActionPlan({
 
         <BandLegend actions={BAND_ACTION_FULL} order={TEACHER_BIN_ORDER} />
 
-        {/* The two things the five band lines above do not say: what is true of
-          every band, and what order to do them in. The order differs by who is
-          reading — that is the point of printing both. */}
         <div
           className="flex flex-col gap-1.5 px-4 py-3 text-fs-11"
           style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--paper-sunk)' }}
@@ -1153,7 +1038,6 @@ export function ClassActionPlan({
         </div>
       </SheetFrame>
 
-      {/* ── Graphical analysis ── */}
       <SheetFrame id="cwy-class-action-plan-chart">
         <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
           <h3 className="text-sm font-bold" style={{ color: 'var(--text-strong)' }}>

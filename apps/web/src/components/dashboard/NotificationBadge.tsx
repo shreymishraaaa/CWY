@@ -1,7 +1,3 @@
-// Bell icon: the papers a teacher set that the student has still to finish —
-// not started, or started and not submitted — and nothing else. Cards waiting
-// in Pink or due for review live on the Cards page, not here: the bell is for
-// work someone else is waiting on.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -60,7 +56,6 @@ export function NotificationBadge() {
               return (
                 <Link
                   key={p.id}
-                  // A started paper goes straight back to where it was left.
                   to={started ? `/exam/${p.attempt!.studentPaperId}` : '/tests/assigned'}
                   onClick={() => setOpen(false)}
                   className="flex items-center gap-2 rounded-lg px-2 py-2 no-underline hover:bg-slate-50"

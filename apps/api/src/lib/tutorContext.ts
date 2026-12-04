@@ -1,20 +1,3 @@
-/**
- * What the AI Tutor is told about the question a chat is on — so it never has
- * to ask the student what the question was, what they answered, or what help
- * they have already had.
- *
- *   - THE QUESTION: its words, its choices, its marks and its pictures (its
- *     figure, and its choices when they are pictures) — as the student was
- *     shown it, never its answer key.
- *   - A student's tries at it: how many, what each asked (a similar question at
- *     tries 2 and 3), what they answered (the choice, the typed reply, or what
- *     was read in their scan — with photos of the scan's pages), right or not,
- *     the marks, and the help it opened: the hint, the stronger hint, the
- *     theory note and the videos, as the exam showed them.
- *
- * Loaded here, on the server, from rows the caller has already been allowed to
- * read; the browser sends ids, never content.
- */
 import { prisma, visibleTo } from '@cwy/db';
 import { logger } from '@cwy/config';
 import {
@@ -40,17 +23,14 @@ import { getObjectBytes } from '@cwy/utilities';
 export interface TutorQuestionContext {
   question: TutorQuestion;
   figures: AiMedia[];
-  /** Its choices, in order, when every one is a picture. */
   choicePictures: AiMedia[];
 }
 
-/** THE QUESTION, if this workspace can see it, with its own pictures fetched for the model. */
 export async function loadTutorQuestion(
   tenantId: string,
   questionId: string,
 ): Promise<TutorQuestionContext | null> {
   const row = await prisma.question.findFirst({
-    // The select is the redaction: display text, marks and pictures only.
     where: { id: questionId, ...visibleTo(tenantId) },
     select: {
       prompt: true,
@@ -63,7 +43,6 @@ export async function loadTutorQuestion(
   if (!row) return null;
   const options = Array.isArray(row.options) ? row.options.map(String) : null;
   const images = storedQuestionImages(row.images);
-  // Never throws: a picture that cannot be fetched is a chat without it.
   const { figures = [], choicePictures = [] } = images.length
     ? await figureMediaFor({ images, figures: [], options: options ?? [] })
     : {};
@@ -96,11 +75,6 @@ interface AttemptRow {
   scanKeys: string[];
 }
 
-/**
- * A question a try showed, with the help it carries. No `workedExamples`: the
- * tutor is never handed a worked solution, so the help read from this row
- * cannot carry one.
- */
 interface ServedQuestion {
   id: string;
   type: string;
@@ -112,13 +86,11 @@ interface ServedQuestion {
   videos: unknown;
 }
 
-/** How the sitting ran: its journey, and the question each later try was set to show. */
 export interface SittingLadder {
   journey: AttemptJourney;
   rungs?: readonly { attemptIndex: number; servedQuestionId: string }[];
 }
 
-/** The help as the tutor is told it: the words, and the videos by title. */
 function tutorHelpOf(content: SupportPayload['content'] | undefined): TutorHelp | null {
   if (!content) return null;
   const help: TutorHelp = {
@@ -132,13 +104,6 @@ function tutorHelpOf(content: SupportPayload['content'] | undefined): TutorHelp 
   return help.hint || help.strongHint || help.theory || help.videos?.length ? help : null;
 }
 
-/**
- * The help a try opened, exactly as the exam built it (`supportAfterAttempt`,
- * `supportPayloadFor`): none for an ungraded or skipped try, and a written
- * answer's own hint in place of the stored one. Whether the try's question was
- * asked again decides that — the next try's question, or the rung opened for
- * it; with neither, the question closed after this try.
- */
 function helpAfterTry(
   questionId: string,
   attempt: AttemptRow,
@@ -157,7 +122,6 @@ function helpAfterTry(
   const nextId = next
     ? (next.servedQuestionId ?? questionId)
     : (ladder.rungs?.find((rung) => rung.attemptIndex === nextIndex)?.servedQuestionId ??
-      // The original ladder asks the same question again after every help.
       (ladder.journey === 'SAME_QUESTION' ? questionId : null));
   const payload = supportPayloadFor(
     shown as unknown as Record<string, unknown>,
@@ -168,11 +132,6 @@ function helpAfterTry(
   return tutorHelpOf(payload?.content);
 }
 
-/**
- * One sitting's tries at a question, as the tutor reads them. Pure, so the
- * reading is tested on its own. An option is named by its letter and words,
- * from the question that try showed — an index means nothing to the tutor.
- */
 export function triesFromAttempts(
   questionId: string,
   attempts: readonly AttemptRow[],
@@ -217,10 +176,6 @@ export function triesFromAttempts(
   });
 }
 
-/**
- * The scanned pages worth fetching for one call: the latest try's first, page
- * by page, as many as a call can carry (`TUTOR_AI_LIMITS.maxAnswerPhotos`).
- */
 export function answerPageRefs(
   attempts: readonly Pick<AttemptRow, 'attemptIndex' | 'answerMethod' | 's3Key' | 'scanKeys'>[],
 ): { attemptIndex: number; page: number; pages: number; key: string }[] {
@@ -239,7 +194,6 @@ export function answerPageRefs(
     .slice(0, TUTOR_AI_LIMITS.maxAnswerPhotos);
 }
 
-/** Fetch the pages; one that cannot be read is a call without it, never a failed chat. */
 async function fetchAnswerPhotos(refs: ReturnType<typeof answerPageRefs>): Promise<TutorPhoto[]> {
   const fetched = await Promise.all(
     refs.map(async ({ key, ...place }): Promise<TutorPhoto | null> => {
@@ -260,15 +214,9 @@ async function fetchAnswerPhotos(refs: ReturnType<typeof answerPageRefs>): Promi
 
 export interface StudentWork {
   tries: TutorTry[];
-  /** Photos of the scanned tries' pages; `tutorReply` attaches the ones that fit. */
   photos: TutorPhoto[];
 }
 
-/**
- * A student's tries at a question (the PAPER's question, as attempts key on),
- * in one sitting: the one named, or else their latest with tries at it — with
- * photos of what they wrote. Empty when they have none.
- */
 export async function loadStudentTries(args: {
   tenantId: string;
   studentId: string;

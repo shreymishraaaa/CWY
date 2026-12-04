@@ -1,25 +1,3 @@
-/**
- * The platform console (/admin/staff) — everyone CWY employs.
- *
- * Super-admin only. Two genuinely different kinds of person share this screen,
- * because "who works here" is one question:
- *
- *  - an Admin is a platform operator. They create and suspend schools and hold no
- *    membership anywhere, which is the whole authorization model: managing tenants
- *    is not an action inside one, so an operator cannot read a school's students.
- *  - a Teacher is CWY's OWN teaching staff — a membership in the first-party
- *    workspace, teaching the direct-to-consumer students. They have no platform
- *    authority at all.
- *
- * This screen is the only way to create the second kind. Before it existed a
- * first-party teacher could only be produced by the seed script writing the
- * membership row directly: creating one needs `create:staff`, which comes from a
- * SCHOOL_ADMIN membership in the first-party tenant, and nobody holds one.
- *
- * The super admin appears here read-only. It is reconciled from the environment on
- * every API startup, so disabling it from a UI would be undone by the next restart
- * — and could lock out the only account able to undo it in the meantime.
- */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -60,11 +38,9 @@ interface StaffRow {
 
 interface CreatedStaff {
   email: string;
-  /** Null when an existing CWY account was attached rather than created. */
   temporaryPassword: string | null;
 }
 
-/** What each role can actually do, said plainly on the form. */
 const ROLE_BLURB: Record<PlatformStaffRole, string> = {
   PLATFORM_ADMIN:
     'Creates and suspends schools, and provisions a school’s first admin. Cannot read any school’s students, papers or reports.',
@@ -142,8 +118,6 @@ export function PlatformStaffPage() {
               : 'Added to an existing CWY account'
           }
           identifier={created.email}
-          // An attached account already has a password this console has no
-          // authority to replace, so there is nothing to hand over.
           secret={created.temporaryPassword ?? '(existing password unchanged)'}
           onDismiss={() => setCreated(null)}
         />

@@ -18,39 +18,6 @@ import { canAccessPaper } from '../lib/access';
 import { loadStudentTries, loadTutorQuestion } from '../lib/tutorContext';
 import { readableTargets, readsWholeTenant } from '../lib/teacherScope';
 
-/**
- * AI Tutor — two modes, both behind auth, rate limiting and a daily spend cap.
- *
- *   - POST /tutor/session — Pink-bucket only, per question. The guardrail that
- *     matters is server-side: the question must actually be in the CALLING
- *     student's Pink bucket, checked fresh on every turn because bins move. That
- *     is what stops this from being a free-form chatbot on arbitrary content —
- *     with the tutor's own `offTopic` verdict, which the server answers in its
- *     own words. The question is loaded here, tenant-scoped, with its figure and
- *     the student's own tries at it — the help each opened, and photos of a
- *     written answer (`lib/tutorContext.ts`) — so the tutor never asks for any
- *     of it, and never with its answer key.
- *   - POST /tutor/topic — topic-level, for a student browsing rather than stuck.
- *     There is no bucket to gate on, so the guardrail is scope: the subtopic must
- *     belong to the caller's own board and grade, and be one this workspace
- *     offers and can see. Staff who read a class's work reach it too, from the
- *     class report's helplines — for them the scope is the sub-topic's own
- *     cohort, under the same offering and visibility rules. A chat opened on
- *     one question — a report row, a helpline — names it, and gets it: for a
- *     student, only one they have answered; on a report, with that sitting's
- *     tries, read only by someone who may read the sitting.
- *
- * Stateless: no chat history is persisted. The client resends a short, capped
- * history each turn.
- *
- * Both caps are enforced independently. The per-minute limiter stops a burst; the
- * per-day quota stops a student simply waiting out the minute and continuing
- * indefinitely. A turn the model failed to answer is refunded: the student got
- * nothing for it.
- *
- * Both tutors use the configured tutor model through OpenRouter. The error
- * mapping below distinguishes missing configuration and spent credit.
- */
 export const tutorRouter: Router = Router();
 tutorRouter.use(requireAuth, requireTenantContext);
 
@@ -64,8 +31,6 @@ function tutorError(res: Parameters<typeof fail>[0], err: unknown): void {
     return;
   }
   if (err instanceof AiQuotaExhausted) {
-    // The provider's message is addressed to an operator (top up billing), not
-    // to a student, so it goes to the log and the student gets the plain line.
     logger.error('Tutor provider quota exhausted', { provider: err.provider, err: err.message });
     fail(res, 503, 'The AI Tutor is temporarily unavailable. Please try again later.');
     return;
@@ -80,7 +45,6 @@ function tutorError(res: Parameters<typeof fail>[0], err: unknown): void {
   );
 }
 
-/** POST /api/v1/tutor/session */
 tutorRouter.post(
   '/session',
   requireVerified,
@@ -100,9 +64,6 @@ tutorRouter.post(
     }
     const { questionId, studentHistory } = parsed.data;
 
-    // Bucket gate. Checked fresh every turn: a card that was Pink a minute ago
-    // may not be now, and this is what makes "Pink bucket only" a server rule
-    // rather than a UI convention a client could bypass.
     const card = await prisma.taskCard.findUnique({
       where: {
         tenantId_studentId_questionId: {
@@ -117,13 +78,8 @@ tutorRouter.post(
       return fail(res, 403, 'The AI Tutor is only available for a question in your Pink bucket.');
     }
 
-    // The question the tutor is helping with. Tenant visibility is part of the
-    // lookup, and the select is the redaction: display text only, so the answer
-    // key never enters the prompt at all.
     const context = await loadTutorQuestion(req.tenant!.id, questionId);
     if (!context) return fail(res, 404, 'Question not found.');
-    // What the student answered, try by try, in their latest sitting with it,
-    // the help each try opened, and photos of what they wrote.
     const work = await loadStudentTries({
       tenantId: req.tenant!.id,
       studentId: req.user!.id,
@@ -162,11 +118,6 @@ tutorRouter.post(
   }),
 );
 
-/**
- * May this member of staff talk a question through with no sitting named — a
- * class's helpline? CWY's own questions, yes; the school's, only on a paper
- * they read, as its reports are read. A school admin reads them all.
- */
 async function staffMayDiscuss(
   req: Parameters<typeof readsWholeTenant>[0],
   questionId: string,
@@ -185,7 +136,6 @@ async function staffMayDiscuss(
   return onReadable > 0;
 }
 
-/** POST /api/v1/tutor/topic */
 tutorRouter.post(
   '/topic',
   requireVerified,
@@ -205,17 +155,6 @@ tutorRouter.post(
     }
     const { subtopicId, studentHistory, questionId, studentPaperId } = parsed.data;
 
-    // Scope guard. For everyone: content this workspace can see at all, and a
-    // sub-topic its curriculum selection offers — the same `offered*Where` rule
-    // the student pickers read through, so the tutor cannot be pointed at a
-    // topic the school unticked. A student additionally: their own board and
-    // grade. Staff hold no cohort of their own, so the sub-topic's is the scope.
-    // AND-ed rather than spread: the offering fragment and the cohort filter
-    // both constrain `topic`, and a spread would silently drop one of them.
-    //
-    // Matched by concept, not id: a report or a task card names the
-    // question's own sub-topic, which is last year's row once a school has
-    // rolled over, and the offering check must be asked of THIS year's.
     const [named] = await subtopicConcepts(prisma, [subtopicId]);
     const subtopic = !named
       ? null
@@ -244,9 +183,6 @@ tutorRouter.post(
     if (!subtopic) return fail(res, 404, 'Sub-topic not found for your board/grade.');
     const { board, grade } = subtopic.topic.subject;
 
-    // The question the chat is on, when it names one. A student is told about
-    // one they have answered, never one still ahead of them; on a report, the
-    // sitting's tries go with it, for whoever may read that sitting.
     let context: Awaited<ReturnType<typeof loadTutorQuestion>> = null;
     let work: Awaited<ReturnType<typeof loadStudentTries>> = { tries: [], photos: [] };
     if (questionId) {

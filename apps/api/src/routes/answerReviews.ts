@@ -42,7 +42,6 @@ answerReviewsRouter.get(
     });
     const [names, questions, jobs] = await Promise.all([
       resolveStudentNames(reviews.map((review) => review.studentPaper.studentId)),
-      // The question the flagged answer ANSWERS — a similar one at a later try.
       prisma.question.findMany({
         where: {
           id: { in: reviews.map((review) => review.servedQuestionId ?? review.questionId) },
@@ -88,11 +87,6 @@ answerReviewsRouter.get(
   }),
 );
 
-/**
- * POST /teacher/answer-reviews/:id/resolve — the teacher gives a flagged answer
- * its marks. They count exactly as given; the bucket follows from them
- * (`binForTeacherMarks`) and the worker applies both, with the card.
- */
 answerReviewsRouter.post(
   '/answer-reviews/:id/resolve',
   requireCapability('moderate:reports'),
@@ -115,15 +109,12 @@ answerReviewsRouter.post(
     if (!review) return fail(res, 404, 'Answer not found.');
     if (review.studentPaper.paper.classroom?.archivedAt)
       return fail(res, 409, 'Archived classrooms are read-only.');
-    // A decision already saved stands: the same marks again is a retry.
     if (review.teacherBin && review.teacherMarks !== marks) return fail(res, 409, MARKS_TAKEN);
     const jobId = answerReviewJobId(id);
     if (review.reviewedAt) return ok(res, { jobId, resolved: true });
     if (!review.reviewReason || review.isCorrect !== null)
       return fail(res, 409, 'This answer is not awaiting teacher review.');
 
-    // The PAPER's question: its maximum is what a report adds up, and its clock
-    // separates Green from Purple.
     const question = await prisma.question.findUnique({
       where: { id: review.questionId },
       select: { maxMarks: true, allocatedSeconds: true },
@@ -139,8 +130,6 @@ answerReviewsRouter.post(
       allocatedSeconds: question.allocatedSeconds,
     });
 
-    // Persist the choice before enqueueing. A retry after a queue outage uses
-    // the same choice; concurrent teachers cannot replace each other's decision.
     await prisma.attempt.updateMany({
       where: { id, studentPaper: scope, teacherBin: null, isCorrect: null },
       data: { teacherBin: bin, teacherMarks: marks, reviewedById: req.user!.id },
@@ -167,7 +156,6 @@ answerReviewsRouter.get(
       },
       select: { s3Key: true, scanKeys: true, studentPaper: { select: { studentId: true } } },
     });
-    // The key's prefix is the ownership check: the student's own scan, every page.
     const pages = review ? scanKeysOf(review) : [];
     if (
       !review ||
@@ -182,12 +170,6 @@ answerReviewsRouter.get(
   }),
 );
 
-/**
- * POST /teacher/student-papers/:spId/questions/:questionId/marks — a teacher's
- * marks in place of what a graded written question earned, when the AI (or an
- * earlier teacher) marked it wrongly. Only the marks change; the bucket and the
- * review card stand (`setQuestionMarks`). Same scope as the review queue.
- */
 answerReviewsRouter.post(
   '/student-papers/:spId/questions/:questionId/marks',
   requireCapability('moderate:reports'),
@@ -252,7 +234,6 @@ answerReviewsRouter.post(
       board: sitting.paper.board,
       grade: sitting.paper.grade,
     });
-    // A student still sitting the paper sees the new marks at once.
     await publishExamEvent({
       studentPaperId: sitting.id,
       event: 'question-graded',

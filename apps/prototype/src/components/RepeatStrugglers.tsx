@@ -1,24 +1,7 @@
-/**
- * Students needing most attention.
- *
- * The one teacher surface that is not about a single paper. Every other view
- * answers "how did this class do on Tuesday's test"; this answers "who has been
- * stuck on the same thing since April", which is the question a class teacher is
- * actually asked at a PTM and the one no single sheet can answer.
- *
- * A child appears here only when a topic came BACK — Orange or Pink on the same
- * topic in two or more separate papers. One bad chapter in one paper is a
- * question to re-teach, not a child to worry about, and a list that cannot tell
- * those apart is a list nobody reads twice.
- *
- * Names, not counts, and every name opens that child's own report — the same
- * report they are reading themselves.
- */
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import type { RepeatStruggler } from '~/mock/actionPlans';
 
-/** How many of a child's recurring topics to name before counting the rest. */
 const TOPICS_SHOWN = 3;
 
 export function RepeatStrugglers({
@@ -38,7 +21,10 @@ export function RepeatStrugglers({
 
   if (isLoading) {
     return (
-      <div className="h-24 animate-pulse rounded-2xl" style={{ background: 'var(--surface-sunk)' }} />
+      <div
+        className="h-24 animate-pulse rounded-2xl"
+        style={{ background: 'var(--surface-sunk)' }}
+      />
     );
   }
   if (isError) return null;
@@ -84,10 +70,6 @@ export function RepeatStrugglers({
               Roll {row.rollNumber} · {row.averagePercent}% over {row.papersSat} papers
             </span>
 
-            {/* Their worst three, not all of them. Eleven chips per child was a
-                wall of orange that said "everything" and so said nothing; the
-                rest are counted rather than named, and the sheet above is where
-                you go for the full picture. */}
             <span className="flex w-full flex-wrap items-baseline gap-1.5">
               {row.repeatTopics.slice(0, TOPICS_SHOWN).map((topic) => (
                 <span

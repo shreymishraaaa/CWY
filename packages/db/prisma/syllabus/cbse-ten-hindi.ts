@@ -1,76 +1,9 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 10 — Hindi, both of the courses CBSE examines at Class 10, for
- * the 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own 2026-27 documents, listed on
- * cbseacademic.nic.in/curriculum_2027.html (Secondary Curriculum Part 1, Class X,
- * Languages):
- *
- *   - Hindi Course A   Hindi Course-A (002), Class X 2026-27 — "हिंदी पाठ्यक्रम-अ"
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/Hindi_A_SecP1_2026-27.pdf
- *                      with NCERT's Kshitij Bhag 2 and Kritika Bhag 2, Reprint 2026-27
- *                      ncert.nic.in/textbook/pdf/jhks1ps.pdf, jhkr1ps.pdf (contents)
- *   - Hindi Course B   Hindi Course-B (085), Class X 2026-27 — "हिंदी पाठ्यक्रम-ब"
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/Hindi_B_SecP1_2026-27.pdf
- *                      with NCERT's Sparsh Bhag 2 and Sanchayan Bhag 2, Reprint 2026-27
- *                      ncert.nic.in/textbook/pdf/jhsp1ps.pdf, jhsy1ps.pdf (contents)
- *
- * A school teaches ONE of the two courses, so both live under one subject,
- * each course's divisions as units of their own, prefixed with the course. A
- * school teaching Course B gives its teacher the Course B units, and unticks
- * Course A's topics in its curriculum. UNITS are each course's printed khands
- * in printed order: क Apathit Bodh (Reading), ख Vyavaharik Vyakaran (Grammar),
- * ग the textbook and its supplementary reader (one unit per book), घ
- * Rachnatmak Lekhan (Writing). CHAPTERS are the books' lessons and poems, the
- * grammar topics the syllabus names, and the writing tasks the exam sets.
- * SUB-TOPICS are what one question on that topic asks: a lesson's theme,
- * characters, message and style; a grammar topic's kinds; a writing task's
- * marking points. Listening and speaking (shravan-vachan), the portfolio and
- * every other internal assessment are left out.
- *
- * NAMES are romanised Hindi first, because a slug keeps only a–z and 0–9 and a
- * name in Devanagari alone would slug to nothing. Every unit and topic carries
- * its Devanagari in parentheses, but one: "Ab Kahan Doosre ke Dukh se Dukhi
- * Hone Wale" is too long to carry it. A sub-topic carries Devanagari only when
- * it names a grammar term or a titled part of the text. The book units write
- * "भाग २" with a Devanagari numeral: an Arabic 2 there would survive into the
- * slug and make it "...-part-2-2".
- *
- * Judgement calls, each a place this file is not a transcription:
- *
- *   - Course A's grammar for 2026-27 is four topics: rachna ke aadhar par vakya
- *     bhed, vachya, pad parichay and alankar — arthalankar only (upma, roopak,
- *     utpreksha, atishayokti, manvikaran). Ras, set in earlier years, is not in
- *     this year's specification and is not here.
- *   - Both documents end with a list of lessons "from which no question will
- *     be asked" (Kshitij: Dev, Girija Kumar Mathur, Rituraj, Mahavir Prasad
- *     Dwivedi, Sarveshwar Dayal Saxena; Kritika: Ehi Thaiyan Jhulni Herani Ho
- *     Rama, George Pancham ki Naak; Sparsh: Bihari, Mahadevi Verma, Chekhov's
- *     Girgit). The Reprint 2026-27 books no longer print any of them, so each
- *     book unit here is that book's contents, whole. Sanchayan is unchanged.
- *   - Kshitij's chapters 4 (Nirala) and 5 (Nagarjun) each print two poems with
- *     titles of their own; each poem is a topic, since a question asks about
- *     one, so Kshitij's 12 chapters are 14 topics. Surdas's four pads stay one
- *     topic, a sub-topic per pad, and Patjhar mein Tooti Pattiyan's two prose
- *     parts one topic, a sub-topic or two per part.
- *   - Writing is the tasks the Class X exam specification sets, each "or"
- *     alternative its own topic: Course A — anuchchhed, patra (formal or
- *     informal), swavritt or e-mail, vigyapan or sandesh; Course B — anuchchhed,
- *     a formal patra, soochna, vigyapan, e-mail or laghukatha. Each document's
- *     general "Rachnatmak Abhivyakti" section also describes tasks the exam
- *     does not set (Course A: samvad, laghukatha, soochna; Course B: chitra
- *     varnan, samvad); those are not here.
- *   - Course A's Reading sets an unseen prose passage and an unseen poem;
- *     Course B's sets two unseen prose passages and no poem, so it is one topic.
- */
 export const CBSE_TEN_HINDI: SeedSubject[] = [
-  // ─────────────────────────────── Hindi (002 · 085) ───────────────────────────────
   {
     name: 'Hindi',
     units: [
-      // ─────────── Hindi Course A (002) ───────────
       {
         name: 'Course A - Reading (अपठित बोध)',
         chapters: [
@@ -388,7 +321,6 @@ export const CBSE_TEN_HINDI: SeedSubject[] = [
         ],
       },
 
-      // ─────────── Hindi Course B (085) ───────────
       {
         name: 'Course B - Reading (अपठित बोध)',
         chapters: [

@@ -8,33 +8,12 @@ import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
 
-/**
- * The in-app video library.
- *
- * Every "watch a video" in the student app — the exam's third rung, a task
- * card's video face, a practice answer, a sub-topic's resources — names
- * either one video (played as it is) or a YouTube SEARCH, which cannot be
- * framed. This turns a search into three to five embeddable videos the
- * library plays in place, so a student never leaves the product to watch.
- *
- * The query is a candidate, not authority: it is clamped by the contract and
- * runs under SafeSearch strict, and it reads nothing of the caller's data.
- * Signed in and inside a workspace, because every miss spends shared YouTube
- * quota; rate-limited per person for the same reason.
- */
 export const videosRouter: Router = Router();
 
-/**
- * Searches per person per IST day. A search that misses the cache costs 100 of
- * the project's 10,000 daily YouTube units, and the per-minute limit alone let
- * one account spend the whole day's quota — every school's videos — in a few
- * minutes of distinct queries. This bounds any one account to a fraction of it.
- */
 const VIDEO_SEARCH_DAILY_LIMIT = 40;
 
 videosRouter.use(requireAuth, requireTenantContext);
 
-/** GET /api/v1/videos/search?q= */
 videosRouter.get(
   '/search',
   requireVerified,

@@ -1,17 +1,3 @@
-/**
- * School admin → Students.
- *
- * The roster: create one student, import many from a CSV, reset a password,
- * suspend or restore access. A teacher sees
- * this page too when their school has opted in, but only their own classes —
- * the server decides which, so this component does not branch on role for
- * anything that matters.
- *
- * A student signs in with their admission number, and their first password is
- * that same number: nothing is typed, generated or handed over on a slip. They
- * choose their own at first sign-in. A reset sets it back to the admission
- * number, with the same forced change.
- */
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -45,21 +31,13 @@ import { ImportFormatGuide } from '@/components/admin/ImportFormatGuide';
 
 type StudentRow = TenantStudentDTO;
 
-/** One page of the roster. The server pages it; the screen asks for more. */
 const ROSTER_PAGE_SIZE = 50;
 
-/**
- * Search and class filter, both answered by the server so a school past one
- * page is searchable as a whole. The class lives in the URL (`?class=`), which
- * is how a classroom card's "Manage in Students" lands here already filtered.
- */
 function useRosterFilters() {
   const [params, setParams] = useSearchParams();
   const classroomId = params.get('class') ?? '';
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-  // Debounced, so a name typed letter by letter is one request, not eight.
-  // Local state only — no write happens in this effect.
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -85,11 +63,6 @@ function rosterUrl(q: string, classroomId: string, cursor: string | null): strin
   return `/tenant-admin/students?${params.toString()}`;
 }
 
-/**
- * @param console `classTeacher` when a class teacher opens it as My class in
- *                the teacher console: the server limits it to their own class,
- *                and suspending a student — an admin's call — is not offered.
- */
 export function SchoolRosterPage({
   console: shownIn = 'admin',
 }: {
@@ -101,9 +74,6 @@ export function SchoolRosterPage({
     queryKey: ['tenant-admin', 'classrooms'],
     queryFn: () => apiGet<ClassroomDTO[]>('/tenant-admin/classrooms'),
   });
-  // My class is the class they LOOK AFTER, not every class they teach a
-  // subject in: only its students are theirs to edit and move. The same query
-  // the console's year switcher runs, so it is one request.
   const teacherYears = useQuery({
     queryKey: ['teacher-years'],
     queryFn: () => apiGet<TeacherYearsDTO>('/teacher/years'),
@@ -120,8 +90,6 @@ export function SchoolRosterPage({
       : (ownRooms[0]?.id ?? '')
     : filters.classroomId;
   const roster = useInfiniteQuery({
-    // Under ['tenant-admin', 'students'], so every write's invalidation still
-    // reaches whichever search is on screen.
     queryKey: ['tenant-admin', 'students', filters.q, shownClassroomId],
     initialPageParam: null as string | null,
     enabled: !classTeacher || Boolean(shownClassroomId),
@@ -137,15 +105,11 @@ export function SchoolRosterPage({
   const [reveal, setReveal] = useState<{ identifier: string; secret: string } | null>(null);
   const [importResult, setImportResult] = useState<RosterImportResultDTO | null>(null);
 
-  // Single create. Board, grade and section come from the classroom — a student
-  // stating a cohort that disagreed with their own class would need a rule for
-  // which one wins, and nobody writes that rule down.
   const [name, setName] = useState('');
   const [admissionNumber, setAdmissionNumber] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [classroomId, setClassroomId] = useState('');
 
-  // Bulk
   const [paste, setPaste] = useState('');
   const parsedImport = parseRoster(paste);
   const parsedRows = parsedImport.students;
@@ -210,11 +174,6 @@ export function SchoolRosterPage({
     if (name.trim() && admissionNumber.trim() && classroomId) createStudent.mutate();
   };
 
-  // ── Moving students and editing a roll number ──
-  //
-  // A class is board · grade · section, so changing a student's section and
-  // moving them up a class are the same act: a move to another class. Their
-  // name and admission number never change here.
   const moveTargets = useQuery({
     queryKey: ['tenant-admin', 'classrooms', 'move-targets'],
     queryFn: () => apiGet<ClassroomOptionDTO[]>('/tenant-admin/classrooms/move-targets'),
@@ -248,8 +207,6 @@ export function SchoolRosterPage({
         ? `Moved ${result.moved} student${result.moved === 1 ? '' : 's'} to ${targetName(classroomId)}.`
         : '',
       result.unchanged > 0 ? `${result.unchanged} already there.` : '',
-      // Moved mid-test: they finish it first, then move two minutes after
-      // submitting while their report counts it down.
       result.waiting.length > 0
         ? `${result.waiting.map((w) => `${w.name} (in “${w.paperTitle}”)`).join(', ')} will move two minutes after finishing their test.`
         : '',
@@ -368,7 +325,6 @@ export function SchoolRosterPage({
             </div>
           )}
 
-          {/* The result distinguishes new credentials from accounts whose password was retained. */}
           {importResult.created.length > 0 && (
             <>
               <p className="mb-2 text-sm text-ink-soft">
@@ -520,9 +476,6 @@ export function SchoolRosterPage({
               sample={() => studentSample(ownRooms.map((classroom) => classroom.code) ?? [])}
               rowNoun="student"
             />
-            {/* The file is read here, in the browser, into the same box a paste
-                fills — so a CSV and a paste go through one parser, and the admin
-                sees exactly the rows that will be sent before sending them. */}
             <div className="flex flex-wrap items-center gap-2">
               <label className="cursor-pointer">
                 <span className="inline-flex rounded-[var(--control-radius)] border border-line px-3 py-1.5 text-sm font-semibold text-ink">
@@ -581,9 +534,6 @@ export function SchoolRosterPage({
               )}
             </Field>
 
-            {/* The class codes an admin can type. Shown rather than described,
-                because the code is the one field of the paste that cannot be
-                guessed from the spreadsheet they already have. */}
             {ownRooms.length > 0 && (
               <div className="rounded-lg border border-line px-3 py-2.5">
                 <p className="mb-1.5 text-xs font-semibold text-ink">Class codes</p>
@@ -698,8 +648,6 @@ export function SchoolRosterPage({
             {studentRows?.length ?? 0} student{studentRows?.length === 1 ? '' : 's'}
             {roster.hasNextPage ? ' shown — more below' : filtering ? ' match' : ''}
           </label>
-          {/* Moving many at once is how a whole class goes up a grade, or a
-              section is split: filter by class, select all, move. */}
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper-sunk px-3 py-2">
               <span className="text-sm font-semibold text-ink">{selected.size} selected</span>
@@ -829,9 +777,6 @@ export function SchoolRosterPage({
                   >
                     Edit
                   </Button>
-                  {/* Only school-managed credentials can be reset from here. A
-                  student who converted to their own account is beyond the
-                  school's reach by design, and the button says so. */}
                   {student.credentialMode === 'TENANT_MANAGED' ? (
                     <Button
                       variant="secondary"
@@ -887,8 +832,6 @@ export function SchoolRosterPage({
                     });
                   }}
                 >
-                  {/* Fixed once entered: the admission number is how they sign
-                      in, and every report keeps naming the same child. */}
                   <p className="text-xs text-ink-soft">
                     <span className="font-semibold text-ink">{student.name}</span>
                     {student.loginId && <> · admission number {student.loginId}</>} — these stay as

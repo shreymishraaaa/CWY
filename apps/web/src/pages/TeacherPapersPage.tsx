@@ -1,10 +1,3 @@
-// Teacher paper workspace: one list for every draft and published paper, with
-// one creation flow for manual entry, PDF extraction, or the teacher's own
-// material ("From your content").
-//
-// The list is one academic year's — the header's switcher picks which. A
-// previous year is read-only: its papers open, print and download, and the
-// page offers nothing that would write (the server refuses it anyway).
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +21,6 @@ import { messageFor } from '@/components/teacher/paper/editorItems';
 import { TopicOptions, topicChoicesOf } from '@/components/teacher/paper/SyllabusOptions';
 import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 
-/** "10 Aug 2026" — the date a teacher would write on the paper. */
 const uploadDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -187,8 +179,6 @@ function PaperList() {
                       <p className="mt-0.5 text-fs-11 text-slate-400">
                         {paper.board} · Grade {gradeLabel(paper.grade)}
                       </p>
-                      {/* Which file this was — the question "which paper did I
-                          upload?" has no other answer on this screen. */}
                       {paper.source === 'UPLOAD' && paper.fileName && (
                         <p
                           className="mt-0.5 max-w-[280px] truncate text-fs-11 text-slate-500"
@@ -237,7 +227,6 @@ function PaperList() {
                             View analytics
                           </button>
                         )}
-                        {/* TEMPORARY — see RemovePaperButton.tsx. */}
                         {!paper.readOnly && (
                           <RemovePaperButton
                             id={paper.id}
@@ -298,14 +287,6 @@ const field =
   'w-full rounded-xl border border-line bg-card px-3 py-2.5 text-sm outline-none focus:border-forest disabled:bg-paper-sunk';
 const label = 'mb-1.5 block text-xs font-semibold text-slate-600';
 
-/**
- * The new-paper form: the audience first, then how the questions arrive —
- * typed, read from a finished paper, or made from the teacher's own material.
- *
- * "From your content" takes pasted text only. A file would have to go up
- * presigned, and reading a chapter PDF is the paper extractor's job; pasting
- * the notes is the honest version of this today.
- */
 function NewPaperForm({ onCancel }: { onCancel: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -316,7 +297,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
 
-  // From your content
   const [text, setText] = useState('');
   const [chapterId, setChapterId] = useState('');
   const [make, setMake] = useState<ContentIngestMode>('FROM_CONTENT');
@@ -324,15 +304,11 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
   const [result, setResult] = useState<ContentIngestResult | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
 
-  // Always the current year: a paper is never set for last year's class,
-  // whatever year the list behind this form was showing.
   const classroomsQuery = useQuery({
     queryKey: ['teacher-classrooms', ''],
     queryFn: () => apiGet<TeacherClassroomDTO[]>('/teacher/classrooms'),
   });
   const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);
-  // The first room and its first subject until one is picked — derived, so no
-  // effect has to set them.
   const classroom = classrooms.find((c) => c.id === pickedRoom) ?? classrooms[0] ?? null;
   const subjectId =
     classroom?.subjects.find((s) => s.id === pickedSubject)?.id ?? classroom?.subjects[0]?.id ?? '';
@@ -404,8 +380,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
     },
     onSuccess: (r) => {
       setResult(r);
-      // Everything starts ticked: the review is for taking out, which is the
-      // quicker job when most of a reading is usable.
       setTicked(new Set(r.candidates.map((c) => c.key)));
       setError('');
     },
@@ -420,7 +394,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
       return next;
     });
 
-  /** Changing the material or the ask makes the last reading stale. */
   const stale = () => setResult(null);
 
   const continueLabel = create.isPending
@@ -495,8 +468,6 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
                 </option>
               ))}
             </select>
-            {/* A class teacher's own room, with no subject of theirs in it:
-                they read its work, but its subject teachers set its papers. */}
             {classroom && classroom.subjects.length === 0 && (
               <span className="mt-1.5 block text-xs text-amber-700">
                 {classroom.isClassTeacher

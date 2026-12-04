@@ -3,7 +3,6 @@ import { normalizeLoginIdentifier } from '@cwy/config';
 import { placeStudentInClassroom, writeAudit } from '@cwy/core';
 import { createStudent, ProvisioningError, type CreateStudentInput } from './provisioning';
 
-/** Existing IDs identify people across years; an import never resets their credentials. */
 export async function importStudent(input: CreateStudentInput, canReenroll: boolean) {
   const { tenantId, classroomId, actor } = input;
   const normalized = normalizeLoginIdentifier(input.loginId);
@@ -24,8 +23,6 @@ export async function importStudent(input: CreateStudentInput, canReenroll: bool
   if (!identifier.active) throw new ProvisioningError('That student ID is inactive.', 409);
 
   return prisma.$transaction(async (tx) => {
-    // Lock the school row: re-enrolments into one school run one at a time, and the
-    // class read below cannot change year halfway through one.
     await tx.$queryRaw`SELECT id FROM "Tenant" WHERE id = ${tenantId} FOR UPDATE`;
     const year = await academicYearOfTenant(tx, tenantId);
     const classroom = await tx.classroom.findFirst({
@@ -74,7 +71,6 @@ export async function importStudent(input: CreateStudentInput, canReenroll: bool
         409,
       );
     }
-    // The same placement a class move writes: profile, scope period and place.
     await placeStudentInClassroom(tx, { tenantId, membershipId: member.id, classroom });
     await writeAudit(
       {

@@ -18,7 +18,6 @@ describe('capList', () => {
 
 describe('istHourLabel', () => {
   it('names the UTC hour in IST', () => {
-    // 08:00 UTC is 13:30 IST.
     expect(istHourLabel('2026-11-18T08')).toBe('13:30 IST, 18 Nov');
   });
 });

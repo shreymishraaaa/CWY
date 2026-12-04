@@ -253,7 +253,6 @@ describe('similarQuestionProblem — the one rule for a similar question', () =>
     );
   });
 
-  // "Identify the asana" about another asana: the picture is what differs.
   it('accepts the row’s words and options from one with a picture of its own', () => {
     const asanaRow = {
       type: 'MCQ' as const,
@@ -274,18 +273,15 @@ describe('similarQuestionProblem — the one rule for a similar question', () =>
     };
     expect(similarQuestionProblem(asanaRow, another)).toBe('repeats the original question');
     expect(similarQuestionProblem(asanaRow, { ...another, images: [picture] })).toBeNull();
-    // Drafting says so for a picture still to be drawn.
     expect(similarQuestionProblem(asanaRow, another, { picture: true })).toBeNull();
     expect(similarQuestionProblem(asanaRow, { ...another, question: '' }, { picture: true })).toBe(
       'has no question text',
     );
-    // The row's own figure again is no picture of its own.
     expect(
       similarQuestionProblem({ ...asanaRow, images: [picture] }, { ...another, images: [picture] }),
     ).toBe('repeats the original question');
   });
 
-  // "Which of these is Shavasana?" over four pictures labelled Figure (a)–(d).
   describe('choices that are pictures', () => {
     const labels = ['Figure (a)', 'Figure (b)', 'Figure (c)', 'Figure (d)'];
     const choice = (name: string, option: number) => ({
@@ -359,7 +355,6 @@ describe('a written question without a marking scheme', () => {
   it('is a written question with words and no scheme', () => {
     expect(lacksMarkingScheme({ ...written, markingScheme: [] })).toBe(true);
     expect(lacksMarkingScheme({ ...written, markingScheme: null })).toBe(true);
-    // A row of blank steps is no scheme.
     expect(lacksMarkingScheme({ ...written, markingScheme: [{ step: ' ', marks: 1 }] })).toBe(true);
   });
 

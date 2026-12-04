@@ -1,12 +1,3 @@
-/**
- * Garden streak rules.
- *
- * These had no tests in the old codebase, where they lived inline in a route
- * handler. They earn tests here because the failure modes are asymmetric and
- * both bad: a bug that hands out free freezes devalues the streak, and a bug
- * that misses a legitimate freeze destroys a streak a student earned.
- */
-
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FREEZE,
@@ -19,7 +10,6 @@ import {
 } from './garden';
 import { istDayKey } from '@cwy/config';
 
-/** Noon IST-ish, so day arithmetic never lands on a boundary by accident. */
 const NOW = new Date('2026-06-10T06:30:00.000Z');
 const daysBefore = (n: number): Date => new Date(NOW.getTime() - n * 864e5);
 
@@ -112,7 +102,6 @@ describe('applyWatering — gaps and freezes', () => {
       NOW,
     );
     expect(out.streak).toBe(1);
-    // An uncoverable gap must not silently consume credits.
     expect(out.freezeCredits).toBe(3);
   });
 
@@ -135,7 +124,6 @@ describe('applyWatering — milestone awards', () => {
   });
 
   it('does not award again for more watering on the same day', () => {
-    // Streak already 7 and unchanged, so the milestone must not re-fire.
     const out = applyWatering(row({ streak: 7, lastActive: NOW, freezeCredits: 1 }), 50, NOW);
     expect(out.streak).toBe(7);
     expect(out.freezeCredits).toBe(1);

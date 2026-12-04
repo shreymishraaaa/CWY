@@ -1,30 +1,8 @@
-/**
- * Bucket homework — what goes home tonight, one list per child.
- *
- * It sits under the class action plan because it is the second half of reading
- * one: the sheet says which topic and which children, this says what they each
- * do about it. The rows are named rather than counted, for the same reason the
- * sheet names them — "12 students" sends a teacher back to the matrix to find
- * out which twelve.
- *
- * Nothing here is derived in the component. Every list comes from the child's
- * own action plan on the server, capped at half an hour and put in the order
- * the report tells students to work. What did not fit is counted on the row,
- * so a teacher can see what is waiting rather than wonder.
- *
- * Send sends the list AS THE TEACHER LEFT IT — items dropped, note edited — and
- * it lands on the child's Today and Assigned papers. It sends which items to
- * KEEP, by index, never the items themselves: every link a child is sent was
- * built by the server. The indexes are into the draft this preview was built
- * from, named by `draftedAt`, which no send changes — so "Send again" sends
- * the same list, and a draft regenerated elsewhere is refused, not misread.
- */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiErrorMessage, apiPost } from '@/lib/api';
 import { HOMEWORK_CAP_SECONDS, type HomeworkDraft, type HomeworkItem } from '@cwy/config/contracts';
 
-/** The band each item answers — the reason this is "bucket" homework. */
 const TYPE_TONE: Record<HomeworkItem['type'], string> = {
   SPEED_DRILL: 'var(--purple-text)',
   PRACTICE: 'var(--blue-text)',
@@ -47,9 +25,6 @@ export function HomeworkPanel({
   previews: HomeworkDraft[];
   nameFor: (studentId: string) => string;
 }) {
-  // A local copy, so a teacher can drop an item or reword the note before it
-  // goes. Each item carries its index in the generated list, which is what
-  // Send names back to the server.
   const [rows, setRows] = useState(() =>
     previews.map((p) => ({ ...p, items: p.items.map((item, at) => ({ ...item, at })) })),
   );
@@ -225,7 +200,6 @@ export function HomeworkPanel({
 
       {send.isError && (
         <p className="px-4 py-2 text-xs" style={{ color: 'var(--danger)' }}>
-          {/* The API's own sentence and its code — a stale draft says what to do next. */}
           Some lists didn&apos;t send. {apiErrorMessage(send.error)}
         </p>
       )}

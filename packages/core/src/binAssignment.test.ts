@@ -180,16 +180,16 @@ describe('assignBin — progressive support unlock', () => {
       tier: 'CONTENT',
       fields: SUPPORT_FIELDS.CONTENT,
     });
-    expect(supportAfterWrongAttempt(3)).toBeNull(); // terminal — scaffold, not a hint tier
+    expect(supportAfterWrongAttempt(3)).toBeNull();
     expect(supportAfterWrongAttempt(0)).toBeNull();
   });
 
   test('finalized decisions carry no support (nothing left to reveal)', () => {
-    expect(assignBin(attempt(1, true, 10), Q).support).toBeNull(); // GREEN
-    expect(assignBin(attempt(1, true, 999), Q).support).toBeNull(); // PURPLE
-    expect(assignBin(attempt(2, true, 10), Q).support).toBeNull(); // BLUE
-    expect(assignBin(attempt(3, true, 10), Q).support).toBeNull(); // ORANGE
-    expect(assignBin(attempt(3, false, 10), Q).support).toBeNull(); // PINK
+    expect(assignBin(attempt(1, true, 10), Q).support).toBeNull();
+    expect(assignBin(attempt(1, true, 999), Q).support).toBeNull();
+    expect(assignBin(attempt(2, true, 10), Q).support).toBeNull();
+    expect(assignBin(attempt(3, true, 10), Q).support).toBeNull();
+    expect(assignBin(attempt(3, false, 10), Q).support).toBeNull();
   });
 });
 

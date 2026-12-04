@@ -1,25 +1,3 @@
-/**
- * CWY curriculum backbone for the four MVP board·grade combinations (CBSE 10,
- * CBSE 12, ICSE 10, ISC 12), from the official NCERT/CISCE syllabi. Consumed by
- * seed.ts to build the year → subject → unit → chapter → subtopic tree.
- *
- * Mathematics is written here, because the seed's question banks and past
- * papers hang off it (`prisma/data/math-*.json`, `prisma/data/pyq`). Every
- * other subject's syllabus is in `syllabus/`, one file per board·grade.
- *
- * NOTE: ISC (Class 12, CISCE) is modelled as board=ICSE, grade=TWELVE — the
- * schema only has two Board values.
- *
- * UNITS are the syllabus's own top-level divisions, not an invention: CBSE
- * prints "Unit I: Number Systems" above Real Numbers, and a school splitting
- * Mathematics between two teachers splits it here. They are what a teacher is
- * assigned a slice of, so getting them wrong is not cosmetic.
- *
- * Nothing here carries an id or a key. Both are DERIVED — the key from the slug
- * path by `curriculumKey()` in @cwy/config, the slug from the name by
- * `curriculumSlug()` — so this file stays a syllabus and re-running the seed
- * upserts onto the same rows rather than duplicating the tree.
- */
 import type { Board, Grade } from '@cwy/config';
 
 export interface SeedChapter {
@@ -33,11 +11,6 @@ export interface SeedUnit {
 export interface SeedSubject {
   name: string;
   units: SeedUnit[];
-  /**
-   * Other names an installation may already hold this subject under — one an
-   * operator created in the console before its syllabus was written. The
-   * syllabus-only seed fills that row instead of passing it by.
-   */
   alsoKnownAs?: readonly string[];
 }
 export interface SeedCurriculum {
@@ -46,25 +19,10 @@ export interface SeedCurriculum {
   subjects: SeedSubject[];
 }
 
-/**
- * Academic years the seed creates. Exactly one is active, and it is the one a
- * new classroom binds to.
- *
- * Adding next year is adding a row here and running the clone — the tree is
- * copied with fresh `key`s and unchanged `conceptKey`s, so the question bank
- * follows it without being re-tagged.
- */
 export const ACADEMIC_YEARS: { label: string; isActive: boolean }[] = [
   { label: '2026-27', isActive: true },
 ];
 
-/**
- * The subjects every board·grade above has, in the order a subject list shows
- * them. Each exists even before its syllabus is written, so a teacher can be
- * given it and publish into it; teacher-published content lives under these
- * rows — NEVER delete a name from this list. A syllabus for a subject not named
- * here is refused by the seed rather than quietly made a new subject.
- */
 export const SUBJECT_SHELLS = [
   'Mathematics',
   'Physics',
@@ -76,7 +34,6 @@ export const SUBJECT_SHELLS = [
 ] as const;
 
 export const CURRICULUM: SeedCurriculum[] = [
-  // ─────────────────────────────── CBSE · Class 10 · Mathematics ───────────────────────────────
   {
     board: 'CBSE',
     grade: 'TEN',
@@ -219,7 +176,6 @@ export const CURRICULUM: SeedCurriculum[] = [
     ],
   },
 
-  // ─────────────────────────────── CBSE · Class 12 · Mathematics ───────────────────────────────
   {
     board: 'CBSE',
     grade: 'TWELVE',
@@ -372,7 +328,6 @@ export const CURRICULUM: SeedCurriculum[] = [
     ],
   },
 
-  // ─────────────────────────────── ICSE · Class 10 · Mathematics ───────────────────────────────
   {
     board: 'ICSE',
     grade: 'TEN',
@@ -536,7 +491,6 @@ export const CURRICULUM: SeedCurriculum[] = [
     ],
   },
 
-  // ─────────────────────────────── ISC · Class 12 · Mathematics (board=ICSE, grade=TWELVE) ───────────────────────────────
   {
     board: 'ICSE',
     grade: 'TWELVE',

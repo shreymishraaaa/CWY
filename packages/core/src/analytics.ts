@@ -1,16 +1,3 @@
-/**
- * Student analytics: mastery breakdown by subject and topic, plus the most
- * frequent common errors.
- *
- * Extracted from the old `src/routes/dashboard.ts`, where it sat inline in a
- * route handler alongside its helpers.
- *
- * Mastery here is "resolved GREEN or PURPLE", which is the same signal the
- * MasteryBoard's "above the Blue line" visual uses. It is a bin-based count
- * rather than a marks-weighted accuracy, because practice attempts carry only a
- * bin and no marks — so a marks-weighted figure could not include them.
- */
-
 import type { Board, Grade } from '@cwy/db';
 import { academicYearOfTenant, prisma } from '@cwy/db';
 import type { AnalyticsSummary, BandLevel, BinColor } from '@cwy/config';
@@ -18,7 +5,6 @@ import type { AnalyticsSummary, BandLevel, BinColor } from '@cwy/config';
 const MASTER_BINS: BinColor[] = ['GREEN', 'PURPLE'];
 const STRUGGLE_BINS: BinColor[] = ['ORANGE', 'PINK'];
 
-/** Per-paper dominant bin → band level, for the progress timeline. */
 export const DOMINANT_TO_BAND: Record<BinColor, BandLevel> = {
   GREEN: 'GREEN',
   PURPLE: 'GREEN',
@@ -40,7 +26,6 @@ interface AnalyticsAgg {
   mastered: number;
 }
 
-/** `commonErrors` is Json, so entries may be objects or bare strings. */
 function describeError(entry: unknown): string {
   return typeof entry === 'object' && entry !== null && 'description' in entry
     ? String((entry as { description: unknown }).description)
@@ -53,15 +38,6 @@ export async function computeAnalyticsSummary(
   board: Board,
   grade: Grade,
 ): Promise<AnalyticsSummary> {
-  // Seed EVERY subject and topic in this board+grade at 0 attempts / 0% mastery
-  // FIRST. A brand-new student — or one who has not touched a given subject yet
-  // — must see their full curriculum at 0%, not have it silently disappear from
-  // the breakdown.
-  //
-  // The workspace's OWN year: once a second year is cloned, an unscoped read
-  // listed every subject and topic twice. Results are then attributed to that
-  // year's node by concept (`inYear` below), since a question stays filed under
-  // the year it was written in.
   const year = await academicYearOfTenant(prisma, tenantId);
   const [allSubjects, allTopics] = await Promise.all([
     prisma.subject.findMany({
@@ -108,8 +84,6 @@ export async function computeAnalyticsSummary(
     }),
   ]);
 
-  // PracticeResult has no relation to Question, so join separately for just the
-  // subset of questions actually practiced.
   const practiceQIds = [...new Set(practiceResults.map((p) => p.questionId))];
   const practiceQuestions = practiceQIds.length
     ? await prisma.question.findMany({
@@ -123,7 +97,6 @@ export async function computeAnalyticsSummary(
     : [];
   const practiceQById = new Map(practiceQuestions.map((q) => [q.id, q]));
 
-  /** A question's own topic, as the node of the workspace's year it is. */
   function inYear(topic: {
     id: string;
     name: string;
@@ -133,8 +106,6 @@ export async function computeAnalyticsSummary(
   }): { id: string; name: string; subjectId: string } {
     const own = topicByConcept.get(topic.conceptKey);
     if (own) return own;
-    // A concept the year does not carry (a dropped chapter, an uploaded
-    // paper's unit): its own row, under this year's subject where there is one.
     const subjectId = subjectByConcept.get(topic.subject.conceptKey) ?? topic.subjectId;
     if (!subjectNameById.has(subjectId)) subjectNameById.set(subjectId, topic.subject.name);
     return { id: topic.id, name: topic.name, subjectId };
@@ -158,9 +129,12 @@ export async function computeAnalyticsSummary(
     subject.mastered += mastered;
     bySubject.set(topic.subjectId, subject);
 
-    const topicAgg =
-      byTopic.get(topic.id) ??
-      { attempts: 0, mastered: 0, topicName: topic.name, subjectId: topic.subjectId };
+    const topicAgg = byTopic.get(topic.id) ?? {
+      attempts: 0,
+      mastered: 0,
+      topicName: topic.name,
+      subjectId: topic.subjectId,
+    };
     topicAgg.attempts += 1;
     topicAgg.mastered += mastered;
     byTopic.set(topic.id, topicAgg);
@@ -186,8 +160,6 @@ export async function computeAnalyticsSummary(
   }
   for (const practice of practiceResults) {
     const question = practiceQById.get(practice.questionId);
-    // The question may have been deleted or reseeded since the attempt — skip
-    // rather than crash.
     if (!question) continue;
     record(
       practice.bin,
@@ -232,7 +204,6 @@ export async function computeAnalyticsSummary(
   };
 }
 
-/** Dominant bin across a per-paper bin count, with a deterministic tie-break. */
 export function dominantBinOf(counts: Record<BinColor, number>): BinColor {
   const order: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
   let dominant: BinColor = 'GREEN';
@@ -246,7 +217,6 @@ export function dominantBinOf(counts: Record<BinColor, number>): BinColor {
   return dominant;
 }
 
-/** Paper-by-paper bin counts per topic, for the progress timeline. */
 export async function computeProgressTimeline(
   tenantId: string,
   studentId: string,
@@ -313,13 +283,6 @@ export async function computeProgressTimeline(
   }));
 }
 
-/**
- * Effort metrics: total hours, average session length, active days per week.
- *
- * Scoped through `paper`, because a student carries their history across a board
- * or grade change — the rows stay, and an unscoped `where: { studentId }` would
- * fold last year's Grade 10 sessions into this year's effort average.
- */
 export async function computeEffort(
   tenantId: string,
   studentId: string,
@@ -339,8 +302,6 @@ export async function computeEffort(
   const totalHours = Math.round((totalSeconds / 3600) * 10) / 10;
   const avgSessionMin = sessions.length ? Math.round(totalSeconds / sessions.length / 60) : 0;
 
-  // Active days per week over the observed span, floored at one week so a single
-  // day of activity does not divide by zero.
   const days = new Set(sessions.map((s) => s.startedAt.toISOString().slice(0, 10)));
   let weeks = 1;
   if (sessions.length > 1) {

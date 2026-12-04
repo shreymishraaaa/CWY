@@ -1,4 +1,3 @@
-// (h) BinReveal — card flips (≤300ms) to reveal the bin, marks, and a message.
 import { motion } from 'framer-motion';
 import type { BinColor } from '@/types';
 import { BIN_BLURB, BIN_LABEL, binRamp } from '@/lib/bins';
@@ -11,12 +10,6 @@ interface BinRevealProps {
 }
 
 export function BinReveal({ bin, earnedMarks, maxMarks, overTime }: BinRevealProps) {
-  // `bg` + `deep`, not the saturated dot tone + white. White on the dot tone was
-  // 2.2–3.0:1 in dark and already failed three bins in light; `fill` + `deep`
-  // fixes light but still leaves dark Green at 4.40:1. This pairing is the only
-  // one that clears AA across all five bins in both themes (worst case 12:1),
-  // because the two stops invert together. The colour now carries on the border
-  // and the large type rather than a slab of fill.
   const ramp = binRamp(bin);
 
   return (

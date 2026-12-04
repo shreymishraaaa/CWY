@@ -1,5 +1,3 @@
-// A paper row as the editor holds it, and the two crossings: from the server
-// (or the bank) into the editor, and from the editor back to the API.
 import { isEnabledQuestionType } from '@cwy/config/contracts';
 import type { BankQuestionDTO, CustomPaperItem, PaperQuestionType } from '@/types';
 
@@ -12,14 +10,12 @@ export const QUESTION_TYPE_LABEL: Record<PaperQuestionType, string> = {
   LONG_DESC: 'Long answer',
 };
 
-/** The types a teacher can set — `ENABLED_QUESTION_TYPES`. */
 export const QUESTION_TYPES: Array<{ value: PaperQuestionType; label: string }> = (
   Object.keys(QUESTION_TYPE_LABEL) as PaperQuestionType[]
 )
   .filter((value) => isEnabledQuestionType(value))
   .map((value) => ({ value, label: QUESTION_TYPE_LABEL[value] }));
 
-/** An old extraction may carry no type; read it off the options and marks. */
 function inferredType(item: CustomPaperItem): PaperQuestionType {
   if (item.type) return item.type;
   const options = Array.isArray(item.options)
@@ -40,7 +36,6 @@ function inferredType(item: CustomPaperItem): PaperQuestionType {
   return 'LONG_DESC';
 }
 
-/** Every optional field filled in, so the editor never branches on `undefined`. */
 export function normalizeItem(item: CustomPaperItem, index: number): CustomPaperItem {
   return {
     ...item,
@@ -49,8 +44,6 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
     question: item.question ?? '',
     answer: item.answer ?? '',
     marks: item.marks ?? 1,
-    // One hint per question. A row saved with two keeps its first, or its
-    // second when that is all it has.
     lightHint: item.lightHint || item.strongHint || '',
     strongHint: '',
     concept: item.concept ?? '',
@@ -71,18 +64,9 @@ export function normalizeItem(item: CustomPaperItem, index: number): CustomPaper
   };
 }
 
-/**
- * Rows as they arrive, numbered from 1 like everything the server stores.
- *
- * Not `items.map(normalizeItem)`: `map` hands over the array POSITION, which is
- * 0-based, while a row's `index` is what every per-row call sends and the API
- * matches on. Passing the position numbered the cards Q0, Q1… and made
- * "Generate" on a card fill the question above it.
- */
 export const fromServer = (items: CustomPaperItem[]): CustomPaperItem[] =>
   items.map((item, position) => normalizeItem(item, position + 1));
 
-/** A new row starts as the first type a teacher can set — multiple choice, for now. */
 export function defaultItem(index: number): CustomPaperItem {
   const type = QUESTION_TYPES[0]!.value;
   return normalizeItem(
@@ -98,11 +82,6 @@ export function defaultItem(index: number): CustomPaperItem {
   );
 }
 
-/**
- * Blank choices dropped and the marked one re-found by its text — for a row
- * and for each of its similar questions alike, so the two cannot drift. Not
- * an MCQ: no choices at all.
- */
 function trimChoices(
   type: PaperQuestionType,
   raw: string[] | null | undefined,
@@ -121,7 +100,6 @@ function trimChoices(
   };
 }
 
-/** Trim and re-index before a draft crosses the API boundary. */
 export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
   return items.map((item, position) => {
     const type = item.type ?? 'SHORT_DESC';
@@ -157,7 +135,6 @@ export function serializeItems(items: CustomPaperItem[]): CustomPaperItem[] {
   });
 }
 
-/** A bank question as a new paper row, TEAM and all. */
 export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
   return normalizeItem(
     {
@@ -178,13 +155,10 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
       explanation: b.explanation,
       markingScheme: b.markingScheme,
       mistakes: b.mistakes,
-      // The bank's time was set for the bank; the paper's default rule applies
-      // until this teacher sets her own.
       allocatedSeconds: null,
       wordLimit: b.wordLimit,
       videoRef: b.videoRef,
       videos: b.videos ?? [],
-      // Its pictures come with it: the figure is part of the question.
       images: b.images ?? [],
       bankId: b.id,
       aiDrafted: [],
@@ -193,5 +167,4 @@ export function bankToItem(b: BankQuestionDTO, index: number): CustomPaperItem {
   );
 }
 
-/** What to tell the teacher — the server's own sentence, read off the envelope. */
 export { apiErrorMessage as messageFor } from '@/lib/api';

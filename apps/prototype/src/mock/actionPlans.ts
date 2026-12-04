@@ -1,29 +1,3 @@
-/**
- * The teacher's two action plans.
- *
- * `/reports/:spId/mastery-sheet` is the student's own sheet — one paper, one
- * child, fifteen columns. A teacher reads the same paper two other ways, and
- * both are built here:
- *
- *   • the CLASS action plan — one paper across a class, grouped by topic, with
- *     the band distribution per question and the names the re-teach is for;
- *   • the STUDENT action plan — one paper, one child, grouped by topic, as the
- *     sheet a teacher prints and hands over at a PTM.
- *
- * Both are the paper report the schools already use (`Teacher Report` and
- * `Student Action Plan`) re-cut to CWY's five bands. The originals carry three
- * colours and a percentage cut-off; CWY already owns a five-band vocabulary that
- * says something a percentage cannot — Purple is a correct answer that took too
- * long, and no marks column can show that. So the bands stay, and the four
- * distribution columns the original spends on 90-100 / 60-90 / 0-60 / QNA become
- * Green · Purple · Blue · Orange · Pink, plus the QNA the original was right to
- * keep.
- *
- * Every figure is DERIVED from `binFor(student, question)`, the same function
- * the mastery sheet and the teacher's matrix read. That is the rule the mock
- * world runs on: a class average is the sum of the sheets under it, so a teacher
- * who adds up twenty printed sheets gets the number on the class plan.
- */
 import type { Board, BinColor, Grade, PaperMode, QuestionType } from '@cwy/config/contracts';
 import { gradeLabel } from '@cwy/config/contracts';
 import {
@@ -56,18 +30,6 @@ import {
 } from '~/mock/data';
 import { DESCRIPTOR } from '~/mock/masterySheet';
 
-// ─────────────────────────── the band's instruction ───────────────────────────
-
-/**
- * What a band tells the teacher to DO.
- *
- * The paper report closes on a three-line legend — ORANGE demonstrate, BLUE peer
- * support, GREEN maintain — and that legend is the only reason the colours are
- * on the page at all. Five bands need five instructions, and the two new ones
- * are not invented: Purple is "right, but slow", whose fix is a timed drill and
- * not a re-teach, and Pink is the band that never started, which is the only one
- * that earns whole-class time.
- */
 export const BAND_ACTION: Record<BinColor, string> = {
   GREEN: 'Maintain with practice',
   PURPLE: 'Drill for speed — the method is already there',
@@ -76,15 +38,6 @@ export const BAND_ACTION: Record<BinColor, string> = {
   PINK: 'Re-teach from the basics',
 };
 
-/**
- * The same five instructions, with the room the legend has.
- *
- * `BAND_ACTION` is one line because it used to sit in a column; the foot of the
- * sheet is a place to plan Monday from, and the client dictated three of these
- * almost word for word — Blue gets task cards and tips, Orange leads with peer
- * support BEFORE the theory, and Pink says the scaffolding is read first. Same
- * rule said properly, not a second rule: nothing derives from these strings.
- */
 export const BAND_ACTION_FULL: Record<BinColor, string> = {
   GREEN: 'Maintain with practice — keep sitting papers.',
   PURPLE: 'Drill for speed — the method is already there.',
@@ -93,29 +46,15 @@ export const BAND_ACTION_FULL: Record<BinColor, string> = {
   PINK: 'Re-teach from the basics — they read the scaffolding first, AI tutor on hand.',
 };
 
-/**
- * What is true of every band, so it is said once rather than five times.
- *
- * The client's own standing note. It is the sentence that stops a teacher
- * reading Green as "nothing to do here".
- */
 export const STANDING_NOTE =
   'Videos and practice sheets are available on every question, in every band — Green and Purple keep practising.';
 
-/**
- * The order the work happens in, and it is not the same order for both people.
- *
- * A teacher spends class time where the most children are stuck, so they start
- * at Pink. A student working alone starts at Blue, because it is the band one
- * nudge from Green and clearing it is what makes the rest feel possible.
- */
 export const WORK_ORDER = {
   teacher: ['PINK', 'ORANGE', 'BLUE'] as BinColor[],
   student: ['BLUE', 'ORANGE', 'PINK'] as BinColor[],
   studentNote: 'then revisit Green and Purple to keep them there',
 };
 
-/** The same instruction, where the column is one line wide. */
 export const BAND_ACTION_SHORT: Record<BinColor, string> = {
   GREEN: 'Maintain',
   PURPLE: 'Speed drill',
@@ -124,18 +63,14 @@ export const BAND_ACTION_SHORT: Record<BinColor, string> = {
   PINK: 'Re-teach',
 };
 
-/** Orange and Pink are the two bands a teacher has to spend class time on. */
 export const NEEDS_RETEACH: BinColor[] = ['ORANGE', 'PINK'];
 
 const isReteach = (bin: BinColor): boolean => NEEDS_RETEACH.includes(bin);
-
-// ─────────────────────────── shared shapes ───────────────────────────
 
 export type BinCounts = Record<BinColor, number>;
 
 export interface ActionPlanHeader {
   paperId: string;
-  /** A short printable code, as the paper reports carry above the title. */
   paperCode: string;
   paperTitle: string;
   subject: string;
@@ -152,10 +87,8 @@ export interface ActionPlanHeader {
   totalMarks: number;
 }
 
-/** One question, in whichever plan is drawing it. */
 interface QuestionBase {
   questionId: string;
-  /** Position in the paper — Q1 is the first question, not the first row. */
   qNumber: number;
   type: QuestionType;
   descriptor: string;
@@ -164,26 +97,13 @@ interface QuestionBase {
 }
 
 export interface ClassQuestionRow extends QuestionBase {
-  /** The class's average on this question, as a percentage of its marks. */
   averagePercent: number;
-  /** The band the middle of the class sits in — see `medianBin`. */
   bin: BinColor;
   binCounts: BinCounts;
-  /** Students who never reached this question. The original's QNA column. */
   notAttempted: number;
-  /**
-   * The children in Orange or Pink — who the re-teach is actually for.
-   *
-   * Carries the id as well as the name so the sheet can open that child's own
-   * report. A name alone sent the teacher back to the student strip to find
-   * them, which is the round trip this column exists to save.
-   */
   reteachStudents: { studentId: string; name: string; bin: ReteachBin }[];
-  /** Half the class or more is in Orange/Pink: this one is whole-class time. */
   wholeClass: boolean;
-  /** What the paper allows for this question. */
   allocatedSeconds: number;
-  /** What the class actually spent on it, averaged over those who reached it. */
   averageSeconds: number;
   commonError: string;
 }
@@ -195,7 +115,6 @@ export interface ClassTopicSection {
   bin: BinColor;
   binCounts: BinCounts;
   rows: ClassQuestionRow[];
-  /** This chapter's own cut of the paper footer — see `ClassActionPlanReport.footer`. */
   footer: {
     questionsToReteach: number;
     peerReady: number;
@@ -205,52 +124,33 @@ export interface ClassTopicSection {
   };
 }
 
-/** The two bands that need the teacher rather than practice. */
 export type ReteachBin = 'ORANGE' | 'PINK';
 
-/** One child in the overall Pink / Orange split. */
 export interface BandStudent {
   studentId: string;
   name: string;
   rollNumber: string;
-  /** Question numbers this child left in Pink, in paper order. */
   pink: number[];
-  /** Question numbers this child closed in Orange, in paper order. */
   orange: number[];
 }
 
 export interface ClassActionPlanReport {
   header: ActionPlanHeader;
-  /** Uploaded / total, as the paper report prints it. */
   submitted: number;
   totalStudents: number;
   classAveragePercent: number;
   binCounts: BinCounts;
   topics: ClassTopicSection[];
-  /** The weakest topics, lifted out of the ranking so they are not read last. */
   startHere: { topicName: string; averagePercent: number; bin: BinColor; action: string }[];
   footer: {
     questionsToReteach: number;
     topicsToReteach: number;
-    /** Questions someone in the class could teach — the peer-pair seed. */
     peerReady: number;
     notAttempted: number;
-    /** Marks the average child left on the table. */
     marksLost: number;
     marksLostNote: string;
   };
-  /**
-   * The class, bifurcated by the two bands that need the teacher.
-   *
-   * Each child is in ONE group — the worse band they reached anywhere on the
-   * paper — so the two lists add up to a headcount rather than repeating
-   * names. Pink means at least one question still unsolved; Orange means
-   * everything was solved but something took all three attempts. Each child
-   * still carries both lists of questions, because a Pink child's Orange ones
-   * are the next lesson after the re-teach.
-   */
   bandStudents: Record<ReteachBin, BandStudent[]>;
-  /** Children with nothing in Orange or Pink on this paper. */
   clearOfReteach: number;
 }
 
@@ -259,7 +159,6 @@ export interface StudentQuestionRow extends QuestionBase {
   bin: BinColor;
   action: string;
   attempted: boolean;
-  /** What the rest of the class did here — the teacher's column, not the child's. */
   classAveragePercent: number;
 }
 
@@ -288,7 +187,6 @@ export interface StudentActionPlanReport {
   };
   binCounts: BinCounts;
   topics: StudentTopicSection[];
-  /** The topics this child owes work on, weakest first. */
   focus: { topicName: string; averagePercent: number; bin: BinColor; action: string }[];
   footer: {
     topicsMastered: number;
@@ -299,7 +197,6 @@ export interface StudentActionPlanReport {
   };
 }
 
-/** One row of the paper picker on the teacher's report page. */
 export interface ClassPlanOption {
   paperId: string;
   title: string;
@@ -312,7 +209,6 @@ export interface ClassPlanOption {
   binCounts: BinCounts;
 }
 
-/** One row of the student picker, once a paper is chosen. */
 export interface StudentPlanOption {
   studentPaperId: string;
   studentId: string;
@@ -323,8 +219,6 @@ export interface StudentPlanOption {
   binCounts: BinCounts;
 }
 
-// ─────────────────────────── derivation ───────────────────────────
-
 const emptyCounts = (): BinCounts => ({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 });
 
 function addCounts(into: BinCounts, from: BinCounts): void {
@@ -333,15 +227,6 @@ function addCounts(into: BinCounts, from: BinCounts): void {
 
 const totalOf = (counts: BinCounts): number => BIN_ORDER.reduce((sum, b) => sum + counts[b], 0);
 
-/**
- * The band the middle of the group sits in.
- *
- * Not the average — an average of ordinal bands is a number that names no band —
- * and not the mode either, which flips on a single vote and can hand a row a
- * Green header while most of the class sits below it. The median moves with the
- * marks (the mark fraction only ever falls as the band does), so the colour on a
- * row never argues with the percentage printed beside it.
- */
 export function medianBin(counts: BinCounts): BinColor {
   const total = totalOf(counts);
   if (total === 0) return 'PINK';
@@ -353,24 +238,15 @@ export function medianBin(counts: BinCounts): BinColor {
   return 'PINK';
 }
 
-/** Marks this bin is worth on this question — the mastery sheet's own rounding. */
 const marksFor = (question: MockQuestion, bin: BinColor): number =>
   Math.round(question.maxMarks * BIN_MARK_FRACTION[bin]);
 
-/** The same, from a row that has already carried its max marks along. */
 const marksAt = (maxMarks: number, bin: BinColor): number =>
   Math.round(maxMarks * BIN_MARK_FRACTION[bin]);
 
 const percent = (earned: number, possible: number): number =>
   possible > 0 ? Math.round((earned / possible) * 100) : 0;
 
-/**
- * Split `total` whole units in proportion to `weights`, by largest remainder.
- *
- * So the parts always add back up to the whole. Five band shares that total
- * 99%, or a class's slips that add up to more children than slipped, are the
- * kind of thing a teacher spots and then distrusts the rest of the sheet over.
- */
 export function largestRemainder(weights: number[], total: number): number[] {
   const sum = weights.reduce((s, w) => s + w, 0);
   if (sum <= 0 || total <= 0) return weights.map(() => 0);
@@ -386,18 +262,9 @@ export function largestRemainder(weights: number[], total: number): number[] {
   return whole;
 }
 
-/** A stable printable code for a paper, in the shape the schools already file by. */
 export const paperCodeFor = (paperId: string): string =>
   String(pick(`${paperId}:code`, 1, 999999)).padStart(6, '0');
 
-/**
- * Who sat this paper.
- *
- * A teacher's paper names its classroom. A board paper does not, so it falls
- * back to the first class of its board and grade — and then to the twenty
- * students every other teacher surface already slices, so the class plan and the
- * paper matrix count the same children.
- */
 function paperRoster(paper: MockPaper): MockStudent[] {
   const classroomId =
     paper.classroomId ??
@@ -415,7 +282,6 @@ function classroomOf(paper: MockPaper) {
   );
 }
 
-
 function headerFor(paper: MockPaper): ActionPlanHeader {
   const classroom = classroomOf(paper);
   const forSubject = classroom.scope.find((s) => s.subjectId === paper.subjectId);
@@ -430,8 +296,6 @@ function headerFor(paper: MockPaper): ActionPlanHeader {
     gradeSection: `Grade ${gradeLabel(paper.grade)} · ${classroom.section}`,
     className: classroom.name,
     principal: STAFF.find((s) => s.role === 'SCHOOL_ADMIN')?.name ?? '—',
-    // The class teacher is a named person, not "whoever this room lists first" —
-    // the printed report is signed, and the wrong name on it is a real mistake.
     classTeacher:
       classroom.scope.find((s) => s.membershipId === CLASS_TEACHER_OF[classroom.id])?.teacherName ??
       '—',
@@ -442,7 +306,6 @@ function headerFor(paper: MockPaper): ActionPlanHeader {
   };
 }
 
-/** One question of a paper, with the topic it hangs under already resolved. */
 interface Slot {
   question: MockQuestion;
   index: number;
@@ -466,12 +329,10 @@ function slotsOf(paper: MockPaper): Slot[] {
   });
 }
 
-/** Best first, and where two tie on marks the faster band wins. */
 function byStrength<T extends { averagePercent: number; bin: BinColor }>(a: T, b: T): number {
   return b.averagePercent - a.averagePercent || BIN_ORDER.indexOf(a.bin) - BIN_ORDER.indexOf(b.bin);
 }
 
-/** Group rows under their topic, keeping the paper's order inside each group. */
 function groupByTopic<R>(
   slots: Slot[],
   rows: R[],
@@ -489,14 +350,10 @@ function groupByTopic<R>(
   return [...groups.values()];
 }
 
-/** Marks a band distribution is worth on a question of `maxMarks`. */
 function earnedFrom(counts: BinCounts, maxMarks: number): number {
   return BIN_ORDER.reduce((sum, bin) => sum + counts[bin] * marksAt(maxMarks, bin), 0);
 }
 
-// ─────────────────────────── the class plan ───────────────────────────
-
-/** The class's numbers on one question, computed once and read by both plans. */
 function classStatsFor(slot: Slot, roster: MockStudent[]) {
   const binCounts = emptyCounts();
   const reteachStudents: { studentId: string; name: string; bin: ReteachBin }[] = [];
@@ -527,12 +384,7 @@ function classStatsFor(slot: Slot, roster: MockStudent[]) {
     notAttempted,
     reteachStudents,
     averagePercent: percent(earned, possible),
-    // Averaged over who REACHED it, not the whole roster — a question nobody
-    // got to is QNA, and counting them as nought seconds would report the
-    // hardest questions on the paper as the quickest.
     averageSeconds: attempted > 0 ? Math.round(secondsSpent / attempted) : 0,
-    // Half the class or more sitting in Orange/Pink is no longer a list of
-    // names; it is the lesson. The paper report says as much in its legend.
     wholeClass: attempted > 0 && (binCounts.ORANGE + binCounts.PINK) * 2 >= attempted,
   };
 }
@@ -576,9 +428,6 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
         earned += earnedFrom(row.binCounts, row.maxMarks);
         possible += totalOf(row.binCounts) * row.maxMarks;
       }
-      // Same maths as the paper's own footer below, just summed over this
-      // chapter's rows only — "Uploaded" and "Topics to re-teach" stay off this
-      // one because submission is paper-wide and a chapter has no topics under it.
       const chapterMaxMarks = group.rows.reduce((sum, row) => sum + row.maxMarks, 0);
       const marksLost = roster.length ? Math.round((possible - earned) / roster.length) : 0;
       return {
@@ -622,9 +471,6 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
     classAveragePercent: percent(earned, possible),
     binCounts,
     topics,
-    // The ranking reads best first, like the sheet it replaces — which puts the
-    // work at the bottom of the page. This lifts it back to the top without
-    // reversing a reading order teachers already know.
     startHere: (weakest.length > 0 ? weakest : topics.slice(-2))
       .slice(-3)
       .reverse()
@@ -649,13 +495,10 @@ export function buildClassActionPlan(paperId: string): ClassActionPlanReport | n
   };
 }
 
-/**
- * Read the per-question re-teach lists back as children.
- *
- * Derived from the rows, not rolled again, so a name in the split is exactly a
- * name under that question's "Re-teach to" — the two cannot disagree.
- */
-function splitByBand(rows: ClassQuestionRow[], roster: MockStudent[]): ClassActionPlanReport['bandStudents'] {
+function splitByBand(
+  rows: ClassQuestionRow[],
+  roster: MockStudent[],
+): ClassActionPlanReport['bandStudents'] {
   const byStudent = new Map<string, BandStudent>();
   for (const row of [...rows].sort((a, b) => a.qNumber - b.qNumber)) {
     for (const s of row.reteachStudents) {
@@ -671,7 +514,6 @@ function splitByBand(rows: ClassQuestionRow[], roster: MockStudent[]): ClassActi
     }
   }
   const all = [...byStudent.values()];
-  // Most to chase first; the register's order breaks a tie.
   const order = (key: 'pink' | 'orange') => (a: BandStudent, b: BandStudent) =>
     b[key].length - a[key].length || a.rollNumber.localeCompare(b.rollNumber);
   return {
@@ -681,31 +523,12 @@ function splitByBand(rows: ClassQuestionRow[], roster: MockStudent[]): ClassActi
 }
 
 export interface ClassOnQuestion {
-  /** Children in this class who reached the question — the base for every count. */
   reached: number;
-  /** Of those, how many did not get full marks. */
   droppedMarks: number;
-  /** The marking scheme, each step with how many did not secure it. */
   steps: { step: string; marks: number; lostBy: number }[];
-  /** The bank's common mistakes, counted for THIS class. */
   mistakes: { description: string; frequency: number }[];
 }
 
-/**
- * Where one class lost the marks on one question, step by step.
- *
- * Step marking awards a scheme's parts in order — the method before the
- * working, the working before the answer — so a child who earned 2 of 4 holds
- * the steps worth the first 2 and lost the rest. Read that way off each child's
- * band, a step is "lost by" everyone who reached the question and stopped short
- * of it. Derived from the class row, never rolled, so the last step is lost by
- * exactly the children the row shows below full marks.
- *
- * The mistakes are the bank's, but their counts are this class's: the children
- * who dropped marks, split across the listed slips in the bank's proportions.
- * The bank's raw number was printed as "N in this class" and could name more
- * children than had got the question wrong.
- */
 export function classOnQuestion(paperId: string, questionId: string): ClassOnQuestion | null {
   const question = questionById.get(questionId);
   const row = buildClassActionPlan(paperId)
@@ -740,8 +563,6 @@ export function classOnQuestion(paperId: string, questionId: string): ClassOnQue
   };
 }
 
-// ─────────────────────────── the student plan ───────────────────────────
-
 export function buildStudentActionPlan(spId: string): StudentActionPlanReport | null {
   const sp = getStudentPaper(spId);
   if (!sp) return null;
@@ -750,9 +571,6 @@ export function buildStudentActionPlan(spId: string): StudentActionPlanReport | 
 
   const student = studentById.get(sp.studentId);
   const slots = slotsOf(paper);
-  // A child who is not on this paper's roster still gets a sheet — it just has
-  // no class column to sit beside, so the comparison reads 0 rather than a
-  // number borrowed from a class they are not in.
   const classRoster = student ? paperRoster(paper) : [];
 
   const rows: StudentQuestionRow[] = slots.map((slot) => {
@@ -792,9 +610,6 @@ export function buildStudentActionPlan(spId: string): StudentActionPlanReport | 
         averagePercent: percent(earned, possible),
         bin: medianBin(binCounts),
         binCounts,
-        // Unattempted questions sink to the bottom of their topic: they are the
-        // only rows with nothing to read, and a zero among real marks reads as a
-        // score rather than as an absence.
         rows: [...group.rows].sort(
           (a, b) =>
             Number(b.attempted) - Number(a.attempted) ||
@@ -850,24 +665,11 @@ export function buildStudentActionPlan(spId: string): StudentActionPlanReport | 
   };
 }
 
-// ─────────────────────────── the pickers ───────────────────────────
-
-/**
- * Every paper a class in this scope has sat, newest first.
- *
- * `subjectIds` is what the caller may read — a class teacher is handed every
- * subject taught in their room, a subject teacher only their own. Omitted, the
- * list is unfiltered, which is what a school admin and the first-party
- * workspace (which has no classrooms) get.
- */
 export function listClassPlans(
   board: Board,
   grade: Grade,
   subjectIds?: Set<string>,
 ): ClassPlanOption[] {
-  // The papers teachers published here, then the seeded ones. A published
-  // paper lives in `PUBLISHED_PAPERS`, not the seed's list — reading only the
-  // seed is why a paper a class had just sat never reached the analytics.
   const published = PUBLISHED_PAPERS.filter((p) => p.board === board && p.grade === grade);
   const seeded = papersFor(board, grade).filter((p) => !published.some((q) => q.id === p.id));
   return [...published, ...seeded]
@@ -891,20 +693,10 @@ export function listClassPlans(
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-// ─────────────────────────── peer pairing ───────────────────────────
-
-/**
- * Past this much of the class in Orange on one question, pairing is the wrong
- * tool: there are not enough people who solved it to go round, and the answer is
- * that the teacher takes it again. The client set the bar at 40%; 70% is the
- * obvious case this is generalising from.
- */
 export const RETEACH_SHARE = 0.4;
 
-/** Full marks on the day — the two bands that can actually teach a question. */
 const CAN_TEACH: BinColor[] = ['GREEN', 'PURPLE'];
 
-/** Who a child owes work to, and who can give it. Pink never pairs. */
 const CAN_LEARN: BinColor[] = ['BLUE', 'ORANGE'];
 
 export interface PairedQuestion {
@@ -918,43 +710,17 @@ export interface PeerPair {
   learnerName: string;
   mentorId: string;
   mentorName: string;
-  /** What this mentor can actually sit down and explain. */
   questions: PairedQuestion[];
-  /** Questions the learner owes that this mentor cannot cover. */
   uncovered: PairedQuestion[];
 }
 
 export interface PairingPlan {
   paperId: string;
   pairs: PeerPair[];
-  /** Too much of the class is Orange here — re-teach it instead of pairing. */
   reteachQuestions: (PairedQuestion & { orangePercent: number })[];
-  /** Children who owe work that nobody in this class solved first time. */
   unpaired: { studentId: string; studentName: string; questions: number }[];
 }
 
-/**
- * Who can teach whom, on this paper.
- *
- * Derived fresh from the paper every time, which is the point: a pairing is a
- * fact about one morning's work, not a label. The same child mentors quadratics
- * on Tuesday and is mentored on trigonometry on Thursday, and nothing here
- * remembers either.
- *
- * The rules, in order:
- *
- *   - a question ≥40% of the class got Orange on is pulled out of pairing
- *     entirely and flagged for re-teaching — see `RETEACH_SHARE`;
- *   - Pink never pairs. A child who never started needs the teacher, and
- *     handing them a peer is how a struggling child gets quietly parked;
- *   - Blue and Orange are what pairs, Orange first;
- *   - ONE mentor per learner, the one who covers most of what they owe.
- *     Two mentors for three questions is two conversations to arrange, and the
- *     five minutes this is meant to fit into only has room for one.
- *
- * Mentor load is spread on ties, so the same strong child is not handed the
- * whole class.
- */
 export function buildPeerPairing(paperId: string): PairingPlan | null {
   const paper = paperById.get(paperId);
   if (!paper) return null;
@@ -967,9 +733,10 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
     subtopicName: slot.subtopicName,
   });
 
-  // Who sat each question, and in which band.
   const binAt = (student: MockStudent, slot: Slot): BinColor | null =>
-    answeredQuestion(student, slot.index, slot.question.id) ? binFor(student.id, slot.question.id) : null;
+    answeredQuestion(student, slot.index, slot.question.id)
+      ? binFor(student.id, slot.question.id)
+      : null;
 
   const reteachQuestions: PairingPlan['reteachQuestions'] = [];
   const pairable: Slot[] = [];
@@ -991,7 +758,6 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
     }
   }
 
-  // Mentors per question, and what each learner owes.
   const mentorsFor = new Map<string, MockStudent[]>();
   for (const slot of pairable) {
     mentorsFor.set(
@@ -1007,7 +773,6 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
   const pairs: PeerPair[] = [];
   const unpaired: PairingPlan['unpaired'] = [];
 
-  // Orange before Blue: Orange is the band pairing is the first answer for.
   const owedBy = (student: MockStudent) =>
     pairable
       .filter((slot) => {
@@ -1023,7 +788,6 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
     const owed = owedBy(learner);
     if (owed.length === 0) continue;
 
-    // Count what each candidate mentor could cover for this learner.
     const coverage = new Map<string, Slot[]>();
     for (const slot of owed) {
       for (const mentor of mentorsFor.get(slot.question.id) ?? []) {
@@ -1041,7 +805,6 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
       continue;
     }
 
-    // Most covered wins; the least-loaded mentor breaks the tie.
     const [mentorId, covered] = [...coverage.entries()].sort(
       (a, b) =>
         b[1].length - a[1].length ||
@@ -1066,49 +829,20 @@ export function buildPeerPairing(paperId: string): PairingPlan | null {
   return { paperId, pairs, reteachQuestions, unpaired };
 }
 
-/** A topic a child has been Orange or Pink on in more than one paper. */
 export interface StrugglerTopic {
   topicId: string;
   topicName: string;
-  /** How many different papers it came back in. */
   papers: number;
-  /** How many papers put this topic in front of them at all. */
   opportunities: number;
-  /** Questions in the band across all of them — the size of the problem. */
   questions: number;
 }
 
-/**
- * How often a topic has to go wrong before it is a pattern rather than a day.
- *
- * A raw count of two was the first bar, and against twenty papers it caught
- * almost everything: the class teacher opened a list naming eight children with
- * eleven topics each, nearly all of them "5 papers". A shortlist that names
- * 40% of the class with every topic against each name is not a shortlist.
- *
- * So the bar is a SHARE of the times that child actually met the topic, and it
- * is deliberately high: wrong in FOUR of every five papers that asked it. That
- * is a statement about the child rather than about how many papers the term
- * happened to contain, and it is the level at which the list stops describing
- * the whole class. At half, a merely average chapter still cleared it and every
- * child carried eleven of them.
- */
 export const RECUR_SHARE = 0.8;
 
-/** Two panels' worth of names is a plan; twenty is a spreadsheet. */
 export const MOST_ATTENTION_LIMIT = 6;
 
-/**
- * How much of a child's paper has to sit in a band before the teacher is the
- * next step rather than the homework.
- *
- * A quarter — on an eight-question paper, two questions. Fired on ONE question
- * these flags landed on 18 of 20 rows, which told a teacher nothing except
- * that the paper had five bands in it.
- */
 export const NEEDS_TEACHER_SHARE = 0.25;
 
-/** One band's share of the questions a child actually reached. */
 export function bandShare(counts: BinCounts, bin: BinColor): number {
   const attempted = totalOf(counts);
   return attempted === 0 ? 0 : counts[bin] / attempted;
@@ -1120,28 +854,10 @@ export interface RepeatStruggler {
   rollNumber: string;
   papersSat: number;
   averagePercent: number;
-  /** Worst first: the topics that keep coming back. */
   repeatTopics: StrugglerTopic[];
   reteachQuestions: number;
 }
 
-/**
- * Who keeps needing the same thing.
- *
- * Every other teacher surface reads ONE paper, which is the wrong unit for this
- * question: a child who was Orange on quadratics in April, July and August does
- * not look different from a one-off bad morning until the papers are laid on top
- * of each other. So this walks every paper in scope and asks which topics come
- * BACK for the same child.
- *
- * A single Orange is not a struggler — it is a question. The bar is the same
- * topic in two or more separate papers, which is why `topicsThisPaper` is a set:
- * four Orange questions on one topic in one paper is one bad chapter, not four
- * strikes.
- *
- * Scoped by subject like everything else a teacher reads, so a subject teacher
- * is not handed a child's Mathematics history.
- */
 export function listRepeatStrugglers(
   board: Board,
   grade: Grade,
@@ -1167,13 +883,6 @@ export function listRepeatStrugglers(
     .slice(0, MOST_ATTENTION_LIMIT);
 }
 
-/**
- * One child's recurring topics — the same rule, uncapped, for their own report.
- *
- * The PTM report names these as pressure points, and the class console names
- * them against the child in "Students needing most attention". Both read this
- * tally, so the parent is told exactly what the teacher's shortlist says.
- */
 export function repeatTopicsFor(
   studentId: string,
   board: Board,
@@ -1194,7 +903,6 @@ interface RepeatTally {
   opportunities: Map<string, number>;
 }
 
-/** Wrong more often than not, on a topic they have met more than once. */
 function recurringTopics(tally: RepeatTally): StrugglerTopic[] {
   return [...tally.topics.values()]
     .map((topic) => ({ ...topic, opportunities: tally.opportunities.get(topic.topicId) ?? 0 }))
@@ -1225,11 +933,6 @@ function tallyRepeats(
       };
       tally.papersSat += 1;
 
-      // Per paper, per topic: how many of its questions they met, and how many
-      // landed in a band that needs the teacher. A topic only counts as
-      // struggled THIS paper if it went wrong more often than not — one Orange
-      // among four questions is a slip, and counting it marked every topic in
-      // every paper, which is what made this list unreadable.
       const askedThisPaper = new Map<string, number>();
       const wrongThisPaper = new Map<string, number>();
 
@@ -1255,9 +958,6 @@ function tallyRepeats(
       }
 
       for (const [topicId, asked] of askedThisPaper) {
-        // The denominator: every topic this paper PUT IN FRONT of them, wrong
-        // or not. Without it the bar counts how many papers the term happened
-        // to contain rather than how often this child meets this topic.
         tally.opportunities.set(topicId, (tally.opportunities.get(topicId) ?? 0) + 1);
 
         const wrong = wrongThisPaper.get(topicId) ?? 0;
@@ -1270,7 +970,6 @@ function tallyRepeats(
   return byStudent;
 }
 
-/** The class that sat one paper, weakest first — the order a teacher works in. */
 export function listStudentPlans(paperId: string): StudentPlanOption[] {
   const paper = paperById.get(paperId);
   if (!paper) return [];
@@ -1289,7 +988,6 @@ export function listStudentPlans(paperId: string): StudentPlanOption[] {
         possible += slot.question.maxMarks;
       }
       return {
-        // A paper published here opens the student's real sitting.
         studentPaperId: isLivePaper(paper.id)
           ? liveSessionId(student.id, paper.id)
           : studentPaperId(student.id, paper.id),
@@ -1304,13 +1002,10 @@ export function listStudentPlans(paperId: string): StudentPlanOption[] {
     .sort((a, b) => a.percent - b.percent || a.rollNumber.localeCompare(b.rollNumber));
 }
 
-// ─────────────────────────── the parents' evening report ───────────────────────────
-
 export interface PtmTopicProgress {
   topicId: string;
   topicName: string;
   subject: string;
-  /** The band the topic sat in on the first paper that asked it, and on the last. */
   start: BinColor;
   end: BinColor;
   papers: number;
@@ -1320,7 +1015,6 @@ export interface PtmPressurePoint {
   kind: 'recurring' | 'time';
   topicName: string;
   subject: string;
-  /** In words, with the numbers that make it a pattern rather than a day. */
   detail: string;
 }
 
@@ -1331,14 +1025,11 @@ export interface PtmReport {
   gradeSection: string;
   board: Board;
   grade: Grade;
-  /** The first and last paper this report reads — the term, as the child sat it. */
   termStart: string | null;
   termEnd: string | null;
-  /** Null when the teacher reads every subject; otherwise the ones they may. */
   scopedTo: string[] | null;
   papersSat: number;
   averagePercent: number;
-  /** Every question they reached, across every paper — the overall band analysis. */
   binCounts: BinCounts;
   bySubject: {
     subject: string;
@@ -1353,31 +1044,12 @@ export interface PtmReport {
   growth: { topicId: string; topicName: string; subject: string; questions: number }[];
   pressurePoints: PtmPressurePoint[];
   nextSteps: string[];
-  /**
-   * Hours logged. The one figure here that is not derived from the papers — no
-   * paper records practice time — so it is seeded per child, and the page says
-   * it comes from the effort log.
-   */
   effort: { totalHours: number; avgSessionMin: number; daysPerWeek: number };
 }
 
-/**
- * A share of a child's questions on one topic that ran past time, before it is
- * a pressure point rather than one slow morning. Half, over at least three.
- */
 const TIME_PRESSURE_SHARE = 0.5;
 const TIME_PRESSURE_MIN = 3;
 
-/**
- * One child across the term, for a parents' evening.
- *
- * Built from exactly the papers the child's class sat — the same walk as
- * "Students needing most attention" — so what the parent is told agrees with
- * what the teacher's shortlist says. Nothing on it is rolled except the effort
- * hours, which no paper records. It used to be rolled end to end: every topic's
- * start and end band was a dice throw, and every child in the school was told
- * to drill trigonometric identities three days a week.
- */
 export function buildPtmReport(studentId: string, subjectIds?: Set<string>): PtmReport | null {
   const student = studentById.get(studentId);
   if (!student) return null;
@@ -1395,7 +1067,6 @@ export function buildPtmReport(studentId: string, subjectIds?: Set<string>): Ptm
     string,
     { papers: number; earned: number; possible: number; percents: number[]; binCounts: BinCounts }
   >();
-  // Per topic: the band it sat in on each paper that asked it, oldest first.
   const topicRuns = new Map<string, { topicName: string; subject: string; bands: BinColor[] }>();
   const reteachByTopic = new Map<string, number>();
   const timeByTopic = new Map<
@@ -1462,7 +1133,6 @@ export function buildPtmReport(studentId: string, subjectIds?: Set<string>): Ptm
   }
 
   const progress: PtmTopicProgress[] = [...topicRuns]
-    // One paper is a reading, not a movement — a start and an end need two.
     .filter(([, run]) => run.bands.length > 1)
     .map(([topicId, run]) => ({
       topicId,

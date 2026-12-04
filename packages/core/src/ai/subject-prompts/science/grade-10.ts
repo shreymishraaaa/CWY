@@ -1,6 +1,5 @@
 import type { SubjectPrompt } from '../types';
 
-/** Science, Class 10 (physics, chemistry and biology together). Board-neutral: the base prompt names the board. */
 export const scienceGrade10: SubjectPrompt = {
   subject: 'science',
   grade: '10',

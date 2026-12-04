@@ -54,13 +54,7 @@ describe('computeBand — dominant bin → band mapping', () => {
 
 describe('computeBand — tie-break is deterministic by bin priority', () => {
   test('GREEN beats PINK on a tie (GREEN higher priority)', () => {
-    const out = computeBand([
-      r('p1', 'GREEN'),
-      r('p2', 'PINK'),
-      r('p3', 'GREEN'),
-      r('p3', 'PINK'),
-    ]);
-    // 2 GREEN vs 2 PINK → GREEN wins the tie.
+    const out = computeBand([r('p1', 'GREEN'), r('p2', 'PINK'), r('p3', 'GREEN'), r('p3', 'PINK')]);
     expect(out.dominantBin).toBe('GREEN');
     expect(out.band).toBe('GREEN');
   });

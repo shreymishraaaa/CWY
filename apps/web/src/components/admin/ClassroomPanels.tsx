@@ -1,11 +1,3 @@
-/**
- * Two of a school classroom card's panels: who is in the class, and its books.
- *
- * School console only — CWY's own workspace has no roster to show and no shelf
- * to stock — so `ClassroomsManager` renders these behind its `classPanels` prop.
- * Both read `/tenant-admin`, which CWY support reaches for a managed school
- * through the same audited flow as every other screen here.
- */
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -18,7 +10,6 @@ import { Button, Field, Input, ProgressBar } from '@/components/ds';
 
 const MAX_BOOK_MB = Math.floor(MAX_BOOK_BYTES / 1024 / 1024);
 
-/** Everyone enrolled in this class now, in register order. */
 export function ClassStudentsPanel({ classroom }: { classroom: ClassroomDTO }) {
   const students = useQuery({
     queryKey: ['tenant-admin', 'classrooms', classroom.id, 'students'],
@@ -30,8 +21,6 @@ export function ClassStudentsPanel({ classroom }: { classroom: ClassroomDTO }) {
     <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-sm font-bold text-ink">Students in {classroom.name}</h4>
-        {/* Relative to this console's own Classrooms route, so the same link
-            works in a school's console and under Schools → Manage. */}
         <Link
           to={`../students?class=${encodeURIComponent(classroom.id)}`}
           relative="path"
@@ -88,7 +77,6 @@ export function ClassStudentsPanel({ classroom }: { classroom: ClassroomDTO }) {
   );
 }
 
-/** The title a file suggests: its name without the extension, separators as spaces. */
 function titleFromFile(name: string): string {
   return name
     .replace(/\.pdf$/i, '')
@@ -97,13 +85,6 @@ function titleFromFile(name: string): string {
     .slice(0, 200);
 }
 
-/**
- * The class's books: upload a PDF, list what is on the shelf, remove one.
- *
- * The file goes straight to storage through a presigned PUT; the API is told
- * only the key it issued, and checks it belongs to this class before the book
- * reaches a single student.
- */
 export function ClassBooksPanel({ classroom }: { classroom: ClassroomDTO }) {
   const queryKey = ['tenant-admin', 'classrooms', classroom.id, 'books'];
   const books = useQuery({
@@ -137,7 +118,6 @@ export function ClassBooksPanel({ classroom }: { classroom: ClassroomDTO }) {
       setFile(null);
       setTitle('');
       setProgress(null);
-      // A fresh input, so choosing the same file again still fires onChange.
       setInputKey((k) => k + 1);
       void queryClient.invalidateQueries({ queryKey });
     },

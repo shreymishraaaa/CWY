@@ -1,16 +1,3 @@
-/**
- * Who you can "be" in the prototype.
- *
- * There is no authentication here at all. A persona is a canned `AccountDTO` —
- * the exact shape `GET /me` returns in the product — held in localStorage. Every
- * route guard, shell and page in `apps/web` then behaves as it would for that
- * real person, because the account is the only thing they read.
- *
- * The menu offers the platform super admin at the root domain and the people
- * inside a school, which is the distinction the login menu draws. The B2C student
- * is not on it, but stays defined: it is who the email sign-in form signs you in
- * as, and who the mock API answers for before anyone has been chosen.
- */
 import type { AccountDTO, MembershipSummaryDTO, UserProfileDTO } from '@cwy/config/contracts';
 
 export const SCHOOL_SLUG = 'dps-rkp';
@@ -26,11 +13,8 @@ const SCHOOL_TENANT = {
 
 export interface Persona {
   id: string;
-  /** Menu label. */
   label: string;
-  /** One line under the label, saying what this person sees. */
   blurb: string;
-  /** Which workspace this persona signs into. Null is the root domain. */
   tenantSlug: string | null;
   account: AccountDTO;
   profile: UserProfileDTO;
@@ -105,8 +89,6 @@ function persona(args: {
       emailVerified: true,
       name: args.name,
       platformRole: args.platformRole,
-      // A platform operator holds no membership anywhere — that is the point of
-      // the role, and AuthGate has a branch for exactly this person.
       tenant: args.platformRole === 'USER' ? tenant : null,
       membership: args.membership,
       mustChangePassword: false,
@@ -172,8 +154,6 @@ export const PERSONAS: Persona[] = [
       subjects: ['Mathematics'],
     },
   }),
-  // The other half of the scoping rule. Same role, same console, one subject:
-  // what a teacher may read comes from the classroom, not from the role.
   persona({
     id: 'school-subject-teacher',
     label: 'Subject teacher · Science',
@@ -192,8 +172,6 @@ export const PERSONAS: Persona[] = [
       subjects: ['Science'],
     },
   }),
-  // The stage demo's teacher: uploads the History paper (`mock/demoPaper.ts`)
-  // for 10-A, which the school student then sits.
   persona({
     id: 'school-sst-teacher',
     label: 'Subject teacher · Social Science',
@@ -218,10 +196,6 @@ export const PERSONAS: Persona[] = [
     blurb: 'A rostered student — homework and assigned papers',
     tenantSlug: SCHOOL_SLUG,
     userId: 'user_school_student',
-    // A school-managed student has no reachable address; the product models that
-    // as a null email, and several screens branch on it.
-    // The roster is the authority on a rostered student's name — two tests
-    // assert `Ishaan Nair` off it, and his own report header reads it.
     name: 'Ishaan Nair',
     email: null,
     platformRole: 'USER',
@@ -236,7 +210,6 @@ export const PERSONAS: Persona[] = [
   }),
 ];
 
-/** Off the menu; see the header comment. */
 export const B2C_STUDENT: Persona = persona({
   id: 'platform-student',
   label: 'CWY student',
@@ -267,13 +240,6 @@ export function currentPersona(): Persona | null {
   }
 }
 
-/**
- * Adopt a persona and land in its console.
- *
- * A HARD navigation, not a router push: `lib/tenant` resolves the workspace once
- * at module load, so entering (or leaving) a school URL has to reload the page —
- * exactly as it does in the product.
- */
 export function adoptPersona(p: Persona, landingPath: string): void {
   localStorage.setItem(STORAGE_KEY, p.id);
   const base = p.tenantSlug ? `/school/${p.tenantSlug}` : '';

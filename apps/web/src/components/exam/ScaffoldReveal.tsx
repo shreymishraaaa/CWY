@@ -1,10 +1,3 @@
-// The ladder's last rung, shown once a question closes in Pink — or, on the
-// similar-question journey, after any third try, right or wrong: the last
-// question in small steps, then CWY's own scaffold for its sub-topic.
-// Encouraging, never punitive — nothing here is scored.
-// A question with a picture gets pictures in its steps too: its own picture
-// again where a step asks the student to look, and drawings — one, or two to
-// compare — that the server draws after the steps arrive.
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -16,7 +9,6 @@ import { MathText } from '@/components/exam/MathText';
 interface ScaffoldRevealProps {
   spId: string;
   questionId: string;
-  /** The last try was right (Orange): the steps confirm a method, not rescue one. */
   solved?: boolean;
   onContinue: () => void;
 }
@@ -27,17 +19,12 @@ export function ScaffoldReveal({
   solved = false,
   onContinue,
 }: ScaffoldRevealProps) {
-  // Two asks, as the theory drawer makes: the authored scaffold is a read, the
-  // steps are written by a model and can be slow or absent. Neither waits on
-  // the other.
   const authored = useQuery({
     queryKey: ['exam-scaffold', spId, questionId],
     staleTime: Infinity,
     queryFn: () =>
       apiGet<{ scaffold: ExamScaffoldDTO }>(`/student-papers/${spId}/scaffold/${questionId}`),
   });
-  // Pictures are drawn after the steps are written: ask again while they are,
-  // for as long as a drawing could reasonably take.
   const openedAt = useRef(Date.now());
   const forQuestion = useQuery({
     queryKey: ['exam-scaffold-steps', spId, questionId],
@@ -59,17 +46,12 @@ export function ScaffoldReveal({
   const loading = authored.isLoading || forQuestion.isLoading;
 
   return (
-    // `bg-pink-50` was a raw Tailwind tint, so it stayed light while the themed
-    // ink above it went near-white — the heading vanished into the panel. The
-    // bin ramp re-points with the theme; the literal never could.
     <div className="flex flex-col gap-4 rounded-2xl border border-bin-pink-border bg-bin-pink-bg p-5">
       <div className="flex flex-col items-center gap-2 text-center">
         <motion.div
           initial={{ scale: 0.6, rotate: -8, opacity: 0 }}
           animate={{ scale: 1, rotate: 0, opacity: 1 }}
           transition={{ duration: 0.3, ease: 'easeOut' }}
-          // Was `var(--bin-pink-text)`, which is not a token — the ramp stop is
-          // `--pink-text`. Undefined, so the icon silently inherited body ink.
           style={{ color: 'var(--pink-text)' }}
         >
           <ScaffoldIcon className="h-10 w-10" />
@@ -151,10 +133,8 @@ export function ScaffoldReveal({
   );
 }
 
-/** How long the panel keeps asking for pictures still being drawn. */
 const PICTURE_WAIT_MS = 150_000;
 
-/** The steps one at a time: each opens only when the student asks for it. */
 function StepLadder({ steps }: { steps: ScaffoldStepsDTO }) {
   const drawn = hasDrawnPictures(steps);
   const [shown, setShown] = useState(1);
@@ -212,16 +192,10 @@ function StepLadder({ steps }: { steps: ScaffoldStepsDTO }) {
   );
 }
 
-/** True when a shown step has a picture the AI drew (not the question's own). */
 function hasDrawnPictures(steps: ScaffoldStepsDTO): boolean {
   return steps.steps.some((step) => step.visual && step.visual.kind !== 'question');
 }
 
-/**
- * A step's pictures: the question's own picture again, one drawing, or two
- * drawings side by side to compare. A picture still being drawn holds its
- * place, so the step does not jump when it arrives.
- */
 function StepVisual({ visual }: { visual: ScaffoldVisualDTO }) {
   if (visual.kind === 'compare' && visual.pictures.length === 2) {
     return (
@@ -234,7 +208,6 @@ function StepVisual({ visual }: { visual: ScaffoldVisualDTO }) {
       </div>
     );
   }
-  // The question's own picture keeps its shape; a drawing is square.
   const own = visual.kind === 'question';
   return (
     <div className="mt-2 flex flex-wrap gap-2">
@@ -252,7 +225,6 @@ function StepPicture({
   natural = false,
 }: {
   picture: ScaffoldVisualDTO['pictures'][number];
-  /** Shown at its own shape, not in the drawings' square frame. */
   natural?: boolean;
 }) {
   return (

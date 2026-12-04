@@ -1,5 +1,3 @@
-// (6) Scaffold Path page: progress ladder + level content. Content is board+
-// grade scoped server-side, so only matching scaffold levels are returned.
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -38,7 +36,6 @@ export function ScaffoldPage() {
         title="Build from the basics"
         subtitle={`Rung ${current + 1} of ${MAX_LEVEL + 1}`}
       />
-      {/* Banner */}
       <div
         className="relative overflow-hidden rounded-[22px] p-6"
         style={{ background: 'var(--brand-forest)' }}

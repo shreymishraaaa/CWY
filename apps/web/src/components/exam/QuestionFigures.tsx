@@ -1,16 +1,7 @@
-// The pictures that are part of a question, as a student sees them: under its
-// text, each one tappable to view at full size — a labelled diagram on a phone
-// is often too small to read in place.
-//
-// The full-size view is portalled to the page body: a question also shows on a
-// task card, which flips in 3D, and a fixed overlay inside a transformed
-// parent is held to that parent's box instead of the screen. A surface that
-// closes on a click outside itself skips clicks inside `[data-figure-viewer]`.
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { QuestionImageDTO } from '@/types';
 
-/** One picture, at most `maxHeight` tall in place, full size on tap. */
 export function QuestionFigure({
   image,
   label,
@@ -67,10 +58,6 @@ export function QuestionFigure({
   );
 }
 
-/**
- * The question's own pictures — not its options' — under its text. A compact
- * surface (a task card) passes a smaller `imageClassName` and its own layout.
- */
 export function QuestionFigures({
   images,
   className = 'mt-3',

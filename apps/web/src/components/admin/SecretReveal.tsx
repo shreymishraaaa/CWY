@@ -1,29 +1,11 @@
-/**
- * A one-time secret, shown once and never again.
- *
- * Used by every flow that hands over a credential: creating staff, resetting a
- * credential, provisioning a school's first admin, and confirming the password an
- * admin set for a new student.
- * One component rather than four, because the copy has to say the same thing
- * each time — a staff member who is told "this is shown once" on one screen and
- * not on another will assume they can come back for it.
- *
- * There is no "show again". The server generated it, hashed it, and kept no
- * plaintext; if this box is dismissed the only path forward is another reset.
- */
 import { useState } from 'react';
 import { Button } from '@/components/ds';
 import { fontPx } from '@/lib/fontSize';
 
 export interface SecretRevealProps {
   title: string;
-  /** What the person signs in with — an email, or an admission number. */
   identifier?: string | null;
   secret: string;
-  /**
-   * Replaces the "shown once" warning where it is not true: a school student's
-   * temporary password is their admission number, which nobody can lose.
-   */
   note?: string;
   onDismiss: () => void;
 }
@@ -37,10 +19,7 @@ export function SecretReveal({ title, identifier, secret, note, onDismiss }: Sec
       await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard access can be refused (insecure origin, permissions). The
-      // secret is on screen and selectable, so this is not worth an error.
-    }
+    } catch {}
   };
 
   return (

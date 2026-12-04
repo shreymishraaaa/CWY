@@ -1,6 +1,5 @@
 import type { SubjectPrompt } from '../types';
 
-/** Science, Class 12 — physics, chemistry and biology at senior secondary level. Board-neutral: the base prompt names the board. */
 export const scienceGrade12: SubjectPrompt = {
   subject: 'science',
   grade: '12',

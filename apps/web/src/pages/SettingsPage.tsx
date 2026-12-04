@@ -1,11 +1,3 @@
-// Profile & settings — reachable from either shell (student sidebar / teacher
-// top bar) via the ProfileMenu, and rendered inside that same shell. Lets the user
-// edit their display name, see their verification status + curriculum, change
-// their password, and log out. The profile is read/written through the app's
-// own API (GET/PUT /me/profile). Board and grade are read-only in the Profile
-// card and change only under Advanced, through their own endpoint — a scope
-// change re-points every scoped query the student makes, so it must not ride
-// along with a name edit.
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { decodeClaims, roleLabel } from '@/lib/auth';
@@ -25,18 +17,10 @@ import {
   StudentPageHeader,
 } from '@/components/ds';
 
-/**
- * Shape returned by GET /me/profile.
- *
- * The server's own DTO, not a local copy. A hand-written mirror of a server
- * shape is what let the two drift before — and `school`, which used to be a
- * field here, no longer exists at all.
- */
 type Account = UserProfileDTO;
 
 const gradeName = (grade: Grade): string => `Grade ${gradeLabel(grade)}`;
 
-/** Human-friendly message from an API error. */
 function messageFor(err: unknown, fallback: string): string {
   if (typeof err === 'object' && err !== null) {
     const e = err as { message?: string };
@@ -63,8 +47,6 @@ export function SettingsPage() {
     };
   }, []);
 
-  // The session guard lives on the route (RequireAuth in components/AuthGate),
-  // so anyone rendering here is signed in, verified and onboarded.
   const claimsForRole = decodeClaims();
   const membershipRole = claimsForRole?.role;
   const isStaff =
@@ -72,8 +54,6 @@ export function SettingsPage() {
     membershipRole === 'COUNSELLOR' ||
     membershipRole === 'SCHOOL_ADMIN';
 
-  // No page chrome and no back button: this renders inside the caller's own
-  // shell (see components/RoleShell), so the sidebar is the way out.
   return (
     <StudentPage>
       <StudentPageHeader
@@ -98,9 +78,6 @@ export function SettingsPage() {
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    // Ends the session server-side, then redirects — so the next
-                    // visitor on a shared machine is not signed straight back in
-                    // without a password.
                     void signOut();
                   }}
                 >
@@ -115,7 +92,6 @@ export function SettingsPage() {
   );
 }
 
-// ─────────────────────────── Profile card ───────────────────────────
 function ProfileCard({
   user,
   role,
@@ -125,8 +101,6 @@ function ProfileCard({
   role: string;
   onUpdated: (u: Account) => void;
 }) {
-  // Verification state lives on the session claim, set server-side by the
-  // email-verification flow — not on the profile row.
   const emailVerified = decodeClaims()?.emailVerified === true;
   const [firstName, setFirstName] = useState(user.firstName ?? '');
   const [lastName, setLastName] = useState(user.lastName ?? '');
@@ -215,18 +189,8 @@ function ProfileCard({
   );
 }
 
-// ─────────────────────────── Password card ───────────────────────────
-//
-// An emailed reset link rather than an in-page form. The reasoning that pointed
-// the old version at a hosted account console still applies: proving possession
-// of the mailbox is a stronger check than a form field, and it keeps the new
-// credential out of the app's own UI. What changed is that the flow is now ours
-// — there is no external console to open in a new tab.
 function PasswordCard() {
   const { data: session } = useSession();
-  // A school-issued account has no mailbox: `/me` reports its email as null,
-  // and the session's placeholder address would swallow the link while this
-  // card said "check your inbox". Its password is reset by the school.
   const account = useAccount(Boolean(session?.user));
   const [resetSent, setResetSent] = useState(false);
   const [resetError, setResetError] = useState('');
@@ -272,18 +236,6 @@ function PasswordCard() {
   );
 }
 
-// ─────────────────────────── Advanced (academic scope) ───────────────────────
-//
-// Collapsed by default and deliberately plain. Changing board or grade is a rare
-// action with wide consequences — a student who has come here to fix a name
-// should not be able to trip over it.
-//
-// Nothing is deleted by the change: past work stays in the account, attributed
-// to the cohort it was earned in, and simply stops matching the scoped queries
-// behind the dashboards. The dialog says exactly that, with this student's own
-// numbers rather than a generic warning.
-
-/** GET /me/academic-scope. */
 interface ScopeInfo {
   board: Board;
   grade: Grade;
@@ -316,23 +268,17 @@ function AdvancedCard({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  // Only a board and grade CWY has a syllabus for — never one that exists with
-  // nothing under it yet.
   const levels = useCurriculumLevels(expanded);
   const cohorts = levels.data?.cohorts ?? [{ board: user.board!, grade: user.grade! }];
   const boardChoices = [...new Set(cohorts.map((c) => c.board))];
   const gradeChoices = cohorts.filter((c) => c.board === board).map((c) => c.grade);
 
-  // Loaded on expand rather than on mount: most visits to this page never open
-  // the section, and the counts are only needed to word the dialog.
   useEffect(() => {
     if (!expanded || info) return;
     let alive = true;
     apiGet<ScopeInfo>('/me/academic-scope')
       .then((s) => alive && setInfo(s))
-      .catch(() => {
-        /* The dialog falls back to its generic wording. */
-      });
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -414,7 +360,6 @@ function AdvancedCard({
                   onChange={(e) => {
                     const next = e.target.value as Board;
                     setBoard(next);
-                    // Keep the grade if the new board teaches it; else its first.
                     const grades = cohorts.filter((c) => c.board === next).map((c) => c.grade);
                     if (!grades.includes(grade) && grades[0]) setGrade(grades[0]);
                   }}

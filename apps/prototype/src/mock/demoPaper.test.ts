@@ -1,8 +1,3 @@
-/**
- * The stage demo, start to finish: the Social Science teacher uploads a PDF,
- * the reader takes its time, the paper lands with every lifeline written, it is
- * published, and the student sits it on the real attempt ladder.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSROOMS } from '~/mock/data';
 import { DEMO_QUESTIONS } from '~/mock/demoPaper';
@@ -45,7 +40,6 @@ function wait(ms: number) {
   vi.setSystemTime(later);
 }
 
-/** The check the product's theory note runs (`quotesAnOption`), restated. */
 const fold = (s: string) =>
   s
     .toLowerCase()
@@ -71,8 +65,6 @@ describe('the demo paper as written', () => {
         q.theoryNote.title,
         q.theoryNote.explanation,
         ...q.theoryNote.keyPoints,
-        // The explanation's first line is the drawer's theory line; its steps
-        // travel with the third-try support.
         ...q.explanation.split('\n'),
       ];
       for (const line of seen)
@@ -97,7 +89,6 @@ describe('the demo paper as written', () => {
       expect(q.options[q.correctOptionIdx]).toBeTruthy();
       expect(q.hint.trim()).not.toBe('');
       expect(q.explanation.split('\n').length).toBeGreaterThan(1);
-      // One video, which plays inside the exam — not a search.
       expect(q.videoRef).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
     }
   });
@@ -115,13 +106,11 @@ describe('the stage demo', () => {
       fileName: 'history.pdf',
     });
 
-    // Still reading just before the time is up.
     wait(PDF_READ_MS - 2_000);
     expect(call<Detail>('GET', `/teacher/custom-papers/${customPaperId}`).status).toBe(
       'processing',
     );
 
-    // Landed — and survives a reload, as the next page load sees it.
     wait(3_000);
     call = await caller();
     const paper = call<Detail>('GET', `/teacher/custom-papers/${customPaperId}`);
@@ -140,7 +129,6 @@ describe('the stage demo', () => {
       `/teacher/custom-papers/${customPaperId}/publish`,
     );
 
-    // ── The student finds it under Tests & papers → Assigned.
     call = await caller();
     signInAs('school-student');
     const assigned = call<{ id: string; title: string }[]>(
@@ -149,7 +137,6 @@ describe('the stage demo', () => {
     );
     expect(assigned.find((p) => p.id === paperId)?.title).toBe('History — Nationalism');
 
-    // ── And in the bell, until it has been opened.
     type Notice = { id: string; title: string; link: string };
     const notices = () => call<Notice[]>('GET', '/me/notifications');
     const [notice] = notices();
@@ -168,11 +155,8 @@ describe('the stage demo', () => {
       `/papers/${paperId}`,
     );
     expect(questions.map((q) => q.text)).toEqual(DEMO_QUESTIONS.map((q) => q.question));
-    // This page load's copy of the bank — the one the publish registered into.
     const { questionById } = await import('~/mock/data');
 
-    // Every question, the same ladder: one hint after the first miss, and the
-    // same hint still there after the second — with the theory and the video.
     questions.forEach((question, i) => {
       const demo = DEMO_QUESTIONS[i];
       const key = questionById.get(question.id)!;
@@ -198,7 +182,6 @@ describe('the stage demo', () => {
         `/student-papers/${spId}/theory-hint/${question.id}`,
       ).theory;
       expect(theory?.title).toBe(demo.theoryNote.title);
-      // No search in front of the chosen video: the exam shows the question's own.
       const video = call<{ video: { url: string } | null }>(
         'GET',
         `/student-papers/${spId}/video-hint/${question.id}`,
@@ -215,7 +198,6 @@ describe('the stage demo', () => {
     );
     expect(sheet.rows.map((r) => r.bin)).toEqual(questions.map(() => 'ORANGE'));
 
-    // ── Practice → Cards: every question just finished is a card, first.
     type Card = {
       id: string;
       questionId: string;
@@ -231,7 +213,6 @@ describe('the stage demo', () => {
     mine.forEach((card, i) => {
       const demo = DEMO_QUESTIONS[i];
       expect(card.currentBin).toBe('ORANGE');
-      // The third try was right, so that is the answer on the card.
       expect(card.submittedAnswer).toBe(demo.options[demo.correctOptionIdx]);
       expect(card.tipsText).toBe(demo.hint);
       expect(card.videoRef).toBe(demo.videoRef);
@@ -239,11 +220,9 @@ describe('the stage demo', () => {
     const due = call<Card[]>('GET', `/dashboard/${sid}/task-cards?due=true`).map((c) => c.id);
     for (const card of mine) expect(due).toContain(card.id);
 
-    // A card the student moves stays moved — across a page load too.
     call('PATCH', `/dashboard/task-cards/${mine[0].id}/move`, { targetBin: 'GREEN' });
     call = await caller();
     expect(cards().find((c) => c.id === mine[0].id)?.currentBin).toBe('GREEN');
-    // And a reattempt is graded on the option the client sends.
     const second = questionById.get(mine[1].questionId)!;
     const retry = call<{ isCorrect: boolean; card: Card }>(
       'POST',
@@ -253,8 +232,6 @@ describe('the stage demo', () => {
     expect(retry.isCorrect).toBe(true);
     expect(retry.card.currentBin).toBe('GREEN');
 
-    // ── The teacher's analytics, after the persona switch (a full page load),
-    // read what this student actually did — and nobody else, who has not sat it.
     call = await caller();
     signInAs('school-sst-teacher');
     type Plan = {
@@ -268,7 +245,6 @@ describe('the stage demo', () => {
     expect(newest.paperId).toBe(paperId);
     expect(newest.submitted).toBe(1);
     expect(newest.binCounts).toMatchObject({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 5, PINK: 0 });
-    // Orange on a 1-mark question rounds to 0 marks — the student's own report says the same.
     expect(newest.classAveragePercent).toBe(0);
 
     type Row = { studentPaperId: string; studentName: string; submitted: boolean; percent: number };

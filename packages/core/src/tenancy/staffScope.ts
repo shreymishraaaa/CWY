@@ -1,62 +1,20 @@
-/**
- * What a member of staff may READ about a class's work.
- *
- * A teacher's scope is per classroom, applied to results: a paper is set FOR a
- * classroom, and read by its author, that classroom's teachers of that
- * subject, and the school admin. So every report a teacher opens is a
- * (paper × classroom) pair, and the reader must hold the paper's subject IN
- * THAT CLASSROOM. Holding it in 10-A says nothing about 10-B.
- *
- * Subjects are matched by id OR name. A seeded paper's subject is one academic
- * year's row, and a class can run another year's; the existing paper guard in
- * the teacher router falls back to the name for the same reason.
- *
- * The class teacher is the one widening, and it is a relationship to a ROOM,
- * not a role: the class teacher of 10-A reads every subject's work in 10-A —
- * at a parents' evening they answer for all of it — and in 10-B, where they may
- * take Mathematics only, they read Mathematics only.
- *
- * Here rather than in the API because two callers ask it: a teacher's request
- * (apps/api `lib/teacherScope.ts` builds the reader from the request) and the
- * worker's daily review email, which must name exactly the answers that
- * teacher's review queue would show — a second copy of this rule would drift
- * from the first, and the email would point at answers the queue hides.
- */
-
 import { prisma, type Prisma } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
 import type { SittingTarget } from '../reports/service';
 
-/** Who is reading, already resolved — the request's job, or the worker's. */
 export interface StaffReader {
   tenantId: string;
   membershipId: string;
   userId: string;
-  /**
-   * Holds `read:tenant-students` here — a school admin, or a platform operator
-   * inside an audited support action — and so reads every class in THIS
-   * workspace and no other.
-   */
   wholeTenant: boolean;
 }
 
-/**
- * The academic year a teacher-console read is about. Only the current year is
- * writable; a previous year's classes are archived and their enrolments ended
- * when the school started the next one, and reading them is how a teacher goes
- * back for last year's papers.
- */
 export interface TeacherYear {
   id: string;
   label: string;
   current: boolean;
 }
 
-/**
- * The classroom filter for one year: the year's rooms, and — in the current
- * year only — just the live ones. Last year's are all archived by then, and
- * reading them is the point.
- */
 export function classroomsOfYear(year: TeacherYear) {
   return { academicYearId: year.id, ...(year.current ? { archivedAt: null } : {}) };
 }
@@ -66,19 +24,11 @@ export interface HeldClassroom {
   name: string;
   board: Board;
   grade: Grade;
-  /** Null for a whole-tenant reader or this room's class teacher: every subject. */
   subjectIds: Set<string> | null;
   subjectNames: Set<string> | null;
   studentIds: string[];
 }
 
-/**
- * The classrooms this reader may read in a cohort, with what they hold in each.
- *
- * One academic year at a time. In a previous year the enrolments have all
- * ended (`leftAt`), so "who was in the class" reads every enrolment rather
- * than the open ones.
- */
 export async function heldClassroomsFor(
   reader: StaffReader,
   filter: { board?: Board; grade?: Grade; year: TeacherYear },
@@ -140,14 +90,6 @@ const holds = (room: HeldClassroom, subject: { id: string; name: string }) =>
   room.subjectIds.has(subject.id) ||
   room.subjectNames!.has(subject.name);
 
-/**
- * Every (paper × classroom) this reader may read in a cohort.
- *
- * A class paper is listed for its own class even before anyone sits it — the
- * teacher set it and wants to see it fill up. A seeded board paper reaches a
- * cohort rather than a class, so it is listed for a class only once someone in
- * that class has started it.
- */
 export async function readableTargetsFor(
   reader: StaffReader,
   filter: { board?: Board; grade?: Grade; classroomId?: string; year: TeacherYear },
@@ -216,9 +158,6 @@ export async function readableTargetsFor(
   for (const sp of sat) {
     for (const room of rooms) {
       if (!room.studentIds.includes(sp.studentId)) continue;
-      // A board paper reaches a cohort; it is this class's only if it is this
-      // class's cohort — a child who also sat a Grade 12 paper does not put it
-      // on the Grade 10 class's list.
       if (sp.paper.board !== room.board || sp.paper.grade !== room.grade) continue;
       if (holds(room, { id: sp.paper.subjectId, name: sp.paper.subject.name }))
         add(sp.paper.id, room);
@@ -227,11 +166,6 @@ export async function readableTargetsFor(
   return [...out.values()];
 }
 
-/**
- * The sittings whose flagged answers a reader may review: each readable paper,
- * as sat by the students of the class it was read for. Pure, so the API's
- * queue and the worker's review email build the clause the same way.
- */
 export function answerReviewWhere(
   tenantId: string,
   rooms: readonly Pick<HeldClassroom, 'id' | 'studentIds'>[],
@@ -247,7 +181,6 @@ export function answerReviewWhere(
   };
 }
 
-/** `answerReviewWhere` for a reader the caller already resolved. */
 export async function answerReviewScopeFor(
   reader: StaffReader,
   year: TeacherYear,

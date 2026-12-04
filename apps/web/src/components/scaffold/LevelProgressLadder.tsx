@@ -1,6 +1,3 @@
-// (7) Scaffold ladder (sidebar on desktop, horizontal scroll on mobile).
-// 4 rungs: Ground Zero → Build Up → Bridge → Target, colored along the same
-// pink→orange→blue→green mastery progression used everywhere else.
 const NODES: { label: string; desc: string; varKey: string }[] = [
   { label: 'Ground Zero', desc: 'Rebuild the basics from scratch.', varKey: 'pink' },
   { label: 'Build Up', desc: 'Worked examples at this level.', varKey: 'orange' },
@@ -23,8 +20,18 @@ export function LevelProgressLadder({ current, completed, sidebranched, onSelect
           const isDone = completed.has(level);
           const isActive = current === level;
           const reachable = level <= current || isDone;
-          const tag = isDone ? 'Done' : isActive ? 'You are here' : reachable ? 'Available' : 'Locked';
-          const dotBg = isDone ? 'var(--green-border)' : isActive ? `var(--${node.varKey}-border)` : 'var(--line-strong)';
+          const tag = isDone
+            ? 'Done'
+            : isActive
+              ? 'You are here'
+              : reachable
+                ? 'Available'
+                : 'Locked';
+          const dotBg = isDone
+            ? 'var(--green-border)'
+            : isActive
+              ? `var(--${node.varKey}-border)`
+              : 'var(--line-strong)';
 
           return (
             <li key={level} className="shrink-0 lg:shrink">
@@ -47,15 +54,33 @@ export function LevelProgressLadder({ current, completed, sidebranched, onSelect
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-fs-13.5 font-bold" style={{ color: 'var(--text-strong)' }}>{node.label}</span>
-                    {sidebranched.has(level) && <span className="text-xs" title="Explored side-branch">↳</span>}
+                    <span
+                      className="truncate text-fs-13.5 font-bold"
+                      style={{ color: 'var(--text-strong)' }}
+                    >
+                      {node.label}
+                    </span>
+                    {sidebranched.has(level) && (
+                      <span className="text-xs" title="Explored side-branch">
+                        ↳
+                      </span>
+                    )}
                   </div>
-                  <div className="hidden text-fs-11.5 font-medium lg:block" style={{ color: 'var(--ink-3)' }}>{node.desc}</div>
+                  <div
+                    className="hidden text-fs-11.5 font-medium lg:block"
+                    style={{ color: 'var(--ink-3)' }}
+                  >
+                    {node.desc}
+                  </div>
                 </div>
                 <span
                   className="hidden flex-none rounded-full px-2 py-0.5 text-fs-10.5 font-bold lg:inline-block"
                   style={{
-                    background: isDone ? 'var(--green-bg)' : isActive ? `var(--${node.varKey}-border)` : 'var(--paper-sunk)',
+                    background: isDone
+                      ? 'var(--green-bg)'
+                      : isActive
+                        ? `var(--${node.varKey}-border)`
+                        : 'var(--paper-sunk)',
                     color: isDone ? 'var(--green-text)' : isActive ? '#fff' : 'var(--ink-3)',
                   }}
                 >

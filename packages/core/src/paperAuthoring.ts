@@ -1,27 +1,3 @@
-/**
- * Setting a paper, server side: how an editor row becomes a Question, how a
- * Question comes back as an editor row, how TEAM drafts merge into what a
- * teacher wrote, and how a question is tagged with the syllabus.
- *
- * Pure functions over plain data, so they are tested without a database. The
- * browser-safe half of the same rules (word limits, default times, the paper
- * code) lives in `@cwy/config/contracts` (`contracts/authoring.ts`), because
- * the editor has to show the same numbers publish stamps.
- *
- * The two storage formats this module owns, defined once:
- *
- *  - **Explanation ⇄ theoryRef + workedExamples.** The editor's E part is one
- *    text: the first line is the theory reference, each further line a worked
- *    step written `1. Step — what it means`. Stored the way the seeded bank
- *    stores it: `theoryRef` a string, `workedExamples` `{ step, explanation }[]`.
- *  - **Mistakes ⇄ commonErrors.** One line per slip in the editor;
- *    `{ description, weight }[]` in the column, `weight: 1` as the seed writes
- *    a bare string (`asCommonErrors` in `packages/db/prisma/seed.ts`).
- *
- * The marking scheme's text form is NOT defined here — it is the board's
- * step-marking notation, read and written by `reports/markingScheme.ts`.
- */
-
 import {
   blankTeamParts,
   gradeLabel,
@@ -48,8 +24,6 @@ import { questionWithoutChoices } from './mcqChoices';
 import { formatMarkingScheme, parseMarkingScheme } from './reports/markingScheme';
 import { toSourceNotation, usesLatex } from './ai/plainMath';
 
-// ─────────────────────────── explanation ───────────────────────────
-
 export interface WorkedStep {
   step: string;
   explanation: string;
@@ -58,19 +32,6 @@ export interface WorkedStep {
 const STEP_SEPARATOR = ' — ';
 const NUMBERED = /^\s*\d+[.)]\s*/;
 
-/**
- * One line holding inline numbered steps — "The idea. 1. Do this. 2. Then
- * that." — as the line before the steps and one line per step.
- *
- * The paper solver is asked for one step per line, but the model often
- * answers on one line. Stored as it came, that line became `theoryRef`
- * whole, worked solution and all, and `theoryRef` is revealed before the
- * third try at the same question. So the steps are found here instead: a
- * marker is " N. " followed by a non-digit, and only the NEXT number in the
- * sequence counts, so "x − 3 = 0. 3. Roots" and "divide by 2. 2. Multiply"
- * split where the steps are, not inside them. A line without both 1. and 2.
- * is left alone.
- */
 function inlineSteps(line: string): string[] {
   const marker = (n: number, from: number): number => {
     const found = new RegExp(`(^|\\s)${n}\\.\\s+(?=\\D)`).exec(line.slice(from));
@@ -89,7 +50,6 @@ function inlineSteps(line: string): string[] {
   return head ? [head, ...steps] : steps;
 }
 
-/** The editor's Explanation, as the bank stores it. */
 export function explanationToSupport(
   explanation: string | null | undefined,
   fallbackTheory: string,
@@ -99,8 +59,6 @@ export function explanationToSupport(
     .flatMap((line) => inlineSteps(line.trim()))
     .map((line) => line.trim())
     .filter(Boolean);
-  // A numbered first line is a step, not theory — keep it, and fall back to
-  // the sub-topic's name for the reference the theory drawer shows.
   const lines = NUMBERED.test(first) ? [first, ...rest] : rest;
   const theoryRef = first && !NUMBERED.test(first) ? first : fallbackTheory;
   return {
@@ -118,7 +76,6 @@ export function explanationToSupport(
   };
 }
 
-/** The bank's theory and worked steps, as the editor's one Explanation text. */
 export function supportToExplanation(
   theoryRef: string | null | undefined,
   workedExamples: unknown[] | null | undefined,
@@ -131,7 +88,6 @@ export function supportToExplanation(
       .trim();
     const head = String(step ?? '').trim();
     if (!body && !head) return [];
-    // A generated "Step n" label is the format's own default — don't print it twice.
     return [
       head && head !== `Step ${i + 1}`
         ? `${i + 1}. ${head}${STEP_SEPARATOR}${body}`
@@ -140,8 +96,6 @@ export function supportToExplanation(
   });
   return [theoryRef?.trim(), ...steps].filter(Boolean).join('\n');
 }
-
-// ─────────────────────────── mistakes ───────────────────────────
 
 export interface CommonErrorRow {
   description: string;
@@ -170,18 +124,6 @@ export function commonErrorsToMistakes(rows: unknown[] | null | undefined): stri
     .filter(Boolean);
 }
 
-// ─────────────────────────── the marking scheme ───────────────────────────
-
-/**
- * Make a drafted scheme total the question.
- *
- * A model asked for "steps that total 3" sometimes returns 2.5 or 4. The editor
- * would flag it, but a draft that is wrong on arrival is a draft the teacher
- * has to do sums on. Steps are scaled to half marks, and the last one absorbs
- * the rounding, so the scheme always adds up exactly. A teacher's OWN scheme is
- * never passed through this — the editor flags a mismatch instead of fixing it
- * behind her back.
- */
 export function fitScheme(steps: readonly MarkingStepDTO[], marks: number): MarkingStepDTO[] {
   const clean = steps.filter((s) => s.step.trim());
   if (clean.length === 0 || marks <= 0) return [];
@@ -193,7 +135,6 @@ export function fitScheme(steps: readonly MarkingStepDTO[], marks: number): Mark
     step: s.step.trim(),
     marks: total > 0 ? Math.max(0.5, half((s.marks / total) * marks)) : half(marks / clean.length),
   }));
-  // Fewer half-mark slots than steps: keep as many steps as the marks can carry.
   const room = Math.max(1, Math.floor(marks * 2));
   const kept = scaled.slice(0, room);
   const others = schemeTotal(kept.slice(0, -1));
@@ -206,9 +147,6 @@ export function fitScheme(steps: readonly MarkingStepDTO[], marks: number): Mark
   return kept;
 }
 
-// ─────────────────────────── TEAM drafts ───────────────────────────
-
-/** What an AI draft of TEAM can contain. */
 export interface TeamDraft {
   lightHint?: string;
   strongHint?: string;
@@ -218,11 +156,6 @@ export interface TeamDraft {
   mistakes?: string[];
 }
 
-/**
- * Which parts to ask the AI for. "fill" only ever touches a blank part, so a
- * part the teacher wrote is never sent off to be overwritten; "rewrite" asks
- * for exactly what was asked.
- */
 export function partsToDraft(
   item: CustomPaperItem,
   asked: readonly TeamPart[],
@@ -238,15 +171,6 @@ const correctOptionText = (item: CustomPaperItem): string | undefined =>
     ? item.options?.[item.correctOptionIdx]?.trim() || undefined
     : undefined;
 
-/**
- * Merge a draft into an item.
- *
- * In "fill" mode a part is written only where blank, field by field — a
- * teacher who wrote the light hint keeps it when the strong one is filled. An
- * MCQ's key is never the AI's: the answer it writes out is the option the
- * teacher marked correct. Every part written is flagged `aiDrafted` until the
- * teacher edits it.
- */
 export function applyTeamDraft(
   item: CustomPaperItem,
   draft: TeamDraft,
@@ -266,8 +190,6 @@ export function applyTeamDraft(
   if (parts.includes('E')) out.explanation = keep(item.explanation, draft.explanation);
   if (parts.includes('A')) {
     const mcqAnswer = correctOptionText(item);
-    // An MCQ without a marked option keeps whatever it had: writing the
-    // model's answer there would be guessing the key in prose.
     out.answer =
       item.type === 'MCQ'
         ? mcqAnswer
@@ -289,16 +211,6 @@ export function applyTeamDraft(
   return out;
 }
 
-// ─────────────────────────── concept tagging ───────────────────────────
-
-/**
- * Words that say nothing about which sub-topic a question is on.
- *
- * A stoplist rather than a length cut: the short words are often the whole
- * signal — HCF, LCM, GST, AP — and dropping everything under four letters
- * tagged "Find the HCF and LCM of 12 and 18" as grouped data. And "of" must be
- * on it: without it "Zeroes of a polynomial" matched nearly every question.
- */
 const STOPWORDS = new Set(
   (
     'of an as is its to in on by at or it be if we us so do no up how why who all any are was were has have had can may not ' +
@@ -317,25 +229,14 @@ const wordsOf = (s: string): Set<string> =>
       .filter((w) => w.length > 1 && !/^\d+$/.test(w) && !STOPWORDS.has(w)),
   );
 
-/** A word counts if it is part of a name's word, or the other way round, at four letters or more. */
 const meets = (asked: string, named: string): boolean =>
   asked === named ||
   (asked.length >= 4 && named.includes(asked)) ||
   (named.length >= 4 && asked.includes(named));
 
-/**
- * The sub-topic whose name (and its topic's) shares most words with the
- * question — deterministic, and free, so it works with no AI at all.
- *
- * Returns null when nothing overlaps: a guess presented as a tag is how a
- * question gets filed under the wrong sub-topic and stays there. One shared
- * word is a lead, not a reading, so it comes back `sure: false` and the editor
- * says "check it". Ties go to the earlier sub-topic in syllabus order.
- */
 export function tagConcept(
   text: string,
   options: readonly ConceptOption[],
-  /** Only this topic's sub-topics — when the teacher has said which topic the material is. */
   chapterId?: string,
 ): ConceptTagResult {
   const pool = chapterId ? options.filter((o) => o.chapterId === chapterId) : options;
@@ -353,22 +254,13 @@ export function tagConcept(
   return best ? { ...best, sure: bestScore >= 2 } : null;
 }
 
-// ─────────────────────────── publish and author ───────────────────────────
-
-/**
- * Where a question sits in the syllabus — for its theory fallback, its video
- * link and the searches that find its videos, which read the same place.
- */
 export type QuestionPlace = VideoPlace;
 
-/** Where a tagged or untagged row sits: its tag's topic and sub-topic, or its concept label. */
 export function placeOf(
   board: string,
   grade: string,
   subjectName: string,
   fallbackChapter: string,
-  // Only the names: a caller that has a sub-topic row in hand, not a picker
-  // option, should not have to invent the ids a place never reads.
   tagged: Pick<ConceptOption, 'name' | 'chapterName'> | undefined,
   concept: string,
 ): QuestionPlace {
@@ -381,12 +273,6 @@ export function placeOf(
   };
 }
 
-/**
- * The Question columns an editor row writes, everywhere a row becomes a
- * Question: publishing a paper and authoring into the bank. Placement
- * (subtopic, conceptKey), ownership (visibility) and identity are the
- * caller's, because they differ between the two.
- */
 export function questionFieldsFromItem(
   item: CustomPaperItem,
   type: QuestionType,
@@ -410,18 +296,12 @@ export function questionFieldsFromItem(
     type,
     maxMarks: marks,
     allocatedSeconds: questionSeconds({ type, marks, allocatedSeconds: item.allocatedSeconds }),
-    // The resolved limit, not null-for-default: the student's card shows what
-    // the teacher saw, and a later change to the defaults must not move it.
     wordLimit: wordLimitFor({ type, wordLimit: item.wordLimit }),
-    // An MCQ's choices are its options, never also the end of its text — a
-    // row typed on the Author page does not pass through `editorItems`.
     prompt: (isMcq
       ? questionWithoutChoices(item.question, item.options ?? [])
       : item.question
     ).trim(),
     correctAnswer: answer,
-    // The board's step notation when the teacher wrote steps; otherwise the
-    // model answer, which is what descriptive grading marked against before.
     markingScheme: steps.length ? formatMarkingScheme(steps) : answer,
     tipsText: (item.lightHint ?? '').trim() || null,
     strongHintText: (item.strongHint ?? '').trim() || null,
@@ -429,12 +309,7 @@ export function questionFieldsFromItem(
     workedExamples: support.workedExamples,
     commonErrors: mistakesToCommonErrors(item.mistakes),
     videoRef: video,
-    // As found or kept in the editor, re-read so a row cannot store more than
-    // a question carries or a thumbnail from anywhere but YouTube.
     videos: storedVideos(item.videos),
-    // Keys only, re-read through the save rule: a URL an editor was shown
-    // expires, and is signed afresh on every read, and what a picture was cut
-    // from stays in the draft. A choice's picture goes only with that choice.
     images: storedQuestionImages(item.images).filter(
       (image) => image.option == null || (isMcq && image.option < (item.options?.length ?? 0)),
     ),
@@ -442,16 +317,6 @@ export function questionFieldsFromItem(
   };
 }
 
-/**
- * A paper row's help, and its similar questions, in the notation of the row's
- * own question. The model writes "$32 - 22 = 10$" into the explanation of a
- * paper printed in plain text, and the editor, a printed paper and every plain
- * view then show the dollar signs (`toSourceNotation` for the rules).
- *
- * Applied where a row is read for the editor and for publish (`editorItems` in
- * the API), so a draft written before the rule is cleaned the same way. The
- * question and its options are the source, and are never changed.
- */
 export function itemInSourceNotation(item: CustomPaperItem): CustomPaperItem {
   const latex = usesLatex([item.question, ...(item.options ?? [])].join(' '));
   const text = (value: string): string => toSourceNotation(value, latex);
@@ -480,37 +345,14 @@ export function itemInSourceNotation(item: CustomPaperItem): CustomPaperItem {
   };
 }
 
-/**
- * Whether a question's text points at a figure it is shown with. A similar
- * question is drafted to ask about its row's figure, but the model often
- * writes a self-contained one instead — a new triangle, with its own lengths —
- * and showing it the row's figure, labelled with other lengths, would contradict
- * it. A question about a figure says so.
- */
 export function refersToFigure(question: string): boolean {
   return /\b(figures?|fig\.|diagrams?|graphs?|pictures?|(shown|given|drawn) (below|above|alongside|here)|adjoining)\b/i.test(
     question,
   );
 }
 
-/**
- * The tag every published similar question carries. A similar question is
- * asked only at a try of the question it stands in for, so anything listing a
- * paper's or a bank's OWN questions — the student's question bank — leaves out
- * a question with this tag. Written by both publish routes from here.
- */
 export const SIMILAR_QUESTION_TAG = 'similar_question';
 
-/**
- * A row's similar question as a row of its own, ready for
- * `questionFieldsFromItem`. Everything that must MATCH — type, marks, time,
- * word limit, sub-topic, video — is the row's, taken from it rather than
- * copied, so a similar question cannot drift from its row; only the text,
- * choices, answer and TEAM are its own. Its picture is its own when it has
- * one — a different asana to name than the row's — and otherwise the row's
- * figure, when it asks about a figure. Its choices' pictures are only ever its
- * own, as drafted for it: the row's under another question, or new ones.
- */
 export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem): CustomPaperItem {
   const images = similarQuestionImages(similar.images);
   const own = images.filter((image) => image.option == null);
@@ -526,9 +368,6 @@ export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem
     explanation: similar.explanation ?? '',
     markingScheme: similar.markingScheme ?? [],
     mistakes: similar.mistakes ?? [],
-    // Its own picture; else the row's figure, when the similar question asks
-    // about a figure. Then its choices' pictures — never taken from the row
-    // here, because a similar question's choices are its own.
     images: [
       ...(own.length
         ? own
@@ -543,7 +382,6 @@ export function similarAsItem(row: CustomPaperItem, similar: SimilarQuestionItem
   };
 }
 
-/** A Question row, as the shape the bank query selects. */
 export interface BankRow {
   id: string;
   type: QuestionType;
@@ -571,7 +409,6 @@ export interface BankRow {
   };
 }
 
-/** A bank Question, back in the editor's terms. Teacher-only — it carries the key. */
 export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
   const type: PaperQuestionType = row.type === 'AUDIO' ? 'SHORT_DESC' : row.type;
   const options = Array.isArray(row.options) ? (row.options as unknown[]).map(String) : null;
@@ -592,13 +429,9 @@ export function bankQuestionFrom(row: BankRow): BankQuestionDTO {
     tipsText: row.tipsText ?? '',
     strongHintText: row.strongHintText ?? '',
     explanation: supportToExplanation(row.theoryRef, row.workedExamples),
-    // A free-text scheme parses to one step worth the whole question — honest:
-    // there is no finer split to show.
     markingScheme: parseMarkingScheme(row.markingScheme, row.maxMarks),
     mistakes: commonErrorsToMistakes(row.commonErrors),
     wordLimit: row.wordLimit,
-    // A generated search is the sub-topic's default, not anybody's pick; a new
-    // paper regenerates it for wherever the question lands.
     videoRef: youTubeEmbedUrl(row.videoRef) ? row.videoRef : null,
     videos: storedVideos(row.videos),
     images: storedQuestionImages(row.images),

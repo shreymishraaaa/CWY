@@ -1,11 +1,3 @@
-/**
- * Framework-independent domain logic.
- *
- * Nothing here may import Express, BullMQ or any server framework, and nothing
- * here may open a socket at import time. The AI surface lives under `./ai` and is
- * re-exported from `@cwy/core/ai`.
- */
-
 export * from './sm2';
 export * from './binAssignment';
 export * from './redaction';

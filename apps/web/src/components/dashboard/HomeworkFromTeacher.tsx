@@ -1,16 +1,3 @@
-/**
- * The child's side of "Send to all" — homework their teachers actually sent.
- *
- * Two shapes of one read: a one-line banner on Today, so the child sees there
- * is something the moment they land, and the full list on Assigned papers,
- * next to the papers from the same teachers. Neither renders anything until
- * a teacher has sent a list — a card saying "no homework" is noise on the
- * page a child opens every day.
- *
- * The list is the teacher's, as she left it: her note, her order (Blue, then
- * Orange, then Pink), and a link on each item that opens where the work is.
- * Every link was built by the server when the list was generated.
- */
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -30,7 +17,6 @@ function useHomework() {
 
 const minutes = (h: Sent) => h.items.reduce((s, i) => s + i.estMinutes, 0);
 
-/** On Today: that there is homework, from whom, and how long. */
 export function HomeworkBanner() {
   const { data } = useHomework();
   const latest = data?.[0];
@@ -81,7 +67,6 @@ function Item({ item }: { item: StudentHomeworkItem }) {
   );
 }
 
-/** On Assigned papers: every list, newest first, with the note on top. */
 export function HomeworkList() {
   const { data } = useHomework();
   if (!data?.length) return null;

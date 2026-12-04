@@ -1,20 +1,3 @@
-/**
- * One student's progress — the subject trend, the papers, and the sheet.
- *
- * TWO surfaces render this and they must not diverge: the student's own
- * Progress tab, and the teacher's per-student view. A teacher opening a child's
- * report has to be looking at the page the child is looking at, or the PTM is
- * two people reading different documents. So it is one component, and the
- * teacher's copy differs in exactly two ways, both of them honest:
- *
- *   - whose name is on it (`possessive`);
- *   - which subjects they may open (`onlySubjects`) — a subject teacher reads
- *     their own subject, and another subject's marks are not theirs to see.
- *
- * Nothing else is parameterised. In particular the sheet is NOT reordered for
- * teachers: it used to render band-reversed here, which quietly made the
- * teacher's copy a different document from the child's.
- */
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -44,7 +27,6 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-/** The five bands of one paper, as a single proportional bar. */
 function RampBar({ counts }: { counts: Record<BinColor, number> }) {
   const total = BIN_ORDER.reduce((s, b) => s + counts[b], 0) || 1;
   return (
@@ -64,16 +46,6 @@ function RampBar({ counts }: { counts: Record<BinColor, number> }) {
   );
 }
 
-/**
- * The run of papers as a line.
- *
- * Oldest on the left, so the line reads the way a term does. Every point is the
- * same paper the card under it opens — clicking one picks it — because a trend
- * a student cannot open is a number they can only feel bad about.
- *
- * Compete With Yourself: the only comparison drawn here is against this
- * student's own earlier papers. There is no class line and no cohort band.
- */
 function ScoreTrend({
   papers,
   subject,
@@ -85,7 +57,6 @@ function ScoreTrend({
   selected?: string;
   onPick: (studentPaperId: string) => void;
 }) {
-  // The API hands back newest first; a trend has to run the other way.
   const data = useMemo(() => {
     const ordered = [...papers].reverse();
     return ordered.map((p, i) => {
@@ -93,9 +64,6 @@ function ScoreTrend({
       return {
         studentPaperId: p.studentPaperId,
         label,
-        // Several papers can be set on one day, and a dozen identical ticks
-        // reads as a broken axis. Print the date when it changes and leave the
-        // repeats blank — the points still sit in order underneath.
         tick: i > 0 && fmtDate(ordered[i - 1].date) === label ? '' : label,
         percentage: p.percentage,
         title: p.title,
@@ -103,15 +71,10 @@ function ScoreTrend({
     });
   }, [papers]);
 
-  // One point is not a trend, and a lone dot on an empty grid says less than the
-  // card below it already does.
   if (data.length < 2) return null;
 
   return (
     <section aria-label={`${subject} scores across papers`}>
-      {/* One subject at a time, so the title names the line and no legend is
-          needed. Subject hues would also have to come from somewhere, and the
-          five band colours are spoken for — a Green line would read as mastered. */}
       <h2 className="mb-2 text-sm font-bold" style={{ color: 'var(--text-body)' }}>
         {subject} — scores, paper by paper
       </h2>
@@ -196,9 +159,7 @@ export function StudentProgress({
   emptyNote = 'Sit a paper and your sheet appears here.',
 }: {
   studentId: string;
-  /** "Your" on the student's own page, "Ishaan's" on a teacher's. */
   possessive?: string;
-  /** Subject names this viewer may open. Undefined means all of them. */
   onlySubjects?: string[];
   emptyNote?: string;
 }) {
@@ -217,9 +178,6 @@ export function StudentProgress({
     [data, onlySubjects],
   );
 
-  // Scores only mean something inside one subject: a Maths paper and an English
-  // paper are not two points on the same trend, and joining them draws a line
-  // out of the timetable rather than out of the work.
   const subjects = useMemo(() => [...new Set(papers.map((p) => p.subject))].sort(), [papers]);
   const subject = pickedSubject && subjects.includes(pickedSubject) ? pickedSubject : subjects[0];
   const subjectPapers = useMemo(
@@ -227,17 +185,16 @@ export function StudentProgress({
     [papers, subject],
   );
 
-  // Newest paper until another is picked; `picked` can outlive a refetch or a
-  // change of subject, so fall back rather than trusting it to still be in the
-  // list. That fallback is also what re-points the sheet when the subject
-  // changes, which is why no effect is needed to reset it.
   const selected =
     subjectPapers.find((p) => p.studentPaperId === picked)?.studentPaperId ??
     subjectPapers[0]?.studentPaperId;
 
   if (isLoading) {
     return (
-      <div className="h-24 animate-pulse rounded-2xl" style={{ background: 'var(--surface-sunk)' }} />
+      <div
+        className="h-24 animate-pulse rounded-2xl"
+        style={{ background: 'var(--surface-sunk)' }}
+      />
     );
   }
 
@@ -297,15 +254,8 @@ export function StudentProgress({
         </div>
       )}
 
-      <ScoreTrend
-        papers={subjectPapers}
-        subject={subject}
-        selected={selected}
-        onPick={setPicked}
-      />
+      <ScoreTrend papers={subjectPapers} subject={subject} selected={selected} onPick={setPicked} />
 
-      {/* The picker. Left to right is oldest-last, so the run of percentages
-          reads as the trend the line chart draws above it. */}
       <section aria-label="Choose a paper">
         <h2 className="mb-2 text-sm font-bold" style={{ color: 'var(--text-body)' }}>
           {possessive} {subject} papers

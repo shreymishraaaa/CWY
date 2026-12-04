@@ -24,13 +24,11 @@ vi.mock('@cwy/db', () => ({
 vi.mock('@cwy/core', async () => ({
   resolveStudentNames: vi.fn(),
   setQuestionMarks: mocks.setMarks,
-  // The real rule: the bucket a teacher's marks give is part of what is tested.
   binForTeacherMarks: (
     await vi.importActual<typeof import('../../../../packages/core/src/binAssignment')>(
       '../../../../packages/core/src/binAssignment',
     )
   ).binForTeacherMarks,
-  // The real clause builder: it is pure, and the scope is what these tests check.
   answerReviewWhere: (
     await vi.importActual<typeof import('../../../../packages/core/src/tenancy/staffScope')>(
       '../../../../packages/core/src/tenancy/staffScope',
@@ -129,7 +127,6 @@ describe('resolving a flagged answer', () => {
   });
 
   it('puts marks below the pass mark in Pink, marks and all', async () => {
-    // The question is out of 2: its pass mark is 1.
     const initial = await mocks.find();
     mocks.find
       .mockReset()

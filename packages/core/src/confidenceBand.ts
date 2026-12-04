@@ -2,30 +2,14 @@ import type { BandLevel, BinColor, Board, Grade } from '@cwy/db';
 import { academicYearOfTenant, prisma, topicsOfYearByConcept } from '@cwy/db';
 import { logger } from '@cwy/config';
 
-/**
- * Confidence-band computation.
- *
- * MVP: bands are partitioned by board+grade — an ICSE Grade 10 Maths band is
- * entirely separate from any other (board, grade) combination. The pure
- * function below only sees one combination's results at a time.
- */
-
 export const MIN_PAPERS_FOR_BAND = 3;
 
-/** A QuestionResult reduced to what band computation needs. */
 export interface BandInputResult {
   studentPaperId: string;
   finalBin: BinColor;
 }
 
-// Deterministic tie-break order when two bins share the top count.
-const BIN_PRIORITY: BinColor[] = [
-  'GREEN',
-  'PURPLE',
-  'BLUE',
-  'ORANGE',
-  'PINK',
-];
+const BIN_PRIORITY: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
 
 const BIN_TO_BAND: Record<BinColor, BandLevel> = {
   GREEN: 'GREEN',
@@ -41,10 +25,6 @@ export interface BandComputation {
   dominantBin: BinColor | null;
 }
 
-/**
- * Pure: given all results for one (student, topic, board, grade), compute the
- * band. Returns band=null until the student has ≥ 3 distinct papers.
- */
 export function computeBand(results: BandInputResult[]): BandComputation {
   const papers = new Set(results.map((r) => r.studentPaperId));
   const papersCount = papers.size;
@@ -62,7 +42,6 @@ export function computeBand(results: BandInputResult[]): BandComputation {
   };
   for (const r of results) counts[r.finalBin] += 1;
 
-  // Dominant bin = highest count; ties broken by BIN_PRIORITY order.
   let dominantBin: BinColor = BIN_PRIORITY[0];
   let max = -1;
   for (const bin of BIN_PRIORITY) {
@@ -75,13 +54,6 @@ export function computeBand(results: BandInputResult[]): BandComputation {
   return { band: BIN_TO_BAND[dominantBin], papersCount, dominantBin };
 }
 
-/**
- * Trigger integration: recompute and upsert all confidence bands for a student,
- * scoped to their board+grade. Call after each new QuestionResult batch.
- *
- * I/O orchestration around the pure `computeBand` above — covered by integration
- * tests rather than unit tests.
- */
 /* istanbul ignore next */
 export async function recomputeConfidenceBands(
   tenantId: string,
@@ -89,10 +61,6 @@ export async function recomputeConfidenceBands(
   board: Board,
   grade: Grade,
 ): Promise<number> {
-  // Pull every result for this student within the board+grade, with topic id.
-  // Scoped through StudentPaper.tenantId: a student active in two workspaces has
-  // two separate bodies of work, and mixing them would compute a band from
-  // papers the reader of that band never assigned.
   const results = await prisma.questionResult.findMany({
     where: {
       studentPaper: { studentId, tenantId },
@@ -107,11 +75,6 @@ export async function recomputeConfidenceBands(
     },
   });
 
-  // Group by the topic's CONCEPT, not its row: questions filed under last
-  // year's copy of a chapter and this year's are one topic to the student. The
-  // band is stored under the workspace's own year's topic id, which is the id
-  // its pickers read it back by; a concept that year does not carry keeps the
-  // question's own topic id.
   const byConcept = new Map<string, { topicId: string; results: BandInputResult[] }>();
   for (const r of results) {
     const topic = r.question.subtopic.topic;
@@ -150,26 +113,22 @@ export async function recomputeConfidenceBands(
     upserts += 1;
   }
 
-  logger.info('Confidence bands recomputed', { tenantId, studentId, board, grade, topics: upserts });
+  logger.info('Confidence bands recomputed', {
+    tenantId,
+    studentId,
+    board,
+    grade,
+    topics: upserts,
+  });
   return upserts;
 }
 
-/** A stored band, as a reader gets it. */
 export interface ConfidenceBandRead {
   band: BandLevel | null;
   papersCount: number;
   computedAt: Date;
 }
 
-/**
- * A student's confidence bands in one workspace, keyed by the READER's topic
- * ids — `topics` is what the reader is showing (its own year's chapters).
- *
- * Matched by concept, because a band's `topicId` is whichever year's topic it
- * was last computed under: one stored before a school rolled over names last
- * year's chapter, and is still this year's band for the same chapter. Where two
- * years both hold one (computed before and after the rollover), the newer wins.
- */
 export async function confidenceBandsFor(
   scope: { tenantId: string; studentId: string; board: Board; grade: Grade },
   topics: readonly { id: string; conceptKey: string }[],
@@ -186,7 +145,6 @@ export async function confidenceBandsFor(
   });
   if (bands.length === 0) return new Map();
 
-  // ConfidenceBand.topicId has no relation, so its concept is one lookup.
   const conceptOf = new Map(
     (
       await prisma.topic.findMany({

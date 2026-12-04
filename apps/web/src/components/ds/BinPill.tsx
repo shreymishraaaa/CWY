@@ -13,17 +13,10 @@ const PILL: Record<DsBin, { bg: string; text: string }> = {
 
 export interface BinPillProps extends HTMLAttributes<HTMLSpanElement> {
   bin?: DsBin;
-  /** Show the bin's shape marker. Keep it on unless the pill is purely decorative. */
   dot?: boolean;
   children?: ReactNode;
 }
 
-/**
- * CWY BinPill — a compact status pill in a mastery-bin colour (shape + label).
- *
- * The marker is a per-bin SHAPE rather than a plain dot, so the bin survives
- * colour-vision deficiency and greyscale printing. See BinGlyph.
- */
 export function BinPill({ bin = 'green', children, dot = true, style, ...rest }: BinPillProps) {
   const c = PILL[bin];
   const label = children ?? bin[0].toUpperCase() + bin.slice(1);

@@ -1,15 +1,3 @@
-/**
- * "Add from bank" — the bank, read back.
- *
- * Until this, the question bank was write-only from a teacher's side: the
- * Author page could add to it and nothing could search it, so a teacher setting
- * a paper retyped questions the bank already held. One subject at a time,
- * because a paper is set in one subject and a picker that offers Physics to a
- * Mathematics paper is noise.
- *
- * Teacher-only. A bank question carries its answer key and marking scheme —
- * that is what lets it arrive in the paper with its TEAM already written.
- */
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -38,7 +26,6 @@ export function QuestionBankPicker({
 }: {
   subjectId: string;
   subjectName: string;
-  /** Bank ids already on this paper, so the same question is not added twice. */
   inPaper: Set<string>;
   onAdd: (question: BankQuestion) => void;
   onClose: () => void;
@@ -53,8 +40,6 @@ export function QuestionBankPicker({
       apiGet<BankResponse>(
         `/teacher/question-bank?${new URLSearchParams({ subjectId, q, chapterId, type })}`,
       ),
-    // Keep the last list up while the next one loads, so typing does not
-    // flash the picker empty on every key.
     placeholderData: keepPreviousData,
   });
 

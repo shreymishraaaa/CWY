@@ -1,16 +1,3 @@
-/**
- * The pieces both action plans are built from.
- *
- * The class plan and the student plan are the same sheet read two ways — one
- * bordered block, a name strip on top, topics ranked best to worst, a ruled
- * table under each, and the band legend at the foot. Only the columns differ.
- * So the frame, the strip, the ranking bars, the tick box and the legend live
- * here and are drawn once; a heading that grows a field on one plan grows it on
- * the other, which is the thing that otherwise drifts a week after launch.
- *
- * The mastery sheet and the term report read from here too — three identical
- * definitions of the five-band ramp is exactly the duplicate that drifts.
- */
 import type { ReactNode } from 'react';
 import { BinGlyph, type DsBin } from '@/components/ds';
 import { BIN_LABEL, BIN_NOTE, BIN_ORDER, binRamp } from '@/lib/bins';
@@ -38,7 +25,6 @@ export const MODE_LABEL: Record<string, string> = {
   PRACTICE: 'Practice',
 };
 
-// The one grade rule, re-exported for the kit's own importers.
 export { gradeLabel } from '@cwy/config/contracts';
 
 export function fmtDate(iso: string): string {
@@ -49,7 +35,6 @@ export function fmtDate(iso: string): string {
   });
 }
 
-/** One labelled fact in a name strip. */
 export function HeaderField({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
@@ -66,7 +51,6 @@ export function HeaderField({ label, value }: { label: string; value: string }) 
   );
 }
 
-/** One total in a footer row. */
 export function FooterStat({
   label,
   value,
@@ -98,7 +82,6 @@ export function FooterStat({
   );
 }
 
-/** The five bands as one proportional strip — a whole sheet in one line. */
 export function BandRamp({
   counts,
   total,
@@ -126,7 +109,6 @@ export function BandRamp({
   );
 }
 
-/** A band, named and shaped. Colour is never the only carrier — see BinGlyph. */
 export function BandTag({
   bin,
   note,
@@ -148,14 +130,6 @@ export function BandTag({
   );
 }
 
-/**
- * The tick box the paper report ends every row with.
- *
- * It is deliberately inert. The original is a circle a teacher fills in with a
- * pen once the re-teach has actually happened, and a sheet that is going to be
- * printed and worked through on a desk needs somewhere to record that. Making
- * it a real checkbox would promise the state is stored somewhere; it is not.
- */
 export function TickBox({ label }: { label: string }) {
   return (
     <span
@@ -167,15 +141,6 @@ export function TickBox({ label }: { label: string }) {
   );
 }
 
-/**
- * Topics ranked, as a bar each.
- *
- * The paper report opens on a column chart with the topic names rotated 45° and
- * running off the foot of the page. Horizontal bars carry the same ranking and
- * let a name like "Passage reading and comprehension" sit on one readable line —
- * which matters more here than matching the original pixel for pixel, because
- * this is the part of the sheet a teacher reads first.
- */
 export function TopicRankBars({
   topics,
 }: {
@@ -193,8 +158,6 @@ export function TopicRankBars({
         const ramp = binRamp(topic.bin);
         return (
           <li key={topic.topicId} className="flex items-center gap-2">
-            {/* The label has room for the topic alone; its block below names the
-                unit, and the hover says it here. */}
             <span
               className="w-40 flex-none truncate text-fs-11.5 font-semibold sm:w-56"
               style={{ color: 'var(--text-body)' }}
@@ -228,14 +191,6 @@ export function TopicRankBars({
   );
 }
 
-/**
- * The topics that need class time, lifted to the top.
- *
- * The ranking below reads best first, which is the order the printed report has
- * always used and the order the mastery sheet's rail uses — but it buries the
- * work at the bottom of the page. This says the same thing in three lines
- * without reversing a reading order teachers already know.
- */
 export function StartHere({
   title,
   items,
@@ -290,20 +245,11 @@ export function StartHere({
   );
 }
 
-/**
- * The band legend, which is the only reason the colours are on the page.
- *
- * The printed report closes on three lines; CWY has five bands, so it closes on
- * five. Every one of them is an instruction, not a definition — a teacher
- * reading the foot of the sheet should be able to plan Monday from it.
- */
 export function BandLegend({
   actions,
   order = BIN_ORDER,
 }: {
   actions: Record<BinColor, string>;
-  /** Reading order, top to bottom. Defaults to Green→Pink; a teacher surface
-   *  that leads with the weakest band passes it reversed. */
   order?: BinColor[];
 }) {
   return (
@@ -321,7 +267,6 @@ export function BandLegend({
   );
 }
 
-/** The bordered block every report sheet is drawn inside. */
 export function SheetFrame({ id, children }: { id: string; children: ReactNode }) {
   return (
     <section
@@ -338,10 +283,6 @@ export function SheetFrame({ id, children }: { id: string; children: ReactNode }
   );
 }
 
-/**
- * The heading that opens each topic block: rank, name and unit, band, average.
- * The blocks are ranked rather than filed under units, so each says its own.
- */
 export function TopicHeading({
   index,
   topicName,

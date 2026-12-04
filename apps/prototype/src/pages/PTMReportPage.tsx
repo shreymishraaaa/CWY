@@ -1,22 +1,3 @@
-/**
- * The parents' evening report — one child, the whole term.
- *
- * Shadows `@/pages/PTMReportPage`, which asked the teacher to press Generate,
- * then drew a report that was rolled end to end (every topic's bands were a
- * dice throw, and every child was told to drill trigonometric identities), and
- * offered a PDF from an endpoint Puppeteer's retirement removed.
- *
- * This one is read, not generated: every figure comes from the papers the
- * child's class actually sat (`buildPtmReport`), through the same walk as the
- * teacher's "Students needing most attention", so the parent is told what the
- * shortlist says. It adds the two things the client asked for that the old
- * page never had — **pressure points** and an **overall band analysis** — and
- * it prints, because the copy that goes home is paper.
- *
- * Scoped like every other teacher read, on the child's own room: a subject
- * teacher's copy says which subjects it covers, so a parent is never handed a
- * Science report believing it is the whole child.
- */
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -53,7 +34,6 @@ function Band({ bin }: { bin: BinColor }) {
   );
 }
 
-/** Up, held or down — read along the ramp, Pink to Green. */
 function movement(start: BinColor, end: BinColor): { word: string; tone: string } {
   const delta = BIN_ORDER.indexOf(start) - BIN_ORDER.indexOf(end);
   if (delta > 0) return { word: 'up', tone: 'var(--green-text)' };
@@ -227,8 +207,6 @@ export function PTMReportPage() {
             <ul className="flex flex-col gap-1.5">
               {r.pressurePoints.map((p) => (
                 <li key={`${p.kind}-${p.topicName}`} className="flex items-baseline gap-2 text-sm">
-                  {/* Recurring is the re-teach band; running out of time is the
-                      slow one — the glyph says which kind before the words do. */}
                   <span
                     className="flex-none"
                     style={{ color: binRamp(p.kind === 'time' ? 'PURPLE' : 'ORANGE').text }}

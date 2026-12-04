@@ -1,7 +1,6 @@
 import { prisma } from '@cwy/db';
 import { finalizeAttempt } from './finalizeAttempt';
 
-/** Apply a teacher's saved decision once, including after the paper was submitted. */
 export async function resolveAnswerReview(tenantId: string, attemptId: string) {
   return prisma.$transaction(async (tx) => {
     const attempt = await tx.attempt.findFirst({
@@ -22,8 +21,6 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
     if (!attempt) throw new Error('Review not found in this tenant');
     if (!attempt.teacherBin || !attempt.reviewReason) throw new Error('No teacher decision saved');
 
-    // UPDATE locks this row. Concurrent consumers re-check reviewedAt after the
-    // first commits, so only one can touch the result or the card's due date.
     const claimed = await tx.attempt.updateMany({
       where: { id: attemptId, reviewedAt: null, isCorrect: null },
       data: { reviewedAt: new Date() },
@@ -49,13 +46,10 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
           answerMethod: attempt.answerMethod,
           submittedAnswer: attempt.submittedAnswer,
           gradedBy: 'human',
-          // Decides only whether the scaffold opens with the bucket the teacher chose.
           journey: attempt.studentPaper.journey,
           allocatedSeconds: question.allocatedSeconds,
           maxMarks: question.maxMarks,
           teacherBin: attempt.teacherBin,
-          // Null on a decision saved as a bucket alone, before marks were asked
-          // for: that one earns the bucket's share, as it did when it was made.
           teacherMarks: attempt.teacherMarks,
           markedById: attempt.reviewedById,
         },
@@ -69,17 +63,6 @@ export async function resolveAnswerReview(tenantId: string, attemptId: string) {
   });
 }
 
-/**
- * A teacher's marks in place of what a written question earned — the AI's, or
- * an earlier teacher's. Only the marks change: the bucket, the review card and
- * its schedule record how the question was reached, which a re-mark does not
- * alter, so nothing here re-runs the ladder (re-running `finalizeAttempt`
- * would reset the card's SM-2 schedule).
- *
- * Idempotent: it sets a value, so a retry or a double-click writes the same
- * row twice. The tenant is part of the lookup. Null when the question has no
- * result in this workspace — not graded yet, or waiting for a review.
- */
 export async function setQuestionMarks(input: {
   tenantId: string;
   studentPaperId: string;

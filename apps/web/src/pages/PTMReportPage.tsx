@@ -1,18 +1,3 @@
-/**
- * The parents' evening report — one child, the whole term.
- *
- * Read, not generated: every figure comes from the child's own sittings
- * (`GET /teacher/students/:id/term-report`), through the same tally as the
- * class console's "Students needing most attention", so the parent is told
- * what the teacher's shortlist says. It carries the two things the client
- * asked for — **pressure points** and an **overall band analysis** — and it
- * prints, because the copy that goes home is paper. (The page it replaced
- * offered a PDF from an endpoint retired with Puppeteer.)
- *
- * Scoped like every other teacher read, on the child's own class: a subject
- * teacher's copy says which subjects it covers, so a parent is never handed a
- * Science report believing it is the whole child.
- */
 import { Fragment } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -55,7 +40,6 @@ function Band({ bin }: { bin: BinColor }) {
   );
 }
 
-/** Up, held or down — read along the ramp, Pink to Green. */
 function movement(start: BinColor, end: BinColor): { word: string; tone: string } {
   const delta = BIN_ORDER.indexOf(start) - BIN_ORDER.indexOf(end);
   if (delta > 0) return { word: 'up', tone: 'var(--green-text)' };
@@ -65,11 +49,9 @@ function movement(start: BinColor, end: BinColor): { word: string; tone: string 
 
 const section = 'border-t px-5 py-4';
 
-/** Where a topic sits, most specific first — "Number Systems · Mathematics". */
 const placeOf = (unitName: string | undefined, subject: string): string =>
   [unitName, subject].filter(Boolean).join(' · ');
 
-/** The heading a run of topics is filed under — "Mathematics › Number Systems". */
 const unitHeading = (t: { subject: string; unitName?: string }): string =>
   [t.subject, t.unitName].filter(Boolean).join(' › ');
 
@@ -237,8 +219,6 @@ export function PTMReportPage() {
             <ul className="flex flex-col gap-1.5">
               {r.pressurePoints.map((p) => (
                 <li key={`${p.kind}-${p.topicName}`} className="flex items-baseline gap-2 text-sm">
-                  {/* Recurring is the re-teach band; running out of time is the
-                      slow one — the glyph says which kind before the words do. */}
                   <span
                     className="flex-none"
                     style={{ color: binRamp(p.kind === 'time' ? 'PURPLE' : 'ORANGE').text }}
@@ -269,9 +249,6 @@ export function PTMReportPage() {
           </Heading>
           <table className="w-full text-left text-sm">
             <tbody>
-              {/* In syllabus order from the server, so each unit's topics arrive
-                  together and are filed under one heading — the subject and the
-                  unit, which is why a row no longer repeats the subject. */}
               {r.progress.map((t, i) => {
                 const move = movement(t.start, t.end);
                 const heading = unitHeading(t);

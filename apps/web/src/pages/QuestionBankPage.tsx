@@ -1,10 +1,3 @@
-// Practice → Question bank: every question the student may practise, by
-// subject · unit · topic · sub-topic — CWY's bank, past board papers, and the
-// papers their teachers set for their class. Practising one (or a sub-topic's
-// worth) opens a practice sitting on the exam ladder, so it counts to their
-// bins and cards. A teacher's paper's questions are listed from the day it is
-// set but open only once the student has submitted that paper: the paper and
-// its questions are two separate things to do.
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -36,8 +29,6 @@ export function QuestionBankPage() {
   const [search, setSearch] = useSearchParams();
   const selected = search.get(SUBTOPIC_PARAM);
   const [subjectId, setSubjectId] = useState<string | null>(null);
-  // On a phone the tree folds away once a sub-topic is open, so its questions
-  // are not below a screenful of topics; "Change sub-topic" brings it back.
   const [browsing, setBrowsing] = useState(false);
   const [error, setError] = useState('');
 
@@ -46,7 +37,6 @@ export function QuestionBankPage() {
     queryFn: () => apiGet<QuestionBankTreeDTO>('/question-bank/tree'),
   });
   const subjects = useMemo(() => tree.data?.subjects ?? [], [tree.data]);
-  // The subject of the open sub-topic, else the one chosen, else the first.
   const subject =
     subjects.find((s) =>
       s.units.some((u) =>

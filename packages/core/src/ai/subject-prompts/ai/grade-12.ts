@@ -1,6 +1,5 @@
 import type { SubjectPrompt } from '../types';
 
-/** Artificial Intelligence, Class 12. Board-neutral: the base prompt names the board. */
 export const aiGrade12: SubjectPrompt = {
   subject: 'ai',
   grade: '12',

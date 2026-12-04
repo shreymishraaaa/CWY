@@ -1,31 +1,3 @@
-/**
- * The mastery sheet — a student's ONE report on one paper.
- *
- * It replaces the five-tab report with the single grid the schools hand out:
- * five bands down the left rail, one row per question, the support the student
- * leaned on in columns, and the marks still waiting at the foot. Everything a
- * tab used to own — marks, question view, topics, time — is a column here.
- *
- * Pure, over rows the loader has already fetched. Every support count is read
- * from what the student actually did, not estimated from the band:
- *
- *   - hints   — the ladder rungs unlocked: every attempt past the first opens
- *               one (the attempt route's own rule), so it is attempts − 1, at
- *               most two;
- *   - theory  — the re-teach content opens on the third attempt;
- *   - cards   — whether finalising left a card in the review queue;
- *   - videos  — what is on hand for the sub-topic: the question's own video
- *               and the school's teacher picks. Video viewing is not tracked
- *               per question, so this is availability, and the column says so
- *               by never exceeding what exists;
- *   - papers  — how often the bank has seen it in board papers.
- *
- * A question the student never reached has no band. It is listed after the
- * five bands, not dropped and not filed under Pink — Pink means three attempts
- * and no solve, and the class report already calls it QNA. Its marks join the
- * Average's denominator once the paper is submitted, by `countsTowardMarks` —
- * the same rule every teacher figure uses, so the two never disagree.
- */
 import type {
   BinColor,
   Board,
@@ -53,7 +25,6 @@ export interface SheetQuestion {
   unitName: string;
   frequencyCount: number;
   commonError: string | null;
-  /** The question's own video plus the school's picks for its sub-topic. */
   videosOnHand: number;
 }
 
@@ -63,7 +34,6 @@ export interface SheetResult {
   attemptsUsed: number;
   overTime: boolean;
   secondsTaken: number;
-  /** A card for this question is still in the review queue. */
   inReview: boolean;
 }
 
@@ -79,7 +49,6 @@ export interface SheetInput {
   mode: PaperMode;
   submittedAt: string | null;
   questions: SheetQuestion[];
-  /** Keyed by question id; absent means the question was not reached. */
   results: Map<string, SheetResult>;
   pendingReviews?: Map<string, string>;
 }
@@ -115,8 +84,6 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
       theory: result && result.attemptsUsed >= 3 ? 1 : 0,
       taskCards: result?.inReview ? 1 : 0,
       bin: result?.bin ?? null,
-      // Full marks leave no error to analyse; an uploaded question may carry
-      // no mistakes yet, and the sheet must not fall over on it.
       commonError: result && missed > 0 ? q.commonError : null,
     };
   });
@@ -131,8 +98,6 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
       s + (countsTowardMarks(r.bin !== null, submitted, Boolean(r.reviewReason)) ? r.maxMarks : 0),
     0,
   );
-  // What is recoverable sits only in Blue, Orange and Pink — summed directly so
-  // the footer shows its own working rather than a subtraction of totals.
   const marksWaiting = round1(
     rows
       .filter((r) => r.bin && !MASTERED.includes(r.bin))
@@ -179,7 +144,6 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
   };
 }
 
-/** One picker card, from the same rows the sheet is built from. */
 export function sheetOption(
   input: Pick<
     SheetInput,
@@ -220,7 +184,6 @@ export function sheetOption(
     subject: input.subject,
     mode: input.mode,
     date: input.date,
-    // The same denominator as the sheet, so the card's figure is its Average.
     percentage: possible ? Math.round((earned / possible) * 100) : 0,
     binCounts,
   };

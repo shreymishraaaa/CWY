@@ -1,21 +1,3 @@
-/**
- * One past paper, in the platform console (/admin/papers/:id).
- *
- * Two shapes of the same editor, because a paper has two lives:
- *
- *  - A DRAFT (`/admin/papers/:id`): every field of every row is editable —
- *    question, options, the correct choice, marks, time, TEAM, video and the
- *    sub-topic — and nothing reaches a student until Publish. A row can be
- *    re-tagged with AI or have its TEAM drafted with AI; both stay editable.
- *  - A PUBLISHED paper (`?kind=paper`), seeded or published here: its help and
- *    its tag stay editable question by question, and its whole help can be
- *    downloaded and uploaded as one `cwy.paperhelp/1` file. Its key is held
- *    still: changing a question, its options or its answer needs an explicit
- *    "Change answer key", because sittings already recorded are not re-marked.
- *
- * Each question is the teacher's own `PaperItemEditor`, so a row means the same
- * thing in every console.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -63,7 +45,6 @@ function useConcepts(subjectId: string | null | undefined) {
   return useMemo(() => query.data ?? [], [query.data]);
 }
 
-/** What a tag result says on the page. */
 function tagMessage(index: number, result: PlatformTagResult): string {
   if (!result.tag)
     return `Q${index}: ${result.note ?? 'No sub-topic found — choose one with ✎ Change.'}`;
@@ -82,7 +63,6 @@ export function PlatformPaperEditorPage() {
   );
 }
 
-/** A question-bank set is reviewed in this same editor; its way back is the bank's list. */
 export const BANK_LIST_PATH = '/admin/question-bank';
 export const BANK_LIST_KEY = ['platform', 'bank-sets'] as const;
 
@@ -92,8 +72,6 @@ const crumbs = (title: string, kind: CustomPaperKind = 'PAPER') => [
     : { label: 'Past papers', to: '/admin/papers' },
   { label: title },
 ];
-
-// ─────────────────────────── a draft ───────────────────────────
 
 function DraftEditor({ draftId }: { draftId: string }) {
   const draft = useQuery({
@@ -120,7 +98,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   const [error, setError] = useState('');
   const concepts = useConcepts(detail.subjectId);
 
-  // Re-seed from a refetch (the PDF finished reading) — local state only, never a write.
   useEffect(() => {
     if (!dirty) {
       setItems(fromServer(detail.items));
@@ -132,12 +109,10 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   const key = ['platform', 'paper-draft', detail.id];
   const bank = detail.kind === 'BANK';
   const editable = ['draft', 'review', 'done', 'failed'].includes(detail.status);
-  // Per-row AI and publish need a paper that has been read (or typed).
   const reviewable = ['draft', 'review', 'done'].includes(detail.status);
 
   const body = () => ({
     title: title.trim() || detail.title,
-    // A bank set has no exam year; the API refuses one.
     ...(!bank && /^\d{4}$/.test(year) ? { examYear: Number(year) } : {}),
     items: serializeItems(items),
   });
@@ -149,7 +124,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     void queryClient.invalidateQueries({ queryKey: bank ? BANK_LIST_KEY : LIST_KEY });
   };
 
-  /** Anything unsaved goes up first, so the server reads what is on the screen. */
   const flush = async () => {
     if (!dirty) return;
     accept(await apiPatch<PlatformPaperDraftDTO>(`/platform/papers/drafts/${detail.id}`, body()));
@@ -181,7 +155,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     },
     onSuccess: (result) => {
       if (bank || !result.paperId) {
-        // No paper to open: the set itself now reads as published, here.
         void queryClient.invalidateQueries({ queryKey: BANK_LIST_KEY });
         void queryClient.invalidateQueries({ queryKey: key });
         setMessage(`Published ${result.questionCount} questions into the question bank.`);
@@ -221,7 +194,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
-  // One row's similar questions — what a student meets at tries 2 and 3.
   const similar = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -239,7 +211,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
-  // One row's YouTube videos, found again — what the upload found for every row.
   const videos = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -258,8 +229,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     onError: fail,
   });
 
-  // Marking schemes, written by AI from each row's own answer: one written
-  // row's (an index), or every written row that has none.
   const schemes = useMutation({
     mutationFn: async (index?: number) => {
       await flush();
@@ -314,8 +283,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     setMessage('');
   };
 
-  // The paper's figures, found in its PDF and cut into their questions and
-  // options. Every field is held still until it ends (`busy`).
   const findPictures = useFindPictures({
     endpoint: `/platform/papers/drafts/${detail.id}/figures`,
     beforeStart: flush,
@@ -345,8 +312,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
     schemes.isPending ||
     findPictures.running;
   const untagged = items.filter((i) => !concepts.some((c) => c.subtopicId === i.subtopicId));
-  // Written questions a student's answer would be marked against the model
-  // answer alone — what "Generate marking schemes" fills.
   const schemeless = items.filter(lacksMarkingScheme);
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
 
@@ -451,7 +416,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
                 />
               )}
             </Field>
-            {/* A bank set is no board's paper: it has no year. */}
             {!bank && (
               <Field label="Exam year">
                 {({ id }) => (
@@ -610,9 +574,6 @@ function DraftReview({ detail }: { detail: PlatformPaperDraftDTO }) {
   );
 }
 
-// ─────────────────────────── a published paper ───────────────────────────
-
-/** Hand the browser a JSON document to save. */
 function download(fileName: string, value: unknown) {
   const blob = new Blob([`${JSON.stringify(value, null, 2)}\n`], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -767,7 +728,6 @@ function PublishedReview({ paper }: { paper: PublishedPaperDTO }) {
         `Help file applied: ${result.updated} question${result.updated === 1 ? '' : 's'} changed, ${result.unchanged} already matched.`,
       );
       setError('');
-      // The rows on screen are now behind; reload them unless one is mid-edit.
       const fresh = await apiGet<PublishedPaperDTO>(`/platform/papers/published/${paper.id}`);
       setItems((current) =>
         current.map((row) =>
@@ -892,7 +852,6 @@ function PublishedReview({ paper }: { paper: PublishedPaperDTO }) {
                 setMessage('');
               }}
               onTypeChange={() => undefined}
-              // The Answer part is the key: AI may draft it only once the key is open.
               onGenerate={(parts, mode) => {
                 const allowed = open ? parts : parts.filter((p) => p !== 'A');
                 if (allowed.length === 0)

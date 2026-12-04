@@ -1,24 +1,3 @@
-// Compete With Yourself (CWY) — core data layer.
-//
-// MVP scope: Grades 10 & 12 only · Boards ICSE & CBSE only.
-// The Grade enum (TEN | TWELVE) IS the database-level enforcement of the
-// "grade must be 10 or 12" rule — Postgres rejects any other value at the
-// column type level.
-//
-// Migrated from the pre-monorepo schema. Two structural changes came with the
-// move off Keycloak, both of which fix defects the old schema documented but
-// could not fix while identity lived in another system:
-//
-//   1. Identity is a real table. Better Auth owns `User`/`Session`/`Account`/
-//      `Verification` here in PostgreSQL. The old `UserProfile` table has been
-//      folded into `User`, so there is exactly one row per person instead of a
-//      provider record plus a shadow profile that could disagree.
-//   2. Student ownership is enforced by foreign keys. Previously every
-//      `studentId` was a bare Keycloak subject with no FK, and the old schema
-//      carried an explicit warning that a provider rebuild would silently
-//      detach every student's entire history — papers, bins, garden, streaks —
-//      with no error anywhere. Those columns now reference `User.id`.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -26,12 +5,8 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  // Migrations bypass any connection pooler and hit the writer directly.
-  // Locally (no pooler) DIRECT_URL == DATABASE_URL.
   directUrl = env("DIRECT_URL")
 }
-
-// ─────────────────────────────── Enums ───────────────────────────────
 
 enum BinColor {
   GREEN
@@ -74,11 +49,6 @@ enum TimerMode {
   ENFORCED
 }
 
-/// How a sitting's attempt ladder runs, fixed when the sitting starts so a
-/// paper in progress across a deploy finishes on the flow it began with.
-/// SAME_QUESTION: every try is the paper's question, and help opens only after
-/// a wrong try. SIMILAR_QUESTIONS: tries 2 and 3 are similar questions from the
-/// paper question's group, and help follows every try, right or wrong.
 enum AttemptJourney {
   SAME_QUESTION
   SIMILAR_QUESTIONS
@@ -90,15 +60,6 @@ enum PeerStatus {
   DONE
 }
 
-// Boards and grades are DATA, not enums. They began as `enum Board { ICSE CBSE }`
-// and `enum Grade { TEN TWELVE }` — the MVP scope enforced by the database type
-// itself — and became tables so a platform operator can add a board or a grade
-// from the curriculum console without a migration.
-//
-// Every board/grade column is still a plain code (`'CBSE'`, `'TEN'`) with a
-// foreign key here, so no stored value changed, and `curriculumKey()` builds
-// exactly the keys it always did. A code is immutable once used: the keys of
-// every curriculum node and the content tagged with them are built from it.
 model CurriculumBoard {
   code      String   @id
   label     String
@@ -128,7 +89,6 @@ model CurriculumBoard {
 
 model CurriculumGrade {
   code      String   @id
-  /// What a person reads — "Grade 9". Keys use `gradeLabel(code)`, never this.
   label     String
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
@@ -153,17 +113,7 @@ model CurriculumGrade {
   questionReportRows           QuestionReport[]
 }
 
-// ───────────────────────────── Tenancy ─────────────────────────────
-//
-// The global `Role` enum this replaces conflated two unrelated questions: what
-// a person may do to the PLATFORM, and what they may do INSIDE one school. That
-// is why `role === 'ADMIN'` worked as an all-data bypass — there was no third
-// value to mean "administers exactly one school". PlatformRole and
-// MembershipRole are deliberately disjoint, and nothing maps between them.
-
 enum TenantType {
-  // CWY's own B2C workspace at the root domain. Exactly one row, enforced by a
-  // partial unique index in the migration.
   FIRST_PARTY
   SCHOOL
 }
@@ -174,15 +124,12 @@ enum TenantStatus {
   ARCHIVED
 }
 
-// What a person may do to the platform itself. USER is everybody normal — the
-// overwhelming majority of rows — and grants nothing beyond their memberships.
 enum PlatformRole {
   USER
   PLATFORM_ADMIN
   PLATFORM_SUPER_ADMIN
 }
 
-// What a person may do inside ONE tenant. Never a property of User.
 enum MembershipRole {
   SCHOOL_ADMIN
   COUNSELLOR
@@ -190,7 +137,6 @@ enum MembershipRole {
   STUDENT
 }
 
-// A suspended or left membership keeps its history; only ACTIVE authorizes.
 enum MembershipStatus {
   INVITED
   ACTIVE
@@ -198,16 +144,11 @@ enum MembershipStatus {
   LEFT
 }
 
-// Who owns recovery for a credential. TENANT_MANAGED is the school-issued
-// student who may have no email address at all; SELF_MANAGED is everyone whose
-// password only they can reset.
 enum CredentialMode {
   SELF_MANAGED
   TENANT_MANAGED
 }
 
-// What appears at a school's student URL. Knowing a school URL is not proof of
-// membership, so CLOSED — not OPEN_APPROVAL — is the default.
 enum SignupPolicy {
   CLOSED
   ROSTER_ACTIVATION
@@ -215,18 +156,11 @@ enum SignupPolicy {
   OPEN_APPROVAL
 }
 
-// Curriculum and seeded papers are GLOBAL; anything a teacher authors is TENANT
-// and carries an ownerTenantId. A CHECK constraint in the migration enforces
-// that the two fields agree, because a GLOBAL row with an owner (or vice versa)
-// is invisible to every query written against either meaning.
 enum ContentVisibility {
   GLOBAL
   TENANT
 }
 
-// School-local login identifiers. EMAIL is the self-managed case; the other
-// three are unique only WITHIN a tenant, so "1234" may be a different student
-// at two schools.
 enum LoginIdentifierType {
   EMAIL
   USERNAME
@@ -234,8 +168,6 @@ enum LoginIdentifierType {
   ROLL_NUMBER
 }
 
-// Append-only audit actions. Kept an enum so a typo cannot silently create a
-// new action nobody queries for.
 enum AuditAction {
   TENANT_CREATED
   TENANT_UPDATED
@@ -260,17 +192,12 @@ enum AuditAction {
   SUPPORT_ACCESS
 }
 
-// Why a student's board+grade changed. ONBOARDING stamps the first period;
-// CORRECTION means the questionnaire answer was wrong and the scope it opened
-// was never real; PROGRESSION means the student genuinely moved on and the
-// closed period is history worth keeping.
 enum ScopeChangeReason {
   ONBOARDING
   CORRECTION
   PROGRESSION
 }
 
-// Band level for a (student, topic) within one board+grade combination.
 enum BandLevel {
   GREEN
   BLUE
@@ -289,17 +216,11 @@ enum NotificationType {
   PARENT_DIGEST
 }
 
-/// What a staff email is about. See `StaffEmail`.
 enum StaffEmailKind {
-  /// A teacher's daily: answers waiting in their review queue.
   REVIEW_WAITING
-  /// A class teacher's weekly: who sat the week's papers, who did not, who is in Pink.
   CLASS_WEEKLY
-  /// A school admin's weekly: papers, sittings, and classes falling behind.
   SCHOOL_WEEKLY
-  /// A platform super admin's alert: email that failed to send.
   MAIL_FAILURE
-  /// A platform super admin's alert: a school was created.
   SCHOOL_CREATED
 }
 
@@ -309,9 +230,6 @@ enum HomeworkStatus {
   COMPLETED
 }
 
-// What a teacher's pick is FOR. A video is curation — marked for the next
-// teacher who opens the sub-topic. Practice is assignment — the homework
-// generator hands it to exactly the children who are Orange or Pink there.
 enum ResourcePickKind {
   VIDEO
   PRACTICE
@@ -337,19 +255,6 @@ enum JobState {
   failed
 }
 
-// ─────────────────────── Identity (Better Auth) ───────────────────────
-//
-// Better Auth owns the four tables below. `User` additionally carries the
-// application's own fields, declared to Better Auth as `additionalFields` in
-// apps/api/src/auth.ts — keeping them here rather than in a separate profile
-// table means authorization reads role/board/grade/school from the same row the
-// session already resolves, with no second query and nothing to drift.
-//
-// This also removes a specific old bug: board/grade/school used to be mirrored
-// onto provider token claims, and claims lagged a refresh behind a profile
-// save, which is what made onboarding re-prompt students who had already
-// completed it.
-
 model User {
   id            String  @id @default(cuid())
   name          String
@@ -357,14 +262,6 @@ model User {
   emailVerified Boolean @default(false)
   image         String?
 
-  // ── Platform-level identity ──
-  //
-  // What remains on User is only what is true of the PERSON regardless of which
-  // workspace they are acting in. Role, board, grade, school and teacher subject
-  // all moved to TenantMembership and its profile rows, because every one of
-  // them is contextual: the same person can be a Grade 12 student in a school
-  // tenant and a Grade 10 student in the first-party tenant, and neither answer
-  // is "their" board.
   platformRole PlatformRole @default(USER)
 
   firstName String?
@@ -373,31 +270,16 @@ model User {
   phone       String?
   parentEmail String?
 
-  // ── Credential ownership ──
-  //
-  // Who may reset this password. SELF_MANAGED means only the person (or a
-  // platform super admin through an audited break-glass flow). TENANT_MANAGED
-  // means the school named by credentialManagerTenantId issues and resets it —
-  // the roster student who may have no email address at all.
   credentialMode            CredentialMode @default(SELF_MANAGED)
   credentialManagerTenantId String?
 
-  // Set when a temporary password is issued. The web app blocks every other
-  // managed-account route until it is cleared.
   mustChangePassword Boolean   @default(false)
   passwordChangedAt  DateTime?
 
-  // True for the reserved bootstrap super admin reconciled from the environment
-  // on every API startup. The UI must refuse to edit, demote or delete this row;
-  // the environment, not the database, is authoritative for it.
   isBootstrapAdmin Boolean @default(false)
 
-  // Stamped once the sign-up questionnaire has been answered. Only consulted for
-  // self-serve B2C signup — a school-provisioned student is onboarded by the
-  // staff member who created them, so their membership is ACTIVE from birth.
   onboardedAt DateTime?
 
-  // Better Auth admin plugin.
   banned     Boolean?
   banReason  String?
   banExpires DateTime?
@@ -411,8 +293,6 @@ model User {
   auditActorEvents  TenantAuditLog[]        @relation("AuditActor")
   auditTargetEvents TenantAuditLog[]        @relation("AuditTarget")
 
-  // Student-owned data. These relations are the foreign keys the old schema
-  // could not have.
   studentPapers     StudentPaper[]
   reviewedAttempts  Attempt[]        @relation("AttemptReviewer")
   markedResults     QuestionResult[] @relation("QuestionResultMarker")
@@ -439,27 +319,6 @@ model User {
   @@index([credentialManagerTenantId])
 }
 
-// Every board+grade a student has ever been in, as a closed interval.
-//
-// Now owned by a MEMBERSHIP rather than a user. The same person can be a Grade
-// 12 CBSE student at their school and a Grade 10 ICSE student in the first-party
-// tenant, and those are two independent academic histories — keyed on studentId
-// alone they would interleave into one nonsensical sequence of promotions.
-//
-// StudentMembershipProfile.board/grade remain the hot read for scoping; nothing
-// in the request path consults this table. But those columns only ever describe
-// *now*, and without a period record a student's history collapses into one
-// undifferentiated pile with no way to tell a genuine promotion from a fixed
-// onboarding typo, and no way to label an archived report with the cohort it was
-// earned in.
-//
-// The open period (`endedAt IS NULL`) is the current one. Deliberately derived
-// rather than an `isCurrent` boolean, which would be a second source of truth
-// able to disagree with `endedAt`. A partial unique index in the migration
-// enforces at most one open period per MEMBERSHIP.
-//
-// (board, grade) alone cannot serve as the year key: a repeated grade or a
-// mid-year correction produces the same pair twice.
 model StudentScopePeriod {
   id           String            @id @default(cuid())
   tenantId     String
@@ -493,7 +352,6 @@ model Session {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Better Auth admin plugin (impersonation).
   impersonatedBy String?
 
   createdAt DateTime @default(now())
@@ -510,7 +368,6 @@ model Account {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Hashed credential for the email+password provider.
   password String?
 
   accessToken           String?
@@ -539,48 +396,23 @@ model Verification {
   @@index([identifier])
 }
 
-// ──────────────────────── Tenancy & membership ────────────────────────
-//
-// A tenant is the ownership boundary for every mutable product record. The
-// pre-tenancy code used `User.school`, a slugified free-text string the student
-// typed at onboarding, as if it were one — which meant a student could join a
-// school by spelling its name correctly. A slug is routing data; only a foreign
-// key is an authorization boundary.
-
 model Tenant {
   id     String       @id @default(cuid())
   type   TenantType   @default(SCHOOL)
   status TenantStatus @default(ACTIVE)
 
   name String
-  // Immutable after activation. Renaming a slug would silently hand an old
-  // school's bookmarks and audit trail to whoever claimed the name next; change
-  // `name` instead, or add an alias model if redirects ever become necessary.
   slug String @unique
 
   signupPolicy SignupPolicy @default(CLOSED)
 
-  // ── Policy ──
-  // Whether a teacher (not just an admin) may create students and issue
-  // password resets, and only ever within their own assigned classrooms. Both
-  // default off: the safe answer for a school that has not thought about it.
   teachersMayCreateStudents Boolean @default(false)
   teachersMayResetStudents  Boolean @default(false)
-  // Whether a school-managed student may edit their own display name.
-  // Retired, awaiting a contract migration: a school student's name is fixed
-  // once entered, whatever the school would allow. Never read it again.
   studentsMayEditOwnName    Boolean @default(false)
 
-  // Branding actually consumed by the login surface. Anything the UI does not
-  // read does not belong here.
   logoUrl    String?
   themeColor String?
 
-  /// The school's own academic year. CWY opens and publishes years (the
-  /// syllabus); a school moves onto a published one when ITS year starts —
-  /// "Start 2027-28" in the school console — and runs on it until the next.
-  /// Null only for a row older than this column, which reads the global active
-  /// year.
   currentAcademicYearId String?
   currentAcademicYear   AcademicYear? @relation("TenantCurrentYear", fields: [currentAcademicYearId], references: [id], onDelete: Restrict)
 
@@ -598,8 +430,6 @@ model Tenant {
   chapterOfferings   TenantChapterOffering[]
   subTopicExclusions TenantSubTopicExclusion[]
 
-  // Always empty today — the curriculum is CWY-maintained and a school selects
-  // from it. Present so school-authored curriculum is a policy change later.
   ownedSubjects  Subject[]
   ownedUnits     Unit[]
   ownedTopics    Topic[]
@@ -635,10 +465,6 @@ model Tenant {
   @@index([type, status])
 }
 
-/// The boards a school teaches — set by CWY when the school is created, and
-/// changed only by a platform operator. The school's curriculum selection may
-/// tick grades and topics under these boards and no other: a principal chooses
-/// WHAT they teach, never which board.
 model TenantBoard {
   tenantId String
   board    String
@@ -651,16 +477,9 @@ model TenantBoard {
   @@id([tenantId, board])
 }
 
-// A custom hostname pointing at a tenant. The platform-controlled
-// `:slug.domain.com` form is derived from Tenant.slug and needs no row here —
-// this table exists only for schools bringing their own domain.
-//
-// `verifiedAt` is load-bearing: an unverified hostname must never resolve, or
-// anyone who can point DNS at the platform can claim a tenant's login page.
 model TenantDomain {
   id       String @id @default(cuid())
   tenantId String
-  // Normalized lowercase, no port, no trailing dot.
   hostname String @unique
 
   verifiedAt DateTime?
@@ -674,8 +493,6 @@ model TenantDomain {
   @@index([tenantId])
 }
 
-// A person's role and status inside ONE tenant. This is the row every
-// authorization decision reads; `User` alone can no longer answer "may they".
 model TenantMembership {
   id       String           @id @default(cuid())
   tenantId String
@@ -683,14 +500,8 @@ model TenantMembership {
   role     MembershipRole
   status   MembershipStatus @default(ACTIVE)
 
-  // Audit provenance: which membership provisioned this one. Null for the first
-  // admin of a tenant (created by a platform operator) and for self-serve B2C
-  // signups.
   createdByMembershipId String?
 
-  /// Created by a CWY platform operator — a school's first admin, or one CWY
-  /// put in to replace them. Nobody inside the school can suspend, remove or
-  /// demote this membership; only CWY can, through support.
   provisionedByPlatform Boolean @default(false)
 
   joinedAt DateTime  @default(now())
@@ -714,16 +525,11 @@ model TenantMembership {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // One membership per person per tenant. A person who leaves and returns
-  // reuses this row (status LEFT → ACTIVE) rather than accumulating duplicates
-  // that would each answer "may they" differently.
   @@unique([tenantId, userId])
   @@index([tenantId, role, status])
   @@index([userId, status])
 }
 
-// The academic identity of one student inside one tenant. Board and grade live
-// here, not on User: they are the answer to "what is this person studying HERE".
 model StudentMembershipProfile {
   id           String @id @default(cuid())
   membershipId String @unique
@@ -735,14 +541,9 @@ model StudentMembershipProfile {
   gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
   section         String?
-  // School-local roster numbers. Unique within a tenant only — see the partial
-  // unique indexes in the migration, which skip NULLs so an unnumbered student
-  // does not collide with every other unnumbered student.
   admissionNumber String?
   rollNumber      String?
 
-  // Set when a roster-created student first chooses their own password. Until
-  // then the account exists but has never been used by the student.
   activatedAt DateTime?
 
   membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
@@ -755,31 +556,19 @@ model StudentMembershipProfile {
   @@index([tenantId, rollNumber])
 }
 
-// A class within a school. Classroom enrollment — not paper history — is what
-// makes a student a teacher's student.
 model Classroom {
   id             String @id @default(cuid())
   tenantId       String
   academicYearId String
 
-  // Roster-facing identity: `grade-10_a`, or `grade-10` where the tenant has no
-  // sections (the first-party workspace). This — not the cuid — is what a bulk
-  // import names, so it has to be something an admin can type from a
-  // spreadsheet, and it is derived once by `classroomCode()` in @cwy/config
-  // rather than assembled at each call site.
   code     String
   name     String
   board    String
   boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade    String
   gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  // Optional because schools label sections inconsistently and some do not
-  // stream at all. Free text for the same reason: 'A', '1', 'Blue' are all real.
   section  String?
 
-  /// The class teacher: a relationship to THIS room, not a role. They read
-  /// every subject's work in it and look after its roster — what a subject
-  /// teacher (a ClassroomTeacherScope row) does not.
   classTeacherMembershipId String?
 
   archivedAt DateTime?
@@ -797,30 +586,12 @@ model Classroom {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // The code is the import key, so it must be unambiguous within the workspace
-  // for the year — two 'grade-10_a' rows would make an import row mean two
-  // different classes.
   @@unique([tenantId, academicYearId, code])
   @@unique([tenantId, academicYearId, name])
   @@index([tenantId, board, grade])
   @@index([tenantId, academicYearId])
 }
 
-// WHAT a teacher teaches in ONE classroom. This replaces the tenant-wide
-// `TeacherAssignment`, which could only say "Priya teaches Mathematics
-// somewhere in this school" — never "Priya teaches Algebra to 10-A while Rahul
-// takes Geometry", which is the split Indian schools actually run from Class 9
-// upward, and which decides who may set a paper and who may read its results.
-//
-// A null `unitId` means the whole subject. It is not the same as a row per
-// unit: "all of Mathematics" has to keep meaning all of it when next year's
-// curriculum adds a unit, and an enumerated set would silently not.
-//
-// This is ALSO the answer to the coarser question "is this teacher on this
-// class at all" — `teacherScope: { some: { membershipId } }`. A ClassroomTeacher
-// row saying exactly that existed briefly and has been deleted: it was derived
-// from these rows and written in the same transaction, which is two records of
-// one fact and a standing invitation for them to disagree.
 model ClassroomTeacherScope {
   id           String  @id @default(cuid())
   tenantId     String
@@ -837,10 +608,6 @@ model ClassroomTeacherScope {
   createdAt DateTime @default(now())
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
-  // Postgres treats NULLs as distinct in a unique index, so this constrains the
-  // per-unit rows only. The "whole subject" row is kept single, and kept from
-  // coexisting with per-unit rows for the same subject, by the replace-in-full
-  // write in the route — neither is something a unique index can say.
   @@unique([classroomId, membershipId, subjectId, unitId])
   @@index([tenantId, classroomId])
   @@index([membershipId])
@@ -866,17 +633,6 @@ model ClassroomEnrollment {
   @@index([tenantId])
 }
 
-// WHICH of CWY's curriculum a tenant actually runs.
-//
-// Selection, not authorship: the tree belongs to the platform and these two
-// tables are a school ticking boxes against it. They are what every
-// tenant-facing dropdown reads, so a school that does not offer Class 12 cannot
-// create a Class 12 classroom, assign a teacher to it, or import a student into
-// one — the absence propagates instead of being re-checked per screen.
-//
-// Subject and unit selection are DERIVED, not stored: a subject is offered when
-// any chapter beneath it is. One less table to keep consistent, at the cost of
-// not being able to offer a subject with no chapters — which is not a thing.
 model TenantGradeOffering {
   id             String          @id @default(cuid())
   tenantId       String
@@ -910,17 +666,6 @@ model TenantChapterOffering {
   @@index([topicId])
 }
 
-// A sub-topic a school SKIPS inside a topic it offers.
-//
-// An exclusion rather than a second offering list, because sub-topics follow
-// their topic: a school that offers "Quadratic Equations" gets every sub-topic
-// CWY adds to it later without anyone ticking it, and only what it has
-// deliberately unticked stays out. An offering list would need a fourth
-// "follow" moment in offerings.ts and would silently withhold every new
-// sub-topic from every school until it got one.
-//
-// Meaningless without the topic's own offering, and read only together with it
-// — see `offeredSubTopicWhere` in packages/db/src/offerings.ts.
 model TenantSubTopicExclusion {
   id         String @id @default(cuid())
   tenantId   String
@@ -936,13 +681,6 @@ model TenantSubTopicExclusion {
   @@index([subtopicId])
 }
 
-// How a school-local login ID resolves to a person.
-//
-// The whole point of this table is that `identifierNormalized` is unique per
-// TENANT, not globally: admission number 1234 is a different student at two
-// schools, and both must be able to log in by typing 1234. Normalization is
-// defined once in packages/config and shared by creation and login — if the two
-// ever disagree, a student who was created successfully can never sign in.
 model TenantLoginIdentifier {
   id       String              @id @default(cuid())
   tenantId String
@@ -950,7 +688,6 @@ model TenantLoginIdentifier {
   type     LoginIdentifierType
 
   identifierNormalized String
-  // What the school typed, preserved for display. Never used for lookup.
   displayIdentifier    String
 
   active Boolean @default(true)
@@ -966,9 +703,6 @@ model TenantLoginIdentifier {
   @@index([tenantId, type])
 }
 
-// Append-only. Never records passwords, reset tokens, answer keys or raw
-// request bodies — `metadata` is assembled field by field at each call site,
-// never spread from an incoming body.
 model TenantAuditLog {
   id       String  @id @default(cuid())
   tenantId String?
@@ -983,7 +717,6 @@ model TenantAuditLog {
   targetResourceId   String?
 
   metadata  Json?
-  // Ties an audit row back to the request that produced it.
   requestId String?
 
   tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: SetNull)
@@ -999,45 +732,6 @@ model TenantAuditLog {
   @@index([action, createdAt])
 }
 
-// ─────────────────────────── Curriculum ───────────────────────────
-
-// ───────────────────────── Curriculum ─────────────────────────
-//
-// Six levels, and every one of them addressable by a dotted key:
-//
-//   Board · AcademicYear · Grade · Subject · Unit · Chapter(Topic) · SubTopic
-//   cbse  · 2026-27      · 10    · maths   · algebra · quadratic-equations · nature-of-roots
-//
-// TWO keys per node, and the difference between them is what makes a syllabus
-// roll-over cheap:
-//
-//   `key`        the full path INCLUDING the year. Globally unique. This is the
-//                upsert key — seeding, an import, or an admin re-running the
-//                same authoring step all land on the same row instead of
-//                creating a second copy, which is the whole reason it exists.
-//
-//   `conceptKey` the same path with the YEAR SEGMENT REMOVED. Stable across
-//                years, and therefore what content is tagged with. Cloning
-//                CBSE 10 Mathematics into 2027-28 mints new rows with new
-//                `key`s and the SAME `conceptKey`s, so every question already
-//                written against those chapters is carried into the new year by
-//                the tag it already has — no per-year link rows to duplicate,
-//                and nothing to re-tag when a chapter is genuinely new.
-//
-// Slugs are IMMUTABLE once created; `name` is the editable display label. A slug
-// is a path segment and the paths are baked into every question's conceptKey,
-// so renaming one would silently detach content — the same reasoning that makes
-// Tenant.slug immutable.
-//
-// `visibility` + `ownerTenantId` are present and, today, always GLOBAL/null:
-// the curriculum is CWY-maintained and a school SELECTS from it (see
-// TenantGradeOffering / TenantChapterOffering). They are here so that school-
-// authored units and chapters become a policy change rather than a migration,
-// and they carry the same agreement CHECK as Question.
-
-// One academic year of the curriculum. Free-text label because Indian academic
-// years are not calendar years and are written inconsistently ("2026-27",
-// "2026-2027"); `slug` is the normalized form that appears in a node key.
 model AcademicYear {
   id    String @id @default(cuid())
   label String @unique
@@ -1046,15 +740,11 @@ model AcademicYear {
   startsOn DateTime?
   endsOn   DateTime?
 
-  // Exactly one row is current. Enforced by a partial unique index in the
-  // migration, not by convention, because "the active year" is read on every
-  // classroom create and two of them would be resolved arbitrarily.
   isActive Boolean @default(false)
 
   subjects   Subject[]
   classrooms Classroom[]
   offerings  TenantGradeOffering[]
-  /// Schools running this as their current year.
   tenants    Tenant[]              @relation("TenantCurrentYear")
 
   createdAt DateTime @default(now())
@@ -1096,9 +786,6 @@ model Subject {
   @@index([academicYearId, board, grade])
 }
 
-// A syllabus unit — 'Algebra', 'Trigonometry'. New level: it is what a teacher
-// is actually assigned a slice of, since a school splitting Mathematics between
-// two teachers splits it by unit and never by chapter.
 model Unit {
   id         String @id @default(cuid())
   subjectId  String
@@ -1125,24 +812,15 @@ model Unit {
   @@index([conceptKey])
 }
 
-// A chapter. Named `Topic` in the schema because every attempt, band, task card
-// and report already joins through that name; 'Chapter' is what the UI says.
 model Topic {
   id        String @id @default(cuid())
   unitId    String
-  // Denormalized from `unit.subjectId`. Kept because the dashboard, study plan,
-  // notifications, scaffold and diagnostic all group by subject and would
-  // otherwise pay a second join on every read. Written only by the curriculum
-  // service, which sets it from the unit it is creating under.
   subjectId String
 
   name       String
   slug       String
   key        String
   conceptKey String
-  // Curriculum sequence within the subject (0-based). Powers Scaffold Mode's
-  // "previous chapters" concept — topics with a lower order are candidate
-  // prerequisites for a later one.
   order      Int    @default(0)
 
   visibility    ContentVisibility @default(GLOBAL)
@@ -1197,12 +875,6 @@ model SubTopic {
 model Question {
   id         String          @id @default(cuid())
   subtopicId String
-  // The year-independent curriculum address this question teaches — the
-  // subtopic's `conceptKey`. `subtopicId` points at ONE year's row and is what
-  // cascades and what the exam/practice reads join through; `conceptKey` is what
-  // survives a syllabus roll-over and therefore what carries the question into
-  // next year's tree. Both are written together by the curriculum service, from
-  // the same subtopic, so they cannot disagree.
   conceptKey String
   board      String
   boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
@@ -1213,44 +885,23 @@ model Question {
   allocatedSeconds Int
   maxMarks         Float
 
-  // Set by the teacher, and display-only — it says HOW to answer, not what, so
-  // it ships with the question before submission. Null means none.
   wordLimit           Int?
-  // RETIRED — the written-answer reading window, removed with its countdown.
-  // Nothing reads or writes it; it stays only so a rolling deploy's old
-  // instances keep working (expand/contract, rule 10). Drop it in the next
-  // contract migration. Do not wire it back up.
   answerUnlockSeconds Int?
 
-  // Classification metadata (safe to expose to clients — never answer-key data).
   difficulty Difficulty?
   tags       String[]    @default([])
 
-  // The question prompt shown to students (may contain LaTeX in $…$).
   prompt String?
 
-  // Answer-key fields. NEVER serialized to the client before submission.
-  // CONTRACT: the MCQ answer key is `correctOptionIdx` ONLY. The `options`
-  // array is display text shipped to the client by design, so authors must keep
-  // it a plain list of option strings and never embed which one is correct.
   options          Json?
   correctOptionIdx Int?
   correctAnswer    String?
 
-  // Learning-support refs, revealed progressively by the attempt ladder.
   tipsText       String?
   strongHintText String?
   theoryRef      String?
   videoRef       String?
-  // The YouTube videos found for this question when its paper was uploaded,
-  // as `VideoDTO`s: two to five, played in the exam's own player once the
-  // ladder opens the help after try 2. Empty for a question nobody searched
-  // for, which falls back to a live search on `videoRef`.
   videos         Json[]  @default([])
-  // The pictures that are part of the question, as `QuestionImageItem`s
-  // ({ key, width, height, alt } — never a URL, which is signed per read): a
-  // figure cropped from its paper, or one its teacher added. Shipped with the
-  // question from the first try, unlike the help fields around it.
   images         Json[]  @default([])
   scaffoldSetRef String?
   workedExamples Json[]
@@ -1260,18 +911,9 @@ model Question {
   boardYears     Int[]
   frequencyCount Int   @default(0)
 
-  // Seeded curriculum is GLOBAL and visible to every tenant in the board+grade.
-  // A question a teacher materializes belongs to their school alone. The CHECK
-  // constraint in the migration keeps the two columns agreeing — a GLOBAL row
-  // with an owner would be returned by the global query AND leak into one
-  // tenant's, which is exactly the bug the pair exists to prevent.
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
-  // The questions that may stand in as tries 2 and 3 for this one, and it for
-  // them. Members are made similar by construction (`linkSimilarQuestions` in
-  // @cwy/db checks every attribute with `similarityMismatch`); the group itself
-  // carries only whose it is.
   variantGroupId String?
 
   subtopic        SubTopic              @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
@@ -1286,28 +928,16 @@ model Question {
   @@index([variantGroupId])
   @@index([subtopicId])
   @@index([board, grade])
-  // Supports the `board+grade ORDER BY frequencyCount DESC` pick used by
-  // practice, drills, homework generation and scaffold.
   @@index([board, grade, frequencyCount])
   @@index([ownerTenantId, board, grade])
   @@index([visibility, board, grade])
-  // Cross-year content resolution: "everything ever written for this chapter".
   @@index([conceptKey])
 }
 
-/// A set of interchangeable questions: same sub-topic, type, difficulty, marks
-/// and time, different wording, numbers or options. One is a paper's question;
-/// the rest are what a sitting shows at tries 2 and 3 instead of repeating it.
-///
-/// Whose the group is follows the same GLOBAL/TENANT pair as its questions, and
-/// `variant_group_visibility_owner_chk` keeps it consistent: a school's similar
-/// questions are never served to another school, and a school never extends a
-/// CWY group.
 model QuestionVariantGroup {
   id            String            @id @default(cuid())
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
-  // Audit stamp, like Paper.createdBy: the teacher or operator who published it.
   createdBy     String
 
   ownerTenant Tenant?    @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
@@ -1322,13 +952,11 @@ model QuestionVariantGroup {
 model ScaffoldLevel {
   id             String          @id @default(cuid())
   subtopicId     String
-  // Scaffold content is authored per board+grade and only surfaces to the
-  // matching student.
   board          String
   boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade          String
   gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  level          Int // 0–3
+  level          Int
   theoryNote     String
   workedExamples Json[]
   practiceQIds   String[]
@@ -1357,31 +985,15 @@ model Paper {
   timerMode    TimerMode       @default(ADVISORY)
   mode         PaperMode       @default(EXAM)
   topicFilter  String?
-  // Set for past-year board papers (PYQ practice); null for mocks/custom papers.
   examYear     Int?
-  // Audit stamp: the teacher id for TEACHER_UPLOAD, or a synthetic id for
-  // seeded content. Deliberately not a foreign key — seeded papers must survive
-  // with no corresponding user row.
   createdBy    String
-  // 'SEED' (seeded mocks/PYQ/mini-tests) | 'TEACHER_UPLOAD' (published CustomPaper).
   source       String          @default("SEED")
 
-  // Replaces the old `school` slug string. A SEED paper is GLOBAL and reaches
-  // every student in the board+grade; a published teacher upload is TENANT and
-  // reaches only that school. The old null-means-unscoped convention was the
-  // kind of rule a caller forgets — an enum plus a CHECK cannot be forgotten.
   visibility    ContentVisibility @default(GLOBAL)
   ownerTenantId String?
 
-  // The class this paper was set for. Null for seeded GLOBAL content, which
-  // reaches a cohort rather than a class. For a teacher upload it is the whole
-  // audience rule: who may sit it, and — with `subjectId` and `createdBy` —
-  // who may read its results, which is the author plus whoever else holds that
-  // subject in that classroom.
   classroomId String?
 
-  /// Taken off every list. A paper students have sat is never deleted — their
-  /// reports and cards point at it — so "remove" means this.
   withdrawnAt DateTime?
 
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
@@ -1396,28 +1008,11 @@ model Paper {
   @@index([board, grade])
   @@index([board, grade, source])
   @@index([createdBy, board, grade])
-  // Student-facing discovery is "global content for my cohort, plus my own
-  // school's" — one index per half of that union.
   @@index([visibility, board, grade, source])
   @@index([ownerTenantId, board, grade, source])
   @@index([classroomId, createdAt])
 }
 
-// ─────────────────────── Attempts & assessment ───────────────────────
-
-/// A class move waiting for the student to finish a test.
-///
-/// Staff moved the student while they were sitting a paper set for the class
-/// they are leaving. Moving them there and then would lock them out of the
-/// test half-way (a class's papers belong to the class), so the move waits:
-/// when that sitting is submitted, `effectiveAt` is set two minutes ahead —
-/// the student's report screen counts it down — and the move is applied then,
-/// by the worker or by the student's next request, whichever comes first. A
-/// sitting that is abandoned releases the move once its paper's time is up.
-///
-/// One row per student: a newer move replaces it, and a direct move cancels
-/// it. `appliedAt` is claimed before the move is written, so it is applied
-/// once however many callers race to it.
 model ClassMoveHold {
   id                String    @id @default(cuid())
   tenantId          String
@@ -1441,25 +1036,18 @@ model ClassMoveHold {
 
 model StudentPaper {
   id          String    @id @default(cuid())
-  // The workspace this sitting belongs to. Attempt, QuestionResult,
-  // QuestionTiming and IntegrityEvent derive their tenant through this row and
-  // must always be reached by joining it — never by bare id.
   tenantId    String
   studentId   String
   paperId     String
   startedAt   DateTime  @default(now())
   submittedAt DateTime?
-  status      String    @default("in_progress") // in_progress | submitted
+  status      String    @default("in_progress")
 
   totalTimeOnTask   Int @default(0)
   hintTimeSeconds   Int @default(0)
   videoTimeSeconds  Int @default(0)
   theoryTimeSeconds Int @default(0)
 
-  // The column's default is the ORIGINAL flow, on purpose: during a rolling
-  // deploy, old instances create sittings too, and they cannot run the new
-  // journey (they open no rungs). New code chooses SIMILAR_QUESTIONS itself
-  // (`NEW_SITTING_JOURNEY`), so only sittings it starts run it.
   journey AttemptJourney @default(SAME_QUESTION)
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -1475,51 +1063,29 @@ model StudentPaper {
 
   @@index([tenantId, studentId])
   @@index([paperId])
-  // Resume-instead-of-create lookup on every exam start.
   @@index([tenantId, studentId, paperId, status])
-  // Teacher paper view orders sessions by start time.
   @@index([paperId, startedAt])
 }
 
 model Attempt {
   id              String       @id @default(cuid())
   studentPaperId  String
-  // The PAPER's question — the ladder, its idempotency key, the result and the
-  // card are all keyed on it.
   questionId      String
-  attemptIndex    Int // 1–3
-  // The question this answer ANSWERS: the paper's at try 1, a similar one at
-  // tries 2 and 3 of a SIMILAR_QUESTIONS sitting. Read `submittedAnswer` (an
-  // option index, a typed reply) against this, never against `questionId`.
-  // Written once, on create. Nullable only until the contract migration:
-  // backfilled to `questionId` for every attempt made before it existed.
+  attemptIndex    Int
   servedQuestionId String?
   submittedAnswer String?
   answerMethod    AnswerMethod
-  // Null means "pending AI grade" — not "wrong".
   isCorrect       Boolean?
   secondsTaken    Int
-  gradedBy        String       @default("auto") // auto | ai | human
+  gradedBy        String       @default("auto")
   s3Key           String?
-  // Every page of a scanned answer, in the order the student added them —
-  // read together as one answer. `s3Key` keeps the first page for readers
-  // from before pages; `scanKeysOf` in contracts reads both.
   scanKeys        String[]     @default([])
   partialMarks    Float?
-  // Subjective hints are generated from this specific attempt and must survive reloads.
   aiHint          String?
-  // A review flag leaves correctness, marks and the mastery bucket undecided.
   reviewReason    String?
   scanConfidence  Float?
-  // What the scan model read in a scanned answer, word for word with its
-  // layout, written by the grader with the verdict. Shown to the student and
-  // their teacher beside the scan; never corrected.
   scanTranscript  String?
-  // The marks a teacher gave a flagged try. Saved with `teacherBin` (which
-  // follows from them) before the decision is applied, so a retry applies the
-  // same marks and a second teacher cannot replace them.
   teacherMarks    Float?
-  // The first teacher decision wins; the worker stamps completion atomically with the result.
   teacherBin      BinColor?
   reviewedById    String?
   reviewedAt      DateTime?
@@ -1530,23 +1096,16 @@ model Attempt {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Idempotency: one row per (session, question, attempt#); routes upsert on this.
   @@unique([studentPaperId, questionId, attemptIndex])
   @@index([studentPaperId])
   @@index([questionId])
   @@index([servedQuestionId])
 }
 
-/// What a sitting SHOWED at each try of a paper question — opened when the try
-/// before it is graded wrong, so the help after that try knows whether the
-/// question just answered will be asked again. First write wins (an insert that
-/// skips a duplicate), so a retried grade, a re-delivered job or two tabs never
-/// re-pick. An `Attempt` copies `servedQuestionId` from here; both are
-/// write-once, so they cannot disagree.
 model LadderRung {
   studentPaperId   String
-  questionId       String // the paper's question
-  attemptIndex     Int // 2–3; try 1 is always the paper's question
+  questionId       String
+  attemptIndex     Int
   servedQuestionId String
   openedAt         DateTime @default(now())
 
@@ -1565,9 +1124,6 @@ model QuestionResult {
   attemptsUsed   Int
   overTime       Boolean  @default(false)
   scaffoldActive Boolean  @default(false)
-  // Set when a teacher gave these marks — to a flagged answer, or in place of
-  // the AI's. `earnedMarks` is then the teacher's number exactly; the bucket
-  // still records how the question was reached.
   markedById     String?
   markedAt       DateTime?
 
@@ -1581,13 +1137,9 @@ model QuestionResult {
   @@unique([studentPaperId, questionId])
   @@index([studentPaperId])
   @@index([questionId])
-  // Bin-filtered aggregates (notification batches, practice, drills, study plan)
-  // filter on finalBin and usually bound by createdAt.
   @@index([finalBin, createdAt])
 }
 
-// The spaced-repetition queue. One card per (student, question); scheduling is
-// SM-2, implemented once in packages/core/src/sm2.ts.
 model TaskCard {
   id                    String    @id @default(cuid())
   tenantId              String
@@ -1608,16 +1160,10 @@ model TaskCard {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Tenant is part of the key: the same person studying the same question in
-  // two workspaces has two independent SM-2 schedules. Without it, finalizing an
-  // attempt in one tenant would reset the review schedule earned in the other.
   @@unique([tenantId, studentId, questionId])
   @@index([tenantId, studentId, dueDate])
   @@index([questionId])
-  // The nightly cross-student sweep filters on dueDate ALONE, which the
-  // ([tenantId, studentId, dueDate]) index above cannot serve.
   @@index([dueDate])
-  // Drill/roster bucket queries filter by student + bin.
   @@index([tenantId, studentId, currentBin])
 }
 
@@ -1630,7 +1176,6 @@ model ConfidenceBand {
   boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade       String
   gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  // Null until the student has ≥ 3 papers for this topic.
   band        BandLevel?
   papersCount Int             @default(0)
   computedAt  DateTime        @default(now())
@@ -1640,49 +1185,35 @@ model ConfidenceBand {
 
   updatedAt DateTime @updatedAt
 
-  // A band is unique per (student, topic) within a board+grade combination —
-  // and within one tenant.
   @@unique([tenantId, studentId, topicId, board, grade])
   @@index([tenantId, studentId, board, grade])
 }
 
-// Practice / Scaffold results. Kept SEPARATE from QuestionResult so practice
-// NEVER affects Exam Mode bins.
 model PracticeResult {
   id         String          @id @default(cuid())
   tenantId   String
   studentId  String
   questionId String
-  sessionId  String // the practice StudentPaper id (or scaffold pseudo-session)
+  sessionId  String
   board      String
   boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade      String
   gradeRef   CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   bin        BinColor
-  level      Int? // scaffold level if sourced from a scaffold attempt
-  source     String          @default("practice") // practice | scaffold | task_reattempt
+  level      Int?
+  source     String          @default("practice")
   createdAt  DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one row per (session, question) — a double-submit or retry
-  // upserts (latest verdict wins) instead of duplicating rows and skewing
-  // mastery dashboards.
-  // sessionId is a StudentPaper id, which is globally unique and already
-  // tenant-owned, so the key needs no tenant component — but the column is
-  // still carried so a practice query never has to join to find its workspace.
   @@unique([sessionId, questionId])
   @@index([tenantId, studentId])
   @@index([sessionId])
-  // Weekly digest filters practice results by bin within a date window.
   @@index([bin, createdAt])
   @@index([tenantId, studentId, questionId])
 }
 
-// Server-authoritative per-question timing for exam integrity. The attempt route
-// uses (now − lastEventAt) as the honest time-on-question, closing the
-// client-supplied `secondsTaken` under-report ("0-trick").
 model QuestionTiming {
   studentPaperId String
   questionId     String
@@ -1697,13 +1228,11 @@ model QuestionTiming {
   @@index([studentPaperId])
 }
 
-// Exam-integrity signals (tab blur/focus, paste, fullscreen exit, …).
-// Append-only; surfaced to teachers as a soft proctoring indicator.
 model IntegrityEvent {
   id             String   @id @default(cuid())
   studentPaperId String
   questionId     String?
-  type           String // blur | focus | paste | copy | fullscreen_exit | ...
+  type           String
   meta           Json?
   at             DateTime @default(now())
 
@@ -1711,23 +1240,11 @@ model IntegrityEvent {
   @@index([studentPaperId, type])
 }
 
-// ─────────────────────────── Async jobs ───────────────────────────
-
-// Authoritative status for every durable background job.
-//
-// PostgreSQL — not BullMQ introspection — is the system of record here, which
-// is what lets the SSE endpoint and the bounded polling fallback answer from any
-// API instance, and lets status survive Redis eviction. `id` is the BullMQ job
-// id, so it stays a natural key (e.g. `${spId}:${questionId}:${attemptIndex}`)
-// and a replayed job updates its row in place.
 model Job {
   id    String   @id
   type  JobType
   state JobState @default(waiting)
 
-  // Carried on the row as well as in the payload so the worker can compare the
-  // two before doing paid or destructive work — a replayed job whose payload
-  // tenant disagrees with its root record is rejected without processing.
   tenantId String
 
   studentId      String?
@@ -1750,8 +1267,6 @@ model Job {
   @@index([tenantId, state, createdAt])
 }
 
-// ─────────────────────── Notifications & gamification ───────────────────────
-
 model Notification {
   id        String             @id @default(cuid())
   tenantId  String
@@ -1761,8 +1276,6 @@ model Notification {
   title     String
   body      String
   deepLink  String
-  // Delivery channels attempted. WhatsApp and FCM were retired with the
-  // migration; the surviving channels are "IN_APP" and "EMAIL".
   channels  String[]
   board     String
   boardRef  CurriculumBoard    @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
@@ -1773,13 +1286,6 @@ model Notification {
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: derived from WHAT the notification is, and now prefixed with
-  // the tenant (e.g. "{tenantId}:daily-due:{studentId}:{subjectId}:{istDay}"),
-  // never when it was attempted. Without the prefix a student active in two
-  // workspaces would have the second workspace's notification silently
-  // swallowed as a duplicate of the first.
-  // Batch jobs insert-claim this key BEFORE dispatching, so a cron re-run or a
-  // worker retry can never message the same student or parent twice.
   dedupeKey String? @unique
 
   createdAt DateTime @default(now())
@@ -1787,25 +1293,13 @@ model Notification {
   @@index([tenantId, studentId, createdAt])
 }
 
-/// An email to a member of staff: a teacher's review reminder, the weekly class
-/// and school summaries, and the platform's own alerts.
-///
-/// Apart from `Notification`, which is a student's — it carries their board
-/// and grade and is shown in their app. Staff mail is about a class, a school or
-/// the platform, and is only ever an email. What it shares is the rule that
-/// matters: the row is CLAIMED on its unique `dedupeKey` before anything is
-/// sent, so a cron re-run, a worker retry or a second worker loses the race and
-/// sends nothing.
 model StaffEmail {
   id        String             @id @default(cuid())
-  /// Null for a platform alert, which belongs to no workspace.
   tenantId  String?
   userId    String
   kind      StaffEmailKind
   subject   String
   status    NotificationStatus @default(PENDING)
-  /// Leads with the tenant (or `platform`), then what the email is about and
-  /// its day or week — never when it was attempted.
   dedupeKey String             @unique
   createdAt DateTime           @default(now())
   sentAt    DateTime?
@@ -1817,23 +1311,18 @@ model StaffEmail {
   @@index([userId, createdAt])
 }
 
-// Daily Garden gamification — one row per student. Tracks the streak loop and
-// daily "watering" XP. Authoritative server-side state; the web client mirrors
-// it locally for synchronous reads.
 model GardenState {
   id            String    @id @default(cuid())
   tenantId      String
   studentId     String
   streak        Int       @default(0)
   longestStreak Int       @default(0)
-  lastActive    DateTime? // last IST day the garden was watered
+  lastActive    DateTime?
   todayXP       Int       @default(0)
-  activeDays    String[] // recent YYYY-MM-DD day keys (capped)
+  activeDays    String[]
 
-  // Streak-freeze (retention): a missed IST day is auto-covered by a credit so
-  // a long streak survives an off-day. Credits accrue on 7-day milestones.
   freezeCredits Int      @default(2)
-  freezeUsedOn  String[] @default([]) // IST day-keys auto-frozen (audit / display)
+  freezeUsedOn  String[] @default([])
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -1841,15 +1330,10 @@ model GardenState {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // studentId was the bare primary key before tenancy. A streak is earned in a
-  // workspace, so the key gains the tenant and the row gains a surrogate id.
   @@unique([tenantId, studentId])
   @@index([studentId])
 }
 
-// Personalized daily study plan — one row per (student, IST day), generated
-// nightly. Ranks today's due spaced-repetition reviews first, then fills the
-// remaining slots with the student's weakest topics.
 model DailyStudyPlan {
   id              String          @id @default(cuid())
   tenantId        String
@@ -1858,8 +1342,8 @@ model DailyStudyPlan {
   boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade           String
   gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  dayKey          String // IST calendar day, e.g. "2026-08-14"
-  items           Json[] // [{ type: 'due_review'|'weak_topic', questionId?, topicId?, label, estSeconds }]
+  dayKey          String
+  items           Json[]
   focusTopics     String[]        @default([])
   estTotalSeconds Int             @default(0)
   generatedAt     DateTime        @default(now())
@@ -1867,13 +1351,10 @@ model DailyStudyPlan {
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one plan per student per IST day per workspace — a re-run of
-  // the nightly job (or an on-demand refresh) upserts in place.
   @@unique([tenantId, studentId, dayKey])
   @@index([tenantId, studentId])
 }
 
-// Weekly cheat / revision / formula sheet — one row per (student, ISO week).
 model WeeklySheet {
   id          String          @id @default(cuid())
   tenantId    String
@@ -1882,23 +1363,17 @@ model WeeklySheet {
   boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade       String
   gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  weekKey     String // ISO week, e.g. "2026-W33"
-  // [{ subtopicId, subtopicName, formulas: string[], commonErrors: string[], workedExample? }]
+  weekKey     String
   sections    Json[]
   generatedAt DateTime        @default(now())
 
   tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one sheet per student per ISO week per workspace.
   @@unique([tenantId, studentId, weekKey])
   @@index([tenantId, studentId])
 }
 
-// ─────────────────────────── Teacher surfaces ───────────────────────────
-
-// A peer-learning group for one question: one helper (teach) + 1–3 learners
-// (help). Group size never exceeds 4.
 model PeerPair {
   id             String          @id @default(cuid())
   tenantId       String
@@ -1909,8 +1384,6 @@ model PeerPair {
   grade          String
   gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   teachStudentId String
-  // A scalar list cannot carry a foreign key, so the helper ids are validated
-  // in application code rather than by the database.
   helpStudentIds String[]
   status         PeerStatus      @default(SUGGESTED)
   createdBy      String
@@ -1920,8 +1393,6 @@ model PeerPair {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Regeneration replaces the whole SUGGESTED set atomically, so duplicates
-  // cannot survive a retry or a double-click.
   @@index([tenantId, paperId])
   @@index([tenantId, paperId, status])
 }
@@ -1936,25 +1407,14 @@ model Homework {
   boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade           String
   gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  // The DRAFT: what the generator built, [{ type, ref?, subtopicId?, questionId?,
-  // estSeconds }]. Only a regenerate replaces it — Send reads indexes into it and
-  // never writes it back, or a second Send would index a list the first had
-  // already shortened.
   items           Json[]
   estTotalSeconds Int             @default(0)
   timeCap         Int
-  flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
+  flags           String[]
   status          HomeworkStatus  @default(PREVIEW)
-  // The draft's note, in the teacher's voice, drafted from the items.
   message         String?
-  // Items that did not fit under `timeCap`. Counted rather than dropped, so the
-  // teacher can see what waits for the next set.
   heldBack        Int             @default(0)
-  // Which draft `items` is. Send must name it, so a teacher's indexes are never
-  // read against a list regenerated after they opened the preview.
   draftedAt       DateTime        @default(now())
-  // The SENT copy: what the child reads. Separate from the draft so that a
-  // regenerate drafts the next list without withdrawing the one already sent.
   sentItems       Json[]          @default([])
   sentMessage     String?
 
@@ -1965,18 +1425,11 @@ model Homework {
   createdAt DateTime  @default(now())
   sentAt    DateTime?
 
-  // Idempotency: one homework per student per source paper per workspace — a
-  // generate retry or double-click upserts (replaces the preview) instead of
-  // duplicating. The tenant belongs in the key because a SEED paper is global,
-  // so (paperId, studentId) alone is not unique across workspaces.
   @@unique([tenantId, paperId, studentId])
   @@index([tenantId, paperId])
   @@index([tenantId, studentId])
 }
 
-// Teacher-only Parent-Teacher-Meeting report. Never exposed to students or
-// parents. Rendered as printable HTML; the headless-Chromium PDF renderer was
-// retired with the migration.
 model PTMReport {
   id        String          @id @default(cuid())
   tenantId  String
@@ -2001,17 +1454,11 @@ model PTMReport {
 
   createdAt DateTime @default(now())
 
-  // Idempotency: one report per (student, teacher, term window) within a
-  // workspace — regeneration upserts in place instead of stacking duplicates.
   @@unique([tenantId, studentId, teacherId, termStart, termEnd])
   @@index([tenantId, teacherId])
   @@index([tenantId, studentId])
 }
 
-// Teacher "custom paper" staging row. A manual draft starts here with no file;
-// a PDF path presigns and uploads the file straight to S3, the worker fetches it,
-// extracts the questions and produces model answers. Both paths share the same
-// teacher editor before publishing into a real Paper.
 model CustomPaper {
   id               String          @id @default(cuid())
   tenantId         String
@@ -2022,41 +1469,19 @@ model CustomPaper {
   gradeRef         CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   title            String
   fileName         String
-  // draft → manual entry · processing → worker running · review → awaiting teacher review/publish ·
-  // publishing → publish transaction claimed · published → materialized into a
-  // Paper · failed → see `error`.
-  // ('done' is the legacy pre-review value; treated the same as 'review'.)
   status           String          @default("processing")
-  // S3 object key of the uploaded PDF.
   s3Key            String?
-  // Extracted PDF text the AI job solves from. Nulled once solving completes to
-  // keep rows small (the questions and answers live in `items`).
   rawText          String?
-  // sha256 of the extracted text — survives the rawText null-out above, so a
-  // re-upload of the same PDF is detected without re-running a paid solve.
   contentHash      String?
-  // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
   items            Json            @default("[]")
   error            String?
-  // The class this paper is being set for, and the subject within it. Both are
-  // chosen at upload and both are checked against the teacher's scope in that
-  // classroom — an upload with no audience is a paper nobody can be given, and
-  // a subject the teacher does not hold there is one whose results they may not
-  // read once it is published.
   classroomId      String?
   subjectId        String?
-  // Paper id created at publish time; non-null guards double-publish.
   publishedPaperId String?
 
-  /// A platform past paper being staged: set by a CWY operator for EVERY school
-  /// on its board, published GLOBAL with `examYear`, never tied to a class.
-  /// Held in the first-party workspace, like everything CWY itself owns.
   isGlobal Boolean @default(false)
   examYear Int?
 
-  /// What publishing makes: `PAPER` — a paper students sit, with its questions
-  /// — or `BANK`, a platform question-bank set: CWY's own questions, filed by
-  /// sub-topic, with no paper around them. Only `isGlobal` drafts are `BANK`.
   kind String @default("PAPER")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2073,8 +1498,6 @@ model CustomPaper {
   @@index([isGlobal, board, grade])
 }
 
-// Student-flagged quality reports → teacher/admin moderation queue.
-// One OPEN report per (question, student) is enforced in application code.
 model QuestionReport {
   id             String          @id @default(cuid())
   tenantId       String
@@ -2084,7 +1507,7 @@ model QuestionReport {
   boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
   grade          String
   gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
-  reason         String // wrong_answer | typo | unclear | off_syllabus | other
+  reason         String
   note           String?
   status         ReportStatus    @default(OPEN)
   resolvedBy     String?
@@ -2101,12 +1524,6 @@ model QuestionReport {
   @@index([tenantId, studentId])
 }
 
-// A resource a teacher has vetted for one sub-topic, shared across the school.
-//
-// Toggled, not versioned: picking twice un-picks, and the unique key is what
-// makes a double-click converge instead of stacking rows. Per tenant, not per
-// teacher — the point of picking is that the next colleague to open the same
-// sub-topic finds the two or three that were already checked.
 model TeacherResourcePick {
   id         String           @id @default(cuid())
   tenantId   String
@@ -2129,24 +1546,11 @@ enum TheoryNoteLevel {
   SUBTOPIC
 }
 
-// The theory a student reads when the attempt ladder reaches its third rung —
-// a structured JSON document per topic or sub-topic, uploaded by CWY in the
-// curriculum console. The format is `theoryNoteSchema` in @cwy/config.
-//
-// Keyed by `conceptKey`, not by node id, for the same reason questions are:
-// opening next academic year clones the tree with fresh ids and unchanged
-// concept keys, so a note written once carries into every later year. A
-// sub-topic note wins over its topic's; the topic's covers every sub-topic
-// that has none of its own.
-//
-// No tenant: this is CWY's content, like the tree it hangs off. Schools read
-// it; nobody but the platform writes it.
 model TheoryNote {
   id         String          @id @default(cuid())
   conceptKey String          @unique
   level      TheoryNoteLevel
   content    Json
-  // What the operator uploaded, so the console can say which file is live.
   fileName   String?
   updatedBy  String
 
@@ -2154,38 +1558,14 @@ model TheoryNote {
   updatedAt DateTime @updatedAt
 }
 
-// "Common errors" for one Practice topic at one school: an AI summary of the
-// wrong options that school's students chose in Practice → Practice by topic,
-// rebuilt at most once a day by the `common-errors` cron in apps/worker.
-//
-// Keyed by the TOPIC's `conceptKey`, not its row id — the same reasoning as
-// TheoryNote and Question. Opening next academic year mints new Topic rows with
-// the same concept keys, and the questions the errors were seen on travel with
-// them, so a school's error profile for "quadratic equations" stays on screen
-// across the roll-over instead of vanishing until a fresh cohort has practised.
-// The aggregation reads every year's rows under that concept, bounded by its
-// own look-back window, so last year's attempts age out on their own.
-//
-// Pooled per TENANT, never across schools: what one school's students get
-// wrong is that school's data. The tenant is in the unique key (rule 6).
-//
-// `checkedAt` is when the job last LOOKED; `refreshedAt` is when the model last
-// WROTE `errors`. They differ when a look finds too little data to summarise
-// (the old summary is kept) — and the split is what lets the nightly sweep
-// skip a topic with nothing new since its last look, and a re-delivered job
-// skip one it already looked at today.
 model TopicCommonErrors {
   id         String @id @default(cuid())
   tenantId   String
   conceptKey String
 
-  // `topicCommonErrorsSchema` in @cwy/config/contracts. [] until a summary
-  // has been written. Never holds an answer key — see core/commonErrors.ts.
   errors       Json      @default("[]")
-  // Wrong attempts and distinct students the CURRENT `errors` were built from.
   sampleSize   Int       @default(0)
   studentCount Int       @default(0)
-  // The model that wrote `errors`; null until one has.
   model        String?
   refreshedAt  DateTime?
   checkedAt    DateTime
@@ -2195,18 +1575,9 @@ model TopicCommonErrors {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Leads with the tenant, so it also serves every per-tenant read.
   @@unique([tenantId, conceptKey])
 }
 
-/// A book a class reads, as a PDF — uploaded by the school, shown on the
-/// dashboard of every student enrolled in the class.
-///
-/// The file goes straight to S3 on a presigned PUT under the school's own
-/// prefix (`…/tenants/{tenantId}/books/{classroomId}/…`), and students fetch it
-/// on a presigned GET after an enrolment check; the API never carries the bytes.
-/// "Remove" stamps `removedAt` and deletes the object: a removed book is gone
-/// for students, and the row is the audit trail of who put it there.
 model ClassBook {
   id          String @id @default(cuid())
   tenantId    String

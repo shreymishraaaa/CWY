@@ -1,71 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 12 — three humanities electives: Geography (029), Psychology
- * (037) and Physical Education (048), for the 2026-27 session: the board
- * examination of 2027.
- *
- * Written from CBSE's own Senior School Curriculum 2026-27, listed at
- * cbseacademic.nic.in/curriculum_2027.html, and only its CLASS XII part — each
- * of the academic documents spans Classes XI and XII:
- *
- *   - Geography (029)          cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Geography_SecP2_2026-27.pdf
- *   - Psychology (037)         cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Psychology_SecP2_2026-27.pdf
- *   - Physical Education (048) cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/PhysicalEducation_SecP2_2026-27.pdf
- *
- * Chapter titles of Geography and Psychology are checked against the contents
- * pages of NCERT's rationalised books, Reprint 2026-27 (ncert.nic.in/textbook/
- * pdf/legy1ps.pdf, Fundamentals of Human Geography; legy2ps.pdf, India: People
- * and Economy; lepy1ps.pdf, Psychology). Physical Education has no NCERT book:
- * the syllabus prescribes CBSE's own Class XII textbook (cbseacademic.nic.in/
- * web_material/Manuals/PhysicalEducation12_2022.pdf), whose section headings
- * are read where the syllabus names a topic and nothing under it.
- *
- * UNITS are the syllabus's own top-level divisions, unnumbered. CHAPTERS are
- * the NCERT chapter titles where there is a book, and the syllabus's numbered
- * topics for Physical Education. SUB-TOPICS are the content points the
- * syllabus lists, read against the book's section headings, at the grain one
- * exam question tests. Practicals, map work, projects, the practical fitness
- * tests and internal assessment are left out.
- *
- * Judgement calls, each where the documents allow more than one reading:
- *
- *   - Geography's units are its two books. CBSE also numbers units inside each
- *     book (I–III and I–V), each one to five chapters, but the paper is set and
- *     the subject split between teachers by book. Map work (five marks in each
- *     book's paper) and Practical Work in Geography Part II are left out.
- *   - Topics the 2026-27 Geography document keeps "in the syllabus but assessed
- *     only formatively" are left out: Population Composition and Human
- *     Settlements from Fundamentals of Human Geography, and Migration from
- *     India: People and Economy. None is in the board paper or the
- *     rationalised book.
- *   - Geography's chapter titles are NCERT's: "Tertiary and Quaternary
- *     Activities" where CBSE's content list says "Tertiary Activities", and
- *     "Transport and Communication" where its table says "Transport,
- *     Communication and Trade". Both books have a "Transport and
- *     Communication" and an "International Trade", as NCERT prints them; each
- *     pair is told apart by its unit.
- *   - Psychology prints seven units, each one NCERT chapter of the same name,
- *     so each unit holds that one chapter. The "Introduction" each unit opens
- *     with is not a sub-topic. Psychological Disorders lists twelve DSM-5
- *     categories; they are grouped as the book discusses them side by side.
- *   - Physical Education's chapters are the five numbered topics CBSE prints
- *     under each unit. Its Yoga unit lists ten to thirteen asanas per ailment,
- *     so each ailment's asanas are grouped by the posture they are done in; a
- *     question on one asana is tagged to its group. Test and Measurement in
- *     Sports is a theory unit, examined in the written paper, and is kept: its
- *     sub-topics are each test as a question asks about it (purpose, procedure,
- *     scoring). Administering the tests is the practical examination's, and is
- *     not here.
- *   - Rikli and Jones lists the six items the syllabus names; the 2022 textbook
- *     also prints a two-minute step test, which the syllabus does not.
- *     Circuit training is a 2026-27 topic the 2022 textbook predates, so its
- *     sub-topics are the syllabus's own outline. "Divyang" is dropped from the
- *     CWSN unit's name, which the syllabus already spells out as Children with
- *     Special Needs.
- */
 export const CBSE_TWELVE_ELECTIVES: SeedSubject[] = [
-  // ─────────────────────────────── Geography (029) ───────────────────────────────
   {
     name: 'Geography',
     units: [
@@ -275,7 +210,6 @@ export const CBSE_TWELVE_ELECTIVES: SeedSubject[] = [
       },
     ],
   },
-  // ─────────────────────────────── Psychology (037) ───────────────────────────────
   {
     name: 'Psychology',
     units: [
@@ -397,7 +331,6 @@ export const CBSE_TWELVE_ELECTIVES: SeedSubject[] = [
       },
     ],
   },
-  // ─────────────────────────────── Physical Education (048) ───────────────────────────────
   {
     name: 'Physical Education',
     units: [

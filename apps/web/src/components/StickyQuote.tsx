@@ -1,7 +1,3 @@
-// Growth-mindset sticky note — "Today's nudge". A lightly-rotated post-it with
-// a bit of "tape", a tone-matched quote, smooth crossfade rotation, and
-// tap-to-shuffle. Compact enough to sit in the dashboard's right rail without
-// competing with the daily goal and garden content. Encouraging, not distracting.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pickQuoteIndex, quoteAt, type QuoteProgress } from '@/lib/quoteEngine';
 import { fontPx } from '@/lib/fontSize';
@@ -23,7 +19,6 @@ export function StickyQuote({ progress }: { progress: QuoteProgress }) {
     }, FADE_MS);
   }, []);
 
-  // Gentle periodic rotation. Respects reduced-motion by skipping the interval.
   useEffect(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduce) return;
@@ -56,7 +51,6 @@ export function StickyQuote({ progress }: { progress: QuoteProgress }) {
         overflow: 'hidden',
       }}
     >
-      {/* tape */}
       <div
         aria-hidden
         style={{

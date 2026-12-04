@@ -1,19 +1,10 @@
-// Shared chrome for every unauthenticated / pre-app screen: sign in, sign up,
-// email confirmation, and the onboarding questionnaire.
-//
-// It exists so the five screens cannot drift apart. They previously each
-// re-declared the same header, column width, and input classes, which is how
-// the sign-in page ended up looking nothing like the onboarding page it hands
-// off to. Same brand bar, same warm paper canvas, same forest headings.
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { forwardRef, useId } from 'react';
 import { fontPx } from '@/lib/fontSize';
 
 interface AuthLayoutProps {
   children: ReactNode;
-  /** Column width in px. 480 for the short forms, 640 for the questionnaire. */
   width?: 480 | 640;
-  /** 1-based step; renders the "Step n of m" label and the progress rail. */
   step?: number;
   totalSteps?: number;
 }
@@ -53,7 +44,6 @@ export function AuthLayout({ children, width = 480, step, totalSteps }: AuthLayo
   );
 }
 
-/** Page title + supporting line, in the one style the flow uses throughout. */
 export function AuthHeading({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <div>
@@ -68,9 +58,7 @@ const FIELD_CLASS =
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
-  /** Quiet helper line under the input. */
   hint?: ReactNode;
-  /** Field-level validation message; replaces the hint and reddens the border. */
   error?: string;
   containerStyle?: CSSProperties;
 }
@@ -112,7 +100,6 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   );
 });
 
-/** Form-level error banner — for "incorrect email or password", not field rules. */
 export function AuthError({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
@@ -126,7 +113,6 @@ export function AuthError({ children }: { children: ReactNode }) {
   );
 }
 
-/** The wide primary action the sign-in / sign-up / verify screens all use. */
 export const AUTH_BUTTON_STYLE: CSSProperties = {
   width: '100%',
   padding: '13px 20px',

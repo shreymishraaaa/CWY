@@ -1,23 +1,12 @@
-/**
- * What each staff email says — pure, so the wording is tested without a
- * database or a mail provider. `staffMail.ts` gathers the numbers; these turn
- * them into an email.
- *
- * Indian-English, sentence case, and the bins as proper nouns (Pink), as
- * everywhere else. Lists are capped so a big class does not become a wall of
- * names in someone's inbox.
- */
 import type { StaffMail } from '../lib/email';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** At most `max` entries, then "and N more". */
 export function capList(items: readonly string[], max = 10): string[] {
   if (items.length <= max) return [...items];
   return [...items.slice(0, max), `and ${items.length - max} more`];
 }
 
-/** "14:00 IST, 18 Nov" for a UTC hour key such as "2026-11-18T08". */
 export function istHourLabel(hourKey: string): string {
   const at = new Date(`${hourKey}:00:00.000Z`);
   const time = at.toLocaleTimeString('en-IN', {
@@ -34,12 +23,9 @@ export function istHourLabel(hourKey: string): string {
   return `${time} IST, ${day}`;
 }
 
-// ── A teacher: answers waiting for review ──────────────────────────────────
-
 export interface ReviewWaiting {
   total: number;
   byPaper: { title: string; count: number }[];
-  /** Whole days the oldest has waited. */
   oldestDays: number;
 }
 
@@ -66,15 +52,11 @@ export function reviewWaitingMail(input: ReviewWaiting): StaffMail {
   };
 }
 
-// ── A class teacher: the class's week ──────────────────────────────────────
-
 export interface ClassWeek {
   className: string;
   studentCount: number;
-  /** Students who submitted at least one paper this week. */
   satAny: number;
   papersSet: { title: string; submitted: number }[];
-  /** Names of students who submitted nothing this week. */
   notSat: string[];
   mostPink: { name: string; pink: number }[];
 }
@@ -106,15 +88,12 @@ export function classWeeklyMail(week: ClassWeek): StaffMail {
   };
 }
 
-// ── A principal: the school's week ─────────────────────────────────────────
-
 export interface SchoolWeek {
   schoolName: string;
   classCount: number;
   studentCount: number;
   papersSet: number;
   sittings: number;
-  /** Students who submitted at least one paper this week. */
   activeStudents: number;
   behind: { className: string; active: number; students: number }[];
 }
@@ -138,8 +117,6 @@ export function schoolWeeklyMail(week: SchoolWeek): StaffMail {
     action: { path: '/admin', label: 'Open the school console' },
   };
 }
-
-// ── A super admin: platform alerts ─────────────────────────────────────────
 
 export interface MailFailureAlert {
   failed: number;

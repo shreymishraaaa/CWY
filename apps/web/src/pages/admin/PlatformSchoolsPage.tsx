@@ -1,14 +1,3 @@
-/**
- * The platform console (/admin) — schools.
- *
- * What this screen deliberately does NOT show: any student, paper, report or
- * result. A platform operator manages tenants; that gives them no view inside
- * one. Counts are aggregates, and even those stop at "how many".
- *
- * The one way inside is "Manage", for a super admin: the school's own console
- * as an audited support action, which the school sees in its activity log. See
- * SupportSchoolLayout.
- */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -30,9 +19,7 @@ interface TenantRow {
   type: 'FIRST_PARTY' | 'SCHOOL';
   status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
   signupPolicy: SignupPolicy;
-  /** The boards CWY set it up to teach (`TenantBoard`). */
   boards: Board[];
-  /** The academic year the school is running — schools start the next one themselves. */
   academicYear: { id: string; label: string } | null;
   createdAt: string;
   classroomCount: number;
@@ -72,7 +59,6 @@ export function PlatformSchoolsPage() {
   const [adminEmail, setAdminEmail] = useState('');
   const [error, setError] = useState('');
   const [created, setCreated] = useState<{ result: CreatedTenant; email: string } | null>(null);
-  /** Which school's edit panel is open. One at a time — this is a list, not a form. */
   const [editing, setEditing] = useState<string | null>(null);
   const [search, setSearch] = useState('');
 
@@ -107,9 +93,6 @@ export function PlatformSchoolsPage() {
     onError: (err: Error) => setError(err.message),
   });
 
-  // The slug is suggested from the name but stays editable, and stops being
-  // suggested the moment it is edited by hand — a slug is permanent once the
-  // school is live, so it should never be quietly rewritten under someone.
   const onNameChange = (value: string) => {
     setName(value);
     if (!slugTouched) setSlug(slugifyTenantName(value) ?? '');
@@ -300,8 +283,6 @@ export function PlatformSchoolsPage() {
               {() => <BoardPicker value={boards} onChange={setBoards} />}
             </Field>
 
-            {/* Disabled, not removed: the field is what a school is created
-                with, and only “sign-in only” has screens behind it today. */}
             <Field
               label="How students get accounts"
               hint="The school's staff create every account. The other policies are not available yet."
@@ -323,8 +304,6 @@ export function PlatformSchoolsPage() {
             </Field>
 
             <div className="border-t border-line pt-4">
-              {/* Created together, deliberately: a school with no administrator
-                  is a workspace nobody can run without a platform operator. */}
               <p className="mb-3 text-sm text-ink-soft">
                 The school&rsquo;s first admin. They will get a temporary password to pass on, and
                 can then add their own staff and students.
@@ -434,9 +413,6 @@ export function PlatformSchoolsPage() {
                     /school/{tenant.slug}
                     {tenant.boards.length > 0 && ` · ${tenant.boards.join(' + ')}`}
                     {tenant.academicYear && ` · ${tenant.academicYear.label}`}
-                    {/* Each count opens the matching Manage tab — the names
-                      behind it, inside the school as audited support — only
-                      where Manage itself is offered. */}
                     <SchoolCounts
                       tenant={tenant}
                       manageBase={
@@ -450,17 +426,11 @@ export function PlatformSchoolsPage() {
 
                 {tenant.type === 'SCHOOL' && (
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                    {/* Staff, students, classes and curriculum inside the school,
-                      as audited support. Super admin only — the server admits
-                      no one else — and only while the school is active. */}
                     {superAdmin && tenant.status === 'ACTIVE' && (
                       <Button onClick={() => navigate(`/admin/schools/${tenant.slug}`)}>
                         Manage
                       </Button>
                     )}
-                    {/* The school as its students see it — their sign-in page, in a
-                      new tab. Not its admin console: that is Manage, above,
-                      which keeps the platform menu and a way back. */}
                     <a
                       href={`/school/${tenant.slug}/login`}
                       target="_blank"
@@ -482,8 +452,6 @@ export function PlatformSchoolsPage() {
                       variant="secondary"
                       disabled={setStatus.isPending}
                       onClick={() => {
-                        // Suspension locks every member out immediately and
-                        // revokes their sessions. Worth confirming.
                         const next = tenant.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
                         const message =
                           next === 'SUSPENDED'
@@ -499,8 +467,6 @@ export function PlatformSchoolsPage() {
                   </div>
                 )}
 
-                {/* CWY's own workspace: its classes live here, beside it, now that
-                  Classrooms is not a platform menu entry of its own. */}
                 {tenant.type === 'FIRST_PARTY' && (
                   <div className="flex flex-none items-center gap-2">
                     <Button variant="secondary" onClick={() => navigate('/admin/classrooms')}>
@@ -523,11 +489,6 @@ export function PlatformSchoolsPage() {
   );
 }
 
-/**
- * "400 students · 20 teachers · 2 admins · 12 classes", each a link into the
- * matching Manage tab when `manageBase` is given. Aggregates on this screen;
- * the names are behind the link, in the school's console, as audited support.
- */
 function SchoolCounts({ tenant, manageBase }: { tenant: TenantRow; manageBase: string | null }) {
   const counts: { n: number; noun: string; tab: string }[] = [
     { n: tenant.roleCounts.STUDENT ?? 0, noun: 'students', tab: 'students' },

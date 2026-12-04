@@ -1,4 +1,3 @@
-// CWY Design System primitives (ported to TSX). Import from '@/components/ds'.
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { Card } from './Card';

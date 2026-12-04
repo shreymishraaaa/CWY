@@ -1,19 +1,3 @@
-/**
- * What a failed request says to the person who made it.
- *
- * Two kinds of text used to reach the screen that mean nothing to a student or a
- * teacher: axios's own "Request failed with status code 403", and the API's bare
- * status names — "Forbidden", "Not found", "Unauthorized". A failure now reads
- * as its code and a sentence: "Error 404: Page or item not found." A sentence
- * the server wrote for people ("Paper not found.") is kept, with its code in
- * front, so someone reporting a problem can quote both.
- *
- * Defined once: the API client rewrites every failed call's message with
- * `errorText`, and Better Auth's sign-in errors go through `httpErrorText`, so a
- * screen showing `err.message` and one calling `apiErrorMessage` say the same.
- */
-
-/** Each status in words. A status not listed falls back to its class's. */
 export const HTTP_STATUS_TEXT: Readonly<Record<number, string>> = {
   400: 'Something in the request wasn’t right. Check what you entered and try again.',
   401: 'Your session has ended. Please sign in again.',
@@ -37,11 +21,6 @@ export const NETWORK_ERROR_TEXT =
 export const TIMEOUT_ERROR_TEXT = 'The request took too long. Please try again.';
 export const FALLBACK_ERROR_TEXT = 'Something went wrong. Please try again.';
 
-/**
- * A status's label rather than a sentence for a person — what the API answers
- * when it has nothing more to say, and what axios says on its own. Compared
- * without case or a closing full stop.
- */
 const STATUS_NAMES = new Set([
   'bad request',
   'unauthorized',
@@ -63,14 +42,12 @@ function isStatusName(message: string): boolean {
   return STATUS_NAMES.has(plain) || /^request failed with status code \d+$/.test(plain);
 }
 
-/** The status in words, or its class's when it has none of its own. */
 export function statusText(status: number): string {
   return (
     HTTP_STATUS_TEXT[status] ?? HTTP_STATUS_TEXT[status >= 500 ? 500 : 400] ?? FALLBACK_ERROR_TEXT
   );
 }
 
-/** "Error 404: Paper not found." — the code, then the server's sentence or the code's own. */
 export function httpErrorText(status: number, message?: string | null): string {
   const said = message?.trim();
   return `Error ${status}: ${said && !isStatusName(said) ? said : statusText(status)}`;
@@ -83,11 +60,6 @@ interface ErrorShape {
   response?: { status?: number; data?: unknown };
 }
 
-/**
- * The sentence for any failure: a failed API call, a refused upload, or an
- * Error thrown on purpose. Safe to call twice on the same error — an axios
- * error is read from its response, never from a message already rewritten.
- */
 export function errorText(err: unknown): string {
   if (typeof err !== 'object' || err === null) return FALLBACK_ERROR_TEXT;
   const e = err as ErrorShape;
@@ -97,7 +69,6 @@ export function errorText(err: unknown): string {
       const said = (e.response?.data as { error?: unknown } | null | undefined)?.error;
       return httpErrorText(status, typeof said === 'string' ? said : null);
     }
-    // No response at all: the request never reached the server, or gave up.
     if (e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT') return TIMEOUT_ERROR_TEXT;
     return NETWORK_ERROR_TEXT;
   }

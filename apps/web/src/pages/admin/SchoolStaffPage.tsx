@@ -1,24 +1,3 @@
-/**
- * School admin → Staff.
- *
- * Adds admins and teachers, and — for a teacher — what they are: a subject
- * teacher, a class teacher, or both, ticked rather than inferred. A subject
- * teacher takes subjects class by class and section by section; a class
- * teacher looks after one class. That is still stored where it always was,
- * per classroom (ClassroomTeacherScope, and the class teacher on the
- * classroom): this page and the classroom card are two views of the same rows,
- * and each teacher's "Classes" editor writes them through the same server-side
- * rules. The ticks are only the form's — what a teacher may do follows from
- * the rows, so there is no third record of it to drift.
- *
- * Accounts CWY added — the school's first admin, or one CWY put in later — are
- * marked "Added by CWY" and offer no suspend or reset: only CWY can change
- * them. The server decides that per row (`manageable`), so this page never
- * offers a button the API would refuse.
- *
- * Staff credentials are self-managed. A school admin may issue a teacher a new
- * temporary password (and is audited doing it), never a fellow admin.
- */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
@@ -66,15 +45,11 @@ interface CreatedStaff {
   temporaryPassword: string | null;
 }
 
-// What this form can CREATE — not every role the list below can display. An
-// existing COUNSELLOR still renders and can still have their password reset; the
-// role just has no console of its own yet, so nobody makes a new one.
 const STAFF_ROLES = ['TEACHER', 'SCHOOL_ADMIN'] as const;
 
 const lineComplete = (line: SubjectLine) =>
   line.classroomIds.length > 0 && isCompleteSubjectUnits(line);
 
-/** A ticked duty must say what it is; an unticked one says nothing. */
 const dutiesComplete = (value: DutiesValue) =>
   (!value.subjectTeacher || (value.lines.length > 0 && value.lines.every(lineComplete))) &&
   (!value.classTeacher || Boolean(value.classTeacherOf));
@@ -219,8 +194,6 @@ export function SchoolStaffPage() {
             onDismiss={() => setCreated(null)}
           />
         ) : (
-          // No password when an existing CWY account was attached: that person
-          // already has one, and this school has no authority to change it.
           <Card padding="14px 16px">
             <p className="text-sm text-ink">
               <strong>{created.email}</strong> already has a CWY account and has been added to your
@@ -413,9 +386,6 @@ export function SchoolStaffPage() {
                         {editing === member.membershipId ? 'Close' : 'Classes'}
                       </Button>
                     )}
-                    {/* Teachers and counsellors only. A fellow admin is a peer, and
-                    the endpoint refuses one — offering the button would be a dead
-                    end. Nor on an account CWY added: that is CWY's to reset. */}
                     {teaches && member.manageable && (
                       <Button
                         variant="secondary"
@@ -457,8 +427,6 @@ export function SchoolStaffPage() {
                 </div>
 
                 {editing === member.membershipId &&
-                  // The editor folds rows into lines by class, which needs the
-                  // classrooms — so it waits for them rather than guessing.
                   (classrooms.data ? (
                     <TeacherClassesEditor
                       key={member.membershipId}
@@ -483,10 +451,6 @@ export function SchoolStaffPage() {
   );
 }
 
-/**
- * One teacher's duties, from their side — replace-in-full, like the classroom
- * card: what is on screen when they press Save is the whole answer.
- */
 function TeacherClassesEditor({
   member,
   rooms,
@@ -501,8 +465,6 @@ function TeacherClassesEditor({
   onError: (message: string) => void;
 }) {
   const [value, setValue] = useState<DutiesValue>(() => dutiesOf(member, rooms));
-  // A counsellor cannot be a class teacher; the server refuses it, so the form
-  // neither offers nor sends one.
   const mayLeadClass = member.role === 'TEACHER';
   const save = useMutation({
     mutationFn: () =>
@@ -543,17 +505,6 @@ function TeacherClassesEditor({
   );
 }
 
-/**
- * Subject teacher, class teacher, or both — ticked. Each tick opens what that
- * duty needs: a subject teacher's subjects, class by class and section by
- * section; a class teacher's one class. Controlled — the create form and the
- * per-teacher editor both own the value.
- *
- * What each tick grants is the server's, not this form's: a subject teacher
- * reads and sets papers in the subjects they hold, where they hold them; a
- * class teacher reads every subject in their class and looks after its roster.
- * The descriptions below say so because the admin choosing should know.
- */
 function TeacherDutiesFields({
   rooms,
   offered,
@@ -568,9 +519,7 @@ function TeacherDutiesFields({
   value: DutiesValue;
   onChange: (next: DutiesValue) => void;
   allowClassTeacher?: boolean;
-  /** The teacher being edited, so their own class is not "taken from" them. */
   self?: string | null;
-  /** What they hold now — unticking it is a removal, and the form says so. */
   held?: { subjects: boolean; classTeacher: boolean };
 }) {
   if (rooms.length === 0) {
@@ -605,7 +554,6 @@ function TeacherDutiesFields({
       >
         {value.lines.map((line, index) => (
           <SubjectLineRow
-            // Index keys are right here: lines hold no state of their own.
             key={index}
             rooms={rooms}
             offered={offered}
@@ -700,7 +648,6 @@ function DutyToggle({
   );
 }
 
-/** One subject, in one or more sections of one class. */
 function SubjectLineRow({
   rooms,
   offered,
@@ -715,8 +662,6 @@ function SubjectLineRow({
   onRemove?: () => void;
 }) {
   const sections = rooms.filter((room) => cohortKey(room) === value.cohort);
-  // Any section names the subjects: every section of a class runs its year's
-  // syllabus, so the subject list does not wait for a section to be picked.
   const sample = sections[0] ?? null;
   const { subjects } = useOfferedSubjects(
     sample?.board ?? null,
@@ -739,7 +684,6 @@ function SubjectLineRow({
                 const inClass = rooms.filter((room) => cohortKey(room) === cohort);
                 onChange({
                   cohort,
-                  // A class with one section leaves nothing to choose.
                   classroomIds: inClass.length === 1 ? [inClass[0]!.id] : [],
                   subjectId: '',
                   unitIds: null,
@@ -769,7 +713,6 @@ function SubjectLineRow({
                     onClick={() =>
                       onChange({
                         ...value,
-                        // Kept in the classroom list's order, not click order.
                         classroomIds: sections
                           .filter((each) => (each.id === room.id ? !on : chosen.has(each.id)))
                           .map((each) => each.id),
@@ -814,7 +757,6 @@ function SubjectLineRow({
   );
 }
 
-/** A class, then one of its sections — the class teacher's single class. */
 function ClassSectionSelect({
   rooms,
   cohort,

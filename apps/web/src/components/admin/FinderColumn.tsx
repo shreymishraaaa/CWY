@@ -1,12 +1,3 @@
-/**
- * One column of the curriculum browser.
- *
- * A Finder-style column list rather than a tree: the curriculum is six levels
- * deep, and an indented tree at that depth is unreadable by the third one — the
- * indentation alone eats half the width. Columns keep every level at full width
- * and make the path you are on visible as a row of selections, which is exactly
- * what an admin is trying to hold in their head.
- */
 import type { ReactNode } from 'react';
 import type { BinColor } from '@cwy/config/contracts';
 import { binRamp } from '@/lib/bins';
@@ -14,13 +5,9 @@ import { binRamp } from '@/lib/bins';
 export interface FinderItem {
   id: string;
   label: string;
-  /** Secondary text on the right — a count, or what a selection covers. */
   meta?: string;
-  /** Present on selectable columns; absent turns the checkbox off entirely. */
   checked?: boolean;
-  /** Some but not all descendants selected. */
   partial?: boolean;
-  /** No children to drill into, so no chevron. */
   leaf?: boolean;
 }
 
@@ -30,18 +17,10 @@ export interface FinderColumnProps {
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   onToggle?: (id: string) => void;
-  /** Rendered under the list — the "add" control on an authoring surface. */
   footer?: ReactNode;
-  /**
-   * Rename this row. Shown on the selected row only: one affordance per row
-   * would put a control against every chapter in a fourteen-row column, and the
-   * product is deliberately icon-light.
-   */
   onRename?: (id: string) => void;
-  /** Remove this row. Selected row only, for the same reason as rename. */
   onRemove?: (id: string) => void;
   emptyLabel?: string;
-  /** Platform authoring uses separate coloured blocks; school selection keeps its compact columns. */
   tone?: BinColor;
   step?: string;
   className?: string;
@@ -115,9 +94,6 @@ export function FinderColumn({
                   type="checkbox"
                   className="size-3.5 shrink-0 accent-forest"
                   checked={item.checked}
-                  // A partially-selected parent shows the browser's own
-                  // indeterminate mark, which is set through the DOM node — the
-                  // `indeterminate` property has no HTML attribute.
                   ref={(node) => {
                     if (node) node.indeterminate = Boolean(item.partial) && !item.checked;
                   }}

@@ -1,14 +1,3 @@
-// Mastery board — the ONE bucket UI (previously split across this component
-// and a separate BinColumn.tsx Trello-style board, now retired and absorbed
-// here): drag-and-drop between sacks (every sack — even collapsed ones — is
-// a drop target while a card is being dragged, like a folder icon in a file
-// manager), and a click-to-enlarge card (TaskCard's own flip mechanic) with
-// one-click MCQ reattempt. Practice/Theory/Scaffold/Video/AI Tutor now live
-// as pills on each individual TaskCard (see TaskCard.tsx) rather than as a
-// row-level tab switching the whole sack's content at once.
-//
-// Bifurcates the bins around the Blue line: "Above Blue · mastered" (Green,
-// Purple) and "Blue & below · keep growing" (Blue, Orange, Pink).
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { BinColor, TaskCardDTO } from '@/types';
@@ -18,14 +7,14 @@ import { InfoTooltip } from '@/components/InfoTooltip';
 import { TaskCard } from '@/components/dashboard/TaskCard';
 import type { SacKey } from '@/content/sacInfo';
 
-const BIN_META: Record<BinColor, { label: string; note: string; maturity: number; info: SacKey }> = {
-  GREEN: { label: 'Green', note: BIN_NOTE.GREEN, maturity: 100, info: 'binGreen' },
-  PURPLE: { label: 'Purple', note: BIN_NOTE.PURPLE, maturity: 80, info: 'binPurple' },
-  BLUE: { label: 'Blue', note: BIN_NOTE.BLUE, maturity: 56, info: 'binBlue' },
-  ORANGE: { label: 'Orange', note: BIN_NOTE.ORANGE, maturity: 34, info: 'binOrange' },
-  PINK: { label: 'Pink', note: BIN_NOTE.PINK, maturity: 12, info: 'binPink' },
-};
-// The Blue line splits mastered (above) from still-growing (Blue and below).
+const BIN_META: Record<BinColor, { label: string; note: string; maturity: number; info: SacKey }> =
+  {
+    GREEN: { label: 'Green', note: BIN_NOTE.GREEN, maturity: 100, info: 'binGreen' },
+    PURPLE: { label: 'Purple', note: BIN_NOTE.PURPLE, maturity: 80, info: 'binPurple' },
+    BLUE: { label: 'Blue', note: BIN_NOTE.BLUE, maturity: 56, info: 'binBlue' },
+    ORANGE: { label: 'Orange', note: BIN_NOTE.ORANGE, maturity: 34, info: 'binOrange' },
+    PINK: { label: 'Pink', note: BIN_NOTE.PINK, maturity: 12, info: 'binPink' },
+  };
 const ABOVE: BinColor[] = ['GREEN', 'PURPLE'];
 const BELOW: BinColor[] = ['BLUE', 'ORANGE', 'PINK'];
 const PAGE = 10;
@@ -56,7 +45,14 @@ export function MasteryBoard({
   const [openBin, setOpenBin] = useState<BinColor | null>(null);
   const [visible, setVisible] = useState(PAGE);
 
-  const cardProps = (card: TaskCardDTO) => ({ card, onMoveToGreen, onMoveToBin, onReview, onReattempt, onDragActive });
+  const cardProps = (card: TaskCardDTO) => ({
+    card,
+    onMoveToGreen,
+    onMoveToBin,
+    onReview,
+    onReattempt,
+    onDragActive,
+  });
 
   const row = (bin: BinColor) => {
     const cards = byBin[bin] ?? [];
@@ -74,7 +70,9 @@ export function MasteryBoard({
         data-bin-dropzone={dragging ? bin : undefined}
         className="rounded-xl bg-paper transition"
         style={{
-          border: dragging ? `2px dashed var(--${dsBin(bin)}-border)` : '1px solid var(--line, #e5e5e5)',
+          border: dragging
+            ? `2px dashed var(--${dsBin(bin)}-border)`
+            : '1px solid var(--line, #e5e5e5)',
         }}
       >
         <div
@@ -90,23 +88,47 @@ export function MasteryBoard({
           }}
           className="flex w-full cursor-pointer items-center gap-3 p-2.5 text-left"
         >
-          <div className="w-[42px] flex-none"><Sack bin={dsBin(bin)} size={42} /></div>
+          <div className="w-[42px] flex-none">
+            <Sack bin={dsBin(bin)} size={42} />
+          </div>
           <div className="flex-1">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1 text-sm font-bold text-ink">
                 {meta.label} sack
-                <span onClick={(e) => e.stopPropagation()}><InfoTooltip info={meta.info} label={`What the ${meta.label} sack means`} /></span>
+                <span onClick={(e) => e.stopPropagation()}>
+                  <InfoTooltip info={meta.info} label={`What the ${meta.label} sack means`} />
+                </span>
               </span>
               <span className="flex items-center gap-2">
-                <span data-numeric="" className="text-base font-bold" style={{ color: 'var(--brand-forest)' }}>{cards.length}</span>
-                <span className="text-ink-faint" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }}>›</span>
+                <span
+                  data-numeric=""
+                  className="text-base font-bold"
+                  style={{ color: 'var(--brand-forest)' }}
+                >
+                  {cards.length}
+                </span>
+                <span
+                  className="text-ink-faint"
+                  style={{
+                    transform: open ? 'rotate(90deg)' : 'none',
+                    transition: 'transform 150ms',
+                  }}
+                >
+                  ›
+                </span>
               </span>
             </div>
             <div className="text-fs-11 text-ink-faint">
               {dragging ? `Drop here to move to ${BIN_LABEL[bin]}` : meta.note}
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
-              <div className="h-full rounded-full" style={{ width: `${meta.maturity}%`, background: `var(--${dsBin(bin)}-border)` }} />
+            <div
+              className="mt-1.5 h-2 overflow-hidden rounded-full"
+              style={{ background: 'var(--track)' }}
+            >
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${meta.maturity}%`, background: `var(--${dsBin(bin)}-border)` }}
+              />
             </div>
           </div>
         </div>
@@ -179,14 +201,21 @@ export function MasteryBoard({
       {groupHeader('Above the Blue line · mastered')}
       {ABOVE.map(row)}
 
-      {/* Bifurcation: the Blue line separates mastered from still-growing. */}
       <div className="my-1 flex items-center gap-2">
-        <span className="h-[2px] flex-1 rounded-full" style={{ background: 'var(--blue-border, #1565C0)', opacity: 0.5 }} />
-        <span className="rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
-          style={{ background: 'var(--blue-bg)', color: 'var(--blue-text)' }}>
+        <span
+          className="h-[2px] flex-1 rounded-full"
+          style={{ background: 'var(--blue-border, #1565C0)', opacity: 0.5 }}
+        />
+        <span
+          className="rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
+          style={{ background: 'var(--blue-bg)', color: 'var(--blue-text)' }}
+        >
           The Blue line
         </span>
-        <span className="h-[2px] flex-1 rounded-full" style={{ background: 'var(--blue-border, #1565C0)', opacity: 0.5 }} />
+        <span
+          className="h-[2px] flex-1 rounded-full"
+          style={{ background: 'var(--blue-border, #1565C0)', opacity: 0.5 }}
+        />
       </div>
 
       {groupHeader('Blue & below · keep growing')}

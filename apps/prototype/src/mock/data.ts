@@ -1,14 +1,3 @@
-/**
- * The prototype's world.
- *
- * Everything here is fabricated, deterministic and built once at module load.
- * Deterministic matters more than it sounds: a demo that reshuffles its numbers
- * on every navigation reads as broken, so the pseudo-random generator below is
- * seeded from the id it is decorating rather than from `Math.random()`.
- *
- * The shapes are the product's own DTOs from `@cwy/config/contracts` wherever
- * one exists, so a screen that renders here renders against the real contract.
- */
 import {
   conceptKey,
   curriculumKey,
@@ -34,9 +23,6 @@ import {
 import { ASSIST_FIELDS } from '@cwy/core/redaction';
 import { SCHOOL_SLUG } from './personas';
 
-// ─────────────────────────── deterministic noise ───────────────────────────
-
-/** FNV-1a over a string, so every number below is a pure function of an id. */
 function hash(seed: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < seed.length; i += 1) {
@@ -46,7 +32,6 @@ function hash(seed: string): number {
   return h >>> 0;
 }
 
-/** A stable integer in [min, max] for this seed. */
 export function pick(seed: string, min: number, max: number): number {
   return min + (hash(seed) % (max - min + 1));
 }
@@ -65,8 +50,6 @@ export const ACADEMIC_YEAR: AcademicYearDTO = {
 };
 
 export const ACADEMIC_YEARS: AcademicYearDTO[] = [
-  // Published by CWY and open to schools, not yet the year new schools start
-  // on — what a principal's "Start 2027-28" moves onto.
   {
     id: 'ay_2027_28',
     label: '2027-28',
@@ -85,8 +68,6 @@ export const ACADEMIC_YEARS: AcademicYearDTO[] = [
     schoolCount: 0,
   },
 ];
-
-// ─────────────────────────── the curriculum tree ───────────────────────────
 
 interface ChapterPlan {
   name: string;
@@ -190,8 +171,6 @@ const SOCIAL_TEN: SubjectPlan = {
     {
       name: 'History and civics',
       chapters: [
-        // Ids are positional: anything added goes at the END of its list, or
-        // every id after it shifts and stored papers lose their tags.
         ch(
           'Nationalism in India',
           'Non-cooperation movement',
@@ -359,7 +338,6 @@ function buildSubjects(board: Board, grade: Grade): MockSubject[] {
   });
 }
 
-/** Every subject in every scope, keyed `${board}:${grade}`. */
 export const SUBJECTS_BY_SCOPE = new Map<string, MockSubject[]>();
 for (const board of BOARDS_LIST) {
   for (const grade of GRADES_LIST) {
@@ -378,18 +356,6 @@ export const ALL_UNITS: MockUnit[] = ALL_SUBJECTS.flatMap((s) => s.units);
 export const ALL_CHAPTERS: MockChapter[] = ALL_UNITS.flatMap((u) => u.chapters);
 export const ALL_SUBTOPICS: MockSubtopic[] = ALL_CHAPTERS.flatMap((c) => c.subtopics);
 
-/**
- * A watchable link for a sub-topic.
- *
- * The prototype has no video repository — that is `[backend]`, and pretending
- * otherwise would demo a library nobody has built. What it can honestly do is
- * send a teacher somewhere real: a search, scoped to the exact sub-topic, on a
- * full absolute URL.
- *
- * It replaced a bare id (`dQw4w9WgXcQ`) which every "Watch" link resolved
- * RELATIVE to the app and 404'd, and which was the same joke video on all 500
- * questions. A search URL at least differs per topic and opens something.
- */
 export function videoSearchFor(
   subjectName: string,
   chapterName: string,
@@ -408,7 +374,6 @@ export function scopeOf(subjectId: string): { board: Board; grade: Grade } {
   return { board: subject?.board ?? 'CBSE', grade: subject?.grade ?? 'TEN' };
 }
 
-/** The `key` / `conceptKey` pair every curriculum node carries. */
 function keyed(
   board: Board,
   grade: Grade,
@@ -420,7 +385,6 @@ function keyed(
   };
 }
 
-/** `GET /curriculum/tree` for one scope. */
 export function curriculumSubjects(board: Board, grade: Grade): CurriculumSubjectDTO[] {
   return subjectsFor(board, grade).map((subject, si) => ({
     id: subject.id,
@@ -472,8 +436,6 @@ export function subtopicDTOs(chapterId: string): SubTopicDTO[] {
   }));
 }
 
-// ─────────────────────────── the question bank ───────────────────────────
-
 const QUESTION_TYPES: QuestionType[] = ['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC'];
 
 const STEMS: Record<QuestionType, string> = {
@@ -498,27 +460,10 @@ export interface MockQuestion extends Question {
   frequencyCount: number;
   workedExamples: { step: string; explanation: string }[];
   commonErrors: { description: string; frequency: number }[];
-  /**
-   * Where the marks are, step by step — the client's "expected standard".
-   *
-   * `markingScheme` exists in the schema, feeds the AI grading prompt, and is
-   * **redacted from every client payload** in the product, which is why it was
-   * missing here entirely. It is safe on this surface for one reason: the class
-   * report is a TEACHER's document, read after the paper is closed. It must
-   * never be handed to a student mid-paper — that is an answer key.
-   */
   markingScheme: { step: string; marks: number }[];
   tags: string[];
 }
 
-/**
- * Split a question's marks across three steps of work.
- *
- * Whole marks, adding back to `maxMarks` exactly, with the remainder going to
- * the step that carries the method — a scheme whose parts do not total the
- * question is the first thing a teacher spots. A half-mark question the
- * teacher sets in the editor is one step worth exactly that.
- */
 export function markingSchemeFor(
   subtopicName: string,
   maxMarks: number,
@@ -543,10 +488,6 @@ function buildQuestion(subtopic: MockSubtopic, index: number): MockQuestion {
   const chapter = chapterById.get(subtopic.chapterId)!;
   const subject = subjectById.get(chapter.subjectId)!;
   const qid = `q_${subtopic.id}_${index}`;
-  // Every sub-topic's first question is an MCQ: papers carry MCQs only, and a
-  // rolled type left whole subjects (English, once) with none — every one of
-  // their papers empty. The second stays rolled, so the bank still holds the
-  // written questions a teacher sees marked "not offered".
   const type =
     index === 1 ? 'MCQ' : QUESTION_TYPES[pick(`${qid}type`, 0, QUESTION_TYPES.length - 1)];
   const isMcq = type === 'MCQ';
@@ -609,24 +550,12 @@ export function questionsForScope(board: Board, grade: Grade): MockQuestion[] {
   return ALL_QUESTIONS.filter((q) => q.board === board && q.grade === grade);
 }
 
-/**
- * A question as a student may receive it: no answer key, and none of the
- * learning support the attempt ladder is meant to unlock.
- *
- * Every caller mirrors a product route that uses `stripQuestionForExam` (exam,
- * practice, scaffold), so this strips the product's own `ASSIST_FIELDS` rather
- * than a list of its own. It used to keep five of them — hints, theory, video
- * and `markingScheme` — so every paper shipped its hints up front and, from the
- * day the scheme was mocked, the marking scheme to a student mid-paper.
- */
 export function stripQuestion(q: MockQuestion): Question {
   const { correctOptionIdx: _idx, correctAnswer: _ans, frequencyCount: _f, tags: _t, ...rest } = q;
   const safe: Record<string, unknown> = { ...rest };
   for (const field of ASSIST_FIELDS) delete safe[field];
   return safe as unknown as Question;
 }
-
-// ─────────────────────────── papers ───────────────────────────
 
 export interface MockPaper extends Paper {
   examYear: number | null;
@@ -647,9 +576,6 @@ function buildPaper(args: {
   createdAt: string;
   classroomId?: string | null;
 }): MockPaper {
-  // A paper carries only what papers may (MCQ, for now) — the product's own
-  // rule, applied where papers are built, as the seed applies it. The bank
-  // keeps every type.
   const pool = ALL_QUESTIONS.filter(
     (q) =>
       isEnabledQuestionType(q.type) &&
@@ -733,17 +659,8 @@ export const ALL_PAPERS: MockPaper[] = ALL_SUBJECTS.flatMap((subject) => [
 
 export const paperById = new Map(ALL_PAPERS.map((p) => [p.id, p]));
 
-/**
- * Papers a teacher published in the prototype.
- *
- * Kept out of `ALL_PAPERS` on purpose: the teacher's own list is cut from
- * `papersFor(…, 'teacher')`, so a published paper in there would come back as
- * a second, seeded copy of itself. Registered in `paperById` and `questionById`
- * instead, which is everywhere an exam, a session or a report reads.
- */
 export const PUBLISHED_PAPERS: MockPaper[] = [];
 
-/** Make a published paper sittable. Idempotent — a re-publish replaces, never duplicates. */
 export function registerPaper(paper: MockPaper, questions: MockQuestion[]): void {
   for (const q of questions) questionById.set(q.id, q);
   paperById.set(paper.id, paper);
@@ -752,7 +669,6 @@ export function registerPaper(paper: MockPaper, questions: MockQuestion[]): void
   else PUBLISHED_PAPERS[at] = paper;
 }
 
-/** The paper `/start` and the dashboard's "take a paper" button both open. */
 export const REFERENCE_PAPER = ALL_PAPERS.find((p) => p.id.includes('mathematics_pyq2025'))!;
 
 export function papersFor(board: string, grade: string, source?: MockPaper['source']): MockPaper[] {
@@ -760,8 +676,6 @@ export function papersFor(board: string, grade: string, source?: MockPaper['sour
     (p) => p.board === board && p.grade === grade && (!source || p.source === source),
   );
 }
-
-// ─────────────────────────── people ───────────────────────────
 
 const FIRST_NAMES = [
   'Aarav',
@@ -816,7 +730,6 @@ export interface MockStudent {
   board: Board;
   grade: Grade;
   section: string;
-  /** What the student types to sign in — the number the school gave them. */
   loginId: string;
 }
 
@@ -834,7 +747,6 @@ export const STUDENTS: MockStudent[] = FIRST_NAMES.map((first, i) => {
     board: 'CBSE',
     grade: 'TEN',
     section,
-    // The school's own number is the sign-in ID, as the roster import issues it.
     loginId: rollNumber,
   };
 });
@@ -851,7 +763,6 @@ export interface MockStaff {
   joinedAt: string;
   classroomCount: number;
   pendingPasswordChange: boolean;
-  /** Added by CWY — nobody inside the school can suspend, re-role or reset them. */
   provisionedByPlatform?: boolean;
   status?: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
 }
@@ -867,7 +778,6 @@ export const STAFF: MockStaff[] = [
     joinedAt: '2026-04-01T04:00:00.000Z',
     classroomCount: 0,
     pendingPasswordChange: false,
-    // The school's first admin, created by CWY with the school.
     provisionedByPlatform: true,
   },
   {
@@ -927,8 +837,6 @@ export const STAFF: MockStaff[] = [
   },
 ];
 
-// ─────────────────────────── classrooms ───────────────────────────
-
 function classroom(args: {
   id: string;
   board: Board;
@@ -954,9 +862,6 @@ function classroom(args: {
       unitId: t.unitId ?? null,
       unitName: t.unitId ? (ALL_UNITS.find((u) => u.id === t.unitId)?.name ?? null) : null,
     })),
-    // CLASS_TEACHER_OF (below) is the mock's one record of who looks after a
-    // room; the handlers fill this from it on every read, so a change made in
-    // the prototype shows everywhere at once.
     classTeacher: null,
   };
 }
@@ -997,32 +902,12 @@ export const CLASSROOMS: ClassroomDTO[] = [
   }),
 ];
 
-/**
- * The class teacher, per classroom.
- *
- * Not a role — a person holds exactly one role per workspace and both of these
- * people are TEACHER. It is a relationship to ONE classroom, which is why it is
- * keyed by classroom rather than kept on the staff record: Priya Nair is the
- * class teacher of 10-A and merely the Mathematics teacher of 10-B, and those
- * two facts have to be able to disagree.
- */
 export const CLASS_TEACHER_OF: Record<string, string> = {
-  class_cbse_10_a: 'mem_school_teacher', // Priya Nair
-  class_cbse_10_b: 'mem_teacher_4', // Harpreet Singh
-  class_cbse_12_a: 'mem_teacher_2', // Sunil Kulkarni
+  class_cbse_10_a: 'mem_school_teacher',
+  class_cbse_10_b: 'mem_teacher_4',
+  class_cbse_12_a: 'mem_teacher_2',
 };
 
-/**
- * Which subjects this teacher may read reports for, in this board and grade.
- *
- * A class teacher answers for the whole class — at a PTM they are asked about
- * every subject, so a report they cannot open is a conversation they cannot
- * have. A subject teacher reads their own subjects and nothing else: another
- * subject's marks are not theirs to act on.
- *
- * Computed per classroom, never school-wide. Being the class teacher of 10-A
- * says nothing about 10-B, where the same person may hold one subject or none.
- */
 export function readableSubjectIds(
   membershipId: string | null | undefined,
   board: Board,
@@ -1041,7 +926,6 @@ export function readableSubjectIds(
   return subjectIds;
 }
 
-/** Is this teacher the class teacher of any room in this scope? */
 export function classTeacherRooms(
   membershipId: string | null | undefined,
   board: Board,
@@ -1054,28 +938,15 @@ export function classTeacherRooms(
   );
 }
 
-// ─────────────────────────── every school the mock runs ───────────────────────────
-
-/**
- * One school's console data — what `/tenant-admin/*` answers for.
- *
- * The product resolves which school from the URL (a school's own console) or
- * from the slug platform support sends (Schools → Manage). The mock once
- * answered Delhi Public School for both, so managing any other school showed
- * DPS's roster under its name. Each school is its own record now; the handlers
- * pick one per request (`school()` in handlers.ts).
- */
 export interface MockSchool {
   slug: string;
   name: string;
   classrooms: ClassroomDTO[];
   students: MockStudent[];
   staff: MockStaff[];
-  /** Classroom id → the class teacher's membership id. */
   classTeacherOf: Record<string, string>;
 }
 
-/** The school the personas belong to: the same arrays every other mock reads. */
 export const DPS_SCHOOL: MockSchool = {
   slug: SCHOOL_SLUG,
   name: 'Delhi Public School, R. K. Puram',
@@ -1088,7 +959,6 @@ export const DPS_SCHOOL: MockSchool = {
 const NPS_SLUG = 'nps-indiranagar';
 const NPS_ISSUED = new Set<string>();
 
-/** A second, smaller school — so Manage on it shows ITS people, not DPS's. */
 function npsSchool(): MockSchool {
   const staff: MockStaff[] = [
     {
@@ -1145,7 +1015,6 @@ function npsSchool(): MockSchool {
   const names = ['Ananya Kulkarni', 'Rohan Shetty', 'Meghana Gowda', 'Vikram Bhat', 'Sneha Pai'];
   const students: MockStudent[] = names.map((name, i) => {
     const section = i < 3 ? 'A' : 'B';
-    // Unique within the school: the number is the sign-in ID.
     const rollNumber = String(i + 1).padStart(2, '0');
     const loginId = rollNumber;
     NPS_ISSUED.add(normalizeLoginIdentifier(loginId) ?? loginId);
@@ -1177,26 +1046,8 @@ function npsSchool(): MockSchool {
 
 export const NPS_SCHOOL: MockSchool = npsSchool();
 
-/** Every school with console data. Any other slug gets an honest empty one. */
 export const MOCK_SCHOOLS: MockSchool[] = [DPS_SCHOOL, NPS_SCHOOL];
 
-// ───────────────────── one student's assessment history ─────────────────────
-
-/**
- * How a child stands on one chapter: it is not the same for every chapter.
- *
- * This is the difference between a demo and noise. A flat pick across the five
- * bands gave every child the same 20% chance of every band on every question,
- * which reads plausibly on ONE paper and falls apart the moment anything looks
- * across papers: every child averaged 59-67%, every child had every topic come
- * back in every paper, and "students needing most attention" listed the whole
- * class with every chapter against each name. There was no signal to find,
- * because none had been put there.
- *
- * So each child gets a couple of chapters they are genuinely shaky on and a
- * few they are strong on, derived from their id — deterministic, like
- * everything else in this mock, and the same on every reload.
- */
 type ChapterStanding = 'SHAKY' | 'STEADY' | 'STRONG';
 
 function standingOn(studentId: string, chapterId: string): ChapterStanding {
@@ -1206,23 +1057,17 @@ function standingOn(studentId: string, chapterId: string): ChapterStanding {
   return 'STRONG';
 }
 
-/** Band odds per standing, in `BIN_ORDER` — Green, Purple, Blue, Orange, Pink. */
 const BAND_ODDS: Record<ChapterStanding, number[]> = {
   SHAKY: [5, 10, 20, 35, 30],
   STEADY: [20, 20, 20, 20, 20],
   STRONG: [40, 25, 20, 10, 5],
 };
 
-/** The bin a given student/question pair settled in — stable, not random. */
 export function binFor(studentId: string, questionId: string): BinColor {
-  // A paper a teacher published here is read from what the student actually
-  // did — callers ask `answeredQuestion` first, so Pink is only a fallback.
   const live = livePaperOf(questionId);
   if (live) return liveResultOn(studentId, live, questionId)?.finalBin ?? 'PINK';
   const question = questionById.get(questionId);
   const subtopic = question ? subtopicById.get(question.subtopicId) : undefined;
-  // A question whose chapter cannot be resolved keeps the old flat behaviour
-  // rather than silently favouring Green.
   if (!subtopic) return BIN_ORDER[pick(`${studentId}:${questionId}`, 0, BIN_ORDER.length - 1)];
 
   const odds = BAND_ODDS[standingOn(studentId, subtopic.chapterId)];
@@ -1260,27 +1105,15 @@ export interface MockStudentPaper {
   submittedAt: string | null;
 }
 
-/** Submitted papers exist for every student, so any report link resolves. */
 export function studentPaperId(studentId: string, paperId: string): string {
   return `sp_${studentId}__${paperId}`;
 }
 
 export const STUDENT_PAPERS = new Map<string, MockStudentPaper>();
 
-/**
- * Resolve a student-paper id.
- *
- * Synthesised on demand rather than seeded: every roster row links to a report
- * for every paper, so pre-building the cross product would be thousands of rows
- * to serve the handful anybody clicks. An id of the form
- * `sp_<studentId>__<paperId>` is a submitted attempt by definition — which is
- * what makes any report link in the prototype resolve.
- */
 export function getStudentPaper(spId: string): MockStudentPaper | null {
   const live = STUDENT_PAPERS.get(spId);
   if (live) return live;
-  // `sp_live_…` ids only exist for a session started in this tab; treating a
-  // stale one as submitted would show a finished paper nobody sat.
   if (spId.startsWith('sp_live_')) return null;
   const match = /^sp_(.+)__(paper_.+)$/.exec(spId);
   if (!match || !paperById.has(match[2])) return null;
@@ -1294,11 +1127,9 @@ export function getStudentPaper(spId: string): MockStudentPaper | null {
   };
 }
 
-/** The id of a session started in this tab. */
 export const liveSessionId = (studentId: string, paperId: string): string =>
   `sp_live_${studentId}__${paperId}`;
 
-/** A session created live in the prototype (start a paper, take a diagnostic). */
 export function openSession(paperId: string, studentId: string): MockStudentPaper {
   const spId = liveSessionId(studentId, paperId);
   const existing = STUDENT_PAPERS.get(spId);
@@ -1316,24 +1147,8 @@ export function openSession(paperId: string, studentId: string): MockStudentPape
   return session;
 }
 
-/**
- * Whether a question in this band ran past its time. Purple is right-but-slow
- * by definition; Orange took three attempts to get there. Read by the sheet's
- * "Speed up" column and by the PTM report's time pressure, so they agree.
- */
 export const ranOverTime = (bin: BinColor): boolean => bin === 'PURPLE' || bin === 'ORANGE';
 
-// ─────────────── what a live session actually earned ───────────────
-
-/**
- * Every attempt and every closed question of a session started in this tab,
- * as the grader decided them.
- *
- * A live session used to read its outcome from `binFor` like a seeded one, so
- * the report a student landed on after submitting showed rolled bins — not the
- * Green they had just earned — and a resumed paper came back blank. Keyed on
- * the attempt's natural key, so a re-sent attempt replaces itself (rule 3).
- */
 const LIVE_LOG = new Map<string, Attempt[]>();
 const LIVE_RESULTS = new Map<string, Map<string, QuestionResult>>();
 
@@ -1350,13 +1165,6 @@ export function recordLiveAttempt(attempt: Attempt, result?: QuestionResult): vo
   saveSittings();
 }
 
-// ─────────────── sittings kept across page loads ───────────────
-//
-// Switching persona is a full page load, so a sitting held only in memory was
-// gone by the time the teacher looked: their analytics could never show the
-// paper a student had just sat. Live sittings — started here, `sp_live_…` —
-// are kept under one key, and "Reset demo data" clears it with the rest.
-
 const SITTINGS_KEY = 'cwy_prototype_sittings';
 
 interface StoredSittings {
@@ -1365,7 +1173,6 @@ interface StoredSittings {
   results: [string, QuestionResult[]][];
 }
 
-/** Write every live sitting. Call after any change to one. */
 export function saveSittings(): void {
   try {
     const state: StoredSittings = {
@@ -1374,9 +1181,7 @@ export function saveSittings(): void {
       results: [...LIVE_RESULTS].map(([spId, closed]) => [spId, [...closed.values()]]),
     };
     localStorage.setItem(SITTINGS_KEY, JSON.stringify(state));
-  } catch {
-    // No storage (a test, a locked-down browser): it lasts this page load.
-  }
+  } catch {}
 }
 
 function loadSittings(): void {
@@ -1389,27 +1194,22 @@ function loadSittings(): void {
     for (const [spId, results] of state.results ?? []) {
       LIVE_RESULTS.set(spId, new Map(results.map((r) => [r.questionId, r])));
     }
-  } catch {
-    // Unreadable or absent: start clean.
-  }
+  } catch {}
 }
 loadSittings();
 
-/**
- * A paper a teacher published in this prototype. Its results are what its
- * students actually did — never rolled — so the teacher's analytics move the
- * moment a student sits it, and a student who has not sat it shows as such.
- */
 export const isLivePaper = (paperId: string): boolean => paperId.startsWith('paper_custom_');
 
-/** The live paper a question belongs to — published question ids are `<paperId>_q<n>`. */
 function livePaperOf(questionId: string): string | null {
   const paperId = /^(paper_custom_.+)_q\d+$/.exec(questionId)?.[1];
   return paperId && isLivePaper(paperId) ? paperId : null;
 }
 
-/** What a student's sitting of a live paper closed this question as, if anything yet. */
-function liveResultOn(studentId: string, paperId: string, questionId: string): QuestionResult | null {
+function liveResultOn(
+  studentId: string,
+  paperId: string,
+  questionId: string,
+): QuestionResult | null {
   const sp = STUDENT_PAPERS.get(liveSessionId(studentId, paperId));
   if (!sp) return null;
   return resultsFor(sp).find((r) => r.questionId === questionId) ?? null;
@@ -1417,10 +1217,6 @@ function liveResultOn(studentId: string, paperId: string, questionId: string): Q
 
 const isLive = (sp: MockStudentPaper): boolean => sp.id.startsWith('sp_live_');
 
-/**
- * A live session's results: what was closed, and — once submitted — Pink for
- * every question never answered, which is what submitting does to them.
- */
 function liveResults(sp: MockStudentPaper): QuestionResult[] {
   const closed = LIVE_RESULTS.get(sp.id);
   return (paperById.get(sp.paperId)?.questionIds ?? []).flatMap((questionId) => {
@@ -1461,27 +1257,11 @@ export function resultsFor(sp: MockStudentPaper): QuestionResult[] {
   });
 }
 
-/**
- * How long one attempt on a question takes.
- *
- * Seeded on the question, not the student: in this mock every child spends the
- * same time per attempt, and what separates a fast child from a slow one is how
- * many attempts their band buys them. That is enough to make the class time
- * average move with the band split, which is what the report is reading it for.
- */
 export function attemptSeconds(questionId: string, attemptIndex: number): number {
   const q = questionById.get(questionId)!;
   return pick(`${questionId}${attemptIndex}sec`, 20, q.allocatedSeconds + 40);
 }
 
-/**
- * Every second one student spent on one question, across all their attempts.
- *
- * The single definition of "time taken". The mastery sheet reaches it by summing
- * the attempts it already has; the class report has no attempt list, so it asks
- * here. A test pins that the two agree — a class average that disagrees with the
- * sheets under it is the one number a teacher checks by hand.
- */
 export function secondsSpentOn(studentId: string, questionId: string): number {
   const attempts = BIN_ATTEMPTS[binFor(studentId, questionId)];
   let total = 0;
@@ -1511,25 +1291,12 @@ export function attemptsFor(sp: MockStudentPaper): Attempt[] {
   });
 }
 
-/**
- * One student in the roster is deliberately mid-paper.
- *
- * Every teacher surface needs an "in progress" row to draw, or the state is
- * dead code in a demo — so roll 07 stopped five questions in. The rule lives
- * here rather than inline in the screen that first needed it, because the
- * student matrix, the class action plan and that student's own action plan all
- * have to agree about which questions were never attempted. When they disagree
- * the report contradicts the register beside it, which is the first thing a
- * teacher checks by hand.
- */
 export const IN_PROGRESS_ROLL = '07';
 export const IN_PROGRESS_AFTER = 4;
 
-/** Did this student reach the question at `index` in the paper? */
 export function answeredQuestion(
   student: MockStudent,
   index: number,
-  /** Pass it: a live paper's question is answered only if the student closed it. */
   questionId?: string,
 ): boolean {
   const live = questionId ? livePaperOf(questionId) : null;
@@ -1537,7 +1304,6 @@ export function answeredQuestion(
   return !(student.rollNumber === IN_PROGRESS_ROLL && index > IN_PROGRESS_AFTER);
 }
 
-/** Did this student finish the paper at all? */
 export function submittedPaper(student: MockStudent, paperId?: string): boolean {
   if (paperId && isLivePaper(paperId)) {
     return STUDENT_PAPERS.get(liveSessionId(student.id, paperId))?.status === 'submitted';
@@ -1550,7 +1316,6 @@ export function questionsOf(paperId: string): MockQuestion[] {
   return (paper?.questionIds ?? []).map((qid) => questionById.get(qid)!).filter(Boolean);
 }
 
-/** Day keys for the last `n` days, oldest first — for the garden strip. */
 export function recentDayKeys(n: number): string[] {
   const out: string[] = [];
   for (let i = n - 1; i >= 0; i -= 1) {

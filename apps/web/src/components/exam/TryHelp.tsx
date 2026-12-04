@@ -1,13 +1,8 @@
-// The help a graded try opens on the similar-question journey: tips after the
-// first try, theory, examples and explanation after the second. It is read
-// from the question that try SHOWED, which is done with — the next try is a
-// different question — so it can show that question's worked solution.
 import type { SupportPayload } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 
 interface TryHelpProps {
   support: SupportPayload;
-  /** Heading override, e.g. "From your last try". */
   title?: string;
 }
 

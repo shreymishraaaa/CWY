@@ -1,12 +1,3 @@
-// "Find pictures in the paper": look through the uploaded PDF for each
-// question's figures — and each picture choice — cut them out, and put them in
-// their questions and options. A paper read before figures were cut at upload
-// gets them this way, and a figure that could not be cut then is tried again.
-//
-// The work is a worker job (a paid read of the whole PDF, then the cuts); this
-// starts it, polls its Job row, and hands the editor the paper as it then
-// stands. The editor holds every field still meanwhile (`running`), because a
-// save from a tab that had not seen the new pictures would write over them.
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { JobStatus, PaperFiguresResult } from '@cwy/config/contracts';
@@ -17,11 +8,9 @@ type FigureJob = Omit<JobStatus, 'result'> & {
   error?: string;
 };
 
-/** A search reads the whole PDF: stop waiting well after it must have finished. */
 const POLL_MS = 2_500;
 const GIVE_UP_MS = 8 * 60_000;
 
-/** What the search did, in a sentence for the teacher. */
 export function figuresMessage(result: PaperFiguresResult): string {
   if (result.error) return result.error;
   const rows = result.rows.map((index) => `Q${index}`).join(', ');
@@ -40,16 +29,11 @@ export function useFindPictures({
   beforeStart,
   onDone,
 }: {
-  /** The paper's figures route: the teacher's or the platform's. */
   endpoint: string;
-  /** Save what the editor holds first, so the search sees the rows as they are. */
   beforeStart?: () => Promise<void>;
-  /** The search ended: reload the paper, and say what happened. */
   onDone: (outcome: { message: string; failed: boolean }) => void;
 }) {
   const [jobId, setJobId] = useState<string | null>(null);
-  // The job that has run too long: set by a timer, so the wait ends even if
-  // the worker never picks the job up and nothing else re-renders.
   const [gaveUp, setGaveUp] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const finished = useRef<string | null>(null);
@@ -81,8 +65,6 @@ export function useFindPictures({
   const state = poll.data?.state;
   const timedOut = jobId !== null && gaveUp === jobId;
 
-  // Reporting the end of a read, not a write: the paper is reloaded by the
-  // caller's query invalidation, which is a read too.
   useEffect(() => {
     if (!jobId || finished.current === jobId) return;
     if (state === 'completed' || state === 'failed' || timedOut) {

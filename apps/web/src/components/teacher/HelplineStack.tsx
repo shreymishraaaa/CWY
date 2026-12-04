@@ -1,16 +1,3 @@
-/**
- * The helplines, as panels that stack.
- *
- * `HelplineDrawer` takes a single `open` boolean, so opening the theory shuts
- * the tips — the wrong shape for a teacher planning a re-teach with the
- * explanation open on one side and the common mistakes beside it. So these
- * stack, cascading each new panel 28px further in with the newest on top.
- *
- * Everything here is TEACHER-facing. The Answer panel prints the answer and its
- * marking scheme, which every student payload strips — the only reason it is
- * safe is that a class report is read after the paper closes. Do not lift this
- * component onto a student surface.
- */
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { tenantPath } from '@/lib/tenant';
@@ -21,7 +8,6 @@ import type { HelplineBundle, ResourcePicks } from '@cwy/config/contracts';
 import { HELPLINE_BLURB, HELPLINE_LABEL, type HelplineKind } from '@/lib/helplines';
 
 export interface OpenPanel {
-  /** Stable key, so the same question's TEAM panel is never opened twice. */
   key: string;
   questionId: string;
   qNumber: number;
@@ -32,23 +18,8 @@ export function panelKey(questionId: string, kind: HelplineKind): string {
   return `${questionId}__${kind}`;
 }
 
-/**
- * A student route as a link a child can open from home.
- *
- * Through `tenantPath`, so a school child's link carries `/school/<slug>` —
- * built from the origin alone it opened the root workspace, where a rostered
- * child has no membership and is sent to the workspace chooser.
- */
 const studentUrl = (path: string): string => `${window.location.origin}${tenantPath(path)}`;
 
-/**
- * A link that goes HOME, shown to the teacher as what it is.
- *
- * Not a router link: student routes answer "not found" to a teacher — each
- * console is gated to its own role — so "Open the scaffold" in this panel
- * used to land the teacher on a 404. The path is shown instead, and ticking
- * the row puts the full link into Send home.
- */
 function StudentLink({ path }: { path: string }) {
   return (
     <span className="block text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
@@ -71,7 +42,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** A row a teacher can tick to include in what goes home. */
 function Sendable({
   id,
   label,
@@ -100,18 +70,9 @@ function Sendable({
   );
 }
 
-/**
- * What the teacher has chosen to keep for this sub-topic.
- *
- * Ticking in Send home is a one-off — it composes a message and forgets. This
- * is the other thing the client asked for: a choice that STICKS, so next time
- * anyone opens this topic the two or three that were vetted are already marked.
- */
 function usePicks(subtopicId: string) {
   const qc = useQueryClient();
   const { data } = useQuery({
-    // The bundle arrives a tick after the panel opens, so without this the
-    // first render asks for `/teacher/subtopics//picks`.
     enabled: Boolean(subtopicId),
     queryKey: ['picks', subtopicId],
     queryFn: () => apiGet<ResourcePicks>(`/teacher/subtopics/${subtopicId}/picks`),
@@ -128,7 +89,6 @@ function usePicks(subtopicId: string) {
   };
 }
 
-/** Keep / kept — the affordance that makes a pick a pick. */
 function PickButton({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
     <button
@@ -183,9 +143,6 @@ function TeamPanel({
             </li>
           ))}
         </ol>
-        {/* ★ The client was explicit that Orange and Pink need building up from
-            the basics, not the same theory page a Green student skims. It is
-            always in what goes home, so it is shown here, not ticked. */}
         <p className="mt-2 text-fs-12 font-bold" style={{ color: 'var(--brand-ink)' }}>
           The scaffold for {data.subtopicName.toLowerCase()} goes home with every message
         </p>
@@ -215,8 +172,6 @@ function TeamPanel({
             </li>
           ))}
         </ul>
-        {/* No per-step counts: marks are kept per question, with the attempt
-            multiplier in them, so a step "lost by" would be a guess. */}
         <p className="mt-1.5 text-fs-10.5" style={{ color: 'var(--ink-3)' }}>
           {data.reached} in this class reached it. Marks are recorded per question, not per step, so
           where each child lost theirs is in their working, not here.
@@ -331,14 +286,6 @@ function PracticePanel({
   );
 }
 
-/**
- * What goes home.
- *
- * It **copies**; it does not deliver. WhatsApp and FCM delivery were
- * deliberately retired from this codebase, so a "Send" that claimed to reach a
- * parent would be the one thing on this sheet that lies. A teacher pastes this
- * into whatever group they already use.
- */
 function SendHome({ data, picked }: { data: HelplineBundle; picked: Map<string, string> }) {
   const [copied, setCopied] = useState(false);
   const count = picked.size;
@@ -355,8 +302,6 @@ function SendHome({ data, picked }: { data: HelplineBundle; picked: Map<string, 
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard is permission-gated; the textarea below is the fallback and
-      // is always rendered, so there is nothing to recover from here.
       setCopied(false);
     }
   };
@@ -418,8 +363,6 @@ function Panel({
   index: number;
   onClose: (key: string) => void;
 }) {
-  // A Map, not a Set: the value is the line that goes into the copied message,
-  // so ticking a video carries its URL and ticking a tip carries its words.
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
   const toggle = (id: string, label: string) =>
     setPicked((prev) => {
@@ -429,8 +372,6 @@ function Panel({
       return next;
     });
 
-  // Keyed on the paper and class too: the step and mistake counts are that
-  // class's, on that paper.
   const { data, isLoading, isError } = useQuery({
     queryKey: ['helplines', panel.questionId, paperId, classroomId],
     queryFn: () =>
@@ -440,15 +381,11 @@ function Panel({
   });
 
   const keys = new Set(picked.keys());
-  // Safe before the bundle loads: the hook keys on the id, and an empty
-  // sub-topic id simply returns nothing to show as picked.
   const picks = usePicks(data?.subtopicId ?? '');
 
   return (
     <motion.aside
       className="pointer-events-auto fixed top-0 z-50 flex h-full w-[min(92vw,26rem)] flex-col overflow-y-auto shadow-xl"
-      // Each panel sits a little left of the one beneath it, so the stack reads
-      // as a stack rather than one panel replacing another.
       style={{
         right: 0,
         marginRight: index * 28,
@@ -535,7 +472,6 @@ export function HelplineStack({
   onClose,
   onCloseAll,
 }: {
-  /** The paper and class the report is reading — whose counts these are. */
   paperId: string;
   classroomId: string;
   panels: OpenPanel[];
@@ -555,7 +491,6 @@ export function HelplineStack({
             transition={{ duration: 0.15 }}
             onClick={onCloseAll}
           />
-          {/* Oldest first, so a newly opened panel lands on top of the pile. */}
           {panels.map((panel, i) => (
             <Panel
               key={panel.key}

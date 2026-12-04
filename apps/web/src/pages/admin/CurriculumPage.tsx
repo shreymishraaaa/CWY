@@ -1,19 +1,3 @@
-/**
- * Curriculum — the same screen in two modes, because it is the same tree.
- *
- * At the root domain a platform operator AUTHORS it: add a subject, a unit, a
- * chapter, a subtopic; rename any of them; upload the theory note a student
- * reads on a topic or sub-topic; remove an empty node. Years already in the
- * database can be browsed, but neither this screen nor a school's console opens,
- * activates or moves anyone onto another one. At a school URL — or managing a school as support from
- * the platform console — an admin SELECTS from it: tick the boards, grades,
- * topics and sub-topics the school actually runs. Those are different verbs guarded by
- * different capabilities, and the server enforces the difference — this file
- * only decides which controls to draw.
- *
- * Boards and grades are data too: platform operators manage their permanent
- * codes through the same workspace, using the curriculum-level endpoints.
- */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
@@ -50,9 +34,6 @@ const cohortKey = (board: Board, grade: Grade) => `${board}:${grade}`;
 export function CurriculumPage() {
   const claims = useClaims();
   const support = useSupportSchool();
-  // Authoring is the platform's job at the root domain. The same operator
-  // managing a school — at its URL, or as support from the console — is there
-  // to choose what THAT school runs, not to edit CWY's syllabus from inside it.
   const authoring = Boolean(claims && claims.platformRole !== 'USER' && isFirstParty && !support);
 
   const [board, setBoard] = useState<Board>('CBSE');
@@ -75,11 +56,6 @@ export function CurriculumPage() {
     enabled: !authoring,
   });
 
-  // Which year's tree is on screen. Authoring: whichever the operator picks,
-  // the active one first. Selecting: the SCHOOL's own year, and only that —
-  // a school still on last year (or already on next) ticks chapters of its
-  // own year, and showing it another year's tree would make Save send ids the
-  // server then drops, emptying the school's selection.
   const activeYearId = authoring
     ? (yearId ?? years.data?.find((year) => year.isActive)?.id ?? null)
     : (selection.data?.academicYear.id ?? null);
@@ -100,14 +76,6 @@ export function CurriculumPage() {
     enabled: Boolean(chapterId),
   });
 
-  // The school's selection, held locally while it is edited and sent as a whole.
-  // Seeded from the server the first time it arrives — adjusting state during
-  // render rather than from an effect, because an effect that writes would fire
-  // twice under StrictMode and is banned here for exactly that reason.
-  //
-  // Sub-topics are held as SKIPS, the way the server stores them: a ticked topic
-  // brings every sub-topic under it except the ones unticked here, including
-  // any CWY adds later.
   const [draft, setDraft] = useState<{
     cohorts: Set<string>;
     chapters: Set<string>;
@@ -121,8 +89,6 @@ export function CurriculumPage() {
       chapters: new Set(selection.data.chapterIds),
       skipped: new Set(selection.data.excludedSubtopicIds),
     });
-    // Open on a board this school runs. The column lists only those, and an
-    // ICSE-only school must not land on CBSE's subjects.
     const runs = selection.data.grades.map((row) => row.board);
     if (runs.length > 0 && !runs.includes(board)) setBoard(runs[0]!);
   }
@@ -176,7 +142,6 @@ export function CurriculumPage() {
     onError: (err: Error) => setError(err.message),
   });
 
-  // Boards and grades: the two levels that are rows of their own, not tree nodes.
   const levels = useCurriculumLevels();
   const addLevel = useMutation({
     mutationFn: (input: { kind: 'BOARD' | 'GRADE'; code: string; label: string }) =>
@@ -201,7 +166,6 @@ export function CurriculumPage() {
     mutationFn: (input: { level: CurriculumLevel; id: string }) =>
       apiDelete(`/curriculum/nodes/${input.id}?level=${input.level}`),
     onSuccess: (_result, input) => {
-      // Whatever was open beneath the removed node no longer exists.
       if (input.level === 'SUBJECT') setSubjectId(null);
       if (input.level === 'SUBJECT' || input.level === 'UNIT') setUnitId(null);
       if (input.level !== 'SUBTOPIC') setChapterId(null);
@@ -218,15 +182,6 @@ export function CurriculumPage() {
       const chapters = new Set(current.chapters);
       if (cohorts.has(key)) {
         cohorts.delete(key);
-        // Chapters of a cohort the school no longer runs go with it, or they
-        // would be saved and then silently dropped by the server, which filters
-        // chapters to offered cohorts.
-        //
-        // Only the cohort ON SCREEN can be cleared here: `subjects` holds the
-        // tree for the selected board and grade and no other, so unticking a
-        // cohort from a different column has no chapter list to clear. The
-        // server does that half — which is why it filters rather than trusting
-        // the payload.
         if (key === cohortKey(board, grade)) {
           for (const chapter of subjects.flatMap(chaptersUnder)) chapters.delete(chapter.id);
         }
@@ -245,12 +200,8 @@ export function CurriculumPage() {
         if (allOn) chapters.delete(id);
         else chapters.add(id);
       }
-      // Ticking a chapter implies running its cohort — otherwise the server
-      // drops it on save and the screen appears to forget what was ticked.
       const cohorts = new Set(current.cohorts);
       if (!allOn) cohorts.add(cohortKey(board, grade));
-      // Re-ticking the open topic brings all of it back, rather than whatever
-      // was skipped before it was unticked.
       const skipped = new Set(current.skipped);
       if (!allOn && chapterId && ids.includes(chapterId)) {
         for (const row of subtopics.data ?? []) skipped.delete(row.id);
@@ -258,13 +209,6 @@ export function CurriculumPage() {
       return { cohorts, chapters, skipped };
     });
 
-  /**
-   * Tick or untick one sub-topic of the open topic.
-   *
-   * Ticking one under an unticked topic offers the topic with just that
-   * sub-topic; unticking the last one unticks the topic, since a topic offered
-   * with nothing in it is not something a student can be shown.
-   */
   const toggleSubtopic = (id: string) =>
     setDraft((current) => {
       if (!current || !chapterId) return current;
@@ -292,12 +236,6 @@ export function CurriculumPage() {
       return { cohorts, chapters, skipped };
     });
 
-  /**
-   * Rename handler for one column, or undefined when the caller may not author.
-   *
-   * The name is asked for and sent; the SLUG never changes, which is what keeps
-   * every question filed under this node attached to it.
-   */
   const renameIn = (level: CurriculumLevel, items: { id: string; label: string }[]) => {
     if (!authoring) return undefined;
     return (id: string) => {
@@ -310,12 +248,6 @@ export function CurriculumPage() {
     };
   };
 
-  /**
-   * Remove handler for one column, or undefined when the caller may not author.
-   *
-   * The server refuses anything with questions, scaffold content, a paper or a
-   * teacher under it, and says what — so this only has to ask whether they mean it.
-   */
   const removeIn = (level: CurriculumLevel, items: { id: string; label: string }[]) => {
     if (!authoring) return undefined;
     return (id: string) => {
@@ -329,7 +261,6 @@ export function CurriculumPage() {
     };
   };
 
-  /** Add/remove for the Board and Grade columns — authoring only. */
   const levelFooter = (kind: 'BOARD' | 'GRADE') =>
     authoring ? (
       <AddLevelInline
@@ -386,11 +317,6 @@ export function CurriculumPage() {
       draft.skipped.size !== seededFrom.excludedSubtopicIds.length ||
       seededFrom.excludedSubtopicIds.some((id) => !draft.skipped.has(id)));
 
-  // A school chooses topics, never boards: those are set by CWY (TenantBoard).
-  // So outside authoring the Board column lists only the school's own boards —
-  // read from that list, not inferred from what is ticked, so a board whose
-  // grades were all unticked can still be ticked again, and the server refuses
-  // any other.
   const schoolBoards = new Set(seededFrom?.boards ?? []);
   const boardItems: FinderItem[] = (tree.data?.boards ?? [])
     .filter((value) => authoring || seededFrom === null || schoolBoards.has(value))
@@ -399,8 +325,6 @@ export function CurriculumPage() {
       return { id: value, label: value, meta: label !== value ? label : undefined };
     });
 
-  // Authoring sees every year, with what it holds and who runs it; a school
-  // sees its own year only — the one its selection is for.
   const yearItems: FinderItem[] = (years.data ?? [])
     .filter((year) => authoring || year.id === activeYearId)
     .map((year) => ({
@@ -457,8 +381,6 @@ export function CurriculumPage() {
     label: row.name,
     meta: `${row.subtopicCount}`,
     checked: selectable ? draft.chapters.has(row.id) : undefined,
-    // Only the open topic's sub-topics are loaded, so only it can show that
-    // some of them are skipped.
     partial:
       selectable && row.id === chapterId
         ? (subtopics.data ?? []).some((sub) => draft.skipped.has(sub.id))
@@ -742,10 +664,6 @@ export function CurriculumPage() {
           </p>
         )}
 
-        {/* The note for the deepest thing selected: a sub-topic's own, else its
-            topic's. A stale sub-topic id from another topic matches nothing in
-            the list, so it falls back to the topic rather than showing a note
-            for a node that is no longer on screen. */}
         {authoring &&
           (() => {
             const sub = subtopicItems.find((item) => item.id === subtopicId);
@@ -777,12 +695,6 @@ export function CurriculumPage() {
   );
 }
 
-/** The "+" at the foot of an authoring column. */
-/**
- * A board or grade needs a code and a label. The code is permanent — every
- * curriculum key is built from it — so the form says so, and suggests the
- * `G<n>` form for a numbered grade, which keys read as just the number.
- */
 function AddLevelInline({
   kind,
   pending,

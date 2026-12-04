@@ -222,7 +222,6 @@ describe('choosing three videos', () => {
       v('recent', 40_000, '2026-06-01T00:00:00Z'),
       v('solid', 200_000, '2024-01-01T00:00:00Z'),
     ];
-    // brandnew is newest but barely watched; recent is the newest at or above the median (40k).
     expect(titles(pickVideos(pool))).toEqual(['classic', 'recent', 'solid']);
   });
 
@@ -248,8 +247,6 @@ describe('choosing three videos', () => {
     expect(titles(pickVideos([v('only', 3, null)]))).toEqual(['only']);
   });
 
-  // As a live search answered: three in relevance order, the least watched
-  // first. The newest is under the median (692), so it is not the "recent" pick.
   it('ranks a search that found no more than three, most watched first', () => {
     const three = [
       v('niche', 380, '2026-09-09T00:00:00Z'),
@@ -296,7 +293,6 @@ describe('finding a paper’s videos', () => {
     );
     expect(asked).toEqual(['real numbers', 'hcf of two numbers', 'lcm word problem']);
     expect(searches).toBe(3);
-    // The question's own two first, then the sub-topic's, up to three.
     expect(videos[0]!.map((v) => v.title)).toEqual(['hcf 0', 'hcf 1', 'rn 0']);
     expect(videos[1]!.map((v) => v.title)).toEqual(['lcm 0', 'lcm 1', 'lcm 2']);
   });
@@ -336,7 +332,6 @@ describe('finding a paper’s videos', () => {
     expect(searches).toBe(3);
     expect(asked.slice(0, 2).sort()).toEqual(['s1', 's2']);
     expect(asked).toHaveLength(3);
-    // Every question still has its sub-topic's videos.
     expect(videos.every((list) => list.length >= QUESTION_VIDEOS.min)).toBe(true);
   });
 

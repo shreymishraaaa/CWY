@@ -11,20 +11,6 @@ import {
   schoolWeeklyMail,
 } from './staffMailContent';
 
-/**
- * Staff mail: a teacher's review reminder, a class teacher's and a principal's
- * Monday summaries, and the platform super admins' alerts.
- *
- * The rule from `notifications.ts` holds here too, on `StaffEmail`: each email
- * is CLAIMED on its dedupe key before it is sent, so a cron re-tick, a retried
- * job or a second worker loses the race on the unique index and sends nothing.
- * Keys lead with the tenant (or `platform`) and end with the day or week, never
- * the time of the attempt.
- *
- * Only active people at active schools, and only at a real address: a
- * school-issued placeholder (`isInternalEmail`) can receive nothing.
- */
-
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const HOUR_MS = 3_600_000;
@@ -35,11 +21,6 @@ const reachable = (email: string | null | undefined): email is string =>
 const firstNameOf = (user: { firstName: string | null; name: string | null }) =>
   user.firstName ?? user.name?.split(/\s+/)[0] ?? null;
 
-/**
- * Claim, send, record. Never throws for a failed send — one bad address must
- * not stop a batch — and a FAILED row is not retried, exactly like a
- * student's notification: the next run's email is the next chance.
- */
 async function claimAndSend({
   tenantId,
   userId,
@@ -68,7 +49,6 @@ async function claimAndSend({
       })
     ).id;
   } catch (err) {
-    // Someone else already owns this email.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
       return 'skipped';
     }
@@ -93,18 +73,7 @@ async function claimAndSend({
   }
 }
 
-// ───────────────────────── A teacher: answers waiting ─────────────────────────
-
-/**
- * Daily: each teacher with flagged answers waiting in their review queue.
- *
- * "Their queue" is the queue's own rule, `answerReviewScopeFor` in @cwy/core —
- * the same clause `GET /answer-reviews` builds — so the count in the email is
- * the count on the screen the button opens.
- */
 export async function processReviewDigest(now: Date = new Date()): Promise<number> {
-  // Only workspaces with anything waiting: most have nothing, and the
-  // per-teacher scope is the expensive part.
   const waiting = await prisma.studentPaper.findMany({
     where: {
       tenant: { status: 'ACTIVE' },
@@ -173,13 +142,6 @@ export async function processReviewDigest(now: Date = new Date()): Promise<numbe
   return sent;
 }
 
-// ───────────────────────── A class teacher: the class's week ─────────────────────────
-
-/**
- * Monday: each class teacher, about the class they look after — who sat the
- * week's papers, who sat nothing, and who has the most Pink answers. A class
- * with no papers set and none sat has nothing to say, and says nothing.
- */
 export async function processClassWeekly(now: Date = new Date()): Promise<number> {
   const since = new Date(now.getTime() - WEEK_MS);
   const week = isoWeekKey(now);
@@ -295,15 +257,8 @@ export async function processClassWeekly(now: Date = new Date()): Promise<number
   return sent;
 }
 
-// ───────────────────────── A principal: the school's week ─────────────────────────
-
-/** Below this share of a class sitting a paper in a week, it is "falling behind". */
 const BEHIND_BELOW = 0.5;
 
-/**
- * Monday: each school admin, about their school — papers set, papers sat,
- * and the classes where fewest students sat anything.
- */
 export async function processSchoolWeekly(now: Date = new Date()): Promise<number> {
   const since = new Date(now.getTime() - WEEK_MS);
   const week = isoWeekKey(now);
@@ -395,8 +350,6 @@ export async function processSchoolWeekly(now: Date = new Date()): Promise<numbe
   return sent;
 }
 
-// ───────────────────────── Platform super admins ─────────────────────────
-
 async function superAdmins() {
   const users = await prisma.user.findMany({
     where: { platformRole: 'PLATFORM_SUPER_ADMIN' },
@@ -405,16 +358,6 @@ async function superAdmins() {
   return users.filter((user): user is typeof user & { email: string } => reachable(user.email));
 }
 
-/**
- * Every quarter hour: tell the super admins about email that failed to send,
- * at most once for each hour it failed in. The last hour is read as well as
- * this one, so failures just before the hour turned are not missed.
- *
- * If the sender itself is broken this alert cannot arrive either — it goes
- * out the same way. That case is the API's start-up check (`checkMailSender`)
- * to shout about; this one catches the rest: a bad address, an exhausted
- * quota, Resend refusing for a while.
- */
 export async function processMailHealth(now: Date = new Date()): Promise<number> {
   const hours = [mailHourKey(new Date(now.getTime() - HOUR_MS)), mailHourKey(now)];
   const admins = await superAdmins();
@@ -431,7 +374,6 @@ export async function processMailHealth(now: Date = new Date()): Promise<number>
         to: admin.email,
         firstName: firstNameOf(admin),
         mail: mailFailureMail({ failed: count, hourKey: hour, last }),
-        // Its own failure is not counted, or it would alert about itself.
         recordFailure: false,
       });
       if (outcome === 'sent') sent += 1;
@@ -440,7 +382,6 @@ export async function processMailHealth(now: Date = new Date()): Promise<number>
   return sent;
 }
 
-/** A school was created: tell every super admin, once each. */
 export async function processSchoolCreated(tenantId: string): Promise<number> {
   const school = await prisma.tenant.findUnique({
     where: { id: tenantId },

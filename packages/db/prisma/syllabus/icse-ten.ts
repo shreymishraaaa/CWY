@@ -1,64 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * ICSE · Class 10 — every subject but Mathematics (../curriculum.ts), for the
- * 2026-27 session: the ICSE Year 2027 examination.
- *
- * Written from CISCE's own "Regulations and Syllabuses – ICSE 2027" (published
- * February 2025), and only its CLASS X part — each of these syllabuses spans
- * Classes IX and X, and the Class IX half is not repeated here:
- *
- *   - Physics          Science (52) Paper 1  cisce.org/wp-content/uploads/2025/03/10.-Physics.pdf
- *   - Chemistry        Science (52) Paper 2  cisce.org/wp-content/uploads/2025/03/11.-Chemistry.pdf
- *   - Biology          Science (52) Paper 3  cisce.org/wp-content/uploads/2025/03/12.-Biology.pdf
- *   - Computer Science Computer Applications (86)
- *                                            cisce.org/wp-content/uploads/2025/03/18.-Computer-Applications.pdf
- *   - AI               Robotics and Artificial Intelligence (66)
- *                                            cisce.org/wp-content/uploads/2025/03/1.-ICSE_Robotics-AI-.docx.pdf
- *
- * The first four are listed on cisce.org/regulations-and-syllabus-icse-2027/,
- * the last on cisce.org/vocational-subjects-icse-2027/.
- *
- * UNITS are the syllabus's numbered topics ("1. Force, Work, Power and Energy").
- * CHAPTERS are named as Class 10 ICSE textbooks title them ("Machines",
- * "Refraction through a Lens"), which is what a teacher and a student call
- * them. SUB-TOPICS are the content points the syllabus lists, at the grain one
- * exam question tests. Practical work and internal assessment are left out.
- *
- * Judgement calls, each where the syllabus allows more than one reading:
- *
- *   - ICSE has no subject called Computer Science at this level. Computer
- *     Applications is the one a Class 10 school timetables, so it is written
- *     under that name. Its Class X syllabus opens with "1. Revision of Class IX
- *     Syllabus" and names nine Class IX topics as examinable in Class X; that
- *     unit is kept, its chapters drawn from the Class IX text, because the
- *     board paper asks questions on them. Class IX's "Computing and Ethics" is
- *     not on that list and is not here.
- *   - Arrays is one topic in the syllabus and one chapter in the textbooks, but
- *     its single-dimensional, sorting and searching, and double-dimensional
- *     parts are three different things to be asked, so it is three chapters.
- *   - Organic Chemistry is one textbook chapter carrying seven syllabus
- *     sections; it is split along those sections (structure and isomerism,
- *     homologous series and nomenclature, hydrocarbons, alcohols, carboxylic
- *     acids) so each sub-topic stays one concept.
- *   - Biology's Pollution is split the same way: the types and sources the
- *     syllabus lists under (i), then wastes (ii) with effects and control (iii).
- *   - Sense organs are listed under the nervous system in the syllabus and are a
- *     chapter of their own in the textbooks; they follow the textbooks.
- *   - Opening and closing of stomata is listed under both transpiration and
- *     photosynthesis; it is written once, under Transpiration.
- *   - AI is CISCE's ICSE Robotics and Artificial Intelligence, offered among
- *     its vocational subjects. It is the whole subject — Part I Robotics and
- *     Part II Artificial Intelligence — because that is the paper set; its
- *     numbering restarts in each part, so its eight units are the two parts'
- *     topics in order.
- *
- * Science is not written here: it is derived from Physics, Chemistry and
- * Biology in ./index.ts, which puts every chapter of each side by side under
- * one unit — so a chapter name is never repeated within any of the three.
- */
 export const ICSE_TEN: SeedSubject[] = [
-  // ─────────────────────────────── Physics · Science Paper 1 ───────────────────────────────
   {
     name: 'Physics',
     units: [
@@ -238,7 +180,6 @@ export const ICSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Chemistry · Science Paper 2 ───────────────────────────────
   {
     name: 'Chemistry',
     units: [
@@ -471,7 +412,6 @@ export const ICSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Biology · Science Paper 3 ───────────────────────────────
   {
     name: 'Biology',
     units: [
@@ -693,7 +633,6 @@ export const ICSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Computer Science · Computer Applications (86) ───────────────────────────────
   {
     name: 'Computer Science',
     units: [
@@ -927,11 +866,9 @@ export const ICSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── AI · Robotics and Artificial Intelligence (66) ───────────────────────────────
   {
     name: 'AI',
     units: [
-      // Part I: Robotics
       {
         name: 'New Age Robotic Systems',
         chapters: [
@@ -1041,7 +978,6 @@ export const ICSE_TEN: SeedSubject[] = [
           },
         ],
       },
-      // Part II: Artificial Intelligence
       {
         name: 'Decision Making in Machines and Computers',
         chapters: [

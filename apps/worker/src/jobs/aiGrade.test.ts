@@ -199,7 +199,6 @@ describe('a question with a picture', () => {
     expect(mocks.figures).toHaveBeenCalledWith(expect.objectContaining({ images, figures: [] }));
     const args = mocks.grade.mock.calls[0]![0];
     expect(args.questionImages).toEqual([figure]);
-    // The answer's pages stay the answer's: the figure is never one of them.
     expect(args.images).toHaveLength(1);
   });
 

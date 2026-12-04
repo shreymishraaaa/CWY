@@ -1,18 +1,3 @@
-/**
- * Forced password change (/change-password).
- *
- * Where AuthGate sends anyone holding a temporary credential. It is deliberately
- * a dead end apart from the form itself and signing out: a school student's
- * temporary password is their admission number, and staff's has been read
- * aloud or printed, so until it is replaced the account is only as private as
- * that number or that slip.
- *
- * The new password must meet `PASSWORD_RULES`; the meter under it shows the
- * rules and how strong the password looks as it is typed.
- *
- * Reachable without the `mustChangePassword` flag too, so anyone can change
- * their password from Settings through the same screen.
- */
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ds';
 import {
@@ -42,8 +27,6 @@ export function ChangePasswordPage() {
 
   const forced = account.data?.mustChangePassword ?? false;
   const student = account.data?.membership?.role === 'STUDENT';
-  // What a new password must not lean on: the temporary one (a student's
-  // admission number) and their own name.
   const avoid = [currentPassword, ...(account.data?.name ?? '').split(/\s+/)];
 
   const submit = async (event: FormEvent) => {
@@ -68,15 +51,6 @@ export function ChangePasswordPage() {
     setError('');
     try {
       await apiPost('/auth/change-password', { currentPassword, newPassword });
-      /*
-       * A HARD navigation, for the same reason as the school login.
-       *
-       * The server has cleared `mustChangePassword` and re-issued the session
-       * cookie (every other session was revoked). The client's cached account
-       * still says the flag is set, and a router push would reach AuthGate
-       * before a refetch could land — which sends the person straight back to
-       * this page. Reloading rebuilds every cache from the new cookie.
-       */
       window.location.assign(tenantPath(landingPathForAccount(account.data)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not change your password.');
@@ -141,8 +115,6 @@ export function ChangePasswordPage() {
           {busy ? 'Saving…' : 'Save password'}
         </Button>
 
-        {/* The only other way out. Without it, someone who cannot remember the
-            temporary password on a shared machine is stuck on this screen. */}
         <button
           type="button"
           onClick={() => void signOut()}

@@ -1,10 +1,3 @@
-// Shared paper editor used by the My papers page and the legacy dashboard link.
-// Manual drafts, PDF extraction and "From your content" all land in this same
-// editor, so a teacher has one place to review, add, fix, enrich and publish a
-// paper. Each question is edited by `PaperItemEditor` — TEAM, time, reading
-// window, word limit, maths preview, video and a concept tag — shared with the
-// Author page; questions can be pulled from the bank; and the paper prints as a
-// question paper or an OMR sheet.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -47,7 +40,6 @@ import {
 interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  /** Render only the editor, for `/teacher/papers/:id/edit`. */
   standalone?: boolean;
   onBack?: () => void;
 }
@@ -188,7 +180,6 @@ function CustomPaperReview({
   const [error, setError] = useState('');
   const [bankOpen, setBankOpen] = useState(false);
 
-  // Local state only — re-seeding the editor from a refetch, never a write.
   useEffect(() => {
     if (!dirty) setItems(fromServer(detail.items));
   }, [detail.items, dirty]);
@@ -200,9 +191,6 @@ function CustomPaperReview({
   });
   const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
-  // A previous year's paper is history: it opens and prints, and nothing on
-  // it changes. The server refuses the writes too (409); this only stops the
-  // editor offering them.
   const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
@@ -211,7 +199,6 @@ function CustomPaperReview({
     void queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
   };
 
-  /** Anything unsaved goes up first, so the server reads what is on the screen. */
   const flush = async () => {
     if (!dirty) return;
     await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
@@ -267,7 +254,6 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  // One row's similar questions — what a student meets at tries 2 and 3.
   const similar = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -284,7 +270,6 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  // One row's YouTube videos, found again — what the upload found for every row.
   const videos = useMutation({
     mutationFn: async (index: number) => {
       await flush();
@@ -302,8 +287,6 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  // Marking schemes, written by AI from each row's own answer: one written
-  // row's (an index), or every written row that has none.
   const schemes = useMutation({
     mutationFn: async (index?: number) => {
       await flush();
@@ -351,7 +334,6 @@ function CustomPaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  /** Editing a part the AI wrote makes it the teacher's — the draft flag comes off. */
   const patchItem = (index: number, patch: Partial<CustomPaperItem>, part?: TeamPart) => {
     setItems((current) =>
       current.map((item) =>
@@ -390,8 +372,6 @@ function CustomPaperReview({
     setMessage('');
   };
 
-  // What a Print shows. Rendered only for the print, synchronously, so there is
-  // no effect and no stale sheet left in the DOM for the next one.
   const [printing, setPrinting] = useState<'paper' | 'omr' | null>(null);
   const account = useAccount(true);
   const printHeader: PrintHeader = {
@@ -399,12 +379,8 @@ function CustomPaperReview({
     title: detail.title,
     classroomName: detail.classroomName ?? '',
     subjectName: detail.subjectName ?? '',
-    // The published paper's code once there is one — the code the class report
-    // carries — so a scanned sheet and its report agree.
     paperCode: paperCodeFor(detail.publishedPaperId ?? detail.id),
   };
-  // The editor's own URLs for each row's pictures, so the printed paper loads
-  // what the screen already has.
   const printUrls = (item: CustomPaperItem) =>
     queryClient.getQueryData<Record<string, string>>([
       'question-picture-urls',
@@ -413,7 +389,6 @@ function CustomPaperReview({
     ]) ?? {};
   const print = async (kind: 'paper' | 'omr') => {
     flushSync(() => setPrinting(kind));
-    // A figure still loading prints as a blank: wait for them, a few seconds at most.
     const figures = [...document.querySelectorAll<HTMLImageElement>('#cwy-print-paper img')];
     await Promise.race([
       Promise.all(figures.map((img) => img.decode().catch(() => undefined))),
@@ -428,8 +403,6 @@ function CustomPaperReview({
     [items],
   );
 
-  // The paper's figures, found in its PDF and cut into their questions and
-  // options. Every field is held still until it ends (`busy`).
   const findPictures = useFindPictures({
     endpoint: `/teacher/custom-papers/${detail.id}/figures`,
     beforeStart: flush,
@@ -458,19 +431,13 @@ function CustomPaperReview({
     schemes.isPending ||
     findPictures.running;
   const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
-  // Written questions a student's answer would be marked against the model
-  // answer alone — what "Generate marking schemes" fills.
   const schemeless = items.filter(lacksMarkingScheme);
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
   const confirmPublish = () => {
-    // A scheme that does not total its question is the first thing a teacher
-    // checks on a marked script — say so before students sit it, not after.
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    // The hint is the first lifeline; without it a student gets a stock line
-    // on attempts 2 and 3 instead of help.
     const hintless = items.filter((i) => !i.lightHint?.trim());
     const warning = [
       off.length
@@ -676,8 +643,6 @@ function CustomPaperReview({
         ))
       )}
 
-      {/* Outside #root, so the print rules can drop the whole app from the
-          page flow — see the @media print block in globals.css. */}
       {printing === 'paper' &&
         createPortal(
           <PrintablePaper header={printHeader} items={items} pictureUrls={printUrls} />,

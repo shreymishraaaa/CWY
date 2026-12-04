@@ -23,24 +23,9 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
 import { pictureTenants, pictureUrls } from '../lib/questionImages';
 
-/**
- * Presigned uploads.
- *
- * The client asks for a short-lived PUT URL and uploads straight to S3 — the
- * bytes never pass through this process. The returned `s3Key` is what the client
- * then submits with its attempt, doubt or paper.
- *
- * The API's job is to validate ownership, content type and size, and to CHOOSE
- * the object key. It never accepts a key from the client, which is what makes the
- * `{environment}/scans/{userId}/…` prefix a real ownership boundary rather
- * than a convention.
- */
 export const uploadsRouter: Router = Router();
-// Every upload key is tenant-rooted, so the tenant must be resolved before any
-// route here can choose one.
 uploadsRouter.use(requireAuth, requireTenantContext);
 
-/** POST /api/v1/uploads/presign — a PUT URL for an exam answer scan. */
 uploadsRouter.post(
   '/presign',
   rateLimit({ windowMs: 60_000, max: 60, label: 'upload-presign', keyBy: 'user' }),
@@ -55,8 +40,6 @@ uploadsRouter.post(
     }
     const { studentPaperId, questionId, contentType, page } = parsed.data;
 
-    // The session must exist, belong to the caller, and still be open. Signing a
-    // URL for a submitted paper would let a student attach work after the fact.
     const session = await prisma.studentPaper.findFirst({
       where: { id: studentPaperId, tenantId: req.tenant!.id },
       select: { studentId: true, status: true, paper: { select: { questionIds: true } } },
@@ -90,7 +73,6 @@ uploadsRouter.post(
   }),
 );
 
-/** POST /api/v1/uploads/doubt-presign — a PUT URL for a photo-a-doubt image. */
 uploadsRouter.post(
   '/doubt-presign',
   rateLimit({ windowMs: 60_000, max: 30, label: 'upload-doubt-presign', keyBy: 'user' }),
@@ -111,15 +93,6 @@ uploadsRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/uploads/paper-presign — a PUT URL for a teacher's question paper.
- *
- * New in this architecture. The old flow multiparted the PDF through Express (or
- * base64'd it into a JSON body, because API Gateway mangled multipart), parsed it
- * in-process, and stored nothing. Now the teacher uploads to S3 and the worker
- * fetches and parses it: Express never carries a file body, which is what lets
- * `multer` leave the dependency tree.
- */
 uploadsRouter.post(
   '/paper-presign',
   requireCapability('create:paper'),
@@ -144,10 +117,6 @@ uploadsRouter.post(
   }),
 );
 
-/**
- * Whoever writes questions here: a teacher setting a paper, or anyone writing
- * into a bank from the Author page. The same people the editor serves.
- */
 function requireQuestionWriter(req: Request, res: Response, next: NextFunction) {
   const ctx = capabilityContext(req);
   if (can(ctx, 'create:paper') || can(ctx, 'author:tenant-content') || can(ctx, 'author:content')) {
@@ -156,11 +125,6 @@ function requireQuestionWriter(req: Request, res: Response, next: NextFunction) 
   return fail(res, 403, 'Forbidden');
 }
 
-/**
- * POST /api/v1/uploads/question-image-presign — a PUT URL for a picture that is
- * part of a question: one a teacher adds, or a crop she draws. The key is the
- * workspace's and hers; a draft row then names it, and its save checks it.
- */
 uploadsRouter.post(
   '/question-image-presign',
   requireQuestionWriter,
@@ -187,11 +151,6 @@ uploadsRouter.post(
   }),
 );
 
-/**
- * POST /api/v1/uploads/question-image-urls — URLs for the pictures an editor
- * shows: a draft's, or a bank question's it was picked from. Keys this
- * workspace (or CWY's shared bank) does not hold are left out, never signed.
- */
 uploadsRouter.post(
   '/question-image-urls',
   requireQuestionWriter,

@@ -1,5 +1,3 @@
-// (f) Helpline drawer. LOCKED during Exam Mode — content unlocks post-submit.
-// Also reused as a generic right-side drawer (e.g. "Read Theory").
 import { AnimatePresence, motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { LockIcon } from '@/components/exam/icons';
@@ -36,7 +34,12 @@ export function HelplineDrawer({ open, onClose, title, locked = true, children }
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <h3 className="font-semibold text-ink">{title}</h3>
-              <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close">
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-slate-400 hover:text-slate-700"
+                aria-label="Close"
+              >
                 ✕
               </button>
             </div>

@@ -144,11 +144,9 @@ describe('drafting TEAM', () => {
     const mine = item({ lightHint: 'My hint', answer: 'Six' });
     const parts = partsToDraft(mine, ['T', 'E', 'A', 'M'], 'fill');
     const out = applyTeamDraft(mine, draft, parts, 'fill');
-    // One hint per question: the teacher's is the whole of T, so T is skipped.
     expect(out.lightHint).toBe('My hint');
     expect(out.strongHint).toBe('');
     expect(out.answer).toBe('Six');
-    // Scheme was blank, so it is written — and fitted to the question's 2 marks.
     expect(schemeTotal(out.markingScheme)).toBe(2);
     expect(out.aiDrafted).toEqual(['E', 'A', 'M']);
   });
@@ -189,9 +187,6 @@ describe('explanation and mistakes, round trip', () => {
     );
   });
 
-  // The paper solver often answers on one line. Stored as it came, the whole
-  // worked solution became theoryRef — revealed before the last try at that
-  // very question. These are the model's own words from a live upload.
   it('splits the model’s one-line explanation into the idea and its steps', () => {
     const support = explanationToSupport(
       'Concept: Factorisation of quadratic equations. 1. Factorise: x² − 5x + 6 = (x − 2)(x − 3) = 0. 2. Set factors to zero: x − 2 = 0 or x − 3 = 0. 3. Roots are x = 2 and x = 3. 4. Option A is correct.',
@@ -239,8 +234,6 @@ describe('explanation and mistakes, round trip', () => {
 });
 
 describe('a row in its question’s notation', () => {
-  // The row from the report: a plain-text paper whose similar question's
-  // explanation came back with "$32 - 22 = 10$".
   const knockout: CustomPaperItem = {
     index: 1,
     type: 'MCQ',
@@ -419,8 +412,6 @@ describe('an editor row as a Question', () => {
     expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual([pic(1)]);
   });
 
-  // As a live upload drafted them: a new triangle with its own lengths, which
-  // the row's figure (labelled 6 cm and 8 cm) would only contradict.
   it('shows a self-contained similar question no figure', () => {
     const row = item({ answer: 'AC = 10 cm', images: [pic(1)] });
     const similar = similarAsItem(row, {
@@ -436,8 +427,6 @@ describe('an editor row as a Question', () => {
     ).toEqual([pic(1)]);
   });
 
-  // "Identify the asana" about a different asana: its own picture, never the
-  // row's — which shows the row's asana, and would give the row's answer.
   it('shows a similar question with a picture of its own that picture, not the row’s', () => {
     const row = item({
       type: 'MCQ',
@@ -453,11 +442,9 @@ describe('an editor row as a Question', () => {
       correctOptionIdx: 1,
       images: [pic(9)],
     });
-    // Neither the row's figure nor the row's option picture comes with it.
     expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual([pic(9)]);
   });
 
-  // "Which of these is Vajrasana?" over four pictures: the choices are its own.
   it('publishes a similar question’s picture choices with it, each with its choice', () => {
     const labels = ['Figure (a)', 'Figure (b)', 'Figure (c)'];
     const row = item({
@@ -476,7 +463,6 @@ describe('an editor row as a Question', () => {
       correctOptionIdx: 1,
       images: [...drawn, pic(6, { option: 5 })],
     });
-    // A picture for a choice it does not have is not published.
     expect(questionFieldsFromItem(similar, 'MCQ', place).images).toEqual(drawn);
   });
 

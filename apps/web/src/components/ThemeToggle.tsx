@@ -1,12 +1,3 @@
-// Theme control, in the top bar after the notification bell.
-//
-// An explicit three-option menu rather than a button that cycles: the states
-// are System / Light / Dark, and a cycling control makes you press it up to
-// three times to reach the one you want while never showing you what the
-// options are. Picking from a list is one press and self-describing.
-//
-// Follows the ProfileMenu popover pattern (outside-click + Escape to close) so
-// the three controls in this corner behave the same way.
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/components/garden';
 import { useTheme } from '@/hooks/useTheme';
@@ -115,9 +106,6 @@ function ThemeOption({
     <button
       role="menuitemradio"
       aria-checked={selected}
-      // The visible label is split across nested spans and the tick is
-      // aria-hidden, which left the option with no accessible name at all —
-      // a screen reader announced three unlabelled radios.
       aria-label={`${THEME_LABEL[option]} — ${HINT[option]}`}
       onClick={onSelect}
       className="cwy-menu-option"
@@ -143,7 +131,6 @@ function ThemeOption({
           {HINT[option]}
         </span>
       </span>
-      {/* A tick, not colour alone, marks the active option. */}
       <span
         aria-hidden
         style={{

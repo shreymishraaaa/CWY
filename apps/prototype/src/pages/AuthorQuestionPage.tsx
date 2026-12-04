@@ -1,22 +1,3 @@
-/**
- * Author a question — for every teacher, into their own workspace's bank.
- *
- * Shadows `@/pages/AuthorQuestionPage`, which answered "not found" outside
- * CWY's own workspace (so the school's class teacher could not author at all),
- * took one topic, a model answer and nothing else, and saved into a bank that
- * nothing could read back.
- *
- * The question itself is edited by the **same editor as a paper's**
- * (`PaperItemEditor`): type, marks, time, word limit, maths preview, TEAM with
- * AI, and the concept tag with its re-tag. A question authored here and one
- * written into a paper cannot drift, because they are one component. Around
- * it: the board, grade and subject; **Also tests**, for a question that spans
- * topics; and difficulty.
- *
- * Saved questions land in THIS workspace's bank and come back through "Add
- * from bank" in the paper editor. A school teacher's route into their own
- * school's bank does not exist in the product: [backend].
- */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -69,7 +50,6 @@ export function AuthorQuestionPage() {
     queryKey: ['subjects', board, grade],
     queryFn: () => apiGet<Named[]>(`/subjects?board=${board}&grade=${grade}`),
   });
-  // The first subject until one is picked — derived, so no effect has to set it.
   const subjectId = pickedSubject || subjects.data?.[0]?.id || '';
 
   const conceptsQuery = useQuery({
@@ -79,7 +59,6 @@ export function AuthorQuestionPage() {
   });
   const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
 
-  /** A new board, grade or subject is a new syllabus: the tags no longer apply. */
   const resetTags = () => {
     setItem((prev) => ({ ...prev, concept: '', subtopicId: null }));
     setAlsoTests([]);
@@ -122,8 +101,6 @@ export function AuthorQuestionPage() {
         board,
         grade,
         difficulty,
-        // Extra topics are tags, not a second home: the mastery sheet files a
-        // question under ONE sub-topic, and two would count it twice.
         tags: alsoTests.map((id) => concepts.find((c) => c.subtopicId === id)?.name ?? id),
       });
     },
@@ -251,8 +228,6 @@ export function AuthorQuestionPage() {
         onTag={() => tag.mutate()}
       />
 
-      {/* A board question often tests two ideas at once. The concept above is
-          where the mastery sheet files it; these say what else it asks. */}
       <div className="rounded-xl border border-line bg-card p-3">
         <p className="mb-2 text-fs-11 font-semibold uppercase tracking-wide text-slate-500">
           Also tests

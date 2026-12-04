@@ -1,7 +1,3 @@
-/**
- * The Syllabus viewer's reading of a syllabus: how much is in it, and what is
- * left when the operator searches it.
- */
 import type { SyllabusSubjectDTO } from '@cwy/config/contracts';
 
 export interface SyllabusTotals {
@@ -22,17 +18,8 @@ export function syllabusTotals(subjects: readonly SyllabusSubjectDTO[]): Syllabu
   };
 }
 
-/** A name as a search reads it: case and accents aside, so "theoreme" finds "Théorème". */
 const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
-/**
- * The syllabus narrowed to what a search names, with the path to each match.
- *
- * A node whose own name matches keeps everything under it — searching
- * "Algebra" should show the Algebra unit whole. A node that only contains a
- * match keeps just the branches that lead to one, so the answer is the
- * matches in place, not the whole subject they happen to be in.
- */
 export function filterSyllabus(
   subjects: readonly SyllabusSubjectDTO[],
   query: string,

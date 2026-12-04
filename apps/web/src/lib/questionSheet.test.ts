@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_DRAFT_ROWS, type ConceptOption } from '@cwy/config/contracts';
 
-// The sheet reuses the editor's row rules (`editorItems.ts`), which re-exports
-// the API client's error helper — and the client reads `window.location` as it
-// loads. Nothing here calls it.
 vi.mock('@/lib/api', () => ({ apiErrorMessage: (err: unknown) => String(err) }));
 import {
   QUESTION_SHEET_COLUMNS,
@@ -32,7 +29,6 @@ const concepts: ConceptOption[] = [
     chapterName: 'Quadratic Equations',
     ...ALGEBRA,
   },
-  // The same sub-topic name under two topics — only the topic tells them apart.
   {
     subtopicId: 'st_def_a',
     name: 'Definitions',
@@ -47,7 +43,6 @@ const concepts: ConceptOption[] = [
     chapterName: 'Circles',
     ...GEOMETRY,
   },
-  // The same topic AND sub-topic name in two units — only the unit tells them apart.
   {
     subtopicId: 'st_prac_alg',
     name: 'Practice set',
@@ -65,7 +60,6 @@ const concepts: ConceptOption[] = [
 ];
 
 type Column = (typeof QUESTION_SHEET_COLUMNS)[number];
-/** A row by its column names, in the sheet's own order. */
 const row = (fields: Partial<Record<Column, string>>) =>
   QUESTION_SHEET_COLUMNS.map((column) => fields[column] ?? '');
 const header = [...QUESTION_SHEET_COLUMNS];
@@ -96,7 +90,6 @@ describe('reading a question-bank sheet', () => {
       type: 'MCQ',
       options: ['x = 2, 3', 'x = −2, −3'],
       correctOptionIdx: 0,
-      // An MCQ's answer is its correct choice when the sheet leaves it blank.
       answer: 'x = 2, 3',
       marks: 1,
       subtopicId: 'st_fact',
@@ -228,7 +221,6 @@ describe('the columns a sheet carries', () => {
   });
 
   it('still reads a sheet laid out before the Unit column with no header, by position', () => {
-    // The eleven columns as they were: Type … Marks, Topic, Sub-topic.
     const old = [
       ['MCQ', 'Discriminant of x² + 1 is', '−4', '4', '0', '', 'A', '', '1'],
       ['', 'Solve x + 1 = 3.', '', '', '', '', '', 'x = 2', '2'],
@@ -244,8 +236,6 @@ describe('the columns a sheet carries', () => {
       'Discriminant of x² + 1 is',
       'Solve x + 1 = 3.',
     ]);
-    // Filed where it says; "Practice set" under "Revision" is in two units, so
-    // without a unit it is left for the reviewer, as it always was.
     expect(questions.map((q) => q.item.subtopicId)).toEqual(['st_root', null]);
     expect(questions[0]!.item.correctOptionIdx).toBe(0);
   });

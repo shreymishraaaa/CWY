@@ -2,29 +2,8 @@ import { Resend } from 'resend';
 import { env, isInternalEmail, isProduction, logger } from '@cwy/config';
 import { recordMailFailure } from '@cwy/utilities';
 
-/**
- * Transactional email through Resend.
- *
- * Better Auth calls into here for verification and password-reset mail. The
- * worker has its own sender for notifications and staff mail (apps/worker
- * `lib/email.ts`); both count their failures in the same place
- * (`recordMailFailure`), which is what the super admins' alert reads.
- *
- * Better Auth runs these sends in the background and swallows their errors, so
- * a failed reset reaches nobody but this log and that count — the reason both
- * exist.
- *
- * Without a `RESEND_API_KEY` outside production, the message is logged instead
- * of sent — including the action URL — so the whole signup/verify/reset flow is
- * testable locally before a key exists. In production a missing key throws,
- * because silently dropping a verification email locks a real user out.
- */
-
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
-// The resend.dev sandbox sender only delivers to the Resend account owner's own
-// address, so a real key plus that sender silently drops mail to real users.
-// Warn loudly at boot so the misconfiguration is diagnosable, not mysterious.
 if (env.RESEND_API_KEY && /@resend\.dev>?\s*$/i.test(env.EMAIL_FROM)) {
   logger.warn(
     'EMAIL_FROM uses the resend.dev sandbox sender — Resend will ONLY deliver to your own ' +
@@ -33,7 +12,6 @@ if (env.RESEND_API_KEY && /@resend\.dev>?\s*$/i.test(env.EMAIL_FROM)) {
   );
 }
 
-/** PII hygiene: "student@example.com" → "s***@example.com" for log lines. */
 export function maskEmail(email: string): string {
   return email.replace(/^(.).*?(@.*)$/, '$1***$2');
 }
@@ -42,12 +20,7 @@ export interface SendEmailArgs {
   to: string;
   subject: string;
   html: string;
-  /** Same logical message → same key, so a retry delivers exactly once. */
   idempotencyKey?: string;
-  /**
-   * The action link, when the message has one. Only used by the no-key dev
-   * fallback, which logs it so the flow is followable without a mail provider.
-   */
   actionUrl?: string;
 }
 
@@ -58,18 +31,12 @@ export async function sendEmail({
   idempotencyKey,
   actionUrl,
 }: SendEmailArgs): Promise<void> {
-  // A school-issued account's address is a reserved `.invalid` placeholder
-  // (`internalEmailFor`) that no mail can reach — creating a student signs
-  // them up, and Better Auth would otherwise mail a verification link to it.
-  // Skipped quietly: there is no one to tell.
   if (isInternalEmail(to)) return;
 
   if (!resend) {
     if (isProduction) {
       throw new Error('RESEND_API_KEY is required in production.');
     }
-    // Log the link, not the rendered HTML — the whole point is that it is
-    // clickable from the terminal.
     logger.info('Mocking Resend delivery (no RESEND_API_KEY)', { to, subject, actionUrl });
     return;
   }
@@ -88,15 +55,6 @@ export async function sendEmail({
   logger.info('Email sent', { to: maskEmail(to), subject, id: data?.id });
 }
 
-/**
- * Is `EMAIL_FROM` on a domain Resend will send from? Asked once at boot.
- *
- * Resend refuses every message from an unverified domain, and Better Auth hides
- * that refusal — so a one-letter typo in the sender silently stops every
- * password reset. This makes it a loud error at start-up instead. Never throws:
- * a key without permission to list domains, or Resend being down, only skips
- * the check.
- */
 export async function checkMailSender(): Promise<void> {
   if (!resend) return;
   const domain = /@([^>s]+)>?s*$/.exec(env.EMAIL_FROM)?.[1]?.toLowerCase();
@@ -125,11 +83,6 @@ export async function checkMailSender(): Promise<void> {
     logger.warn('Could not check the email sender with Resend', { err: (err as Error).message });
   }
 }
-
-// ── Templates ───────────────────────────────────────────────────────────────
-//
-// Deliberately plain inline-styled HTML: email clients strip stylesheets, and
-// the brand here is carried by the forest green and the wording, not layout.
 
 function layout(heading: string, body: string): string {
   return `

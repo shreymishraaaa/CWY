@@ -1,7 +1,3 @@
-/**
- * The handwriting reader around its model call: which model reads, what the
- * output screen withholds, and what a self-reported confidence is taken as.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const generate = vi.hoisted(() => vi.fn());
@@ -74,7 +70,6 @@ describe('reading handwriting', () => {
   });
 
   it('passes ordinary writing about instructions through untouched', async () => {
-    // The screen looks for a model that has been turned, not for the word.
     const text = 'Follow the instructions on the board.\nRead chapter 4.';
     generate.mockResolvedValue(reading({ text, confidence: 0.8 }));
     expect(await readHandwriting({ image })).toMatchObject({ text, withheld: false });

@@ -1,15 +1,3 @@
-/**
- * The countdown a student meets on their report when they were moved to
- * another class during the test they just finished.
- *
- * The move waited for the test (`ClassMoveHold`); submitting started a
- * two-minute countdown, and this shows it. The student can read their report
- * meanwhile — once the move is done, the old class's papers belong to its
- * teachers and this report is no longer theirs to open. The server owns the
- * clock: it applies the move at `effectiveAt` whether or not this screen is
- * open, and the request this makes when the countdown ends applies it if
- * nothing else has yet.
- */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -27,8 +15,6 @@ export function ClassMoveNotice() {
     queryKey: ['class-move'],
     queryFn: () => apiGet<ClassMoveStatusDTO>('/me/class-move'),
     refetchOnWindowFocus: false,
-    // Asked again the moment the countdown ends — that request is what moves
-    // them, if the server's own timer has not already.
     refetchInterval: (query) => {
       const data = query.state.data;
       if (data?.status !== 'counting') return false;
@@ -40,7 +26,6 @@ export function ClassMoveNotice() {
   const [readingReport, setReadingReport] = useState(false);
 
   const deadline = data?.status === 'counting' ? Date.parse(data.effectiveAt) : null;
-  // The visible clock only — no request is made from here.
   useEffect(() => {
     if (deadline === null) return;
     const tick = window.setInterval(() => setNow(Date.now()), 1_000);
@@ -50,7 +35,6 @@ export function ClassMoveNotice() {
   if (!data || (data.status !== 'counting' && data.status !== 'applied')) return null;
   const remaining = deadline === null ? 0 : Math.max(0, Math.ceil((deadline - now) / 1000));
 
-  // Minimised while they read the report: a strip at the top, still counting.
   if (data.status === 'counting' && readingReport) {
     return (
       <div

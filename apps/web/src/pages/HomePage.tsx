@@ -1,10 +1,3 @@
-// Home — the default post-login landing (Dashboard is now reached separately
-// from the sidebar for the bucket/mastery view). A weightage-first subject →
-// unit → topic → sub-topic browser: pick a subject, see its topics under their
-// units, sort by how often a topic/sub-topic has appeared in past board
-// papers, then per sub-topic get video/theory resources, a general AI tutor
-// (no bucket gate — see components/home/AITutorTopicPanel.tsx), and a clear
-// hand-off into Practice Mode and Exam Mode for that subject.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -30,8 +23,6 @@ export function HomePage() {
   const claims = useMemo(() => decodeClaims(), []);
   const navigate = useNavigate();
   const [subjectId, setSubjectId] = useState<string | null>(null);
-  // Set only by a topic's Unit breadcrumb: the way back lists that unit's
-  // topics alone. Null lists every unit of the subject.
   const [unitId, setUnitId] = useState<string | null>(null);
   const [topicId, setTopicId] = useState<string | null>(null);
   const [subtopicId, setSubtopicId] = useState<string | null>(null);
@@ -43,7 +34,6 @@ export function HomePage() {
     queryFn: () => apiGet<SubjectDTO[]>(`/subjects?board=${claims!.board}&grade=${claims!.grade}`),
   });
 
-  // Same weightage signal Practice Mode's TopicPicker already sorts by.
   const topicsQuery = useQuery({
     queryKey: ['practice-topics'],
     queryFn: () => apiGet<PracticeTopic[]>('/practice/topics'),
@@ -55,7 +45,6 @@ export function HomePage() {
       ? [...list].sort((a, b) => b.frequencyCount - a.frequencyCount)
       : [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [topicsQuery.data, subjectId, sort]);
-  // Each unit's section keeps the sort chosen above.
   const unitGroups = useMemo(() => groupByUnit(topics), [topics]);
   const shownGroups = unitId ? unitGroups.filter((g) => g.unitId === unitId) : unitGroups;
 
@@ -91,7 +80,6 @@ export function HomePage() {
   });
 
   const selectedTopic = topics.find((t) => t.topicId === topicId) ?? null;
-  // The open topic's unit, or the unit gone back to from it.
   const selectedUnit = selectedTopic ?? unitGroups.find((g) => g.unitId === unitId) ?? null;
   const selectedSubtopic = subtopics.find((s) => s.id === subtopicId) ?? null;
   const selectedSubject = subjectsQuery.data?.find((s) => s.id === subjectId) ?? null;
@@ -197,7 +185,6 @@ export function HomePage() {
             <div className="flex flex-col gap-5">
               {shownGroups.map((unit) => (
                 <section key={unit.unitId} className="flex flex-col gap-2">
-                  {/* One unit's list is titled with its name already. */}
                   {!unitId && (
                     <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
                       {unit.unitName}
@@ -257,8 +244,6 @@ export function HomePage() {
                             {t}
                           </p>
                         ))}
-                        {/* Played in the in-app library — a raw URL was what
-                            showed here, and it left the product. */}
                         {resources?.videoRefs.map((v, i) => (
                           <WatchVideosButton
                             key={`video-${i}`}

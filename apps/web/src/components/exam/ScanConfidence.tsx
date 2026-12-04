@@ -1,10 +1,5 @@
 import { MIN_SCAN_CONFIDENCE } from '@cwy/config/contracts';
 
-/**
- * How sure the scan model was of its reading, as one pill — the same words for
- * the student, their teacher and the platform's handwriting reader, against the
- * same threshold the grader holds a scan to (`MIN_SCAN_CONFIDENCE`).
- */
 export function ScanConfidencePill({ confidence }: { confidence: number | null }) {
   if (confidence === null) {
     return (

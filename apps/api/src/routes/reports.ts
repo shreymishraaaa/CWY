@@ -24,17 +24,9 @@ import {
 import { subjectsReadableForStudent } from '../lib/teacherScope';
 import { fail, ok } from '../lib/envelope';
 
-/**
- * Post-exam reports.
- *
- * All four per-paper reports are Redis-cached for an hour. The report worker
- * warms them on submission; a later teacher decision invalidates them so a
- * student sees the updated marks on their next read.
- */
 export const reportsRouter: Router = Router();
 reportsRouter.use(requireAuth, requireTenantContext);
 
-/** GET /api/v1/reports/:spId/marks-breakdown */
 reportsRouter.get(
   '/:spId/marks-breakdown',
   asyncHandler(async (req, res) => {
@@ -49,7 +41,6 @@ reportsRouter.get(
   }),
 );
 
-/** GET /api/v1/reports/:spId/question-wise */
 reportsRouter.get(
   '/:spId/question-wise',
   asyncHandler(async (req, res) => {
@@ -62,7 +53,6 @@ reportsRouter.get(
   }),
 );
 
-/** GET /api/v1/reports/:spId/topic-wise */
 reportsRouter.get(
   '/:spId/topic-wise',
   asyncHandler(async (req, res) => {
@@ -72,7 +62,6 @@ reportsRouter.get(
   }),
 );
 
-/** GET /api/v1/reports/:spId/time-analysis */
 reportsRouter.get(
   '/:spId/time-analysis',
   asyncHandler(async (req, res) => {
@@ -85,14 +74,6 @@ reportsRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/reports/:spId/mastery-sheet — the one report a paper lands on.
- *
- * Not cached like the four tab reports above: those are read once at
- * submission, while this one carries the live review-queue column, and a
- * cached copy would tell a student a card is still waiting after they cleared
- * it. A teacher reads it only for a subject they hold in the child's class.
- */
 reportsRouter.get(
   '/:spId/mastery-sheet',
   asyncHandler(async (req, res) => {
@@ -106,19 +87,8 @@ reportsRouter.get(
   }),
 );
 
-/** How long a scan's link lasts: the drawer is read, not left open for hours. */
 const SCAN_LINK_SECONDS = 900;
 
-/**
- * GET /api/v1/reports/:spId/answers/:questionId — one question's tries as the
- * student wrote them: each typed reply or uploaded scan, what the scan model
- * read in it and how sure it was, the AI's marks and the verdict. The student
- * reads their own (in the exam, as each try is graded, and after); a teacher
- * reads it for a subject they hold in the child's class, as the mastery sheet
- * is read. `canMark` says whether this caller may give or change the marks.
- *
- * The student's work and what was made of it — never the answer key.
- */
 reportsRouter.get(
   '/:spId/answers/:questionId',
   asyncHandler(async (req, res) => {
@@ -161,8 +131,6 @@ reportsRouter.get(
     ]);
     if (!question) return fail(res, 404, 'Answer not found.');
 
-    // A similar question shown at a later try: only tries that exist are
-    // listed, so each was already on the student's screen.
     const servedIds = [
       ...new Set(attempts.map((a) => a.servedQuestionId).filter((id) => id && id !== questionId)),
     ] as string[];
@@ -175,8 +143,6 @@ reportsRouter.get(
     const servedText = new Map(served.map((q) => [q.id, q.prompt]));
 
     const pending = attempts.find((a) => a.reviewReason && a.isCorrect === null);
-    // Every page of a scan, signed. A key's prefix is the ownership check: the
-    // sitting's student's own scan. `scanUrl` stays the first page, as it was.
     const scanLinks = async (attempt: { s3Key: string | null; scanKeys: string[] }) => {
       const pages = scanKeysOf(attempt).filter((key) =>
         isKeyOwnedBy(key, tenantId, sitting.studentId, 'scans'),
@@ -205,8 +171,6 @@ reportsRouter.get(
       })),
     );
 
-    // May this caller mark it? The review queue's own scope decides, so the
-    // drawer never offers a box the routes would refuse.
     const canMark =
       can(capabilityContext(req), 'moderate:reports') &&
       !sitting.paper.classroom?.archivedAt &&
@@ -237,12 +201,9 @@ reportsRouter.get(
   }),
 );
 
-// ── Student-level reports, mounted at /api/v1/students ──
-
 export const studentReportsRouter: Router = Router();
 studentReportsRouter.use(requireAuth, requireTenantContext);
 
-/** GET /api/v1/students/:studentId/progress-dashboard */
 studentReportsRouter.get(
   '/:studentId/progress-dashboard',
   asyncHandler(async (req, res) => {
@@ -255,10 +216,6 @@ studentReportsRouter.get(
 
     ok(
       res,
-      // Tenant AND scope are part of the cache key, not just the query. Keyed by
-      // studentId alone, a scope change would serve the previous cohort's
-      // dashboard for the rest of the hour-long TTL — and, now, one workspace's
-      // dashboard would be served to the same student in another.
       await getOrSetReport(
         `${tenantId}:${studentId}:${scope.board}:${scope.grade}`,
         'progress-dashboard',
@@ -269,14 +226,6 @@ studentReportsRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/students/:studentId/mastery-sheets — the Progress tab's picker.
- *
- * Every paper the child has started here, newest first, each card carrying the
- * figures of the sheet it opens. Narrowed on the server to the subjects the
- * caller may read — the teacher's console filtering it would only hide what
- * had already been sent.
- */
 studentReportsRouter.get(
   '/:studentId/mastery-sheets',
   asyncHandler(async (req, res) => {
@@ -284,8 +233,6 @@ studentReportsRouter.get(
     if (!(await canAccessStudent(req, studentId))) return fail(res, 403, 'Forbidden.');
     const subjects = await subjectsReadableForStudent(req, studentId);
     const inputs = await loadStudentSheetInputs(req.tenant!.id, studentId, subjects);
-    // TEMPORARY — a paper its teacher removed leaves its student's results; the
-    // teacher's view of the same student keeps it.
     const removed =
       req.user!.id === studentId
         ? await papersRemovedByTeacher(inputs.map((input) => input.paperId))
@@ -294,7 +241,6 @@ studentReportsRouter.get(
   }),
 );
 
-/** GET /api/v1/students/:studentId/effort */
 studentReportsRouter.get(
   '/:studentId/effort',
   asyncHandler(async (req, res) => {
@@ -304,8 +250,6 @@ studentReportsRouter.get(
     const scope = await scopeOfStudent(tenantId, studentId);
     if (!scope) return fail(res, 400, 'This student has not finished setting up their profile.');
 
-    // Computed directly rather than by generating the whole progress dashboard
-    // and discarding the rest of it, which is what the old route did.
     ok(res, await computeEffort(tenantId, studentId, scope.board, scope.grade));
   }),
 );

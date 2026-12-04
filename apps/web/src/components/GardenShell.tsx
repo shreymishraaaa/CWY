@@ -1,11 +1,3 @@
-// Student app shell. Desktop keeps the five primary destinations visible in a
-// fixed sidebar; mobile retains the compact drawer. Feature-level destinations
-// sit in a contextual tab row instead of competing in the primary navigation.
-//
-// The chrome itself lives in components/SidebarShell — this file is now just the
-// student's configuration of it, plus the streak pill that is genuinely
-// student-only. Keeping staff out is RequireSurface's job in the route table, not
-// this file's.
 import { useLocation } from 'react-router-dom';
 import { boardGradeLabel } from '@/lib/auth';
 import { useClaims } from '@/hooks/useSession';
@@ -28,13 +20,10 @@ const SECTION_TABS: Record<string, ShellTab[]> = {
     { to: '/learn', label: 'Subjects' },
     { to: '/learn/basics', label: 'Learn from the basics' },
     { to: '/learn/doubt', label: 'Ask a doubt' },
-    // The PDFs a school gives a class. A school workspace only — CWY's own has
-    // no principal stocking a shelf, so the tab would only ever be empty there.
     ...(isFirstParty ? [] : [{ to: '/learn/books', label: 'Class books' }]),
   ],
   practice: [
     { to: '/practice', label: 'Practice by topic' },
-    // Every question by sub-topic, CWY's and the class's teachers' papers'.
     { to: '/practice/question-bank', label: 'Question bank' },
     { to: '/practice/weak-areas', label: 'Weak areas' },
     { to: '/practice/cards', label: 'Cards' },

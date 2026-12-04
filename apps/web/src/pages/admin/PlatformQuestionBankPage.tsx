@@ -1,20 +1,3 @@
-/**
- * CWY's question bank, in the platform console (/admin/question-bank).
- *
- * Questions for every school on a board and grade, filed by topic and
- * sub-topic — with no paper around them. Students practise them under
- * Practice → Question bank, where each one counts to mastery.
- *
- * A set comes in two ways, and both land as a draft reviewed row by row in the
- * past papers' own editor before anything is published:
- *  - a PDF, which AI reads, solves and files under sub-topics, exactly as a
- *    past paper's is read;
- *  - a sheet (CSV, or a paste from Excel or Google Sheets), one question per
- *    row, filed by the unit, topic and sub-topic names it gives.
- *
- * Publishing needs every row filed under a real sub-topic. A published set is
- * the bank's: it is not edited or deleted from here.
- */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -69,7 +52,6 @@ export function PlatformQuestionBankPage() {
   const list = useQuery({
     queryKey: [...BANK_LIST_KEY, search.toString()],
     queryFn: () => apiGet<PlatformBankSetRow[]>(`/platform/papers/bank-sets?${search.toString()}`),
-    // A PDF being read finishes on its own; the list notices.
     refetchInterval: (query) =>
       (query.state.data ?? []).some((row) => row.state === 'processing') ? 5_000 : false,
   });
@@ -104,7 +86,6 @@ export function PlatformQuestionBankPage() {
           onCreated={(ids) => {
             void queryClient.invalidateQueries({ queryKey: BANK_LIST_KEY });
             setAdding(false);
-            // One set opens in the editor; several are listed below to review in turn.
             if (ids.length === 1) open(ids[0]!);
           }}
         />
@@ -223,12 +204,6 @@ export function PlatformQuestionBankPage() {
   );
 }
 
-/**
- * Add a set: its cohort and subject, then a PDF for AI to read or a sheet of
- * questions. Board and grade come from the live tree, the subject from that
- * cohort's syllabus, and a sheet's topic names are matched against that
- * subject's own sub-topics.
- */
 function AddSetForm({
   levels,
   onCreated,
@@ -294,7 +269,6 @@ function AddSetForm({
       );
       setProgress(0);
       await uploadToS3(uploadUrl, file, 'application/pdf', setProgress);
-      // Only the key goes back — the API checks it sits under this operator's prefix.
       const draft = await apiPost<PlatformPaperDraftDTO>('/platform/papers/drafts/from-pdf', {
         ...base,
         s3Key,
@@ -439,7 +413,6 @@ function AddSetForm({
               sample={() => questionSheetSample(concepts)}
               rowNoun="question"
             />
-            {/* Read here, into the same box a paste fills — one parser for both. */}
             <Field
               label="Sheet (CSV)"
               hint="Or paste the rows straight from Excel or Google Sheets below."

@@ -1,32 +1,6 @@
-/**
- * The append-only audit trail.
- *
- * One writer, because an audit row that is sometimes written is worse than none
- * — it makes absence look like proof that nothing happened.
- *
- * `metadata` is assembled field by field at each call site and never spread from
- * a request body. Spreading is how a password, a reset token or an answer key
- * ends up permanently recorded in a table that is, by design, never deleted.
- */
-
 import { prisma, type Prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
 
-/**
- * The actions the application actually writes.
- *
- * Deliberately narrower than the `AuditAction` database enum. The enum also
- * carries MEMBERSHIP_CREATED, IDENTIFIER_CREATED and IDENTIFIER_DEACTIVATED,
- * which nothing writes: they are already covered by STAFF_CREATED /
- * STUDENT_CREATED, whose metadata carries the roster numbers.
- *
- * They stay in the database enum because dropping a Postgres enum value means
- * rebuilding the type. They are kept out of THIS union so a caller cannot write
- * an action the audit screen has no words for.
- *
- * SUPPORT_ACCESS is written by `requireTenantContextOrSupport` when a platform
- * super admin opens a school's console.
- */
 export type AuditActionName =
   | 'TENANT_CREATED'
   | 'TENANT_UPDATED'
@@ -55,27 +29,11 @@ export interface AuditEntry {
   targetUserId?: string | null;
   targetMembershipId?: string | null;
   targetResourceId?: string | null;
-  /** Safe structured detail only. Never a raw request body. */
   metadata?: Record<string, unknown>;
   requestId?: string | null;
 }
 
-/**
- * Write one audit row.
- *
- * Accepts an optional transaction client so an audit row can be written in the
- * same transaction as the change it records — a provisioning transaction that
- * rolls back must not leave behind a log line claiming a student was created.
- *
- * Never throws. A failed audit write is logged loudly but does not fail the
- * operation the caller was performing: refusing a school admin's password reset
- * because the log table was briefly unavailable trades a real outage for a
- * record-keeping gap.
- */
-export async function writeAudit(
-  entry: AuditEntry,
-  tx?: Prisma.TransactionClient,
-): Promise<void> {
+export async function writeAudit(entry: AuditEntry, tx?: Prisma.TransactionClient): Promise<void> {
   const client = tx ?? prisma;
   try {
     await client.tenantAuditLog.create({

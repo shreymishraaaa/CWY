@@ -1,7 +1,3 @@
-/**
- * What may share a similar-question group. Pure — `similarityMismatch` is the
- * one definition `linkSimilarQuestions` enforces at publish.
- */
 import { describe, expect, it } from 'vitest';
 import { similarityMismatch, type SimilarityFields } from './variants';
 

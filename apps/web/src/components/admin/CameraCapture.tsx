@@ -1,20 +1,6 @@
-/**
- * A live camera view that takes still photos — how the handwriting reader reads
- * a page held up to the camera, again and again, without saving a file first.
- *
- * The browser asks for the camera only when the operator presses Start, never on
- * page load: a permission prompt nobody asked for gets refused by reflex, and a
- * refusal sticks. The stream is stopped on Stop, and when the view goes away
- * (switching to upload, leaving the page) — a camera light left on is the one
- * thing here a person would notice.
- *
- * `getUserMedia` exists only on a secure page (HTTPS, or localhost), so a plain
- * HTTP host is told so rather than shown a button that cannot work.
- */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ds';
 
-/** A photo's longest side. A 1080p frame already reads well; this only caps a 4K camera. */
 const MAX_SIDE = 2560;
 const JPEG_QUALITY = 0.92;
 
@@ -24,7 +10,6 @@ function stopTracks(stream: MediaStream | null): void {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-/** Why the camera did not start, in words the operator can act on. */
 function cameraProblem(err: unknown): string {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
@@ -44,9 +29,7 @@ export function CameraCapture({
   disabled,
   onCapture,
 }: {
-  /** The shutter button's words — e.g. "Take photo and read". */
   captureLabel: string;
-  /** True while a photo is being read; the view stays live, the shutter waits. */
   disabled: boolean;
   onCapture: (photo: File) => void;
 }) {
@@ -58,7 +41,6 @@ export function CameraCapture({
   const [flash, setFlash] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  // A stream that arrives after the view has gone must be stopped, not shown.
   const aliveRef = useRef(true);
 
   useEffect(() => {
@@ -70,7 +52,6 @@ export function CameraCapture({
     };
   }, []);
 
-  // The <video> is rendered only once there is a stream, so it is attached here.
   const attach = useCallback(
     (video: HTMLVideoElement | null) => {
       videoRef.current = video;
@@ -90,7 +71,6 @@ export function CameraCapture({
     }
     setStarting(true);
     setError(null);
-    // One camera at a time: many phones cannot open the second while the first is on.
     stopTracks(streamRef.current);
     streamRef.current = null;
     setStream(null);
@@ -106,7 +86,6 @@ export function CameraCapture({
       streamRef.current = next;
       setStream(next);
       setFacing(mode);
-      // Labels and counts are only given once permission has been granted.
       const devices = await navigator.mediaDevices.enumerateDevices();
       setCameras(devices.filter((device) => device.kind === 'videoinput').length);
     } catch (err) {

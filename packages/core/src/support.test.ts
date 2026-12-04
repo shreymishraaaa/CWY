@@ -1,7 +1,3 @@
-/**
- * The one builder of a try's help. What it may reveal depends on whether the
- * next try asks the same question again — so these pin both sides.
- */
 import { describe, expect, it } from 'vitest';
 import { supportAfterAttempt } from './binAssignment';
 import { supportPayloadFor } from './support';

@@ -1,8 +1,3 @@
-/**
- * Upload content → questions: what the material is read as, and what reaches
- * the paper. The teacher's four options, as agreed: from the content, the same
- * questions, similar ones, and only what she ticks.
- */
 import { describe, expect, it } from 'vitest';
 import { askFact, factsIn, questionsIn, readContent, varyQuestion } from '~/mock/contentIngest';
 import { resolve } from '~/mock/handlers';

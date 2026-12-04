@@ -1,8 +1,3 @@
-/**
- * Submitting closes every ladder the student left open — as Pink, with a task
- * card — and nothing else. Against an in-memory stand-in for the four tables
- * `finalizeAttempt` touches, so the rule is tested without a database.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface AttemptRow {
@@ -35,7 +30,6 @@ const db = {
   cards: [] as CardRow[],
   cardWrites: 0,
   journey: 'SAME_QUESTION' as 'SAME_QUESTION' | 'SIMILAR_QUESTIONS',
-  /** Opened tries, keyed `questionId:attemptIndex` → the question each shows. */
   rungs: new Map<string, string>(),
 };
 
@@ -142,7 +136,6 @@ describe('closing open ladders at submit', () => {
     const bin = (q: string) => db.results.find((r) => r.questionId === q);
     expect(bin('q_once')).toMatchObject({ finalBin: 'PINK', earnedMarks: 0, attemptsUsed: 2 });
     expect(bin('q_twice')).toMatchObject({ finalBin: 'PINK', earnedMarks: 0, attemptsUsed: 3 });
-    // The card is the workspace's, not the person's.
     expect(db.cards).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ tenantId: 't_school', questionId: 'q_once', currentBin: 'PINK' }),
@@ -183,7 +176,6 @@ describe('closing open ladders at submit', () => {
     expect(await closeOpenLadders(SITTING)).toBe(1);
     const closing = db.attempts.find((a) => a.questionId === 'q_paper' && a.attemptIndex === 2);
     expect(closing).toMatchObject({ answerMethod: 'SKIPPED', servedQuestionId: 'q_similar_a' });
-    // The result and the card stay on the paper's question.
     expect(db.results.find((r) => r.questionId === 'q_paper')?.finalBin).toBe('PINK');
     expect(db.cards.map((c) => c.questionId)).toEqual(['q_paper']);
   });

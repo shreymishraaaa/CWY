@@ -1,14 +1,3 @@
-/**
- * The theory note on one topic or sub-topic, in the curriculum console.
- *
- * Upload is a JSON file read in the browser and sent as the request body — it
- * is a structured document a few kilobytes long, not a file to store, and the
- * server validates every field before anything is saved. A rejected file comes
- * back with the fields that are wrong, named the way they appear in the file.
- *
- * The preview is the exam's own renderer, so what an author checks here is
- * exactly what a student opens at "Read Theory".
- */
 import { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiDelete, apiErrorMessage, apiGet, apiPut } from '@/lib/api';
@@ -22,7 +11,6 @@ import {
 import { Button, Card } from '@/components/ds';
 import { TheoryNoteView } from '@/components/theory/TheoryNoteView';
 
-/** Hand the browser a JSON document to save. */
 function download(fileName: string, value: unknown) {
   const blob = new Blob([`${JSON.stringify(value, null, 2)}\n`], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -132,7 +120,6 @@ export function TheoryNotePanel({
             className="hidden"
             onChange={(event) => {
               void onFile(event.target.files?.[0]);
-              // So choosing the same file again (after fixing it) fires again.
               event.target.value = '';
             }}
           />

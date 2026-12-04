@@ -92,15 +92,12 @@ describe('capabilities', () => {
     it("author into their own school's bank, in any workspace", () => {
       expect(can(teacher({ tenantType: 'SCHOOL' }), 'author:tenant-content')).toBe(true);
       expect(can(teacher({ tenantType: 'FIRST_PARTY' }), 'author:tenant-content')).toBe(true);
-      // A suspended teacher keeps their questions, not the right to add more.
       expect(can(teacher({ membershipActive: false }), 'author:tenant-content')).toBe(false);
     });
   });
 
   describe('class teachers', () => {
     it('may look after a class roster whatever the school toggles say', () => {
-      // The relationship (class teacher of THIS room) is the route's check;
-      // the capability is held by every teacher, toggles off.
       expect(can(teacher(), 'manage:class-roster')).toBe(true);
       expect(can(teacher(), 'create:student')).toBe(false);
       expect(can(teacher(), 'reset:student-credential')).toBe(false);
@@ -124,7 +121,6 @@ describe('capabilities', () => {
       expect(can(counsellor, 'read:assigned-students')).toBe(true);
       expect(can(counsellor, 'author:content')).toBe(false);
       expect(can(counsellor, 'author:tenant-content')).toBe(false);
-      // The tenant policy names TEACHERS. A counsellor must not inherit it.
       expect(can(counsellor, 'create:student')).toBe(false);
       expect(can(counsellor, 'reset:student-credential')).toBe(false);
     });
@@ -172,8 +168,6 @@ describe('capabilities', () => {
       expect(isPlatformOperator('USER')).toBe(false);
     });
 
-    // The rule the whole design turns on: platform authority is not tenant
-    // authority. A super admin is not an implicit admin of every school.
     it('do NOT get tenant data access merely by being a super admin', () => {
       expect(can(superAdmin, 'read:tenant-students')).toBe(false);
       expect(can(superAdmin, 'create:student')).toBe(false);
@@ -204,7 +198,6 @@ describe('capabilities', () => {
       const list = capabilitiesFor(teacher({ tenantType: 'FIRST_PARTY' }));
       expect(list).toContain('read:assigned-students');
       expect(list).toContain('author:content');
-      // Present in the table as `policy`, but the school has not opted in.
       expect(list).not.toContain('create:student');
     });
 

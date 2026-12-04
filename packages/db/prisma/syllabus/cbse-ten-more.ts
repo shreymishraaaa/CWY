@@ -1,67 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 10 — English Language and Literature, and Social Science, for
- * the 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own 2026-27 documents, listed on
- * cbseacademic.nic.in/curriculum_2027.html (Secondary Curriculum Part 1, Class X):
- *
- *   - English          English Language and Literature (184), Class X (2026-27)
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/English_LL_SecP1_2026-27.pdf
- *                      with NCERT's First Flight and Footprints without Feet, Reprint 2026-27
- *                      ncert.nic.in/textbook/pdf/jeff1ps.pdf, jefp1ps.pdf (contents)
- *   - Social Science   Social Science (087), Class X (2026-27)
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/SocialScience_SecP1X_2026-27.pdf
- *                      with NCERT's four Class X books, Reprint 2026-27: India and the
- *                      Contemporary World - II (jess3), Contemporary India - II (jess1),
- *                      Democratic Politics - II (jess4), Understanding Economic
- *                      Development (jess2), ncert.nic.in/textbook/pdf/
- *
- * UNITS are each syllabus's own top-level divisions, unnumbered. CHAPTERS are
- * the textbook's chapter titles where there is a textbook, and the syllabus's
- * own items where there is not (English reading, grammar and writing).
- * SUB-TOPICS are the textbook's sections, or what a question on a lesson or
- * poem asks, at the grain one exam question tests. Projects, map work,
- * listening and speaking, and internal assessment are left out.
- *
- * Judgement calls, each a place this file is not a transcription:
- *
- *   - English: the paper's Section C, Language through Literature, is split
- *     into a unit per book, First Flight and Footprints Without Feet, because
- *     the paper asks separate questions of each (questions 8 and 10 from one,
- *     9 and 11 from the other) and a school can give them to two teachers.
- *     Chapters follow the textbook's order, which interleaves prose and poems;
- *     the syllabus lists First Flight's prose first, then its poems.
- *   - English: titles are NCERT's, where the syllabus shortens them — "Two
- *     Stories About Flying" (syllabus: "Stories About Flying", covering His
- *     First Flight and The Black Aeroplane), "Nelson Mandela: Long Walk to
- *     Freedom", "The Proposal" (syllabus: "The Proposal (Play)").
- *   - English: grammar is the five items the syllabus names, one chapter each;
- *     gap filling, editing and transformation are how they are tested, not
- *     topics. The workbook Words and Expressions - II is prescribed but not
- *     examined on its own, so it is not a unit. The document's second page
- *     still carries a "2025-26" header; every other page says 2026-27.
- *   - Social Science: only what the board examination examines is here.
- *     The Age of Industrialisation is assessed in periodic tests only;
- *     Lifelines of National Economy is examined by map pointing only;
- *     Consumer Rights is project work. None is a chapter.
- *   - Social Science: The Making of a Global World is examined only in its
- *     sub-topics 1 to 1.3, The Pre-modern World (silk routes, food travels,
- *     conquest, disease and trade); the rest of the chapter is an
- *     interdisciplinary project. Globalisation and the Indian Economy is
- *     examined only in What is Globalisation? and Factors that have Enabled
- *     Globalisation; production across countries, the WTO and fair
- *     globalisation are the same project. Each keeps its NCERT title with
- *     only the examined sections as sub-topics. The G20 learning outcome
- *     printed under Globalisation has no section in the textbook, so it is
- *     not a sub-topic.
- *   - Social Science: Disaster Management (CBSE's Together, towards a safer
- *     India - Part III) is listed among the prescribed books but has no place
- *     in the question paper design, so it is not a unit.
- */
 export const CBSE_TEN_MORE: SeedSubject[] = [
-  // ─────────────────────────── English Language and Literature (184) ───────────────────────────
   {
     name: 'English Language and Literature',
     units: [
@@ -445,7 +384,6 @@ export const CBSE_TEN_MORE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Social Science (087) ───────────────────────────────
   {
     name: 'Social Science',
     units: [

@@ -1,22 +1,9 @@
-/**
- * Teacher class overview for one paper: class averages, per-question bin
- * distributions, and the recommended next actions.
- *
- * Extracted from the old `src/routes/teacher.ts`. Also carries the publish-time
- * helper `questionTypeFor` that decides how an AI-solved paper item becomes a
- * real Question, since it is a domain rule rather than a routing concern. A
- * question's default time is `defaultAllocatedSeconds` in `@cwy/config`, which
- * the editor reads too.
- */
-
 import type { QuestionType } from '@cwy/db';
 import { prisma } from '@cwy/db';
 import type { BinColor, RecommendedAction, TeacherOverview } from '@cwy/config';
 
-/** Struggling share above which a question is flagged for re-teaching. */
 export const RETEACH_RATIO = 0.5;
 
-/** Boards name their marking guidance differently; teachers expect their own term. */
 export const BOARD_SCHEME_TERM = {
   ICSE: "examiner's model answer",
   CBSE: 'value points / marking scheme',
@@ -39,7 +26,6 @@ export async function computeOverview(paperId: string, tenantId: string): Promis
   const paper = await prisma.paper.findUnique({ where: { id: paperId } });
   if (!paper) throw new Error('Paper not found');
 
-  // A GLOBAL paper is sat in every workspace; the overview is one school's.
   const studentPapers = await prisma.studentPaper.findMany({
     where: { paperId, tenantId },
     select: { id: true, studentId: true },
@@ -63,7 +49,6 @@ export async function computeOverview(paperId: string, tenantId: string): Promis
     },
   });
 
-  // Per-student totals, for class averages.
   const perStudent = new Map<string, { earned: number; possible: number }>();
   const topBinCounts = emptyBinCounts();
 
@@ -110,8 +95,6 @@ export async function computeOverview(paperId: string, tenantId: string): Promis
     const total = sum(agg.binCounts);
     const struggling = agg.binCounts.PINK + agg.binCounts.ORANGE;
     const overThreshold = total > 0 && struggling / total > RETEACH_RATIO;
-    // Per-error frequency is approximated by the count of struggling students —
-    // the model does not attribute a specific error to a specific student.
     const commonErrors = (agg.commonErrors ?? [])
       .map((entry) => {
         const description =
@@ -170,7 +153,6 @@ export async function computeOverview(paperId: string, tenantId: string): Promis
       paperTitle: paper.title,
       board: paper.board,
       grade: paper.grade,
-      // A board added after these two has no term of its own yet.
       markingSchemeTerm:
         BOARD_SCHEME_TERM[paper.board as keyof typeof BOARD_SCHEME_TERM] ?? 'marking scheme',
     },
@@ -182,15 +164,6 @@ export async function computeOverview(paperId: string, tenantId: string): Promis
   };
 }
 
-// ─────────────────────── Publish-time question shaping ───────────────────────
-
-/**
- * Infer a question type from an AI-solved paper item.
- *
- * MCQ requires a well-formed options/index pair — the same rule the paper chain
- * applies — so an item that failed that validation becomes descriptive rather
- * than an MCQ with no answer key.
- */
 export function questionTypeFor(item: {
   type?: 'MCQ' | 'SHORT_DESC' | 'MEDIUM_DESC' | 'LONG_DESC';
   options?: string[] | null;

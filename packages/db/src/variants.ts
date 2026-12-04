@@ -1,21 +1,7 @@
-/**
- * Similar-question groups — written here, and only here.
- *
- * A `QuestionVariantGroup` holds questions that may stand in for one another at
- * tries 2 and 3 of the attempt ladder. Whatever makes them interchangeable must
- * be true of every member, so this module is the one place a group is formed,
- * and `similarityMismatch` is the one definition of "similar enough".
- */
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/**
- * Attempts that ANSWERED one of these questions. `servedQuestionId` says so;
- * an attempt written without it — before the column, or by an old instance
- * mid-deploy — answered its own `questionId`. Nullable until the contract
- * migration backfills and tightens it, so every reader filters through this.
- */
 export const answeredOneOf = (questionIds: string[]) => ({
   OR: [
     { servedQuestionId: { in: questionIds } },
@@ -23,7 +9,6 @@ export const answeredOneOf = (questionIds: string[]) => ({
   ],
 });
 
-/** The attributes that must match across a group. */
 export interface SimilarityFields {
   subtopicId: string;
   type: string;
@@ -49,16 +34,6 @@ const SIMILARITY_SELECT = {
   ownerTenantId: true,
 } as const;
 
-/**
- * The first attribute on which two questions differ, or null when they may
- * share a group.
- *
- * Sub-topic, type, difficulty, marks and time are the paper flowchart's
- * "same topic, sub-topic, descriptor, difficulty level and marks" — the
- * descriptor today is the type (`QUESTION_DESCRIPTOR`), and time keeps the
- * paper's clock honest. Board and grade keep a group inside one cohort, and
- * visibility with owner keeps one school's questions away from another's.
- */
 export function similarityMismatch(a: SimilarityFields, b: SimilarityFields): string | null {
   const keys: (keyof SimilarityFields)[] = [
     'subtopicId',
@@ -77,13 +52,6 @@ export function similarityMismatch(a: SimilarityFields, b: SimilarityFields): st
   return null;
 }
 
-/**
- * Put these questions in one new group, the first being the paper's question.
- * Throws — inside the caller's transaction, so nothing is half-written — when
- * any member is not similar to the first, or already belongs to a group.
- *
- * Returns the group id, or null when there is nothing to group.
- */
 export async function linkSimilarQuestions(
   db: Db,
   args: { questionIds: string[]; createdBy: string },

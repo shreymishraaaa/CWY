@@ -92,7 +92,6 @@ describe('normalizeSimilarDraft', () => {
       { step: 'Division steps', marks: 1.5 },
       { step: 'HCF', marks: 0.5 },
     ]);
-    // Out by a mark: kept, and made to total the question rather than dropped.
     const off = normalizeSimilarDraft(
       {
         ...base,
@@ -252,7 +251,6 @@ describe('a draft of a question whose choices are pictures', () => {
     marks: 1,
     choicePictures,
   };
-  // What the model wrote: names under the pictures, which would give the answer away.
   const vajrasana = {
     ...mcqDraft,
     question: 'Which of these is Vajrasana?',
@@ -384,7 +382,6 @@ describe('similar-question prompts', () => {
     expect(human).toContain(
       'choice (1) is attached image 2, choice (2) is attached image 3, choice (3) is attached image 4',
     );
-    // New pictures are the rule for a question that asks to recognise one, said first.
     expect(human).toMatch(
       /\(b\) When what the question asks is to recognise[\s\S]*\(a\) Otherwise/,
     );

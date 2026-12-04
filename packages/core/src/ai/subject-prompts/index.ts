@@ -19,12 +19,6 @@ import { scienceGrade12 } from './science/grade-12';
 export type { SubjectPrompt } from './types';
 export { GENERIC_GUIDANCE } from './generic';
 
-/**
- * Every subject-and-class prompt there is. Add a file, then add it here. This
- * is a list of prompts that exist, not of the subjects or
- * classes CWY teaches: those are rows in the database, and one without a file
- * here is served `GENERIC_GUIDANCE`.
- */
 export const SUBJECT_PROMPTS: readonly SubjectPrompt[] = [
   mathematicsGrade10,
   mathematicsGrade12,
@@ -44,14 +38,6 @@ export const SUBJECT_PROMPTS: readonly SubjectPrompt[] = [
 
 const byKey = new Map(SUBJECT_PROMPTS.map((p) => [`${p.subject}/${p.grade}`, p]));
 
-/**
- * The guidance for a subject at a class: its own file when there is one, the
- * generic guidance otherwise. Never throws, so a subject or class an operator
- * adds tomorrow still gets similar questions.
- *
- * @param subjectSlug `Subject.slug` — 'mathematics', 'computer-science'.
- * @param grade       The grade CODE ('TEN'); matched through `gradeLabel()`.
- */
 export function subjectGuidanceFor(subjectSlug: string | null | undefined, grade: Grade): string {
   const prompt = subjectSlug ? byKey.get(`${subjectSlug}/${gradeLabel(grade)}`) : undefined;
   return prompt?.guidance ?? GENERIC_GUIDANCE;

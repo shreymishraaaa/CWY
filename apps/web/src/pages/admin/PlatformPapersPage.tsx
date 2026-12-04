@@ -1,17 +1,3 @@
-/**
- * The platform console's past papers (/admin/papers) — CWY's own board papers,
- * set once for every school on a board.
- *
- * Every paper here is GLOBAL: published, it reaches every student on its board
- * and grade under Tests & papers → Past papers, and "Beat your best" once they
- * have sat it. A paper is added by uploading its PDF — AI reads it, solves it
- * and files every question under a sub-topic — or by typing it in; either way
- * it lands as a draft that is reviewed row by row before anyone sees it.
- *
- * A published paper is never deleted, because sittings and reports point at
- * it. Withdraw takes it off every list and stops new sittings; Restore puts it
- * back. Only a draft that never went live can be deleted.
- */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -41,7 +27,6 @@ const LIST_KEY = ['platform', 'papers'] as const;
 
 type StatusFilter = 'all' | 'draft' | 'published' | 'withdrawn';
 
-/** How each state reads, and the tone of its pill. */
 export const PAPER_STATE: Record<PlatformPaperState, { text: string; tone: string }> = {
   draft: { text: 'Draft', tone: 'bg-paper-sunk text-ink' },
   processing: { text: 'Reading PDF…', tone: 'bg-amber-50 text-amber-700' },
@@ -70,7 +55,6 @@ export function StatePill({ state }: { state: PlatformPaperState }) {
   );
 }
 
-/** Where a row opens: a draft's editor, or a published paper's. */
 export const paperEditorPath = (row: Pick<PlatformPaperRow, 'kind' | 'id'>) =>
   row.kind === 'PAPER' ? `/admin/papers/${row.id}?kind=paper` : `/admin/papers/${row.id}`;
 
@@ -95,7 +79,6 @@ export function PlatformPapersPage() {
   const list = useQuery({
     queryKey: [...LIST_KEY, search.toString()],
     queryFn: () => apiGet<PlatformPaperRow[]>(`/platform/papers?${search.toString()}`),
-    // A PDF being read finishes on its own; the list notices.
     refetchInterval: (query) =>
       (query.state.data ?? []).some((row) => row.state === 'processing') ? 5_000 : false,
   });
@@ -303,11 +286,6 @@ export function PlatformPapersPage() {
   );
 }
 
-/**
- * Add a paper: its cohort, subject and year, then either a PDF for AI to read
- * or a blank draft to type into. Board and grade come from the live tree, and
- * the subject from that cohort's syllabus — never typed.
- */
 function AddPaperForm({
   levels,
   onCreated,
@@ -354,7 +332,6 @@ function AddPaperForm({
       );
       setProgress(0);
       await uploadToS3(uploadUrl, file, 'application/pdf', setProgress);
-      // Only the key goes back — the API checks it sits under this operator's prefix.
       return apiPost<PlatformPaperDraftDTO>('/platform/papers/drafts/from-pdf', {
         ...base,
         s3Key,

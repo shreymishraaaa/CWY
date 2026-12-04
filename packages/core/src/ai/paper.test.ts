@@ -1,13 +1,3 @@
-/**
- * Paper item normalization, ported from `chains/paper.py`'s post-processing.
- *
- * This is the highest-consequence deterministic logic in the AI port: an item
- * accepted as MCQ gets a `correctOptionIdx` that becomes a published question's
- * answer key. The rule is that options are accepted ONLY as a well-formed pair
- * (2–6 non-empty strings plus an in-range integer index); anything else degrades
- * to a descriptive question, which is safer than publishing a wrong key.
- */
-
 import { describe, expect, it } from 'vitest';
 import { MAX_ITEMS, normalizePaperItem } from './paper';
 
@@ -46,8 +36,6 @@ describe('normalizePaperItem', () => {
     });
   });
 
-  // An upload arrives in the editor with its explanation already written; a
-  // row the model left without one stays blank rather than failing the paper.
   it('carries the worked explanation, trimmed, and defaults it to blank', () => {
     const explanation = [
       'Factorising a quadratic.',
@@ -126,8 +114,6 @@ describe('normalizePaperItem', () => {
     });
 
     it('drops blank options before counting, and re-checks the index against the cleaned list', () => {
-      // Three raw entries, one blank → two usable options, so index 2 is now
-      // out of range and the whole pair must be rejected.
       const item = normalizePaperItem(
         { ...base, options: ['a', '   ', 'c'], correctOptionIdx: 2 },
         1,
@@ -146,8 +132,6 @@ describe('normalizePaperItem', () => {
       ).toBeNull();
     });
 
-    // As a CBSE sample paper came back: the choices in both places. The
-    // editor and every student's paper showed them twice.
     it('takes the choices off the question when they are printed in it too', () => {
       const item = normalizePaperItem(
         {

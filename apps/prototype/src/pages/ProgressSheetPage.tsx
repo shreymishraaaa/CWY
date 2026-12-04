@@ -1,12 +1,3 @@
-/**
- * Progress — a sheet browser.
- *
- * Shadows `@/pages/ProgressDashboardPage`. The page is only a frame: everything
- * on it is `~/components/StudentProgress`, which the teacher's per-student view
- * also renders. That sharing is the point — a teacher at a PTM has to be
- * looking at the page the child is looking at, and two copies of a report drift
- * the moment one of them gains a column.
- */
 import { useMemo } from 'react';
 import { decodeClaims, boardGradeLabel } from '@/lib/auth';
 import { StudentPage, StudentPageHeader } from '@/components/ds';

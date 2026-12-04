@@ -1,27 +1,3 @@
-/**
- * CWY content seed — Mathematics curriculum + empty subject shells
- * (Class 10 & 12 · CBSE & ICSE/ISC).
- *
- * 1. Ensures the 7 supported teacher subjects exist per (board, grade) —
- *    Mathematics, Physics, Chemistry, Biology, AI, Computer Science, Science.
- *    Teacher-published papers hang off these; the seed never deletes them.
- * 2. Builds the Maths subject → chapter (topic) → subtopic tree from
- *    `curriculum.ts`.
- * 3. Loads the fully-detailed, TAGGED question bank from `prisma/data/math-*.json`
- *    (real questions: prompt, worked solution, marks, difficulty, tags, board
- *    years, marking scheme, common errors) and one EXAM paper per subject.
- * 4. Layers the flagship hand-authored Grade-10 CBSE Maths demo on top
- *    (`paper_cbse10_mock1`, scaffold levels).
- * 5. Seeds past-year board papers (PYQ) from `prisma/data/pyq/`.
- *
- * Idempotent: stable IDs + upserts, safe to re-run.
- *
- * Content only. This seed creates no people and no schools: the first-party
- * workspace and the platform super admin are reconciled by `apps/api` on every
- * boot, and every other tenant, staff member and student is created through the
- * product itself. So it depends on nothing but a migrated database, and running
- * it against a live installation adds curriculum without touching a roster.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,19 +17,8 @@ import { isEnabledQuestionType, timerModeForPaper } from '@cwy/config/contracts'
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * `Paper.createdBy` is an audit stamp with no foreign key precisely so seeded
- * content needs no user row — see the model. Every paper this file writes is
- * `source: 'SEED'` and `visibility: 'GLOBAL'`, reaching students by board and
- * grade rather than through an author, so the stamp identifies the seed as the
- * origin and is never resolved back to a person.
- *
- * The value is frozen: it is written by upsert on re-run, and the papers
- * already in every environment carry it.
- */
 const SEED_CREATED_BY = 'tch_dev_001';
 
-// ── ID helpers (deterministic) ──
 const slug = (s: string): string =>
   s
     .toLowerCase()
@@ -61,13 +26,6 @@ const slug = (s: string): string =>
     .replace(/(^_|_$)/g, '') || 'x';
 const keyFor = (c: SeedCurriculum, subjectName: string): string =>
   `${c.board.toLowerCase()}_${c.grade.toLowerCase()}_${slug(subjectName)}`;
-/**
- * Where a question hangs: the subtopic row, and the concept key that outlives it.
- *
- * Both are needed on every question — `subtopicId` is the FK, `conceptKey` is
- * what carries the question into next year's tree — and they are read together
- * from the same row so they can never disagree.
- */
 interface CurriculumAnchor {
   id: string;
   conceptKey: string;
@@ -83,7 +41,6 @@ async function inChunks<T>(
   }
 }
 
-// ── Authored question-bank JSON shape (prisma/data/math-*.json) ──
 interface BankQuestion {
   chapter: string;
   subtopic: string;
@@ -103,10 +60,6 @@ interface BankQuestion {
   workedExamples?: unknown[];
   markingScheme?: string;
   commonErrors?: unknown[];
-  /**
-   * Source dataset id (enriched parent questions). Surfaced as an `sq:<id>` tag
-   * so companion practice MCQs (tagged `seed:<id>`) can resolve to their parent.
-   */
   sourceId?: string;
 }
 interface Bank {
@@ -125,19 +78,6 @@ const asDifficulty = (d?: string): Difficulty | null =>
 const asCommonErrors = (e?: unknown[]): unknown[] =>
   (e ?? []).map((x) => (typeof x === 'string' ? { description: x, weight: 1 } : x));
 
-/**
- * Chapter/subtopic NAME → anchor, read back from the tree just written.
- *
- * Read from the database rather than recomputed from `curriculum.ts` so the
- * bank files resolve against what actually exists — the old version derived
- * synthetic ids from array positions, which meant inserting a chapter silently
- * re-pointed every question after it.
- *
- * Matching is on slugs, not display names: a bank file written when the chapter
- * was called 'Applications of Derivatives' still resolves after the syllabus
- * renames it 'Application of Derivatives', which is exactly the near-miss that
- * otherwise drops questions on the floor with a warning nobody reads.
- */
 async function loadAnchors(subjectId: string): Promise<{
   exact: Map<string, CurriculumAnchor>;
   firstOfChapter: Map<string, CurriculumAnchor>;
@@ -163,7 +103,6 @@ async function loadAnchors(subjectId: string): Promise<{
   return { exact, firstOfChapter };
 }
 
-/** Resolve a bank row's chapter/subtopic names to an anchor. */
 function anchorFor(
   lookup: { exact: Map<string, CurriculumAnchor>; firstOfChapter: Map<string, CurriculumAnchor> },
   chapter: string,
@@ -176,32 +115,14 @@ function anchorFor(
   );
 }
 
-// ── Workspace shape: curriculum selection, classrooms, teacher scope ────────
-//
-// A school does not author curriculum — it SELECTS from CWY's. Everything a
-// tenant-facing screen offers derives from that selection, so seeding it is
-// what makes the dev environment behave like a real workspace rather than one
-// where every dropdown is mysteriously empty.
-//
-// Students are enrolled by their cohort rather than assigned one by one: a
-// roster import names a classroom, and the same rule has to hold for a student
-// who already existed before the classroom did.
-
 interface DevCohort {
   board: Board;
   grade: Grade;
-  /** `null` is the no-section case — the first-party workspace has no sections. */
   sections: (string | null)[];
 }
 
-/**
- * Only the first-party workspace. A school selects its own curriculum through
- * the admin console, and seeding a fixture school would put a tenant in the
- * database that no operator asked for.
- */
 const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
   {
-    // CWY's own B2C workspace runs every supported cohort and streams nobody.
     slug: FIRST_PARTY_TENANT_SLUG,
     cohorts: [
       { board: 'CBSE', grade: 'TEN', sections: [null] },
@@ -219,15 +140,10 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
       select: { id: true, name: true },
     });
     if (!tenant) {
-      // The API upserts this workspace before it binds the port, so the only way
-      // to be here is seeding a database the API has never started against.
       console.warn(`  ! no tenant "${setup.slug}" yet — start the API once, then re-run.`);
       continue;
     }
 
-    // The same rule a school gets at onboarding: every chapter of every board it
-    // runs. Defined once in `offerFullCurriculum`; a dev environment wants the
-    // whole bank reachable, and a school narrows it later.
     await offerFullCurriculum(prisma, tenant.id, year.id, [
       ...new Set(setup.cohorts.map((cohort) => cohort.board)),
     ]);
@@ -256,10 +172,6 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
           select: { id: true },
         });
 
-        // Students of this cohort join the FIRST section. Nobody imports a
-        // roster into the B2C workspace — a student signs themselves up and
-        // would otherwise sit in no classroom at all — so this is the one place
-        // the content seed touches enrollment, and it is idempotent.
         if (section === cohort.sections[0]) {
           const students = await prisma.tenantMembership.findMany({
             where: {
@@ -284,7 +196,6 @@ async function seedTenantSetup(year: { id: string; slug: string }): Promise<void
   }
 }
 
-// ── Past-year board papers (PYQ): prisma/data/pyq/<board>-<grade>-<range>.json ──
 interface PyqYear {
   year: number;
   questions: BankQuestion[];
@@ -313,12 +224,10 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
     const files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
     if (files.length === 0) continue;
 
-    // Idempotency: drop prior PYQ questions for this board·grade before re-inserting.
     await prisma.question.deleteMany({ where: { id: { startsWith: `qy_${key}_` } } });
 
     const gradeLabel = c.grade === 'TEN' ? '10' : '12';
-    const boardLabel =
-      c.board === 'ICSE' && c.grade === 'TWELVE' ? 'ISC' : (c.board as string);
+    const boardLabel = c.board === 'ICSE' && c.grade === 'TWELVE' ? 'ISC' : (c.board as string);
 
     for (const f of files) {
       const bank = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as PyqBank;
@@ -366,9 +275,6 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
         );
         nQ += rows.length;
 
-        // Every question goes into the bank; the PAPER carries only what papers
-        // may (MCQ, for now). A re-seed converges an existing paper onto that
-        // list, so this is also how a live database drops its written questions.
         const deliverable = rows.filter((r) => isEnabledQuestionType(r.data.type));
         if (deliverable.length === 0) continue;
         const qids = deliverable.map((r) => r.id);
@@ -397,7 +303,6 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
             questionIds: qids,
             totalMarks,
             totalSeconds,
-            // A past paper is sat against its clock.
             timerMode: timerModeForPaper({ examYear: year }),
             mode: PaperMode.EXAM,
             examYear: year,
@@ -411,14 +316,6 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
   return { papers: nP, questions: nQ };
 }
 
-/**
- * A subject by its natural key.
- *
- * Scoped to the ACTIVE year, which is the year everything above writes into:
- * `main` resolves `year` from the one entry in ACADEMIC_YEARS marked active and
- * fails if there is none, so "the seeded year" and "the active year" are the
- * same row by construction.
- */
 async function findSubject(board: Board, grade: Grade, name: string): Promise<{ id: string }> {
   return prisma.subject.findFirstOrThrow({
     where: { board, grade, slug: curriculumSlug(name), academicYear: { isActive: true } },
@@ -426,7 +323,6 @@ async function findSubject(board: Board, grade: Grade, name: string): Promise<{ 
   });
 }
 
-// ── Flagship hand-authored content: Grade 10 · CBSE · Mathematics ──
 interface FlagshipQuestion {
   id: string;
   topic: string;
@@ -722,10 +618,6 @@ async function main(): Promise<void> {
   const year = await seedYear(prisma);
   console.log(`Academic year ${year.slug} ready.`);
 
-  // The whole subject → unit → chapter → subtopic tree, upserted on the dotted
-  // key of each node. Re-running this converges rather than duplicating, and
-  // inserting a chapter no longer shifts what every question after it is
-  // attached to.
   const tree = await syncEverySubject(prisma, year, 'lay-out');
   console.log(
     `Synced ${tree.subjects} subject(s) across boards/grades; ${tree.offered} new topic offering(s) to schools.`,
@@ -734,14 +626,10 @@ async function main(): Promise<void> {
   let nQuestions = 0;
 
   for (const c of CURRICULUM) {
-    const s = c.subjects[0]; // Mathematics
+    const s = c.subjects[0];
     const key = keyFor(c, s.name);
     const subject = await findSubject(c.board, c.grade, s.name);
 
-    // Idempotency: drop ALL previously-seeded authored questions for this
-    // board·grade — both thin `q_` and full `qm_` — before re-inserting. This is
-    // what makes *removing* a bank file actually drop its questions instead of
-    // leaving stragglers from an earlier seed.
     await prisma.question.deleteMany({ where: { id: { startsWith: `q_${key}_` } } });
     await prisma.question.deleteMany({ where: { id: { startsWith: `qm_${key}_` } } });
 
@@ -754,9 +642,6 @@ async function main(): Promise<void> {
       console.warn(
         `  ! no authored bank ${path.basename(file)} — ${c.board}·${c.grade} keeps only PYQ (+flagship) questions`,
       );
-      // The per-subject paper from an earlier seed now points at deleted
-      // questions — remove it (and any sessions opened against it) so it cannot
-      // be served as an empty paper.
       await prisma.studentPaper.deleteMany({ where: { paperId: `paper_${key}` } });
       await prisma.paper.deleteMany({ where: { id: `paper_${key}` } });
       continue;
@@ -777,7 +662,6 @@ async function main(): Promise<void> {
         }
         const type = asQuestionType(q.type);
         const id = `qm_${key}_${i}`;
-        // One question per chapter feeds the subject paper (first seen, ≤12).
         if (!seenChaptersForPaper.has(q.chapter) && paperIds.length < 12) {
           seenChaptersForPaper.add(q.chapter);
           paperIds.push(id);
@@ -824,8 +708,6 @@ async function main(): Promise<void> {
       );
     }
 
-    // One EXAM paper per subject (one question per chapter).
-    // Only what a paper may carry (MCQ, for now) — see seedPyq.
     const enabled = rows.filter((r) => isEnabledQuestionType(r.data.type));
     const picked = (paperIds.length ? paperIds : enabled.slice(0, 10).map((r) => r.id)).filter(
       (id) => enabled.some((r) => r.id === id),

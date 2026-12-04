@@ -20,23 +20,6 @@ import { getObjectBytes } from '@cwy/utilities';
 import { withFigureCrops } from '../lib/figureCrops';
 import { readableExtractFailure } from './customPaperExtract';
 
-/**
- * Find the figures of a paper already read, cut them out, and put each in its
- * question or its option — the step a paper read before figures existed never
- * had, and a retry for one whose figures could not be cut at the time.
- *
- *   - Rows with no picture and no figure noted are shown to the finder with the
- *     PDF (`findPaperFigures`), which says where each one's figures are.
- *   - Every figure now known and not yet cut is cut out (`withFigureCrops`).
- *   - Only pictures are written back, onto the rows as they stand at the end —
- *     a row whose question changed meanwhile is left alone — so nothing the
- *     teacher wrote is lost to a search that ran beside it.
- *
- * Re-delivery is safe: what was cut is no longer a figure to cut, and a row
- * with a picture is not searched again.
- */
-
-/** One read of the PDF to find figures, then the cuts. */
 const FIND_BUDGET_MS = 240_000;
 const CUT_BUDGET_MS = 60_000;
 
@@ -112,8 +95,6 @@ export async function processPaperFigures(
         customPaperId,
         err: err instanceof Error ? err.message : String(err),
       });
-      // Figures already noted can still be cut; only the search is lost, and
-      // the teacher is told so rather than reading "no pictures found".
       if (!before.some((row) => paperFigureRefs(row.figures).length)) {
         return { ...none, error: readableExtractFailure(err) };
       }
@@ -131,7 +112,6 @@ export async function processPaperFigures(
     Date.now() + CUT_BUDGET_MS,
   );
 
-  // What each row gained: pictures that were not on it when the search began.
   const startKeys = new Map(
     before.map((row) => [row.index, new Set(draftQuestionImages(row.images).map((i) => i.key))]),
   );
@@ -155,13 +135,11 @@ export async function processPaperFigures(
   let added = 0;
   if (gains.size) {
     await prisma.$transaction(async (tx) => {
-      // The rows as they are now: the teacher may have saved since this began.
       const [current] = await tx.$queryRaw<{ items: unknown }[]>`
         SELECT items FROM "CustomPaper" WHERE id = ${paper.id} FOR UPDATE`;
       const latest = Array.isArray(current?.items) ? (current.items as Row[]) : [];
       const merged = latest.map((row) => {
         const gain = gains.get(row.index);
-        // A row renumbered or rewritten meanwhile is not the row that was searched.
         if (!gain || (row.question ?? '') !== gain.question) return row;
         if (gain.images.length) {
           gained.push(row.index);

@@ -1,11 +1,3 @@
-/**
- * The OpenRouter provider's bounded-call contract, with the SDK mocked out.
- *
- * What is asserted is the retry ladder, not the model: a spent balance is never
- * retried, congestion is retried a finite number of times, a malformed body
- * earns exactly one re-roll, and a refusal comes back as a refusal.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { APIConnectionError, APIError } from 'openai';
@@ -81,7 +73,6 @@ const okBody = JSON.stringify({ tutorMessage: 'What do you notice?', suggestScaf
 const httpError = (status: number, error: Record<string, unknown> = {}) =>
   APIError.generate(status, { error: { message: 'boom', ...error } }, undefined, new Headers());
 
-/** Run a call to completion with the backoff sleeps fast-forwarded. */
 async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unknown }> {
   const settled = promise.then(
     (value) => ({ value }),
@@ -306,13 +297,10 @@ describe('OpenRouter multimodal and gateway failures', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  // As staging answered for days once its key's account was gone: every
-  // upload said "try again in a few minutes", which no retry could fix.
   it('reads a rejected key (401) as no working key, and never retries it', async () => {
     create.mockRejectedValue(httpError(401, { message: 'User not found.' }));
     const { error } = await settle(generateOpenRouterJson(args));
     expect(error).toBeInstanceOf(OpenRouterKeyRejected);
-    // Every route already answers these with "not available".
     expect(error).toBeInstanceOf(OpenRouterNotConfigured);
     expect(error).toBeInstanceOf(AiNotConfigured);
     expect(create).toHaveBeenCalledTimes(1);
@@ -328,8 +316,6 @@ describe('OpenRouter multimodal and gateway failures', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  // As a local key answered once it had spent its cap: every AI surface then
-  // failed as if it might work in a few minutes.
   it('does not retry a key that has spent its OpenRouter limit (403)', async () => {
     create.mockRejectedValue(
       httpError(403, {
@@ -375,7 +361,6 @@ describe('OpenRouter multimodal and gateway failures', () => {
   });
 
   it('starts no retry that the deadline leaves too little time for', async () => {
-    // The first attempt spends 80 of the 90 seconds before failing transiently.
     create.mockImplementation(async () => {
       vi.setSystemTime(Date.now() + 80_000);
       throw httpError(503);

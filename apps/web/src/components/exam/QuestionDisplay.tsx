@@ -1,4 +1,3 @@
-// (a) Question prompt with LaTeX, type badge, marks, allocated time.
 import type { Question } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { ClockIcon, typeLabel } from '@/components/exam/icons';

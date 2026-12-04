@@ -1,10 +1,3 @@
-// Quote rotation engine for the dashboard sticky note.
-//
-// "AI-powered" here = a context-aware recommender: it matches the quote's tone
-// to where the student is (streak, due load, mastery), and avoids recently-shown
-// quotes via localStorage. Runs fully client-side — zero latency, zero API cost,
-// works offline, and never blocks render. (Swappable for a server/LLM source
-// later behind the same pickQuoteIndex() contract.)
 import { QUOTES, type Quote, type QuoteTone } from '@/content/quotes';
 
 export interface QuoteProgress {
@@ -30,12 +23,9 @@ function pushRecent(idx: number): void {
   r.push(idx);
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(-RECENT_MAX)));
-  } catch {
-    /* storage unavailable — rotation still works, just less de-duped */
-  }
+  } catch {}
 }
 
-/** Pick the tone buckets that best fit the student's current state. */
 function preferredTones(p: QuoteProgress): QuoteTone[] {
   if (p.streak === 0) return ['start', 'growth', 'consistency'];
   if (p.dueCount >= 12) return ['practice', 'consistency', 'resilience', 'exam'];
@@ -44,7 +34,6 @@ function preferredTones(p: QuoteProgress): QuoteTone[] {
   return ['growth', 'improvement', 'exam', 'resilience', 'practice'];
 }
 
-/** Choose a quote index: tone-matched, not recently shown. Records the choice. */
 export function pickQuoteIndex(p: QuoteProgress): number {
   const tones = preferredTones(p);
   const recent = new Set(readRecent());

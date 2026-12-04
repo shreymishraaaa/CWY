@@ -1,11 +1,3 @@
-/**
- * The parents' evening report agrees with the teacher's own console.
- *
- * A parent is told what the shortlist says: the pressure points ARE the child's
- * recurring topics from "Students needing most attention", the overall bands
- * add up to the subjects under them, and a subject teacher's copy covers their
- * subject and says so.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPtmReport, listRepeatStrugglers, type PtmReport } from '~/mock/actionPlans';
 import { resolve } from '~/mock/handlers';
@@ -78,8 +70,6 @@ describe('the PTM report', () => {
   });
 
   it('refuses a child in a class the teacher does not teach', () => {
-    // Sunil teaches Science in 10-A and is class teacher of 12-A. 10-B is
-    // neither, so a 10-B child's report is not his to open.
     signInAs('school-subject-teacher');
     const outside = STUDENTS.find((s) => s.classroomId === 'class_cbse_10_b');
     expect(outside).toBeDefined();
@@ -95,7 +85,6 @@ describe('the PTM report', () => {
     );
     for (const s of report.bySubject) expect(taught).toContain(s.subject);
     expect(report.bySubject.length).toBeGreaterThan(1);
-    // Theirs is the whole report, so the page must not call it a partial copy.
     expect(report.scopedTo).toBeNull();
   });
 

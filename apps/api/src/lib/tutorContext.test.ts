@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@cwy/db', () => ({ prisma: {}, visibleTo: vi.fn() }));
-// The help rules are core's own (`supportAfterAttempt`, `supportPayloadFor`),
-// read for real: the tutor must be told the help the exam actually showed.
 vi.mock('@cwy/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@cwy/core')>()),
   figureMediaFor: vi.fn(),
@@ -128,21 +126,18 @@ describe('the help each try opened, as the exam showed it', () => {
       [paper, similar],
       similarJourney,
     );
-    // Try 1 showed the paper's question: its hint, and nothing stronger yet.
     expect(first!.help).toEqual({
       hint: 'Which two numbers multiply to 6 and add to 5?',
       strongHint: null,
       theory: null,
       videos: [],
     });
-    // Try 2 showed the similar question: its own hint, stronger hint, theory and videos.
     expect(second!.help).toEqual({
       hint: 'Find two numbers with product 12 and sum 7.',
       strongHint: 'Try 3 and 4.',
       theory: 'The roots are the numbers that make each factor zero.',
       videos: ['Factorising quadratics'],
     });
-    // The last try opens the scaffold, not a hint.
     expect(third!.help).toBeNull();
   });
 

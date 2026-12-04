@@ -1,7 +1,3 @@
-/**
- * The third-attempt theory note must never hand the student an option: they
- * still have a try left. The deterministic check behind that, without a model.
- */
 import { describe, expect, it } from 'vitest';
 import { withoutOptionQuotes } from './theoryHint';
 

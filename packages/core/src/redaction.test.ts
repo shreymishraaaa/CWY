@@ -1,8 +1,3 @@
-/**
- * Redaction is a security boundary, so it gets its own tests even though the old
- * repo had none for it. A regression here leaks an exam's answer key.
- */
-
 import { describe, expect, it } from 'vitest';
 import { ASSIST_FIELDS, stripQuestionAnswerFields, stripQuestionForExam } from './redaction';
 
@@ -80,8 +75,6 @@ describe('stripQuestionForExam', () => {
     expect(safe.maxMarks).toBe(1);
   });
 
-  // How to answer, not what: the word limit is what the exam card renders, so
-  // it must survive the strip.
   it('keeps the teacher’s display setting — the word limit', () => {
     const safe = stripQuestionForExam({ ...question, wordLimit: 40 }) as Record<string, unknown>;
     expect(safe.wordLimit).toBe(40);

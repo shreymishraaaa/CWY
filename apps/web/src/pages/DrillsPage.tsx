@@ -1,6 +1,3 @@
-// Tag-driven weak-area drills. Pulls fresh MCQs on the concepts where the student
-// is weak (ORANGE/PINK), graded via the existing practice endpoint. Each companion
-// MCQ can reveal its enriched "parent" worked solution AFTER it's been attempted.
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -109,7 +106,6 @@ export function DrillsPage() {
     setParent(null);
   }
 
-  // ── Runner ──
   if (drill) {
     if (idx >= drill.questions.length) {
       return (
@@ -228,7 +224,6 @@ export function DrillsPage() {
     );
   }
 
-  // ── Picker ──
   return (
     <StudentPage>
       <StudentPageHeader

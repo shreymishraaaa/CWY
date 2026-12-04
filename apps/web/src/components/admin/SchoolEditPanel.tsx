@@ -1,25 +1,3 @@
-/**
- * Edit one school, from the platform console.
- *
- * Everything a school's account needs after provisioning that the create form
- * could only guess at: its name, how students get accounts, what its teachers are
- * trusted to do, and who administers it.
- *
- * Two things are deliberately NOT editable here, and both are load-bearing:
- *
- *  - the URL slug. It is shown, read-only. Renaming it would hand this school's
- *    bookmarks, audit trail and future subdomain to whoever claimed the name next,
- *    so `updateTenantBody` omits it at the contract level rather than trusting a
- *    form not to send it.
- *  - the administrator's email address as a string. A person is one account across
- *    every workspace, so rewriting the address would rename an identity that may
- *    also teach at another school. Changing the admin points the school at a
- *    different one instead — see the block at the bottom.
- *
- * Boards ARE editable here, by a super admin only: what a school may teach is
- * CWY's to set (the school cannot), and the server refuses to drop a board the
- * school still runs live classes under, with a sentence this panel shows.
- */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SIGNUP_POLICIES, type Board, type SignupPolicy } from '@cwy/config/contracts';
@@ -53,12 +31,10 @@ interface TenantDetail {
   signupPolicy: SignupPolicy;
   teachersMayCreateStudents: boolean;
   teachersMayResetStudents: boolean;
-  /** The boards CWY set it up to teach. */
   boards: Board[];
   staff: StaffMember[];
 }
 
-/** The tenant settings this panel writes, as one editable object. */
 interface Draft {
   name: string;
   signupPolicy: SignupPolicy;
@@ -99,9 +75,6 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
 
-  // Seeded from the server once it lands. Not a write, so it is a legitimate
-  // effect — the no-writes-from-effects rule is about mutations, and StrictMode's
-  // double invoke is harmless for pure local state.
   useEffect(() => {
     if (detail.data && !draft) {
       setDraft({
@@ -118,8 +91,6 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
     void queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'] });
   };
 
-  // Boards are sent only when a super admin changed them: an untouched list is
-  // not a board change, and the server refuses one from anyone else.
   const boardsChanged = Boolean(
     superAdmin && draft && detail.data && !sameBoards(draft.boards, detail.data.boards),
   );
@@ -214,8 +185,6 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
               </Field>
             </div>
 
-            {/* Disabled for the same reason as the school console's own copy:
-                only “sign-in only” has screens behind it. */}
             <Field
               label="How students get accounts"
               hint="Staff create every account. The other policies are not available yet."
@@ -276,8 +245,6 @@ export function SchoolEditPanel({ tenantId, onDone }: { tenantId: string; onDone
               <Button
                 onClick={() => {
                   setError('');
-                  // Dropping a board takes this year's selection under it with
-                  // it — worth a second look before it goes.
                   if (
                     boardsChanged &&
                     removedBoards.length > 0 &&

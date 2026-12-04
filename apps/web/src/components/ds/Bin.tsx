@@ -11,14 +11,6 @@ export interface BinProps extends Omit<HTMLAttributes<HTMLElement>, 'onClick'> {
   onClick?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
 }
 
-/**
- * CWY Bin — the mastery-bin column tile (glyph + name · descriptor · big count
- * · unit). Used on the student/teacher concept boards.
- *
- * Renders a real <button> when it is clickable. It used to be a <div> with an
- * onClick and no role, tabIndex or key handler, which made the concept board
- * — the primary way into a topic — reachable only with a pointer.
- */
 export function Bin({
   bin = 'green',
   name,
@@ -40,9 +32,6 @@ export function Bin({
   const body = (
     <>
       <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        {/* The adjacent name already says which bin this is, so the glyph is
-            decorative here — it is the redundant non-colour channel, not the
-            label. */}
         <BinGlyph bin={bin} size={10} color="currentColor" title={null} />
         <span style={{ fontWeight: 600, fontSize: 'var(--text-xs)' }}>{label}</span>
       </span>
@@ -65,7 +54,9 @@ export function Bin({
       >
         {count}
       </span>
-      <span style={{ display: 'block', fontSize: 'var(--text-2xs)', textAlign: 'center', opacity: 0.8 }}>
+      <span
+        style={{ display: 'block', fontSize: 'var(--text-2xs)', textAlign: 'center', opacity: 0.8 }}
+      >
         {unit}
       </span>
     </>

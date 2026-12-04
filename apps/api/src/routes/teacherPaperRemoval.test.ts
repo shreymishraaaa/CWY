@@ -56,7 +56,6 @@ describe('removing a paper from My papers (temporary)', () => {
     });
     const response = await request(app).delete('/papers/upload');
     expect(response.body).toEqual({ success: true, data: { removed: true, withdrawn: false } });
-    // Only the caller's own, in this workspace.
     expect(mocks.upload).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'upload', tenantId: 'school', teacherId: 'teacher' },

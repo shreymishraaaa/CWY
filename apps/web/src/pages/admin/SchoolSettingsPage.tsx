@@ -1,11 +1,3 @@
-/**
- * School admin → Settings.
- *
- * Signup policy and the two teacher-delegation switches. Both switches default
- * off, and the copy says what turning them on actually permits — a school that
- * has not thought about it should get the safe answer, and one that opts in
- * should know it is delegating credential authority.
- */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch } from '@/lib/api';
@@ -70,8 +62,6 @@ export function SchoolSettingsPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
 
-  // Hydrate once. Guarded on `draft` so a background refetch cannot discard
-  // edits someone is part-way through.
   useEffect(() => {
     if (!draft && settings.data) setDraft(settings.data);
   }, [settings.data, draft]);
@@ -103,10 +93,6 @@ export function SchoolSettingsPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <Card title="How students get accounts">
-        {/* Shown, not offered. Only “sign-in only” is built end to end — the
-            other three name flows (activation codes, invitations, approval
-            queues) that have no screens behind them yet, and a school that
-            picked one would get a policy that silently did nothing. */}
         <Field
           label="Sign-up policy"
           hint="Every account is created by your staff. The other policies are not available yet."
