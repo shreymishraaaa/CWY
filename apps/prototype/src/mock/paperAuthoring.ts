@@ -163,6 +163,7 @@ export interface ConceptOption {
   subtopicId: string;
   name: string;
   chapterName: string;
+  unitName: string;
 }
 
 /** Every sub-topic a paper in this subject can be tagged with, in syllabus order. */
@@ -170,7 +171,12 @@ export function conceptsFor(subjectId: string): ConceptOption[] {
   const subject = subjectById.get(subjectId);
   return (subject?.units ?? []).flatMap((u) =>
     u.chapters.flatMap((c) =>
-      c.subtopics.map((st) => ({ subtopicId: st.id, name: st.name, chapterName: c.name })),
+      c.subtopics.map((st) => ({
+        subtopicId: st.id,
+        name: st.name,
+        chapterName: c.name,
+        unitName: u.name,
+      })),
     ),
   );
 }
