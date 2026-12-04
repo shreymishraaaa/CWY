@@ -2,7 +2,7 @@
  * A question-bank sheet — the platform console's "Import a sheet".
  *
  * One question per row: its type, the question, up to four choices and which
- * is correct, the answer, marks, and the unit, topic and sub-topic it is filed
+ * is correct, the answer, marks, and the topic, sub-topic and unit it is filed
  * under. Read here, in the browser, through the roster imports' tokenizer, so
  * a CSV file and a paste from Excel or Google Sheets are the same thing.
  * Nothing is uploaded: the rows become a draft set, reviewed in the editor
@@ -13,9 +13,10 @@
  * the reviewer to file (or re-tag with AI) — because a typo must not cost the
  * whole row.
  *
- * A sheet with its header row is read by the header's names, not by position:
- * the Unit column came later, and a sheet laid out before it — Topic where
- * Unit now sits — must still file its rows where it says.
+ * Unit is the LAST column because it came later: a sheet laid out before it,
+ * with a header row or without one, reads exactly as it always did. A sheet
+ * with its header row is read by the header's names, so its columns may come
+ * in any order.
  */
 import {
   MAX_DRAFT_ROWS,
@@ -40,9 +41,11 @@ export const QUESTION_SHEET_COLUMNS = [
   'Correct option',
   'Answer',
   'Marks',
-  'Unit',
   'Topic',
   'Sub-topic',
+  // Last, not before Topic where it reads naturally: a sheet from before the
+  // column, with no header row, is read by position.
+  'Unit',
 ] as const;
 
 type Column = (typeof QUESTION_SHEET_COLUMNS)[number];
@@ -79,11 +82,6 @@ export const QUESTION_SHEET_GUIDE: Record<Column, ImportColumnGuide> = {
     help: 'The model answer. Needed for Short, Medium and Long; for an MCQ the correct choice is used when blank.',
   },
   Marks: { required: false, example: '1', help: 'A number up to 100. Blank means 1.' },
-  Unit: {
-    required: false,
-    example: 'Algebra',
-    help: 'The unit as the curriculum names it. With the topic, tells apart sub-topics that share a name.',
-  },
   Topic: {
     required: false,
     example: 'Quadratic Equations',
@@ -93,6 +91,11 @@ export const QUESTION_SHEET_GUIDE: Record<Column, ImportColumnGuide> = {
     required: false,
     example: 'Solution by Factorisation',
     help: 'The sub-topic it is filed under, as the curriculum names it. Unmatched rows import untagged, for you to file before publishing.',
+  },
+  Unit: {
+    required: false,
+    example: 'Algebra',
+    help: 'The unit as the curriculum names it. With the topic, tells apart sub-topics that share a name. Sheets without this column still work.',
   },
 };
 
@@ -318,35 +321,29 @@ export function questionSheetSample(concepts: readonly ConceptOption[]): string[
   const unit = first?.unitName ?? QUESTION_SHEET_GUIDE.Unit.example;
   const topic = first?.chapterName ?? QUESTION_SHEET_GUIDE.Topic.example;
   const subtopic = first?.name ?? QUESTION_SHEET_GUIDE['Sub-topic'].example;
+  const place = { Unit: unit, Topic: topic, 'Sub-topic': subtopic };
+  // By name, so a row cannot drift from the header when a column moves.
+  const sampleRow = (fields: Partial<Record<Column, string>>) =>
+    QUESTION_SHEET_COLUMNS.map((column) => fields[column] ?? '');
   return [
     [...QUESTION_SHEET_COLUMNS],
-    [
-      'MCQ',
-      'Which of these is a prime number?',
-      '21',
-      '27',
-      '29',
-      '33',
-      'C',
-      '',
-      '1',
-      unit,
-      topic,
-      subtopic,
-    ],
-    [
-      'Short',
-      'Explain why 1 is not a prime number.',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'A prime has exactly two factors; 1 has only one.',
-      '2',
-      unit,
-      topic,
-      subtopic,
-    ],
+    sampleRow({
+      Type: 'MCQ',
+      Question: 'Which of these is a prime number?',
+      'Option A': '21',
+      'Option B': '27',
+      'Option C': '29',
+      'Option D': '33',
+      'Correct option': 'C',
+      Marks: '1',
+      ...place,
+    }),
+    sampleRow({
+      Type: 'Short',
+      Question: 'Explain why 1 is not a prime number.',
+      Answer: 'A prime has exactly two factors; 1 has only one.',
+      Marks: '2',
+      ...place,
+    }),
   ];
 }
