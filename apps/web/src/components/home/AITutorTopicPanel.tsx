@@ -3,6 +3,10 @@
 // to a struggling card), this posts to POST /tutor/topic with a subtopicId —
 // no bucket to gate on here, just auth + rate limiting (see routes/tutor.ts).
 // Stateless: nothing is persisted server-side, a page refresh clears it.
+//
+// Opened on one question — a report row, a class's helpline — it names the
+// question (and, on a report, the sitting), and the server hands the tutor the
+// question and the student's tries at it, so it never has to ask for them.
 import { useState } from 'react';
 import { apiErrorMessage, apiPost } from '@/lib/api';
 
@@ -18,7 +22,19 @@ interface TutorReplyResult {
 
 const MAX_HISTORY = 8;
 
-export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: string; topicLabel: string }) {
+export function AITutorTopicPanel({
+  subtopicId,
+  topicLabel,
+  questionId,
+  studentPaperId,
+}: {
+  subtopicId: string;
+  topicLabel: string;
+  /** The question this chat is about, when it is opened on one. */
+  questionId?: string;
+  /** The sitting it was answered in, on a student's report. */
+  studentPaperId?: string;
+}) {
   const [history, setHistory] = useState<TutorTurn[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -33,7 +49,12 @@ export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: stri
     setInput('');
     setSending(true);
     try {
-      const result = await apiPost<TutorReplyResult>('/tutor/topic', { subtopicId, studentHistory: nextHistory });
+      const result = await apiPost<TutorReplyResult>('/tutor/topic', {
+        subtopicId,
+        studentHistory: nextHistory,
+        ...(questionId ? { questionId } : {}),
+        ...(questionId && studentPaperId ? { studentPaperId } : {}),
+      });
       setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
     } catch (err: unknown) {
       setError(apiErrorMessage(err));
@@ -51,7 +72,13 @@ export function AITutorTopicPanel({ subtopicId, topicLabel }: { subtopicId: stri
 
       <div className="max-h-56 space-y-2 overflow-y-auto p-3">
         {history.length === 0 && (
-          <p className="text-sm text-ink-faint">Not sure where to start with this topic? Ask away.</p>
+          <p className="text-sm text-ink-faint">
+            {questionId
+              ? studentPaperId
+                ? 'Ask about this question — the tutor can already see it and the answers given to it.'
+                : 'Ask about this question — the tutor can already see it.'
+              : 'Not sure where to start with this topic? Ask away.'}
+          </p>
         )}
         {history.map((turn, i) => (
           <div key={i} className={turn.role === 'student' ? 'text-right' : 'text-left'}>

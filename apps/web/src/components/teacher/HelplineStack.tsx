@@ -513,7 +513,11 @@ function Panel({
             )}
             {panel.kind === 'TUTOR' && (
               <div className="px-4 py-3">
-                <AITutorTopicPanel subtopicId={data.subtopicId} topicLabel={data.subtopicName} />
+                <AITutorTopicPanel
+                  subtopicId={data.subtopicId}
+                  topicLabel={data.subtopicName}
+                  questionId={data.questionId}
+                />
               </div>
             )}
           </div>

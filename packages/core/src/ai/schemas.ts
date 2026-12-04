@@ -226,6 +226,27 @@ export const tutorResponseJsonSchema = {
   additionalProperties: false,
 };
 
+/**
+ * The Pink-card tutor's reply: the same, and whether the student's latest
+ * message was about something other than the question. The server, not the
+ * model's wording, decides what an off-topic message gets (`tutorReply`).
+ */
+export const pinkTutorResponseSchema = tutorResponseSchema.extend({
+  offTopic: z.boolean().default(false),
+});
+export type PinkTutorResponse = z.infer<typeof pinkTutorResponseSchema>;
+
+export const pinkTutorResponseJsonSchema = {
+  type: 'object',
+  properties: {
+    tutorMessage: { type: 'string' },
+    suggestScaffold: { type: 'boolean' },
+    offTopic: { type: 'boolean' },
+  },
+  required: ['tutorMessage', 'suggestScaffold', 'offTopic'],
+  additionalProperties: false,
+};
+
 // ──────────────────────────── Paper solve ────────────────────────────
 
 /**
