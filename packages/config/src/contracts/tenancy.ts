@@ -589,6 +589,9 @@ export const curriculumTreeQuery = z.object({
 });
 export type CurriculumTreeQuery = z.infer<typeof curriculumTreeQuery>;
 
+/** `GET /curriculum/syllabus` — the tree's filter, with a board and grade required. */
+export const syllabusQuery = curriculumTreeQuery.required({ board: true, grade: true });
+
 /**
  * Create a node. `parentId` is read against `level`, so a chapter cannot be
  * hung off a subject by passing the wrong id — the server loads the parent at

@@ -1191,6 +1191,32 @@ export interface CurriculumTreeDTO {
   subjects: CurriculumSubjectDTO[];
 }
 
+/** A node of the syllabus as a reader sees it: a name, and what sits under it. */
+export interface SyllabusNodeDTO {
+  id: string;
+  name: string;
+}
+export interface SyllabusTopicDTO extends SyllabusNodeDTO {
+  subtopics: SyllabusNodeDTO[];
+}
+export interface SyllabusUnitDTO extends SyllabusNodeDTO {
+  topics: SyllabusTopicDTO[];
+}
+export interface SyllabusSubjectDTO extends SyllabusNodeDTO {
+  units: SyllabusUnitDTO[];
+}
+
+/**
+ * `GET /curriculum/syllabus` — one board · grade · year whole, down to the
+ * sub-topic, in syllabus order, for the console's Syllabus viewer.
+ */
+export interface SyllabusDTO {
+  academicYear: AcademicYearDTO;
+  board: Board;
+  grade: Grade;
+  subjects: SyllabusSubjectDTO[];
+}
+
 /** A board or a grade, as `GET /curriculum/levels` lists it. */
 export interface CurriculumLevelDTO {
   code: string;
