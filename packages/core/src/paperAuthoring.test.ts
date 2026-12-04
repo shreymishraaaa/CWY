@@ -17,26 +17,44 @@ import {
 } from './paperAuthoring';
 import { schemeTotal } from '@cwy/config/contracts';
 
+const NUMBER_SYSTEMS = { unitId: 'u_numbers', unitName: 'Number Systems' };
+const ALGEBRA = { unitId: 'u_algebra', unitName: 'Algebra' };
+
 const CONCEPTS: ConceptOption[] = [
   {
     subtopicId: 'st1',
     name: 'Euclid’s division lemma',
     chapterId: 'c1',
     chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
   },
-  { subtopicId: 'st2', name: 'HCF and LCM', chapterId: 'c1', chapterName: 'Real numbers' },
-  { subtopicId: 'st3', name: 'Irrational numbers', chapterId: 'c1', chapterName: 'Real numbers' },
+  {
+    subtopicId: 'st2',
+    name: 'HCF and LCM',
+    chapterId: 'c1',
+    chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
+  },
+  {
+    subtopicId: 'st3',
+    name: 'Irrational numbers',
+    chapterId: 'c1',
+    chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
+  },
   {
     subtopicId: 'st4',
     name: 'Zeroes of a polynomial',
     chapterId: 'c2',
     chapterName: 'Polynomials',
+    ...ALGEBRA,
   },
   {
     subtopicId: 'st5',
     name: 'Nature of roots',
     chapterId: 'c3',
     chapterName: 'Quadratic equations',
+    ...ALGEBRA,
   },
 ];
 
@@ -499,11 +517,16 @@ describe('a bank question back in the editor', () => {
     images: [],
     wordLimit: null,
     ownerTenantId: null,
-    subtopic: { id: 'st2', name: 'HCF and LCM', topic: { id: 'c1', name: 'Real numbers' } },
+    subtopic: {
+      id: 'st2',
+      name: 'HCF and LCM',
+      topic: { id: 'c1', name: 'Real numbers', unit: { name: 'Number Systems' } },
+    },
   };
 
   it('arrives with every TEAM part written, and no generated video', () => {
     const b = bankQuestionFrom(row);
+    expect(b.unitName).toBe('Number Systems');
     expect(b.markingScheme).toEqual([
       { step: 'prime factors', marks: 1 },
       { step: 'HCF = 6', marks: 1 },

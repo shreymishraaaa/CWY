@@ -194,6 +194,11 @@ teacherAuthoringRouter.get(
                   { prompt: { contains: needle, mode: 'insensitive' } },
                   { subtopic: { name: { contains: needle, mode: 'insensitive' } } },
                   { subtopic: { topic: { name: { contains: needle, mode: 'insensitive' } } } },
+                  {
+                    subtopic: {
+                      topic: { unit: { name: { contains: needle, mode: 'insensitive' } } },
+                    },
+                  },
                 ],
               },
             ],
@@ -231,7 +236,11 @@ teacherAuthoringRouter.get(
           wordLimit: true,
           ownerTenantId: true,
           subtopic: {
-            select: { id: true, name: true, topic: { select: { id: true, name: true } } },
+            select: {
+              id: true,
+              name: true,
+              topic: { select: { id: true, name: true, unit: { select: { name: true } } } },
+            },
           },
         },
       }),
@@ -242,14 +251,19 @@ teacherAuthoringRouter.get(
           unit: { name: { not: UPLOAD_UNIT_NAME } },
         },
         orderBy: [{ unit: { order: 'asc' } }, { order: 'asc' }],
-        select: { id: true, name: true },
+        select: { id: true, name: true, unit: { select: { id: true, name: true } } },
       }),
     ]);
 
     ok(res, {
       total,
       results: rows.map((row) => bankQuestionFrom(row as Parameters<typeof bankQuestionFrom>[0])),
-      chapters,
+      chapters: chapters.map((row) => ({
+        id: row.id,
+        name: row.name,
+        unitId: row.unit.id,
+        unitName: row.unit.name,
+      })),
     } satisfies QuestionBankPage);
   }),
 );
@@ -373,12 +387,7 @@ teacherAuthoringRouter.post(
         grade,
         sub.topic.subject.name,
         sub.topic.name,
-        {
-          subtopicId: sub.id,
-          name: sub.name,
-          chapterId: '',
-          chapterName: sub.topic.name,
-        },
+        { name: sub.name, chapterName: sub.topic.name },
         sub.name,
       ),
     );

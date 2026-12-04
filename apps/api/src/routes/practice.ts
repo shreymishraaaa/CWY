@@ -13,6 +13,7 @@ import { logger, type BinColor } from '@cwy/config';
 import {
   ENABLED_QUESTION_TYPES,
   topicCommonErrorsSchema,
+  type PracticeTopic,
   type TopicCommonErrorsDTO,
 } from '@cwy/config/contracts';
 import {
@@ -57,9 +58,12 @@ practiceRouter.get(
         name: true,
         subjectId: true,
         conceptKey: true,
+        unit: { select: { id: true, name: true, order: true } },
         subtopics: { where: offeredSubTopicWhere(req.tenant!), select: { conceptKey: true } },
       },
-      orderBy: { order: 'asc' },
+      // Syllabus order: a topic the console adds to an early unit later is
+      // numbered after the subject's last topic, so its own order is not enough.
+      orderBy: [{ unit: { order: 'asc' } }, { order: 'asc' }],
     });
 
     // By concept, not by row: the bank is filed under whichever year's
@@ -79,10 +83,13 @@ practiceRouter.get(
 
     ok(
       res,
-      topics.map((topic) => ({
+      topics.map((topic): PracticeTopic => ({
         topicId: topic.id,
         name: topic.name,
         subjectId: topic.subjectId,
+        unitId: topic.unit.id,
+        unitName: topic.unit.name,
+        unitOrder: topic.unit.order,
         frequencyCount: topic.subtopics.reduce(
           (acc, st) => acc + (frequency.get(st.conceptKey) ?? 0),
           0,

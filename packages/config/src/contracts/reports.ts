@@ -12,7 +12,15 @@
  * core, and a second copy of a legend in the web app is the copy that drifts.
  */
 import { z } from 'zod';
-import type { Board, Grade, BinColor, PaperMode, QuestionType, HomeworkItem } from './domain';
+import type {
+  Board,
+  Grade,
+  BinColor,
+  PaperMode,
+  QuestionType,
+  HomeworkItem,
+  TopicUnit,
+} from './domain';
 
 // ─────────────────────────── the band vocabulary ───────────────────────────
 
@@ -161,6 +169,9 @@ export interface MasterySheetRow {
   overTime: boolean;
   /** A CHAPTER. The UI says Topic; the schema says chapter. See AGENTS.md. */
   topicName: string;
+  /** The unit the topic sits in — the level between the subject and the topic. */
+  unitId: string;
+  unitName: string;
   subtopicId: string;
   subtopicName: string;
   descriptor: string;
@@ -298,9 +309,20 @@ export interface ChapterFooter {
   marksLostNote: string;
 }
 
-export interface ClassTopicSection {
+/**
+ * Where a topic sits: the topic, and the unit it is filed under in its subject.
+ * Every report that names a topic names its unit with it.
+ *
+ * The plans' topic blocks stay ranked by strength rather than filed under
+ * units: which topic to go back to first is the question the ranking answers,
+ * and filing by unit would split it into several lists.
+ */
+export interface TopicPlace extends Pick<TopicUnit, 'unitId' | 'unitName'> {
   topicId: string;
   topicName: string;
+}
+
+export interface ClassTopicSection extends TopicPlace {
   averagePercent: number;
   bin: BinColor;
   binCounts: BinCounts;
@@ -321,6 +343,7 @@ export interface BandStudent {
 
 export interface FocusTopic {
   topicName: string;
+  unitName: string;
   averagePercent: number;
   bin: BinColor;
   action: string;
@@ -357,9 +380,7 @@ export interface StudentQuestionRow extends QuestionBase {
   classAveragePercent: number;
 }
 
-export interface StudentTopicSection {
-  topicId: string;
-  topicName: string;
+export interface StudentTopicSection extends TopicPlace {
   earned: number;
   possible: number;
   averagePercent: number;
@@ -456,9 +477,7 @@ export interface PairingPlan {
 
 // ─────────────────────────── across papers ───────────────────────────
 
-export interface StrugglerTopic {
-  topicId: string;
-  topicName: string;
+export interface StrugglerTopic extends TopicPlace {
   /** How many different papers it went wrong in. */
   papers: number;
   /** How many papers put this topic in front of them at all. */
@@ -502,19 +521,20 @@ export interface TermReport {
     lastPercent: number;
     binCounts: BinCounts;
   }[];
-  progress: {
-    topicId: string;
-    topicName: string;
+  /** In syllabus order — subject, then unit, then topic — so it reads grouped by unit. */
+  progress: (TopicPlace & {
     subject: string;
     start: BinColor;
     end: BinColor;
     papers: number;
-  }[];
-  strengths: { topicId: string; topicName: string; subject: string }[];
-  growth: { topicId: string; topicName: string; subject: string; questions: number }[];
+  })[];
+  strengths: (TopicPlace & { subject: string })[];
+  growth: (TopicPlace & { subject: string; questions: number })[];
   pressurePoints: {
     kind: 'recurring' | 'time';
     topicName: string;
+    unitId: string;
+    unitName: string;
     subject: string;
     detail: string;
   }[];

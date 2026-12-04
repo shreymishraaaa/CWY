@@ -16,20 +16,37 @@ Questions
 1. Find the HCF of 96 and 404.
 Is the square root of 2 a rational number?`;
 
+const NUMBER_SYSTEMS = { unitId: 'u_numbers', unitName: 'Number Systems' };
+const ALGEBRA = { unitId: 'u_algebra', unitName: 'Algebra' };
+
 const CONCEPTS: ConceptOption[] = [
-  { subtopicId: 'st1', name: 'HCF and LCM', chapterId: 'c1', chapterName: 'Real numbers' },
+  {
+    subtopicId: 'st1',
+    name: 'HCF and LCM',
+    chapterId: 'c1',
+    chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
+  },
   {
     subtopicId: 'st2',
     name: 'Fundamental theorem of arithmetic',
     chapterId: 'c1',
     chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
   },
-  { subtopicId: 'st3', name: 'Irrational numbers', chapterId: 'c1', chapterName: 'Real numbers' },
+  {
+    subtopicId: 'st3',
+    name: 'Irrational numbers',
+    chapterId: 'c1',
+    chapterName: 'Real numbers',
+    ...NUMBER_SYSTEMS,
+  },
   {
     subtopicId: 'st4',
     name: 'Zeroes of a polynomial',
     chapterId: 'c2',
     chapterName: 'Polynomials',
+    ...ALGEBRA,
   },
 ];
 

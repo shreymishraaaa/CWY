@@ -54,7 +54,10 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
   { key: 'mm', label: 'MM', width: 46, align: 'center' },
   { key: 'mo', label: 'MO', width: 46, align: 'center' },
   { key: 'time', label: 'Time', width: 92 },
-  { key: 'topic', label: 'Topic', width: 150 },
+  // The unit sits under its topic rather than in a column of its own: most of a
+  // paper shares two or three units, so a column would print the same word down
+  // the sheet and add a fifteenth column to a grid that already scrolls.
+  { key: 'topic', label: 'Topic / Unit', width: 150 },
   { key: 'subtopic', label: 'Sub-topic', width: 150 },
   { key: 'descriptor', label: 'Descriptor', width: 210 },
   { key: 'practise', label: 'Practise papers', width: 96, align: 'center' },
@@ -422,6 +425,14 @@ export function MasterySheet({
                               style={{ ...cell, color: 'var(--text-body)' }}
                             >
                               {row.topicName}
+                              {row.unitName && (
+                                <span
+                                  className="mt-0.5 block text-fs-10 font-semibold"
+                                  style={{ color: 'var(--ink-3)' }}
+                                >
+                                  {row.unitName}
+                                </span>
+                              )}
                             </td>
                             <td
                               className="px-2 py-2"
@@ -568,7 +579,13 @@ export function MasterySheet({
                       className="mt-0.5 text-fs-12 font-semibold"
                       style={{ color: 'var(--text-body)' }}
                     >
-                      {row.topicName} · {row.subtopicName}
+                      {row.subtopicName} · {row.topicName}
+                      {row.unitName && (
+                        <span className="font-normal" style={{ color: 'var(--ink-3)' }}>
+                          {' '}
+                          · {row.unitName}
+                        </span>
+                      )}
                     </p>
                     <p className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
                       {row.descriptor}
@@ -694,6 +711,7 @@ export function MasterySheet({
             <p style={{ color: 'var(--text-body)' }}>{openRow.questionText}</p>
 
             <dl className="space-y-1.5">
+              {openRow.unitName && <Detail label="Unit" value={openRow.unitName} />}
               <Detail label="Sub-topic" value={openRow.subtopicName} />
               <Detail label="Descriptor" value={openRow.descriptor} />
               <Detail

@@ -3,7 +3,9 @@ import { storedVideos } from './api';
 import {
   QUESTION_VIDEOS,
   blankTeamParts,
+  conceptPlaceLabel,
   defaultAllocatedSeconds,
+  groupConceptsByUnit,
   lacksMarkingScheme,
   paperCodeFor,
   paperSeconds,
@@ -374,5 +376,54 @@ describe('a written question without a marking scheme', () => {
     expect(lacksMarkingScheme({ type: 'SHORT_DESC', question: '  ', markingScheme: [] })).toBe(
       false,
     );
+  });
+});
+
+describe('concept options under their units', () => {
+  const option = (subtopicId: string, chapterId: string, chapterName: string, unitId: string) => ({
+    subtopicId,
+    name: `Sub-topic ${subtopicId}`,
+    chapterId,
+    chapterName,
+    unitId,
+    unitName: `Unit ${unitId}`,
+  });
+
+  it('groups Unit › Topic in the order the options arrive', () => {
+    const groups = groupConceptsByUnit([
+      option('s1', 'c1', 'Real numbers', 'u1'),
+      option('s2', 'c1', 'Real numbers', 'u1'),
+      option('s3', 'c2', 'Polynomials', 'u2'),
+      option('s4', 'c3', 'Quadratic equations', 'u2'),
+    ]);
+    expect(groups.map((unit) => unit.unitName)).toEqual(['Unit u1', 'Unit u2']);
+    expect(groups[0]!.topics.map((topic) => topic.options.length)).toEqual([2]);
+    expect(groups[1]!.topics.map((topic) => topic.chapterName)).toEqual([
+      'Polynomials',
+      'Quadratic equations',
+    ]);
+  });
+
+  it('keeps two topics of the same name in two units apart', () => {
+    const groups = groupConceptsByUnit([
+      option('s1', 'c1', 'Revision', 'u1'),
+      option('s2', 'c2', 'Revision', 'u2'),
+    ]);
+    expect(groups).toHaveLength(2);
+    expect(groups.map((unit) => unit.topics[0]!.chapterId)).toEqual(['c1', 'c2']);
+  });
+
+  it('reads a place most specific first, leaving out what it does not know', () => {
+    expect(
+      conceptPlaceLabel({
+        name: 'HCF and LCM',
+        chapterName: 'Real numbers',
+        unitName: 'Number Systems',
+      }),
+    ).toBe('HCF and LCM · Real numbers · Number Systems');
+    expect(conceptPlaceLabel({ name: 'HCF and LCM', chapterName: 'Real numbers' })).toBe(
+      'HCF and LCM · Real numbers',
+    );
+    expect(conceptPlaceLabel({ name: 'Byes', chapterName: '', unitName: ' ' })).toBe('Byes');
   });
 });

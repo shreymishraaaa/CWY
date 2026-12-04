@@ -25,6 +25,7 @@ import { RemovePaperButton } from '@/components/teacher/RemovePaperButton';
 import { PreviousYearNotice } from '@/components/teacher/TeacherYearSwitcher';
 import { MathText } from '@/components/exam/MathText';
 import { messageFor } from '@/components/teacher/paper/editorItems';
+import { TopicOptions, topicChoicesOf } from '@/components/teacher/paper/SyllabusOptions';
 import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
 
 /** "10 Aug 2026" — the date a teacher would write on the paper. */
@@ -341,11 +342,7 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
     enabled: mode === 'CONTENT' && Boolean(subjectId),
     queryFn: () => apiGet<ConceptOption[]>(`/teacher/concepts?subjectId=${subjectId}`),
   });
-  const topics = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const c of conceptsQuery.data ?? []) seen.set(c.chapterId, c.chapterName);
-    return [...seen].map(([id, name]) => ({ id, name }));
-  }, [conceptsQuery.data]);
+  const topics = useMemo(() => topicChoicesOf(conceptsQuery.data ?? []), [conceptsQuery.data]);
 
   const opened = (id: string) => {
     void queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
@@ -566,11 +563,7 @@ function NewPaperForm({ onCancel }: { onCancel: () => void }) {
                 className={field}
               >
                 <option value="">Any topic in this subject</option>
-                {topics.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                <TopicOptions topics={topics} />
               </select>
             </label>
 

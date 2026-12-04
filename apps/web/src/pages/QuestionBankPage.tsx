@@ -106,8 +106,10 @@ export function QuestionBankPage() {
                 onClick={() => setBrowsing(true)}
                 className="w-full text-left text-sm font-semibold text-forest lg:hidden"
               >
-                {list.data ? `${list.data.topicName} › ${list.data.name}` : subject.name} ·{' '}
-                <span className="underline">Change sub-topic</span>
+                {list.data
+                  ? `${list.data.unitName} › ${list.data.topicName} › ${list.data.name}`
+                  : subject.name}{' '}
+                · <span className="underline">Change sub-topic</span>
               </button>
             )}
             <div className={`flex-col gap-3 ${folded ? 'hidden lg:flex' : 'flex'}`}>
@@ -204,7 +206,7 @@ export function QuestionBankPage() {
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-ink-faint">
-                      {list.data.subjectName} › {list.data.topicName}
+                      {list.data.subjectName} › {list.data.unitName} › {list.data.topicName}
                     </p>
                     <h2 className="text-lg font-bold text-forest">{list.data.name}</h2>
                     <p className="text-xs text-ink-soft">

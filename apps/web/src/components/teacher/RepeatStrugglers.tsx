@@ -101,6 +101,10 @@ export function RepeatStrugglers({
                   title={`Wrong in ${topic.papers} of the ${topic.opportunities} papers that asked it — ${topic.questions} questions in all`}
                 >
                   {topic.topicName}
+                  {/* Two units can each hold a topic of one name; the unit says which. */}
+                  {topic.unitName && (
+                    <span className="font-normal opacity-80"> · {topic.unitName}</span>
+                  )}
                   <span data-numeric="" className="font-bold">
                     {' '}
                     · {topic.papers} of {topic.opportunities}

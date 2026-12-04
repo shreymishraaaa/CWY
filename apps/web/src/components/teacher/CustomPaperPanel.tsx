@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   TEAM_PART_LABEL,
+  conceptPlaceLabel,
   gradeLabel,
   lacksMarkingScheme,
   paperCodeFor,
@@ -341,8 +342,8 @@ function CustomPaperReview({
         !tagged.tag
           ? `Q${index}: nothing in the question names a sub-topic in this subject — pick one with ✎ Change.`
           : tagged.tag.sure
-            ? `Q${index} re-read and tagged ${tagged.tag.name} · ${tagged.tag.chapterName}.`
-            : `Q${index}: tagged ${tagged.tag.name} · ${tagged.tag.chapterName} on one shared word — a best guess, check it.`,
+            ? `Q${index} re-read and tagged ${conceptPlaceLabel(tagged.tag)}.`
+            : `Q${index}: tagged ${conceptPlaceLabel(tagged.tag)} on one shared word — a best guess, check it.`,
       );
       setError('');
       invalidate();

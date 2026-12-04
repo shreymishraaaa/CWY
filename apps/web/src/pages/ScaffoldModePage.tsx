@@ -5,11 +5,14 @@
 // onScaffold and TaskCard's "Scaffold from Zero" action, both of which still
 // navigate straight to /learn/basics/:subtopicId.)
 //
-// Flow: pick a subject → see its topics (ordered by curriculum sequence) →
-// pick a subtopic → land on the existing /learn/basics/:subtopicId level engine,
-// completely unchanged. When arriving via ?fromTopicId= (a deep link from
-// Practice Mode), topics that precede that topic are grouped under
-// "Strengthen the basics first".
+// Flow: pick a subject → see its topics under their units (in curriculum
+// sequence) → pick a subtopic → land on the existing /learn/basics/:subtopicId
+// level engine, completely unchanged. When arriving via ?fromTopicId= (a deep
+// link from Practice Mode), topics that precede that topic are grouped under
+// "Strengthen the basics first". That split is the student's own (what comes
+// before the topic they are on), so it stays on top, and units file the topics
+// inside each half — the prerequisites run across units, and a unit heading
+// says which part of the syllabus each one is from.
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -17,6 +20,7 @@ import { apiGet } from '@/lib/api';
 import { boardGradeLabel, decodeClaims } from '@/lib/auth';
 import type { SubjectDTO, ScaffoldTopic } from '@/types';
 import { BAND_FILL, BAND_LABEL } from '@/lib/bins';
+import { groupByUnit } from '@/lib/unitGroups';
 import { StudentPage, StudentPageHeader } from '@/components/ds';
 
 export function ScaffoldModePage() {
@@ -155,38 +159,56 @@ function TopicGroup({
           {hint}
         </p>
       )}
-      <div className="mt-2 flex flex-col gap-2">
-        {topics.map((t) => (
-          <div
-            key={t.topicId}
-            className="rounded-2xl p-3"
-            style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}
+      <div className="mt-2 flex flex-col gap-4">
+        {groupByUnit(topics).map((unit) => (
+          <section key={unit.unitId} className="flex flex-col gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+              {unit.unitName}
+            </h4>
+            {unit.topics.map((t) => (
+              <TopicCard key={t.topicId} topic={t} onPick={onPick} />
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TopicCard({
+  topic: t,
+  onPick,
+}: {
+  topic: ScaffoldTopic;
+  onPick: (subtopicId: string) => void;
+}) {
+  return (
+    <div
+      className="rounded-2xl p-3"
+      style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}
+    >
+      <div className="mb-2 flex items-center gap-2">
+        <span className="font-semibold" style={{ color: 'var(--text-strong)' }}>
+          {t.name}
+        </span>
+        {t.confidenceBand && (
+          <span
+            className="h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: BAND_FILL[t.confidenceBand] }}
+            title={BAND_LABEL[t.confidenceBand]}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {t.subtopics.map((st) => (
+          <button
+            key={st.subtopicId}
+            onClick={() => onPick(st.subtopicId)}
+            className="rounded-full px-3 py-1 text-xs font-semibold transition"
+            style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
           >
-            <div className="mb-2 flex items-center gap-2">
-              <span className="font-semibold" style={{ color: 'var(--text-strong)' }}>
-                {t.name}
-              </span>
-              {t.confidenceBand && (
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: BAND_FILL[t.confidenceBand] }}
-                  title={BAND_LABEL[t.confidenceBand]}
-                />
-              )}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {t.subtopics.map((st) => (
-                <button
-                  key={st.subtopicId}
-                  onClick={() => onPick(st.subtopicId)}
-                  className="rounded-full px-3 py-1 text-xs font-semibold transition"
-                  style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
-                >
-                  {st.name}
-                </button>
-              ))}
-            </div>
-          </div>
+            {st.name}
+          </button>
         ))}
       </div>
     </div>

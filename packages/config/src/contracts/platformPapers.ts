@@ -226,7 +226,13 @@ export interface PublishedPaperDTO {
 
 /** What re-tagging one row answers: the tag (or null), and who chose it. */
 export interface PlatformTagResult {
-  tag: { subtopicId: string; name: string; chapterName: string; sure: boolean } | null;
+  tag: {
+    subtopicId: string;
+    name: string;
+    chapterName: string;
+    unitName: string;
+    sure: boolean;
+  } | null;
   /** `ai` when the model chose it, `rule` when the word-match stood in, null when neither found one. */
   by: 'ai' | 'rule' | null;
   /** Said on the page — e.g. that AI was unavailable and the word-match stood in. */

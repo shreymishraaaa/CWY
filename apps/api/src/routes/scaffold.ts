@@ -10,6 +10,7 @@ import {
   subtopicConcepts,
   visibleTo,
 } from '@cwy/db';
+import type { ScaffoldTopic } from '@cwy/config/contracts';
 import { confidenceBandsFor, stripQuestionForExam } from '@cwy/core';
 import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -33,9 +34,10 @@ const MAX_LEVEL = 3;
 // entry from a wrong attempt, which already knows its subtopicId). Only
 // topics that actually have authored ScaffoldLevel content are returned —
 // otherwise the picker would dead-end on a topic with nothing to show.
-// When `fromTopicId` is given (deep-linked from Practice/Exam), topics with a
-// lower Topic.order in the same subject are flagged `isPrerequisite`, so the
-// picker can surface "strengthen the basics first" ahead of everything else.
+// When `fromTopicId` is given (deep-linked from Practice/Exam), the topics
+// before it in the syllabus — in an earlier unit, or earlier in its own — are
+// flagged `isPrerequisite`, so the picker can surface "strengthen the basics
+// first" ahead of everything else.
 const scaffoldTopicsQuery = z.object({
   subjectId: z.string().min(1),
   fromTopicId: z.string().min(1).optional(),
@@ -54,23 +56,24 @@ scaffoldRouter.get(
     });
     if (!subject) return fail(res, 404, 'Subject not found for your board/grade.');
 
-    let fromOrder: number | null = null;
-    if (fromTopicId) {
-      const fromTopic = await prisma.topic.findFirst({
-        where: { id: fromTopicId, subjectId },
-        select: { order: true },
-      });
-      fromOrder = fromTopic?.order ?? null;
-    }
+    const from = fromTopicId
+      ? await prisma.topic.findFirst({
+          where: { id: fromTopicId, subjectId },
+          select: { order: true, unit: { select: { id: true, order: true } } },
+        })
+      : null;
 
     const topics = await prisma.topic.findMany({
       where: { subjectId, ...offeredTopicWhere(req.tenant!) },
-      orderBy: { order: 'asc' },
+      // Syllabus order: a topic the console adds to an early unit later is
+      // numbered after the subject's last topic, so its own order is not enough.
+      orderBy: [{ unit: { order: 'asc' } }, { order: 'asc' }],
       select: {
         id: true,
         name: true,
         order: true,
         conceptKey: true,
+        unit: { select: { id: true, name: true, order: true } },
         subtopics: {
           where: offeredSubTopicWhere(req.tenant!),
           select: { id: true, name: true, conceptKey: true },
@@ -101,11 +104,20 @@ scaffoldRouter.get(
       withContent,
     );
 
-    const result = withContent.map((t) => ({
+    const result = withContent.map((t): ScaffoldTopic => ({
       topicId: t.id,
       name: t.name,
       order: t.order,
-      isPrerequisite: fromOrder !== null ? t.order < fromOrder : false,
+      unitId: t.unit.id,
+      unitName: t.unit.name,
+      unitOrder: t.unit.order,
+      // Within a unit, topic order; across units, unit order — for the same
+      // reason the list is sorted that way.
+      isPrerequisite: from
+        ? t.unit.id === from.unit.id
+          ? t.order < from.order
+          : t.unit.order < from.unit.order
+        : false,
       confidenceBand: bands.get(t.id)?.band ?? null,
       subtopics: t.subtopics.map((st) => ({ subtopicId: st.id, name: st.name })),
     }));

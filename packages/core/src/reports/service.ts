@@ -83,7 +83,19 @@ async function loadQuestions(ids: string[]) {
       commonErrors: true,
       markingScheme: true,
       subtopicId: true,
-      subtopic: { select: { name: true, topic: { select: { id: true, name: true } } } },
+      subtopic: {
+        select: {
+          name: true,
+          topic: {
+            select: {
+              id: true,
+              name: true,
+              order: true,
+              unit: { select: { id: true, name: true, order: true } },
+            },
+          },
+        },
+      },
     },
   });
   return new Map(rows.map((q) => [q.id, q]));
@@ -112,6 +124,10 @@ function sittingQuestions(
         subtopicName: q.subtopic.name,
         topicId: q.subtopic.topic.id,
         topicName: q.subtopic.topic.name,
+        topicOrder: q.subtopic.topic.order,
+        unitId: q.subtopic.topic.unit.id,
+        unitName: q.subtopic.topic.unit.name,
+        unitOrder: q.subtopic.topic.unit.order,
         commonErrors: asCommonErrors(q.commonErrors as unknown[]),
         markingScheme: q.markingScheme,
       },
@@ -470,6 +486,8 @@ export async function loadMasterySheetInput(
         subtopicId: q.subtopicId,
         subtopicName: q.subtopic.name,
         topicName: q.subtopic.topic.name,
+        unitId: q.subtopic.topic.unit.id,
+        unitName: q.subtopic.topic.unit.name,
         frequencyCount: q.frequencyCount,
         commonError: asCommonErrors(q.commonErrors as unknown[])[0]?.description ?? null,
         videosOnHand: (q.videoRef ? 1 : 0) + (picks.get(q.subtopicId) ?? 0),

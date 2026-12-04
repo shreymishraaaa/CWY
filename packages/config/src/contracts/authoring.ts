@@ -400,6 +400,68 @@ export interface ConceptOption {
   chapterId: string;
   /** Shown as "Topic" — a Chapter in the schema. */
   chapterName: string;
+  /**
+   * The unit its topic sits in. Carried so a picker can group Unit › Topic:
+   * two units can each hold a topic of the same name, and grouping by the
+   * topic's name alone merged them into one list.
+   */
+  unitId: string;
+  unitName: string;
+}
+
+/** One topic of a picker, under its unit, with the options filed in it. */
+export interface ConceptTopicGroup {
+  chapterId: string;
+  chapterName: string;
+  options: ConceptOption[];
+}
+
+/** One unit of a picker: its topics, in the order the options arrived. */
+export interface ConceptUnitGroup {
+  unitId: string;
+  unitName: string;
+  topics: ConceptTopicGroup[];
+}
+
+/**
+ * Concept options grouped Unit › Topic, for every picker that lists them.
+ *
+ * Keyed by id, never by name: the same topic name in two units is two topics.
+ * Order is the options' own — `subjectConcepts` returns them in syllabus order
+ * (unit, then topic, then sub-topic) — so nothing here sorts.
+ */
+export function groupConceptsByUnit(concepts: readonly ConceptOption[]): ConceptUnitGroup[] {
+  const units = new Map<string, ConceptUnitGroup>();
+  const topics = new Map<string, ConceptTopicGroup>();
+  for (const option of concepts) {
+    let unit = units.get(option.unitId);
+    if (!unit) {
+      unit = { unitId: option.unitId, unitName: option.unitName, topics: [] };
+      units.set(option.unitId, unit);
+    }
+    let topic = topics.get(option.chapterId);
+    if (!topic) {
+      topic = { chapterId: option.chapterId, chapterName: option.chapterName, options: [] };
+      topics.set(option.chapterId, topic);
+      unit.topics.push(topic);
+    }
+    topic.options.push(option);
+  }
+  return [...units.values()];
+}
+
+/**
+ * Where a tagged sub-topic sits, most specific first: "HCF and LCM · Real
+ * Numbers · Number Systems". A part that is empty — a tag from before units
+ * were carried — is left out rather than printed as a stray separator.
+ */
+export function conceptPlaceLabel(
+  option: Pick<ConceptOption, 'name' | 'chapterName'> & { unitName?: string | null },
+): string {
+  return [option.name, option.chapterName, option.unitName]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** A tag, and whether anything in the question actually named it. */
@@ -420,6 +482,7 @@ export interface BankQuestionDTO {
   subtopicName: string;
   chapterId: string;
   chapterName: string;
+  unitName: string;
   options: string[] | null;
   correctOptionIdx: number | null;
   correctAnswer: string;
@@ -442,7 +505,8 @@ export interface BankQuestionDTO {
 export interface QuestionBankPage {
   total: number;
   results: BankQuestionDTO[];
-  chapters: { id: string; name: string }[];
+  /** The topic filter's choices, in syllabus order, each under its unit. */
+  chapters: { id: string; name: string; unitId: string; unitName: string }[];
 }
 
 /** The page size of `GET /teacher/question-bank`. */

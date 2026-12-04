@@ -49,6 +49,8 @@ export interface SheetQuestion {
   subtopicId: string;
   subtopicName: string;
   topicName: string;
+  unitId: string;
+  unitName: string;
   frequencyCount: number;
   commonError: string | null;
   /** The question's own video plus the school's picks for its sub-topic. */
@@ -102,6 +104,8 @@ export function buildMasterySheet(input: SheetInput): MasterySheetReport {
       allocatedSeconds: q.allocatedSeconds,
       overTime: result?.overTime ?? false,
       topicName: q.topicName,
+      unitId: q.unitId,
+      unitName: q.unitName,
       subtopicId: q.subtopicId,
       subtopicName: q.subtopicName,
       descriptor: QUESTION_DESCRIPTOR[q.type],

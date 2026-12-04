@@ -486,7 +486,11 @@ export interface QuestionWiseReport {
   rows: QuestionWiseRow[];
 }
 
-export interface TopicWiseTopic {
+/**
+ * The list is ranked by band, so a reader filing topics under their units
+ * re-sorts by `unitOrder` rather than by where they fell.
+ */
+export interface TopicWiseTopic extends TopicUnit {
   topicId: string;
   topicName: string;
   dominantBin: BinColor;
@@ -881,7 +885,18 @@ export interface PTMReportDTO {
 
 // ─────────────────────── Practice & Scaffold ───────────────────────
 
-export interface PracticeTopic {
+/**
+ * The unit a topic sits in, carried on every topic a student browses so a
+ * screen can file its topics under their units without asking for the tree.
+ */
+export interface TopicUnit {
+  unitId: string;
+  unitName: string;
+  /** The unit's place in its subject's syllabus; the order units are shown in. */
+  unitOrder: number;
+}
+
+export interface PracticeTopic extends TopicUnit {
   topicId: string;
   name: string;
   subjectId: string;
@@ -925,11 +940,14 @@ export interface PracticeAttemptResult {
 }
 
 /** One topic in the proactive Scaffold Mode picker. */
-export interface ScaffoldTopic {
+export interface ScaffoldTopic extends TopicUnit {
   topicId: string;
   name: string;
   order: number;
-  /** True when this topic precedes the deep-linked `fromTopicId`, same subject. */
+  /**
+   * True when this topic comes before the deep-linked `fromTopicId` in the
+   * syllabus: in an earlier unit, or earlier in the same unit.
+   */
   isPrerequisite: boolean;
   confidenceBand: BandLevel | null;
   subtopics: { subtopicId: string; name: string }[];

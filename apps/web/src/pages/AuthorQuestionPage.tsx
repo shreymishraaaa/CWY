@@ -14,7 +14,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { gradeLabel } from '@cwy/config/contracts';
+import { conceptPlaceLabel, gradeLabel } from '@cwy/config/contracts';
 import { apiGet, apiPost } from '@/lib/api';
 import { TEACHER_PICTURES } from '@/lib/questionPictures';
 import { useAccount } from '@/hooks/useSession';
@@ -30,6 +30,7 @@ import type {
   TeamPart,
 } from '@/types';
 import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { SubtopicOptions } from '@/components/teacher/paper/SyllabusOptions';
 import {
   defaultItem,
   messageFor,
@@ -147,8 +148,8 @@ export function AuthorQuestionPage() {
       setMsg({
         ok: true,
         text: t.sure
-          ? `Tagged ${t.name} · ${t.chapterName}.`
-          : `Tagged ${t.name} · ${t.chapterName} on one shared word — a best guess, check it.`,
+          ? `Tagged ${conceptPlaceLabel(t)}.`
+          : `Tagged ${conceptPlaceLabel(t)} on one shared word — a best guess, check it.`,
       });
     },
     onError: (err) => setMsg({ ok: false, text: messageFor(err) }),
@@ -189,11 +190,13 @@ export function AuthorQuestionPage() {
       : item.answer.trim().length > 0);
   const busy = generate.isPending || tag.isPending || save.isPending;
 
-  const byChapter = useMemo(() => {
-    const groups = new Map<string, ConceptOption[]>();
-    for (const c of concepts) groups.set(c.chapterName, [...(groups.get(c.chapterName) ?? []), c]);
-    return [...groups];
-  }, [concepts]);
+  // What "Also tests" can still add: not the question's own sub-topic, and not
+  // one already added. Filtered before grouping, so no empty topic is listed.
+  const alsoTestable = useMemo(
+    () =>
+      concepts.filter((c) => c.subtopicId !== item.subtopicId && !alsoTests.includes(c.subtopicId)),
+    [concepts, item.subtopicId, alsoTests],
+  );
 
   const loadingSubjects = isFirstParty ? catalogue.isLoading : classrooms.isLoading;
 
@@ -336,7 +339,13 @@ export function AuthorQuestionPage() {
                     className="rounded-full border border-line bg-paper-sunk px-2.5 py-1 text-xs text-ink"
                     title="Remove"
                   >
-                    {c?.name ?? id} <span className="text-slate-400">· {c?.chapterName}</span> ✕
+                    {c?.name ?? id}{' '}
+                    {c && (
+                      <span className="text-slate-400">
+                        · {c.chapterName} · {c.unitName}
+                      </span>
+                    )}{' '}
+                    ✕
                   </button>
                 );
               })}
@@ -348,20 +357,7 @@ export function AuthorQuestionPage() {
                 }
               >
                 <option value="">+ Add a sub-topic it also tests</option>
-                {byChapter.map(([chapter, list]) => (
-                  <optgroup key={chapter} label={chapter}>
-                    {list
-                      .filter(
-                        (c) =>
-                          c.subtopicId !== item.subtopicId && !alsoTests.includes(c.subtopicId),
-                      )
-                      .map((c) => (
-                        <option key={c.subtopicId} value={c.subtopicId}>
-                          {c.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
+                <SubtopicOptions concepts={alsoTestable} />
               </select>
             </div>
           </div>

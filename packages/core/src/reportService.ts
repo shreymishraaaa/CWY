@@ -1,6 +1,7 @@
 import type { BinColor, Board, Grade, Paper, Question, QuestionResult, StudentPaper } from '@cwy/db';
 import { prisma } from '@cwy/db';
-import { syllabusOrderIndex, syllabusTopicLabel } from './topicGrouping';
+import type { TopicWiseReport, TopicWiseTopic } from '@cwy/config/contracts';
+import { syllabusTopicLabel } from './topicGrouping';
 
 /**
  * ReportService — derives all student reports from QuestionResult / StudentPaper
@@ -67,22 +68,8 @@ export interface QuestionWiseReport {
   rows: QuestionWiseRow[];
 }
 
-export interface TopicWiseTopic {
-  topicId: string;
-  topicName: string;
-  dominantBin: BinColor;
-  totalEarned: number;
-  totalPossible: number;
-  questions: { questionId: string; subtopicName: string; finalBin: BinColor; marksEarned: number; maxMarks: number }[];
-}
-
-export interface TopicWiseReport {
-  header: ReportHeader;
-  topics: TopicWiseTopic[];
-  strongestTopic: { topicId: string; topicName: string } | null;
-  watchTopics: { topicId: string; topicName: string }[];
-  weakestTopics: { topicId: string; topicName: string }[]; // recommended remedial order (worst first)
-}
+// The topic-wise shapes are the contract's own (`TopicWiseReport`), not a copy:
+// a second definition here is the one that would miss the next field.
 
 export interface TimeAnalysisReport {
   header: ReportHeader;
@@ -131,7 +118,21 @@ export interface ProgressDashboard {
 interface PaperContext {
   sp: StudentPaper;
   paper: Paper;
-  questions: Map<string, Question & { subtopic: { id: string; name: string; topic: { id: string; name: string } } }>;
+  questions: Map<
+    string,
+    Question & {
+      subtopic: {
+        id: string;
+        name: string;
+        topic: {
+          id: string;
+          name: string;
+          order: number;
+          unit: { id: string; name: string; order: number };
+        };
+      };
+    }
+  >;
   results: QuestionResult[];
   secondsByQuestion: Map<string, number>;
   qNumberByQuestion: Map<string, number>;
@@ -149,7 +150,22 @@ export class ReportService {
     const [questions, results, attempts] = await Promise.all([
       prisma.question.findMany({
         where: { id: { in: paper.questionIds } },
-        include: { subtopic: { select: { id: true, name: true, topic: { select: { id: true, name: true } } } } },
+        include: {
+          subtopic: {
+            select: {
+              id: true,
+              name: true,
+              topic: {
+                select: {
+                  id: true,
+                  name: true,
+                  order: true,
+                  unit: { select: { id: true, name: true, order: true } },
+                },
+              },
+            },
+          },
+        },
       }),
       prisma.questionResult.findMany({ where: { studentPaperId } }),
       prisma.attempt.findMany({ where: { studentPaperId }, select: { questionId: true, secondsTaken: true } }),
@@ -274,6 +290,8 @@ export class ReportService {
     interface Agg {
       topicId: string;
       rawName: string;
+      topicOrder: number;
+      unit: { id: string; name: string; order: number };
       counts: Record<BinColor, number>;
       totalEarned: number;
       totalPossible: number;
@@ -290,6 +308,8 @@ export class ReportService {
         ({
           topicId: topic.id,
           rawName: topic.name,
+          topicOrder: topic.order,
+          unit: topic.unit,
           counts: { GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 },
           totalEarned: 0,
           totalPossible: 0,
@@ -308,22 +328,26 @@ export class ReportService {
       byTopic.set(topic.id, agg);
     }
 
-    const topics: TopicWiseTopic[] = [...byTopic.values()].map((agg) => ({
+    // Best → worst by dominant bin, then in syllabus order: unit, then topic.
+    // The order is the curriculum's own, so it holds for every board and grade.
+    const ranked = [...byTopic.values()].sort(
+      (a, b) =>
+        BIN_RANK[dominantBin(a.counts)] - BIN_RANK[dominantBin(b.counts)] ||
+        a.unit.order - b.unit.order ||
+        a.topicOrder - b.topicOrder,
+    );
+    const topics: TopicWiseTopic[] = ranked.map((agg) => ({
       topicId: agg.topicId,
       // Board-correct label/terminology.
       topicName: syllabusTopicLabel(useBoard, grade, agg.rawName),
+      unitId: agg.unit.id,
+      unitName: agg.unit.name,
+      unitOrder: agg.unit.order,
       dominantBin: dominantBin(agg.counts),
       totalEarned: round1(agg.totalEarned),
       totalPossible: round1(agg.totalPossible),
       questions: agg.questions,
     }));
-
-    // Sort best → worst by dominant bin, then by syllabus order.
-    topics.sort(
-      (a, b) =>
-        BIN_RANK[a.dominantBin] - BIN_RANK[b.dominantBin] ||
-        syllabusOrderIndex(useBoard, grade, a.topicName) - syllabusOrderIndex(useBoard, grade, b.topicName),
-    );
 
     const strongest = topics[0] ?? null;
     const watchTopics = topics

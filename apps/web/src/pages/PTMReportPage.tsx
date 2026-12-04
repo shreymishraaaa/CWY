@@ -13,6 +13,7 @@
  * teacher's copy says which subjects it covers, so a parent is never handed a
  * Science report believing it is the whole child.
  */
+import { Fragment } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -63,6 +64,14 @@ function movement(start: BinColor, end: BinColor): { word: string; tone: string 
 }
 
 const section = 'border-t px-5 py-4';
+
+/** Where a topic sits, most specific first — "Number Systems · Mathematics". */
+const placeOf = (unitName: string | undefined, subject: string): string =>
+  [unitName, subject].filter(Boolean).join(' · ');
+
+/** The heading a run of topics is filed under — "Mathematics › Number Systems". */
+const unitHeading = (t: { subject: string; unitName?: string }): string =>
+  [t.subject, t.unitName].filter(Boolean).join(' › ');
 
 export function PTMReportPage() {
   const { studentId = '' } = useParams();
@@ -243,7 +252,9 @@ export function PTMReportPage() {
                   </span>
                   <span>
                     <strong style={{ color: 'var(--text-strong)' }}>{p.topicName}</strong>{' '}
-                    <span style={{ color: 'var(--ink-3)' }}>· {p.subject} ·</span>{' '}
+                    <span style={{ color: 'var(--ink-3)' }}>
+                      · {placeOf(p.unitName, p.subject)} ·
+                    </span>{' '}
                     <span style={{ color: 'var(--ink-2)' }}>{p.detail}</span>
                   </span>
                 </li>
@@ -258,31 +269,46 @@ export function PTMReportPage() {
           </Heading>
           <table className="w-full text-left text-sm">
             <tbody>
-              {r.progress.map((t) => {
+              {/* In syllabus order from the server, so each unit's topics arrive
+                  together and are filed under one heading — the subject and the
+                  unit, which is why a row no longer repeats the subject. */}
+              {r.progress.map((t, i) => {
                 const move = movement(t.start, t.end);
+                const heading = unitHeading(t);
+                const prev = r.progress[i - 1];
                 return (
-                  <tr key={t.topicId} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                    <td className="py-1.5 font-semibold" style={{ color: 'var(--text-body)' }}>
-                      {t.topicName}
-                    </td>
-                    <td className="py-1.5 text-xs" style={{ color: 'var(--ink-3)' }}>
-                      {t.subject}
-                    </td>
-                    <td className="py-1.5">
-                      <Band bin={t.start} /> <span style={{ color: 'var(--ink-3)' }}>→</span>{' '}
-                      <Band bin={t.end} />
-                    </td>
-                    <td className="py-1.5 text-xs font-bold" style={{ color: move.tone }}>
-                      {move.word}
-                    </td>
-                    <td
-                      className="py-1.5 text-xs"
-                      data-numeric=""
-                      style={{ color: 'var(--ink-3)' }}
-                    >
-                      {t.papers} papers
-                    </td>
-                  </tr>
+                  <Fragment key={t.topicId}>
+                    {(!prev || unitHeading(prev) !== heading) && (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className={`${i === 0 ? '' : 'pt-3'} pb-1 text-fs-10 font-bold uppercase tracking-[0.08em]`}
+                          style={{ color: 'var(--ink-3)' }}
+                        >
+                          {heading}
+                        </td>
+                      </tr>
+                    )}
+                    <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                      <td className="py-1.5 font-semibold" style={{ color: 'var(--text-body)' }}>
+                        {t.topicName}
+                      </td>
+                      <td className="py-1.5">
+                        <Band bin={t.start} /> <span style={{ color: 'var(--ink-3)' }}>→</span>{' '}
+                        <Band bin={t.end} />
+                      </td>
+                      <td className="py-1.5 text-xs font-bold" style={{ color: move.tone }}>
+                        {move.word}
+                      </td>
+                      <td
+                        className="py-1.5 text-xs"
+                        data-numeric=""
+                        style={{ color: 'var(--ink-3)' }}
+                      >
+                        {t.papers} papers
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -299,7 +325,10 @@ export function PTMReportPage() {
               {r.strengths.length ? (
                 r.strengths.map((s) => (
                   <li key={s.topicId}>
-                    {s.topicName} <span style={{ color: 'var(--ink-3)' }}>· {s.subject}</span>
+                    {s.topicName}{' '}
+                    <span style={{ color: 'var(--ink-3)' }}>
+                      · {placeOf(s.unitName, s.subject)}
+                    </span>
                   </li>
                 ))
               ) : (
@@ -315,7 +344,7 @@ export function PTMReportPage() {
                   <li key={g.topicId}>
                     {g.topicName}{' '}
                     <span style={{ color: 'var(--ink-3)' }}>
-                      · {g.subject} · {g.questions} to rebuild
+                      · {placeOf(g.unitName, g.subject)} · {g.questions} to rebuild
                     </span>
                   </li>
                 ))

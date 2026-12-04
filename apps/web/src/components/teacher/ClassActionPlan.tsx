@@ -502,6 +502,7 @@ function BandSplit({
 interface TopicBandDatum {
   topicId: string;
   topicName: string;
+  unitName?: string;
   /** Raw answers per band — what the tooltip reports. */
   counts: Record<BinColor, number>;
   /** How many answers are behind this bar. */
@@ -526,7 +527,10 @@ function BandTooltip({ active, payload }: TooltipProps<number, string>) {
       className="rounded-lg px-3 py-2 text-xs text-white"
       style={{ background: 'var(--brand-forest)', boxShadow: 'var(--shadow-lg)' }}
     >
-      <p className="mb-1 font-bold">{d.topicName}</p>
+      <div className="mb-1">
+        <p className="font-bold">{d.topicName}</p>
+        {d.unitName && <p className="opacity-80">{d.unitName}</p>}
+      </div>
       {TEACHER_BIN_ORDER.filter((b) => d.counts[b] > 0).map((b) => (
         <p key={b}>
           {BIN_LABEL[b]}: {d.counts[b]} of {total} · {Math.round(d[b])}%
@@ -557,6 +561,7 @@ function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
     return {
       topicId: t.topicId,
       topicName: t.topicName,
+      unitName: t.unitName,
       counts: t.binCounts,
       total,
       GREEN: share('GREEN'),
@@ -739,6 +744,7 @@ export function ClassActionPlan({
             <TopicHeading
               index={index + 1}
               topicName={topic.topicName}
+              unitName={topic.unitName}
               averagePercent={topic.averagePercent}
               bin={topic.bin}
               right={
