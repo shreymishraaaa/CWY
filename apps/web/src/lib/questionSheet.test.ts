@@ -205,7 +205,6 @@ describe('the columns a sheet carries', () => {
   });
 
   it('still reads a sheet laid out before the Unit column, by its header', () => {
-    // Topic sits where Unit now does; read by position, the row would lose its tag.
     const before = QUESTION_SHEET_COLUMNS.filter((column) => column !== 'Unit');
     const { questions, errors } = parseQuestionSheet(
       toCsv([
@@ -226,6 +225,29 @@ describe('the columns a sheet carries', () => {
     );
     expect(errors).toEqual([]);
     expect(questions[0]!.item.subtopicId).toBe('st_root');
+  });
+
+  it('still reads a sheet laid out before the Unit column with no header, by position', () => {
+    // The eleven columns as they were: Type … Marks, Topic, Sub-topic.
+    const old = [
+      ['MCQ', 'Discriminant of x² + 1 is', '−4', '4', '0', '', 'A', '', '1'],
+      ['', 'Solve x + 1 = 3.', '', '', '', '', '', 'x = 2', '2'],
+    ].map((cells, i) =>
+      i === 0
+        ? [...cells, 'Quadratic Equations', 'Nature of Roots']
+        : [...cells, 'Revision', 'Practice set'],
+    );
+    expect(old[0]).toHaveLength(QUESTION_SHEET_COLUMNS.length - 1);
+    const { questions, errors } = parseQuestionSheet(toCsv(old), concepts);
+    expect(errors).toEqual([]);
+    expect(questions.map((q) => q.item.question)).toEqual([
+      'Discriminant of x² + 1 is',
+      'Solve x + 1 = 3.',
+    ]);
+    // Filed where it says; "Practice set" under "Revision" is in two units, so
+    // without a unit it is left for the reviewer, as it always was.
+    expect(questions.map((q) => q.item.subtopicId)).toEqual(['st_root', null]);
+    expect(questions[0]!.item.correctOptionIdx).toBe(0);
   });
 
   it('reads columns in any order, and names a column it does not read', () => {
