@@ -1,10 +1,3 @@
-// Pink-bucket-only Socratic AI Tutor chat. One panel per question, mounted
-// ONLY inside MasteryBoard's Pink "AI Tutor" tab (see MasteryBoard.tsx) — but
-// the real gate lives server-side: src/routes/tutor.ts independently
-// re-checks that this question is the calling student's own Pink card on
-// every single turn, regardless of where the request came from. Stateless:
-// nothing here is persisted server-side, so a page refresh clears the
-// conversation.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiErrorMessage, apiPost } from '@/lib/api';
@@ -19,9 +12,6 @@ interface TutorReplyResult {
   suggestScaffold: boolean;
 }
 
-// Mirrors the Node route's cap (src/routes/tutor.ts's zod schema, max 8) —
-// keeping the client's own history trimmed to the same bound avoids a
-// surprise 400 on the turn that would have pushed it over.
 const MAX_HISTORY = 8;
 
 export function AITutorPanel({
@@ -44,7 +34,10 @@ export function AITutorPanel({
     const text = input.trim();
     if (!text || sending) return;
     setError('');
-    const nextHistory: TutorTurn[] = [...history, { role: 'student', message: text } as TutorTurn].slice(-MAX_HISTORY);
+    const nextHistory: TutorTurn[] = [
+      ...history,
+      { role: 'student', message: text } as TutorTurn,
+    ].slice(-MAX_HISTORY);
     setHistory(nextHistory);
     setInput('');
     setSending(true);
@@ -53,7 +46,9 @@ export function AITutorPanel({
         questionId,
         studentHistory: nextHistory,
       });
-      setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
+      setHistory((h) =>
+        [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY),
+      );
       setSuggestScaffold(result.suggestScaffold);
     } catch (err: unknown) {
       setError(apiErrorMessage(err));
@@ -73,8 +68,8 @@ export function AITutorPanel({
         {history.length === 0 && (
           <p className="text-sm text-slate-400">
             Stuck? Ask the tutor — it can already see this question, each of your tries at it
-            (photos of written answers too) and the hints you were shown. It will guide you,
-            not give the answer, and it only talks about this question.
+            (photos of written answers too) and the hints you were shown. It will guide you, not
+            give the answer, and it only talks about this question.
           </p>
         )}
         {history.map((turn, i) => (

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// The prefix rule is the real one; the store and the tenant lookup are not needed.
 vi.mock('@cwy/core', () => ({ findFirstPartyTenant: vi.fn() }));
 vi.mock('@cwy/utilities', () => ({
   isQuestionImageKeyOf: (key: string, tenantId: string) =>
@@ -57,7 +56,6 @@ describe('a saved row’s pictures', () => {
     );
     expect(first!.images).toEqual([{ key: own(1), width: null, height: null, alt: null }]);
     expect(first!.figures).toEqual([{ page: 2, box: [100, 100, 400, 600] }]);
-    // Sent, and empty: the teacher removed it.
     expect(second!.images).toEqual([]);
   });
 
@@ -96,7 +94,6 @@ describe('a similar question’s picture', () => {
         ],
       },
     ];
-    // The first was removed in a tab from before pictures; the second moved up.
     const [kept] = withStoredPictures(
       [
         {

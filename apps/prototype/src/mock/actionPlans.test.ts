@@ -1,13 +1,3 @@
-/**
- * The two action plans have to agree with each other and with the sheet.
- *
- * That is the whole reason they are derived rather than rolled: a teacher who
- * adds up twenty printed student sheets and gets a different number from the one
- * on the class plan stops trusting both. The invariants below are the ones a
- * viewer checks by hand — the class average is the sum of its students, a band
- * distribution counts every child who sat the question, and the topic ranking is
- * actually ranked.
- */
 import { describe, expect, it } from 'vitest';
 import {
   RETEACH_SHARE,
@@ -44,7 +34,6 @@ import { HOMEWORK_CAP_SECONDS, type HomeworkDraft } from '~/mock/homework';
 const paperId = REFERENCE_PAPER.id;
 const sum = (counts: BinCounts) => BIN_ORDER.reduce((s, b) => s + counts[b], 0);
 
-/** Call a mock endpoint the way `mock/api.ts` does. */
 function post<T>(url: string, body: Record<string, unknown>): T {
   const match = resolve('POST', url)!;
   return match.handler({ ...match.ctx, body }) as T;
@@ -58,9 +47,6 @@ describe('medianBin', () => {
   });
 
   it('calls an empty group Pink rather than Green', () => {
-    // Nobody reaching a question is the worst reading of it, not the best — and
-    // a zero-count group defaulting to Green is how a blank row turns up at the
-    // top of the ranking.
     expect(medianBin({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 })).toBe('PINK');
   });
 });
@@ -109,9 +95,6 @@ describe('where one class lost the marks on a question', () => {
 
   it('actually finds somewhere the class lost marks — the reading discriminates', () => {
     expect(read.some(({ cls }) => cls.steps.some((s) => s.lostBy > 0))).toBe(true);
-    // Steps can only be told apart on a question worth more than one mark.
-    // Papers are MCQ only for now, and a one-mark MCQ is lost whole or not at
-    // all — so this half holds only while some paper still carries one.
     if (read.some(({ row }) => row.maxMarks > 1)) {
       expect(read.some(({ cls }) => cls.steps[0].lostBy < cls.steps.at(-1)!.lostBy)).toBe(true);
     }
@@ -174,26 +157,22 @@ describe('buildClassActionPlan', () => {
   it('bifurcates the class into Pink and Orange, each child once', () => {
     const { PINK, ORANGE } = plan.bandStudents;
     const rows = plan.topics.flatMap((t) => t.rows);
-    // Every Pink and Orange answer on the sheet is accounted for, in its own band.
     expect(PINK.concat(ORANGE).reduce((n, s) => n + s.pink.length, 0)).toBe(
       rows.reduce((n, r) => n + r.binCounts.PINK, 0),
     );
     expect(PINK.concat(ORANGE).reduce((n, s) => n + s.orange.length, 0)).toBe(
       rows.reduce((n, r) => n + r.binCounts.ORANGE, 0),
     );
-    // A child is in the group of the worse band they reached — never both.
     expect(PINK.every((s) => s.pink.length > 0)).toBe(true);
     expect(ORANGE.every((s) => s.pink.length === 0 && s.orange.length > 0)).toBe(true);
     const ids = PINK.concat(ORANGE).map((s) => s.studentId);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length + plan.clearOfReteach).toBe(plan.totalStudents);
-    // Most to chase first.
     const counts = PINK.map((s) => s.pink.length);
     expect([...counts].sort((a, b) => b - a)).toEqual(counts);
   });
 
   it('is the sum of the student plans under it', () => {
-    // The invariant the whole module exists for.
     const students = listStudentPlans(paperId);
     let earned = 0;
     let possible = 0;
@@ -211,16 +190,10 @@ describe('buildClassActionPlan', () => {
   });
 
   it('averages the time off the same sheets the teacher would add up by hand', () => {
-    // The class report has no attempt list of its own, so its time column is a
-    // second reading of the student sheets. If the two ever disagree, the number
-    // a teacher checks first is the one that is wrong.
     const options = listStudentPlans(paperId);
 
     for (const topic of plan.topics) {
       for (const row of topic.rows) {
-        // Only the children who REACHED it. One student is deliberately
-        // mid-paper, and averaging their nought seconds in would report the
-        // question they ran out of time on as the quickest on the sheet.
         const taken = options
           .filter((o) => answeredQuestion(studentById.get(o.studentId)!, row.qNumber - 1))
           .map(
@@ -244,9 +217,6 @@ describe('buildClassActionPlan', () => {
   });
 
   it("each chapter's own footer totals the same rows the paper footer does", () => {
-    // Every chapter carries its own re-teach/peer/QNA counts now, so the sum of
-    // those across chapters has to agree with the one paper-wide footer below
-    // them — same rule as the band counts above, just for the new field.
     const rolled = plan.topics.reduce(
       (into, topic) => ({
         questionsToReteach: into.questionsToReteach + topic.footer.questionsToReteach,
@@ -276,8 +246,6 @@ describe('buildStudentActionPlan', () => {
   });
 
   it('marks the same questions the mastery sheet does', () => {
-    // Two surfaces, one child, one paper: if these disagree the teacher's copy
-    // contradicts the copy the student is holding.
     const sheet = buildMasterySheet(spId)!;
     const byQuestion = new Map(sheet.rows.map((r) => [r.questionId, r]));
 
@@ -321,7 +289,6 @@ describe('buildStudentActionPlan', () => {
   });
 
   it('counts the questions a mid-paper child never reached', () => {
-    // Roll 07 stops five questions in; every surface has to say so the same way.
     const midPaper = listStudentPlans(paperId).find((s) => s.rollNumber === '07')!;
     const sheet = buildStudentActionPlan(midPaper.studentPaperId)!;
 
@@ -378,8 +345,6 @@ describe('what a teacher may read', () => {
     [...readableSubjectIds(membershipId, 'CBSE', 'TEN')].map(subjectName).sort();
 
   it('gives a class teacher every subject taught in their room', () => {
-    // Priya Nair teaches only Mathematics, but she is the class teacher of 10-A
-    // and is asked about the whole child at a PTM.
     expect(classTeacherRooms('mem_school_teacher', 'CBSE', 'TEN')).toHaveLength(1);
     expect(names('mem_school_teacher')).toEqual([
       'English',
@@ -395,9 +360,6 @@ describe('what a teacher may read', () => {
   });
 
   it('does not leak a class teacher’s reach into another room', () => {
-    // Harpreet is the class teacher of 10-B, where he also holds Social Science,
-    // and a plain subject teacher in 10-A. Being class teacher somewhere must not
-    // hand him every subject everywhere — 10-A's English is still not his.
     expect(classTeacherRooms('mem_teacher_4', 'CBSE', 'TEN')).toHaveLength(1);
     expect(names('mem_teacher_4')).toEqual(['Mathematics', 'Social Science']);
   });
@@ -410,7 +372,6 @@ describe('what a teacher may read', () => {
     );
     expect(scoped.length).toBeGreaterThan(0);
     expect([...new Set(scoped.map((p) => p.subject))]).toEqual(['Science']);
-    // ...and that it really is a subset, not the whole list relabelled.
     expect(scoped.length).toBeLessThan(listClassPlans('CBSE', 'TEN').length);
   });
 
@@ -427,8 +388,6 @@ describe('peer pairing', () => {
     sheetOf(studentId).find((r) => r.questionId === questionId)!.bin;
 
   it('never pairs a Pink question — that one is the teacher’s', () => {
-    // Handing a peer to a child who never started is how a struggling child
-    // gets quietly parked.
     for (const pair of plan.pairs) {
       for (const q of [...pair.questions, ...pair.uncovered]) {
         expect(binOn(pair.learnerId, q.questionId)).not.toBe('PINK');
@@ -451,14 +410,11 @@ describe('peer pairing', () => {
     );
     for (const q of plan.reteachQuestions) {
       expect(q.orangePercent).toBeGreaterThanOrEqual(RETEACH_SHARE * 100);
-      // Re-teach instead of pairing — never both.
       expect(pairedIds.has(q.questionId)).toBe(false);
     }
   });
 
   it('gives each learner exactly one mentor', () => {
-    // Two mentors for three questions is two conversations to arrange, and the
-    // five minutes this fits into has room for one.
     const learners = plan.pairs.map((p) => p.learnerId);
     expect(new Set(learners).size).toBe(learners.length);
     for (const pair of plan.pairs) expect(pair.mentorId).not.toBe(pair.learnerId);
@@ -468,8 +424,6 @@ describe('peer pairing', () => {
     for (const pair of plan.pairs.slice(0, 5)) {
       const covered = pair.questions.length;
       for (const q of pair.uncovered) {
-        // Anything left uncovered is something this mentor genuinely could not
-        // teach, not something a better mentor was passed over for.
         expect(['GREEN', 'PURPLE']).not.toContain(binOn(pair.mentorId, q.questionId));
       }
       expect(covered).toBeGreaterThan(0);
@@ -495,8 +449,6 @@ describe('repeat strugglers', () => {
   const rows = listRepeatStrugglers('CBSE', 'TEN');
 
   it('only counts a topic that came back in a second paper', () => {
-    // One bad chapter in one paper is a question, not a pattern. Four Orange
-    // questions on the same topic in the same paper must still count as one.
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       for (const topic of row.repeatTopics) {
@@ -508,10 +460,6 @@ describe('repeat strugglers', () => {
   });
 
   it('stays a shortlist a teacher can act on', () => {
-    // The bar used to be a raw count of two, which against twenty papers named
-    // eight children with eleven topics each — everything, and so nothing.
-    // Now a topic has to go wrong in half or more of the papers that ASKED it,
-    // and the list is capped, so it always reads as a plan.
     expect(rows.length).toBeLessThanOrEqual(MOST_ATTENTION_LIMIT);
     for (const row of rows) {
       for (const topic of row.repeatTopics) {
@@ -541,14 +489,10 @@ describe('repeat strugglers', () => {
     for (const row of scoped) {
       for (const topic of row.repeatTopics) expect(scienceTopics.has(topic.topicId)).toBe(true);
     }
-    // Fewer papers to draw on, so it can never out-count the unscoped read.
     expect(scoped.length).toBeLessThanOrEqual(rows.length);
   });
 
   it('agrees with the per-paper plans it is summed from', () => {
-    // The average here has to be the child's own marks across the same papers —
-    // a ranking that disagrees with the sheet under it is the first thing a
-    // teacher notices.
     const row = rows[0];
     let earned = 0;
     let possible = 0;
@@ -566,9 +510,6 @@ describe('bucket homework', () => {
   const previews = post<HomeworkDraft[]>('/teacher/homework/generate', { paperId });
 
   it('is built for the paper’s own roster', () => {
-    // The teacher reads this beside the class plan, and the page resolves names
-    // from the student plans. A student here who is not on that list renders as
-    // "Unknown student" — which is what a global slice of the school did.
     const roster = new Set(listStudentPlans(paperId).map((s) => s.studentId));
     expect(previews.length).toBe(roster.size);
     for (const preview of previews) expect(roster.has(preview.studentId)).toBe(true);
@@ -580,7 +521,6 @@ describe('bucket homework', () => {
         listStudentPlans(paperId).find((s) => s.studentId === preview.studentId)!.studentPaperId,
       )!;
       const needsWork = sum(plan.binCounts) - plan.binCounts.GREEN;
-      // What fits under the cap goes tonight; the rest is counted, not lost.
       expect(preview.items.length + preview.heldBack).toBe(needsWork);
       expect(preview.estTotalSeconds).toBe(
         preview.items.reduce((s, item) => s + item.estSeconds, 0),
@@ -594,7 +534,6 @@ describe('bucket homework', () => {
         expect(preview.estTotalSeconds).toBeLessThanOrEqual(HOMEWORK_CAP_SECONDS);
       }
     }
-    // …and the cap actually bites on this paper, or the test proves nothing.
     expect(previews.some((p) => p.heldBack > 0)).toBe(true);
   });
 
@@ -626,8 +565,6 @@ describe('bucket homework', () => {
       const plan = buildStudentActionPlan(
         listStudentPlans(paperId).find((s) => s.studentId === preview.studentId)!.studentPaperId,
       )!;
-      // A share of the child's paper, not a single question — see
-      // NEEDS_TEACHER_SHARE. On one question these fired on 18 of 20 children.
       expect(preview.flags.includes('pink_needs_teacher')).toBe(
         bandShare(plan.binCounts, 'PINK') >= NEEDS_TEACHER_SHARE,
       );

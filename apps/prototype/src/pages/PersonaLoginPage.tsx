@@ -1,23 +1,9 @@
-/**
- * Shadows `LoginPage`.
- *
- * There are no credentials in the prototype, so the sign-in screen is a menu of
- * people instead of a form. It keeps `LoginPage`'s props because `AuthGate`
- * renders it in place at `/admin`, and it keeps the auth chrome so the screen
- * still looks like the product's front door.
- *
- * The two groups are the distinction that matters in this product: the root
- * domain is CWY's own B2C workspace, and `/school/:slug` is a school. Picking a
- * school persona is a full navigation into that URL space, which is exactly what
- * switching workspace does in the real app.
- */
 import { useNavigate } from 'react-router-dom';
 import { AuthHeading, AuthLayout } from '@/components/auth/AuthLayout';
 import { surfaceForRole, surfaceHome } from '@/lib/auth';
 import { PERSONAS, SCHOOL_NAME, adoptPersona, type Persona } from '~/mock/personas';
 
 export interface LoginPageProps {
-  /** Kept for parity with the real page; the menu is the same on every entrance. */
   box?: 'STUDENT' | 'STAFF' | 'ADMIN';
 }
 
@@ -44,20 +30,13 @@ function PersonaButton({ persona }: { persona: Persona }) {
   );
 }
 
-/**
- * Forget everything made in this browser — papers set, uploads, sittings,
- * homework, picks — so a rehearsed demo starts again from the seed. Every
- * mock store keeps its state under a `cwy_prototype_` key.
- */
 function resetDemo(): void {
   if (!window.confirm('Clear every paper, upload and attempt made in this browser?')) return;
   try {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('cwy_prototype_')) localStorage.removeItem(key);
     }
-  } catch {
-    // Storage blocked: there is nothing stored to clear.
-  }
+  } catch {}
   window.location.reload();
 }
 

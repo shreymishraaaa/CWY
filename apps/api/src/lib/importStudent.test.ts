@@ -15,8 +15,6 @@ vi.mock('@cwy/db', () => ({
   prisma: { ...db, $transaction: (fn: (tx: typeof db) => unknown) => fn(db) },
   academicYearOfTenant: async () => ({ id: 'new-year' }),
 }));
-// The real placement: the profile, scope-period and enrolment writes asserted
-// below are its, run against this file's mock transaction.
 vi.mock('@cwy/core', async () => {
   const { placeStudentInClassroom } = await vi.importActual<
     typeof import('../../../../packages/core/src/tenancy/enrolment')

@@ -1,21 +1,3 @@
-/**
- * Setting a paper — the parts of the teacher's editor the product does not have.
- *
- * The product's editor (`CustomPaperPanel`) carries a light hint, a strong hint,
- * a model answer and a free-text concept, and its AI fill writes only into blank
- * fields and switches itself off once they are full. The client asked for more:
- *
- *  - a **TEAM** section per question — a Hint, Explanation, the Answer with its
- *    marking scheme, common Mistakes — drafted by AI, editable, re-draftable;
- *  - a **time** the teacher sets, not only one derived at publish;
- *  - a **word limit** per question type;
- *  - a **concept tag** that points at the syllabus and can be re-tagged;
- *  - a way to pull questions **from the bank** into a paper.
- *
- * Everything here is the prototype's model of that, shared by the editor and
- * the mock routes so the two cannot disagree. Storing it is [backend]: the
- * product's `CustomPaperItem` has none of these fields.
- */
 import type { Board, CustomPaperItem, Grade, QuestionType } from '@cwy/config/contracts';
 import { isEnabledQuestionType, paperSeconds } from '@cwy/config/contracts';
 import {
@@ -32,16 +14,6 @@ import {
 
 export type PaperQuestionType = Exclude<QuestionType, 'AUDIO'>;
 
-// ─────────────────────────── time and length ───────────────────────────
-
-/**
- * How long a student's answer should run, in words, by type.
- *
- * The CBSE pattern: a short answer is two or three sentences, a medium one a
- * paragraph, a long one a page side. An MCQ has no written answer to limit.
- * These are the prototype's defaults, not the client's — a teacher can set
- * a different limit on any question.
- */
 export const WORD_LIMIT: Record<PaperQuestionType, number | null> = {
   MCQ: null,
   SHORT_DESC: 40,
@@ -49,59 +21,25 @@ export const WORD_LIMIT: Record<PaperQuestionType, number | null> = {
   LONG_DESC: 150,
 };
 
-/**
- * The time a question gets when the teacher leaves it alone.
- *
- * The product's rule, `allocatedSecondsFor` in
- * `packages/core/src/teacherOverview.ts` — what publish stamps on every
- * question today. Copied rather than imported because that module imports
- * Prisma at the top and cannot load in a browser; if one changes, change both.
- */
 export function defaultAllocatedSeconds(type: PaperQuestionType, marks: number): number {
   if (type === 'MCQ') return 60;
   return Math.min(600, Math.max(60, Math.round(90 * marks)));
 }
 
-/**
- * A whole paper's time — the product's own rule, not a copy of it: the sum of
- * the questions' own times. Read by the editor's "about N min" and by publish,
- * so the figure a teacher sees is the one the student's clock counts down from.
- */
 export { paperSeconds };
 
-/**
- * A link the exam can play in place, or null.
- *
- * The exam panel embeds only a link that names one video — a watch, share or
- * embed URL — and silently shows nothing for anything else, a search included.
- * That is `youTubeEmbed` in `components/exam/AnswerPanel.tsx`, restated because
- * the product keeps it private; if one changes, change both.
- */
 export function embeddableVideo(ref: string | null | undefined): string | null {
   if (!ref) return null;
   const id = /(?:v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(ref)?.[1];
   return id ?? (/^[\w-]{11}$/.test(ref) ? ref : null);
 }
 
-/**
- * Words in an answer, as a limit counts them.
- *
- * A formula in `$…$` is one word however long its LaTeX is — a student writes
- * `$x^2 + 2x + 1$` as one expression, not seven tokens.
- */
 export function wordCount(text: string): number {
   const flat = text.replace(/\$\$[\s\S]+?\$\$|\$[^$]+?\$/g, ' F ');
   return flat.split(/\s+/).filter(Boolean).length;
 }
 
-/**
- * How long the simulated read of an uploaded PDF takes — long enough on a stage
- * to show the reader working. The mock settles the paper once it has passed,
- * and the editor's loader counts down the same figure.
- */
 export const PDF_READ_MS = 30_000;
-
-// ─────────────────────────── the item ───────────────────────────
 
 export const TEAM_PARTS = ['T', 'E', 'A', 'M'] as const;
 export type TeamPart = (typeof TEAM_PARTS)[number];
@@ -113,36 +51,24 @@ export const TEAM_PART_LABEL: Record<TeamPart, string> = {
   M: 'Common mistakes',
 };
 
-/** The product's item, plus what the client's editor adds. */
 export interface TeamItem extends CustomPaperItem {
-  /** E — a line of theory, then the worked steps, one per line. */
   explanation?: string;
-  /** A — where the marks are. Must total the question's marks. */
   markingScheme?: { step: string; marks: number }[];
-  /** M — the slips this question invites, most common first. */
   mistakes?: string[];
-  /** Set by the teacher. Absent or null means `defaultAllocatedSeconds`. */
   allocatedSeconds?: number | null;
-  /** Absent or null means `WORD_LIMIT` for the type. */
   wordLimit?: number | null;
-  /** A video the teacher chose for the third-attempt lifeline. Blank means the sub-topic's. */
   videoRef?: string | null;
-  /** The sub-topic the concept names — the tag, as opposed to its label. */
   subtopicId?: string | null;
-  /** The bank question this row was taken from, so the bank can say "in this paper". */
   bankId?: string | null;
-  /** Parts the AI wrote and the teacher has not touched since — shown as a draft. */
   aiDrafted?: TeamPart[];
 }
 
 const blank = (s: string | null | undefined): boolean => !s?.trim();
 
-/** Which TEAM parts still have nothing in them. */
 export function blankParts(item: TeamItem): TeamPart[] {
   return TEAM_PARTS.filter((part) => {
     switch (part) {
       case 'T':
-        // One hint per question, kept in `lightHint`; `strongHint` is retired.
         return blank(item.lightHint);
       case 'E':
         return blank(item.explanation);
@@ -157,8 +83,6 @@ export function blankParts(item: TeamItem): TeamPart[] {
 export const schemeTotal = (scheme: TeamItem['markingScheme']): number =>
   (scheme ?? []).reduce((sum, s) => sum + (Number(s.marks) || 0), 0);
 
-// ─────────────────────────── concept tagging ───────────────────────────
-
 export interface ConceptOption {
   subtopicId: string;
   name: string;
@@ -166,7 +90,6 @@ export interface ConceptOption {
   unitName: string;
 }
 
-/** Every sub-topic a paper in this subject can be tagged with, in syllabus order. */
 export function conceptsFor(subjectId: string): ConceptOption[] {
   const subject = subjectById.get(subjectId);
   return (subject?.units ?? []).flatMap((u) =>
@@ -181,16 +104,7 @@ export function conceptsFor(subjectId: string): ConceptOption[] {
   );
 }
 
-/**
- * The words that say nothing about which sub-topic a question is on.
- *
- * A stoplist rather than a length cut: the short words are often the whole
- * signal — HCF, LCM, GST, AP — and dropping everything under four letters
- * tagged "Find the HCF and LCM of 12 and 18" as grouped data.
- */
 const STOPWORDS = new Set(
-  // The short words matter most: without "of" here, "Zeroes of a polynomial"
-  // matched nearly every question in the subject, and called it a sure match.
   'of an as is its to in on by at or it be if we us so do no up how why who all any are was were has have had can may not '
     .concat(
       'the and for with from that this what which find show prove give given state explain derive define write following true false about into their there them then than your each also only both when where does using used example examples diagram labelled relevant result assumptions make answer parts hence',
@@ -207,16 +121,9 @@ const words = (s: string): Set<string> =>
       .filter((w) => w.length > 1 && !/^\d+$/.test(w) && !STOPWORDS.has(w)),
   );
 
-/**
- * The "AI" tag: the sub-topic whose name shares most words with the question.
- *
- * `sure` is false when nothing overlapped and the pick is a guess, so the editor
- * can say "check this one" rather than presenting a guess as a reading.
- */
 export function tagConcept(
   text: string,
   subjectId: string,
-  /** Only this topic's sub-topics — when the teacher has said which topic the material is. */
   chapterId?: string,
 ): (ConceptOption & { sure: boolean }) | null {
   const inTopic = chapterId ? chapterById.get(chapterId)?.name : undefined;
@@ -225,9 +132,6 @@ export function tagConcept(
   const asked = words(text);
   let best = options[0];
   let bestScore = 0;
-  // A word counts if it is part of a name's word, or the other way round, at
-  // four letters or more: "rational" has to find "Irrational numbers", and
-  // whole-word matching sent it to Zeroes of a polynomial.
   const meets = (a: string, n: string) =>
     a === n || (a.length >= 4 && n.includes(a)) || (n.length >= 4 && a.includes(n));
   for (const option of options) {
@@ -242,13 +146,6 @@ export function tagConcept(
   return { ...best, sure: bestScore > 0 };
 }
 
-// ─────────────────────────── drafting TEAM ───────────────────────────
-
-/*
- * Three wordings of each part, so "Regenerate" visibly regenerates. The light
- * hint points at the method and the strong one names the next step — the
- * product's `HINT_LADDER_RULES` distinction, kept in the prototype's copy.
- */
 const HINT = [
   (t: string) =>
     `Write down what is given and what is asked, then apply ${t} directly. The step most miss is the unit conversion.`,
@@ -277,13 +174,6 @@ const MISTAKES = [
   ['Copied a value from the question wrongly', 'Lost a sign while rearranging'],
 ];
 
-/**
- * What the "AI" writes for the parts asked, for one question.
- *
- * `variant` picks a wording, so each regenerate produces a different draft;
- * the caller counts it. An MCQ's key is never guessed — the teacher picks the
- * correct option; the draft only writes out what that option says.
- */
 export function draftTeam(
   item: TeamItem,
   parts: readonly TeamPart[],
@@ -326,27 +216,8 @@ export function draftTeam(
   return out;
 }
 
-// ─────────────────────────── the bank ───────────────────────────
-
-/**
- * Questions authored this session, which the bank then offers back.
- *
- * `POST /admin/questions` used to answer with an id and keep nothing, so the
- * bank was write-only: a teacher could add to it and never see the result.
- *
- * Each carries the workspace it was written in. A school teacher's question
- * goes into THAT school's bank, not CWY's shared one — the shared bank is
- * CWY's content, and one school's authoring must not appear in another's.
- */
 export const AUTHORED: { question: MockQuestion; workspace: string | null; author: string }[] = [];
 
-/**
- * A question as the Author page saves it, in the bank's own shape.
- *
- * The explanation's first line is the theory reference and each line after it
- * is a worked step — the same split the TEAM editor writes, so a question
- * authored here reads back the same when a paper pulls it from the bank.
- */
 export function authoredQuestion(
   p: TeamItem & {
     id: string;
@@ -361,9 +232,6 @@ export function authoredQuestion(
   const subject = chapter ? subjectById.get(chapter.subjectId) : undefined;
   const [theoryRef = '', ...steps] = (p.explanation ?? '').split('\n').filter((l) => l.trim());
   const type = p.type ?? 'SHORT_DESC';
-  // The two lifelines a question must never arrive without. A paper read off
-  // a PDF has no explanation and no video, so both fall back to the sub-topic
-  // — the same reference every bank question carries — rather than to nothing.
   const where = [subject?.name, chapter?.name, st?.name].filter(Boolean).join(' · ');
   return {
     id: p.id,
@@ -396,7 +264,6 @@ export function authoredQuestion(
   };
 }
 
-/** A bank question as the teacher's picker shows it — the answer key included, teacher-only. */
 export interface BankQuestion {
   id: string;
   type: PaperQuestionType;
@@ -415,7 +282,6 @@ export interface BankQuestion {
   explanation: string;
   markingScheme: { step: string; marks: number }[];
   mistakes: string[];
-  /** Only a link someone chose — the generated sub-topic search is not carried into a paper. */
   videoRef: string | null;
   authored: boolean;
 }
@@ -426,7 +292,6 @@ function toBank(q: MockQuestion, authored: boolean): BankQuestion | null {
   if (!st || !chapter) return null;
   return {
     id: q.id,
-    // A paper has no audio type; the editor has always read one as a short answer.
     type: q.type === 'AUDIO' ? 'SHORT_DESC' : q.type,
     text: q.text,
     maxMarks: q.maxMarks,
@@ -455,15 +320,8 @@ function toBank(q: MockQuestion, authored: boolean): BankQuestion | null {
 
 export const BANK_PAGE = 30;
 
-/**
- * Search the bank within one subject.
- *
- * Authored questions first — a teacher looking for the one she wrote this
- * morning should not have to page for it — then the bank in syllabus order.
- */
 export function searchBank(args: {
   subjectId: string;
-  /** The workspace asking — only its own authored questions come back. */
   workspace?: string | null;
   q?: string;
   chapterId?: string;
@@ -479,7 +337,6 @@ export function searchBank(args: {
     if (!b) return false;
     if (chapterById.get(b.chapterId)?.subjectId !== args.subjectId) return false;
     if (args.chapterId && b.chapterId !== args.chapterId) return false;
-    // Only what a paper may carry, as `GET /teacher/question-bank` serves it.
     if (!isEnabledQuestionType(b.type)) return false;
     if (args.type && b.type !== args.type) return false;
     if (!needle) return true;
@@ -488,14 +345,12 @@ export function searchBank(args: {
   return { total: pool.length, results: pool.slice(0, BANK_PAGE) };
 }
 
-/** A mock question as a paper row, TEAM and all — how a published paper reads. */
 export function itemFromQuestion(q: MockQuestion, index: number): TeamItem {
   const b = toBank(q, false);
   if (!b) throw new Error(`Question ${q.id} is not in the curriculum tree.`);
   return bankToItem(b, index);
 }
 
-/** A bank question as a new paper row, TEAM and all. */
 export function bankToItem(b: BankQuestion, index: number): TeamItem {
   return {
     index,
@@ -506,7 +361,6 @@ export function bankToItem(b: BankQuestion, index: number): TeamItem {
         ? b.options[b.correctOptionIdx]
         : b.correctAnswer,
     marks: b.maxMarks,
-    // One hint: the bank's first, or its second when that is all it has.
     lightHint: b.tipsText || b.strongHintText,
     strongHint: '',
     concept: b.subtopicName,
@@ -524,15 +378,6 @@ export function bankToItem(b: BankQuestion, index: number): TeamItem {
   };
 }
 
-// ─────────────────────────── publishing ───────────────────────────
-
-/**
- * A teacher's paper as a student will sit it: a paper, and its questions in the
- * bank's shape, each carrying exactly what the editor last saved.
- *
- * A question nobody tagged is tagged here, from its own text — every report
- * groups by sub-topic, and an untagged one would fall out of all of them.
- */
 export function publishedPaper(args: {
   id: string;
   title: string;
@@ -547,8 +392,7 @@ export function publishedPaper(args: {
     authoredQuestion({
       ...item,
       id: `${args.id}_q${i + 1}`,
-      subtopicId:
-        item.subtopicId ?? tagConcept(item.question, args.subjectId)?.subtopicId ?? '',
+      subtopicId: item.subtopicId ?? tagConcept(item.question, args.subjectId)?.subtopicId ?? '',
       board: args.board,
       grade: args.grade,
       tags: [],

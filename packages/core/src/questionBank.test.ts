@@ -1,8 +1,3 @@
-/**
- * The student's question bank, without a database: where a question is filed,
- * the tree built from it, what the student is told of its source, the order a
- * sub-topic lists in, and the practice paper a selection is sat on.
- */
 import { describe, expect, it } from 'vitest';
 import {
   QUESTION_BANK_PAPER_PREFIX,
@@ -94,7 +89,6 @@ describe('the tree the student browses', () => {
     expect(tree.subjects).toHaveLength(1);
     const [maths] = tree.subjects;
     expect(maths!.questionCount).toBe(4);
-    // Geometry (order 0) before Algebra (order 1).
     expect(maths!.units.map((u) => u.name)).toEqual(['Geometry', 'Algebra']);
     const quad = maths!.units[1]!.topics[0]!;
     expect(quad.questionCount).toBe(3);

@@ -1,5 +1,3 @@
-// Onboarding diagnostic. Starts a coverage diagnostic (one MCQ per topic) that
-// runs through the normal exam flow and seeds bins + the SM-2 queue on submit.
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';

@@ -67,10 +67,10 @@ describe('figure boxes the paper reader returns', () => {
       paperFigureRefs([
         { page: 2, box: [120, 80, 480, 620] },
         { page: 2, box: [500, 80, 700, 300], option: 1 },
-        { page: 3, box: [600, 100, 400, 900] }, // corners out of order
-        { page: 0, box: [0, 0, 500, 500] }, // no page 0
-        { page: 1, box: [0, 0, 5, 1000] }, // a line, not a figure
-        { page: 1, box: [0, 0, 1200, 500] }, // off the page
+        { page: 3, box: [600, 100, 400, 900] },
+        { page: 0, box: [0, 0, 500, 500] },
+        { page: 1, box: [0, 0, 5, 1000] },
+        { page: 1, box: [0, 0, 1200, 500] },
       ]),
     ).toEqual([
       { page: 2, box: [120, 80, 480, 620] },

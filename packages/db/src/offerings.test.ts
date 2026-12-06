@@ -1,9 +1,3 @@
-/**
- * A topic CWY adds reaches the schools that follow its board·grade — and the
- * first topic of a grade CWY did not teach before reaches every school on the
- * board, with the grade. Against an in-memory stand-in for the queries
- * `offerChapterToFollowers` makes.
- */
 import { describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
 import { offerChapterToFollowers } from './offerings';
@@ -122,7 +116,6 @@ describe('offerChapterToFollowers', () => {
         school('last_year', ['CBSE'], OLD_YEAR),
         { id: 'cwy', type: 'FIRST_PARTY' as const, currentAcademicYearId: null, boards: ['CBSE'] },
       ],
-      // Onboarded with Grade 10 only — Grade 6 did not exist then.
       gradeOfferings: [
         { tenantId: 'cbse_school', academicYearId: YEAR, board: 'CBSE', grade: 'TEN' },
       ],

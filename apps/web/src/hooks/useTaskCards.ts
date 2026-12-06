@@ -1,4 +1,3 @@
-// TanStack Query hook for dashboard task cards + optimistic mutations.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { decodeClaims } from '@/lib/auth';
@@ -15,7 +14,13 @@ interface UseTaskCardsArgs {
 }
 
 function listKey(sid: string, args: UseTaskCardsArgs) {
-  return ['task-cards', sid, args.subjectId ?? 'all', args.bin ?? 'all', args.due ? 'due' : 'all'] as const;
+  return [
+    'task-cards',
+    sid,
+    args.subjectId ?? 'all',
+    args.bin ?? 'all',
+    args.due ? 'due' : 'all',
+  ] as const;
 }
 
 export function useTaskCards(args: UseTaskCardsArgs = {}) {
@@ -36,9 +41,9 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
   });
 
-  // Optimistically move a card to GREEN; roll back on error.
   const moveToGreen = useMutation({
-    mutationFn: (cardId: string) => apiPatch<TaskCardDTO>(`/dashboard/task-cards/${cardId}/move-to-green`),
+    mutationFn: (cardId: string) =>
+      apiPatch<TaskCardDTO>(`/dashboard/task-cards/${cardId}/move-to-green`),
     onMutate: async (cardId) => {
       await queryClient.cancelQueries({ queryKey: key });
       const prev = queryClient.getQueryData<TaskCardDTO[]>(key);
@@ -57,10 +62,11 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
   });
 
-  // SM-2 review: recalled / forgot.
   const review = useMutation({
     mutationFn: (vars: { cardId: string; recalled: boolean }) =>
-      apiPost<TaskCardDTO>(`/dashboard/task-cards/${vars.cardId}/review`, { recalled: vars.recalled }),
+      apiPost<TaskCardDTO>(`/dashboard/task-cards/${vars.cardId}/review`, {
+        recalled: vars.recalled,
+      }),
     onSuccess: (updated) => {
       queryClient.setQueryData<TaskCardDTO[]>(key, (old) =>
         (old ?? []).map((c) => (c.id === updated.id ? { ...c, ...updated } : c)),
@@ -71,11 +77,11 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
   });
 
-  // Generalized self-report move (drag-and-drop to ANY bin column, or an
-  // explicit action) — optimistic, same shape as moveToGreen above.
   const moveToBin = useMutation({
     mutationFn: (vars: { cardId: string; targetBin: BinColor }) =>
-      apiPatch<TaskCardDTO>(`/dashboard/task-cards/${vars.cardId}/move`, { targetBin: vars.targetBin }),
+      apiPatch<TaskCardDTO>(`/dashboard/task-cards/${vars.cardId}/move`, {
+        targetBin: vars.targetBin,
+      }),
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: key });
       const prev = queryClient.getQueryData<TaskCardDTO[]>(key);
@@ -92,12 +98,14 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
   });
 
-  // One-click MCQ reattempt — grades immediately and reclassifies the bin.
   const reattempt = useMutation({
     mutationFn: (vars: { cardId: string; selectedIdx: number }) =>
-      apiPost<{ isCorrect: boolean; card: TaskCardDTO }>(`/dashboard/task-cards/${vars.cardId}/reattempt`, {
-        selectedIdx: vars.selectedIdx,
-      }),
+      apiPost<{ isCorrect: boolean; card: TaskCardDTO }>(
+        `/dashboard/task-cards/${vars.cardId}/reattempt`,
+        {
+          selectedIdx: vars.selectedIdx,
+        },
+      ),
     onSuccess: ({ card }) => {
       queryClient.setQueryData<TaskCardDTO[]>(key, (old) =>
         (old ?? []).map((c) => (c.id === card.id ? { ...c, ...card } : c)),
@@ -105,7 +113,6 @@ export function useTaskCards(args: UseTaskCardsArgs = {}) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['task-cards', sid] });
-      // The mastery sheet's Task cards column reads the review queue live.
       void queryClient.invalidateQueries({ queryKey: ['report'] });
     },
   });

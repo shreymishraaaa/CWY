@@ -1,13 +1,9 @@
-// (b) MCQ input, badge-letter style (A/B/C/D). The correct option index is
-// NEVER sent to the client, so there is nothing to leak here. Locks after
-// submission. Shared by Practice, Scaffold, and the exam AnswerPanel.
 import { useState } from 'react';
 import { MathText } from '@/components/exam/MathText';
 import type { QuestionImageDTO } from '@/types';
 
 interface MCQInputProps {
   options: string[];
-  /** The question's pictures; those with an `option` are shown in that choice. */
   images?: QuestionImageDTO[] | null;
   disabled?: boolean;
   submitting?: boolean;
@@ -56,7 +52,6 @@ export function MCQInput({ options, images, disabled, submitting, onSubmit }: MC
               </span>
               <span className="flex-1 text-fs-15 font-medium" style={{ color: 'var(--text-body)' }}>
                 <MathText>{opt}</MathText>
-                {/* A tap on a choice's picture chooses it, like a tap on its text. */}
                 {pictureOf(idx) && (
                   <img
                     src={pictureOf(idx)!.url}

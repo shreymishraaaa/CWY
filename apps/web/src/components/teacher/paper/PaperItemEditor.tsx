@@ -1,14 +1,3 @@
-// One question as a teacher sets it — shared by the paper editor and the
-// Author page, so a question written into a paper and one written into the
-// bank cannot drift apart: they are the same component.
-//
-// Per question: type and marks; a time, defaulting to the publish rule; on a
-// subjective question a word limit; a live maths preview;
-// TEAM (Tips, Explanation, Answer with its marking scheme, common Mistakes),
-// which AI can fill or rewrite part by part and which stays editable; the
-// YouTube videos found for it, and a video of the teacher's own; a concept tag
-// that points at a real sub-topic; and, in a paper, the similar questions a
-// student meets at tries 2 and 3.
 import { useState, type ReactNode } from 'react';
 import {
   QUESTION_VIDEOS,
@@ -40,7 +29,6 @@ const SMALL_NUMBER =
 
 export type PatchItem = (index: number, patch: Partial<CustomPaperItem>, part?: TeamPart) => void;
 
-/** A live render of `$…$` maths, shown only when there is some to render. */
 export function MathPreview({ text }: { text: string }) {
   if (!text.includes('$')) return null;
   return (
@@ -77,7 +65,6 @@ export function PaperItemEditor({
   retagLabel = '↻ Re-tag',
   pictures,
 }: {
-  /** Keeps radio-group names unique when several editors share a page. */
   idPrefix: string;
   item: CustomPaperItem;
   concepts: ConceptOption[];
@@ -89,43 +76,16 @@ export function PaperItemEditor({
   onTypeChange: (index: number, type: PaperQuestionType) => void;
   onGenerate: (parts: TeamPart[], mode: 'fill' | 'rewrite') => void;
   onTag: () => void;
-  /** Absent where there is nothing to remove the question from — the Author page. */
   onRemove?: () => void;
   draftingSimilar?: boolean;
-  /**
-   * Draft this row's similar questions with AI. Absent where a question has
-   * no tries of its own — the Author page writes one bank question — and the
-   * section is not shown.
-   */
   onDraftSimilar?: () => void;
   findingVideos?: boolean;
-  /**
-   * Find this row's YouTube videos again. Absent where there is no draft row
-   * to search for — the Author page, a published paper — and the videos a
-   * row has can then only be watched and removed.
-   */
   onFindVideos?: () => void;
   draftingScheme?: boolean;
-  /**
-   * Write this written row's marking scheme with AI, from its own answer.
-   * Absent where the editor has no paper to save it to — the Author page.
-   */
   onDraftScheme?: () => void;
-  /**
-   * Hold the question, its options, the marked choice and the Answer part
-   * still while the help stays editable — a published paper's key, which
-   * students may already have been marked against.
-   */
   lockKey?: boolean;
-  /** Hold type, marks, time and word limit still — fixed once a paper is published. */
   lockShape?: boolean;
-  /** The re-tag button's words, where tagging is the model's rather than the word-match. */
   retagLabel?: string;
-  /**
-   * Where this editor uploads a question's pictures and fetches their URLs —
-   * the workspace's, or CWY's in the platform console. Absent, pictures are
-   * neither shown nor edited.
-   */
   pictures?: PictureEndpoints;
 }) {
   const type = item.type ?? 'SHORT_DESC';
@@ -138,7 +98,6 @@ export function PaperItemEditor({
   const defaultSeconds = defaultAllocatedSeconds(type, marks);
   const seconds = item.allocatedSeconds ?? defaultSeconds;
   const limit = wordLimitFor({ type, wordLimit: item.wordLimit });
-  // Part of the question, so held still with it once a published key is locked.
   const pictureApi = useQuestionPictures({
     item,
     endpoints: pictures,
@@ -161,7 +120,6 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
-          {/* Keep an unsupported imported type visible until the teacher changes it. */}
           {!isEnabledQuestionType(type) && (
             <option value={type} disabled>
               {QUESTION_TYPE_LABEL[type]} — not offered
@@ -185,7 +143,6 @@ export function PaperItemEditor({
           />
         </label>
 
-        {/* The default is the publish rule itself, so leaving it alone changes nothing. */}
         <label className="flex items-center gap-1 text-xs text-slate-500">
           Time
           <input
@@ -378,11 +335,6 @@ export function PaperItemEditor({
   );
 }
 
-/**
- * TEAM, in place of two loose hint fields. One section with four parts, because
- * the four are read together — by the student as the ladder climbs, and by the
- * teacher on the class report, in this same order.
- */
 function TeamEditor({
   item,
   limit,
@@ -399,13 +351,11 @@ function TeamEditor({
   limit: number | null;
   editable: boolean;
   locked: boolean;
-  /** The Answer part, held still where the key is (`lockKey`). */
   keyLocked: boolean;
   generating: boolean;
   draftingScheme: boolean;
   onPatch: PatchItem;
   onGenerate: (parts: TeamPart[], mode: 'fill' | 'rewrite') => void;
-  /** A written row's "Generate marking scheme". */
   onDraftScheme?: () => void;
 }) {
   const blanks = blankTeamParts(item);
@@ -438,8 +388,6 @@ function TeamEditor({
   const setScheme = (next: CustomPaperItem['markingScheme']) =>
     onPatch(item.index, { markingScheme: next }, 'A');
 
-  // A written question's scheme is what a student's answer is marked against;
-  // an MCQ is marked by its key and has none.
   const canDraftScheme = Boolean(onDraftScheme) && editable && item.type !== 'MCQ';
   const draftScheme = () => {
     if (
@@ -472,7 +420,6 @@ function TeamEditor({
       </div>
 
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
-        {/* One hint per question, kept in `lightHint`; `strongHint` is retired. */}
         <label className="block">
           <span className={`${LABEL} text-amber-600`}>Hint · shown after the first try</span>
           <textarea
@@ -685,12 +632,6 @@ function TeamPartRow({
   );
 }
 
-/**
- * The question's YouTube videos — found for every row while an upload is
- * read, and played in the exam with the help after the second try. Watched
- * here in the same player students get, removed one by one, or found again
- * (after a re-tag, say). Its similar questions carry the same videos.
- */
 function QuestionVideos({
   item,
   locked,
@@ -737,7 +678,6 @@ function QuestionVideos({
       {videos.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {videos.map((video) => {
-            // Views and age are what the three were chosen on, so the teacher sees why.
             const meta = [
               video.channel,
               formatDuration(video.durationSeconds),
@@ -798,12 +738,6 @@ function QuestionVideos({
   );
 }
 
-/**
- * The concept, as a tag on the syllabus rather than a free-text label: it
- * points at a real sub-topic, shows which topic that is, and can be re-read
- * after the question changes. An untagged label still publishes — as a
- * sub-topic of this paper's own — so nothing is lost by leaving it.
- */
 function ConceptTag({
   item,
   concepts,

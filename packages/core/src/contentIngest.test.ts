@@ -102,7 +102,6 @@ describe('the three things to make', () => {
     });
     expect(rows.map((r) => r.item.subtopicId)).toEqual(['st1', 'st3']);
     expect(rows.map((r) => r.item.index)).toEqual([1, 2]);
-    // Keys are distinct, so ticking one never ticks another.
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 

@@ -1,4 +1,3 @@
-// Non-sequential question grid + a separate "Completed" strip (completion order).
 import { useMemo, useState } from 'react';
 import type { Question, QuestionResult } from '@/types';
 import { BIN_FILL, BIN_LABEL } from '@/lib/bins';
@@ -24,7 +23,6 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
   const attempts = useExamStore((s) => s.attempts);
   const [tooltipId, setTooltipId] = useState<string | null>(null);
 
-  // Serial number derives from the paper's declared order.
   const serial = useMemo(() => {
     const map = new Map<string, number>();
     questions.forEach((q, i) => map.set(q.id, i + 1));
@@ -37,7 +35,6 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
     return m;
   }, [results]);
 
-  // Sort: MCQ first, then descriptive; within group by allocatedSeconds asc.
   const sorted = useMemo(
     () =>
       [...questions].sort(
@@ -93,7 +90,10 @@ export function QuestionPicker({ questions, results, onPick }: QuestionPickerPro
           );
         })}
         {pending.length === 0 && (
-          <p className="col-span-full rounded-lg px-3 py-4 text-center text-sm font-semibold" style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}>
+          <p
+            className="col-span-full rounded-lg px-3 py-4 text-center text-sm font-semibold"
+            style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
+          >
             All questions attempted. Ready to submit!
           </p>
         )}

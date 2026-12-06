@@ -1,15 +1,3 @@
-/**
- * A theory note, as a student reads it.
- *
- * Two surfaces draw it and must not differ: the exam's "Read Theory" drawer,
- * and the curriculum console's preview — an author checking an upload should
- * be looking at exactly what a student will. So it is one component, and it
- * renders the fields of `theoryNoteSchema` and nothing else.
- *
- * Every text field goes through `MathText`, which turns `$…$` into KaTeX and
- * leaves the rest as text. No HTML is interpreted, so an uploaded file cannot
- * put markup or a link on a student's screen.
- */
 import type { TheoryNoteContent } from '@cwy/config/contracts';
 import { MathText } from '@/components/exam/MathText';
 
@@ -44,7 +32,6 @@ export function TheoryNoteView({
   scopeNote,
 }: {
   note: TheoryNoteContent;
-  /** Said under the title — e.g. that this is the whole topic's note. */
   scopeNote?: string;
 }) {
   return (

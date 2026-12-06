@@ -1,164 +1,168 @@
-/* ============================================================
-   CWY Design System — tokens (vendored into the web app)
-   Source: "CWY Design System" kit. Fonts served from /public/fonts.
-   Layers: webfonts · color primitives + semantics · type · spacing.
-   Consumed app-wide via globals.css + tailwind.config.js.
-   ============================================================ */
-
-/* ---------------- Webfonts ---------------- */
 @font-face {
-  font-family: "Hanken Grotesk";
+  font-family: 'Hanken Grotesk';
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url("/fonts/hanken-grotesk-var.woff2") format("woff2");
+  src: url('/fonts/hanken-grotesk-var.woff2') format('woff2');
 }
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: 'JetBrains Mono';
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/jetbrains-mono-var.woff2") format("woff2");
+  src: url('/fonts/jetbrains-mono-var.woff2') format('woff2');
 }
-/* Mukta — Devanagari + Latin (Hindi-reading content / numerals fallback) */
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url("/fonts/mukta-400.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url("/fonts/mukta-500.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url("/fonts/mukta-600.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; src: url("/fonts/mukta-700.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-400-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-500-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-600-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-700-deva.woff2") format("woff2"); }
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/mukta-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/mukta-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/mukta-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/mukta-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-400-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-500-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-600-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-700-deva.woff2') format('woff2');
+}
 
 :root {
-  /* ---------- Brand ---------- */
-  --brand-forest:      #2E4A1C;
-  --brand-forest-700:  #365621;
-  --brand-forest-900:  #1F3312;
-  --brand-lime:        #C0DD97;
-  --brand-lime-soft:   #EAF3DE;
-  --brand-mint:        #9FE1CB;
-  --brand-mint-border: #0F6E56;
-  --brand-mint-text:   #04342C;
+  --brand-forest: #2e4a1c;
+  --brand-forest-700: #365621;
+  --brand-forest-900: #1f3312;
+  --brand-lime: #c0dd97;
+  --brand-lime-soft: #eaf3de;
+  --brand-mint: #9fe1cb;
+  --brand-mint-border: #0f6e56;
+  --brand-mint-text: #04342c;
 
-  /* ---------- Neutrals (warm, paper-toned) ---------- */
-  --paper:        #F7F6F2;
-  --paper-sunk:   #F1EFE8;
-  --paper-rule:   #ECEAE2;
-  --white:        #FFFFFF;
-  --line:         #E2E0D8;
-  --line-strong:  #CFCDC4;
-  --ink:          #2C2C2A;
-  --ink-2:        #5F5E5A;
-  --ink-3:        #888780;
+  --paper: #f7f6f2;
+  --paper-sunk: #f1efe8;
+  --paper-rule: #eceae2;
+  --white: #ffffff;
+  --line: #e2e0d8;
+  --line-strong: #cfcdc4;
+  --ink: #2c2c2a;
+  --ink-2: #5f5e5a;
+  --ink-3: #888780;
 
-  /* ---------- Mastery bin ramps (bg · fill · border · text · deep) ---------- */
-  --green-bg: #EAF3DE;  --green-fill: #C0DD97;  --green-border: #639922;  --green-text: #27500A;  --green-deep: #173404;
-  --purple-bg: #EEEDFE; --purple-fill: #CECBF6; --purple-border: #534AB7; --purple-text: #3C3489; --purple-deep: #26215C;
-  --blue-bg: #E6F1FB;   --blue-fill: #B5D4F4;   --blue-border: #185FA5;   --blue-text: #0C447C;   --blue-deep: #042C53;
-  --orange-bg: #FAEEDA; --orange-fill: #FAC775; --orange-border: #BA7517; --orange-text: #633806; --orange-deep: #412402;
-  --pink-bg: #FBEAF0;   --pink-fill: #F4C0D1;   --pink-border: #D4537E;   --pink-text: #72243E;   --pink-deep: #4B1528;
+  --green-bg: #eaf3de;
+  --green-fill: #c0dd97;
+  --green-border: #639922;
+  --green-text: #27500a;
+  --green-deep: #173404;
+  --purple-bg: #eeedfe;
+  --purple-fill: #cecbf6;
+  --purple-border: #534ab7;
+  --purple-text: #3c3489;
+  --purple-deep: #26215c;
+  --blue-bg: #e6f1fb;
+  --blue-fill: #b5d4f4;
+  --blue-border: #185fa5;
+  --blue-text: #0c447c;
+  --blue-deep: #042c53;
+  --orange-bg: #faeeda;
+  --orange-fill: #fac775;
+  --orange-border: #ba7517;
+  --orange-text: #633806;
+  --orange-deep: #412402;
+  --pink-bg: #fbeaf0;
+  --pink-fill: #f4c0d1;
+  --pink-border: #d4537e;
+  --pink-text: #72243e;
+  --pink-deep: #4b1528;
 
-  /* ---------- Functional ---------- */
-  --danger:        #C00000;
-  --danger-soft:   #A32D2D;
-  --progress-good: #1D9E75;
-  --progress-time: #EF9F27;
-  --info:          #185FA5;
-  --info-bg:       #E6F1FB;
+  --danger: #c00000;
+  --danger-soft: #a32d2d;
+  --progress-good: #1d9e75;
+  --progress-time: #ef9f27;
+  --info: #185fa5;
+  --info-bg: #e6f1fb;
 
-  /* ---------- Semantic surface/text aliases ---------- */
-  --surface-app:     var(--paper);
-  --surface-card:    var(--white);
-  --surface-sunk:    var(--paper-sunk);
+  --surface-app: var(--paper);
+  --surface-card: var(--white);
+  --surface-sunk: var(--paper-sunk);
   --surface-inverse: var(--brand-forest);
-  --border-default:  var(--line);
-  --border-strong:   var(--line-strong);
-  /* One step quieter than --border-default, for rules inside a card that would
-     otherwise compete with the card's own edge. OnboardingPage referenced this
-     with an inline fallback because it did not exist. */
-  --border-subtle:   var(--paper-rule);
-  --track:           var(--paper-rule);
-  --text-strong:     var(--ink);
-  --text-body:       var(--ink);
-  --text-muted:      var(--ink-2);
-  --text-hint:       var(--ink-3);
-  --text-on-forest:  #FFFFFF;
-  --text-accent:     var(--brand-ink);
+  --border-default: var(--line);
+  --border-strong: var(--line-strong);
+  --border-subtle: var(--paper-rule);
+  --track: var(--paper-rule);
+  --text-strong: var(--ink);
+  --text-body: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-hint: var(--ink-3);
+  --text-on-forest: #ffffff;
+  --text-accent: var(--brand-ink);
 
-  /* ---------- Brand, split by role ----------
-     Forest was one value doing two incompatible jobs: brand-as-ink
-     (`text-forest`, headings, 95 uses) and brand-as-slab (`bg-slate-900`,
-     primary buttons and dark panels, 38 uses). In light mode one value serves
-     both, which is why the split never mattered. It is exactly what blocks a
-     dark theme: ink has to get LIGHTER on a dark canvas while a slab carrying
-     white text has to stay DARK, and a single variable cannot do both.
-     Split here, re-pointed once in the dark block below. */
-  /* Deeper than the slab on purpose. As TEXT on paper, #2E4A1C measures
-     9.19:1 and reads washed out beside the dark theme's 10.29:1 sage; #243A15
-     is 11.48:1 and reads as deliberate ink. The slab below stays #2E4A1C, so
-     buttons and the sidebar keep the signature forest — which is the whole
-     point of splitting the two roles. */
-  --brand-ink:    #243A15;                  /* forest used as text / border */
-  --slab:         var(--brand-forest);      /* forest used as a background */
-  --slab-strong:  var(--brand-forest-900);
-  --ink-body:     #4A4A47;
-  --ink-strong:   #33322F;
-  --action-bg:       var(--brand-forest);
+  --brand-ink: #243a15;
+  --slab: var(--brand-forest);
+  --slab-strong: var(--brand-forest-900);
+  --ink-body: #4a4a47;
+  --ink-strong: #33322f;
+  --action-bg: var(--brand-forest);
   --action-bg-hover: var(--brand-forest-700);
   --action-bg-press: var(--brand-forest-900);
-  --action-text:     #FFFFFF;
-  /* The pinned nudge note. Flat, not the gradient it used to be, and tokenised
-     so it stops being the one bright block left on a dark screen. */
-  --note-bg:        #FFF4BF;
-  --note-text:      #5A4B12;
-  --note-tape:      rgba(255, 255, 255, 0.55);
+  --action-text: #ffffff;
+  --note-bg: #fff4bf;
+  --note-text: #5a4b12;
+  --note-tape: rgba(255, 255, 255, 0.55);
   --note-tape-edge: rgba(0, 0, 0, 0.05);
 
-  /* Focus ring. Brand ink by default; the forest sidebar re-points it to lime
-     via [data-surface='inverse'], because a forest ring on a forest slab is an
-     invisible focus ring, which is worse than none — it looks intentional. */
-  --focus-ring:      var(--brand-ink);
-  /* The inverse slab (sidebar + drawer) and everything painted on it. These
-     were inline '#fff' / rgba(255,255,255,.18) literals in SidebarShell and
-     ProfileMenu — the same "this component only works on a slab" assumption the
-     ink/slab split exists to remove. The slab stays dark in BOTH themes, so the
-     values do not change per theme; they are tokens so that if it ever stops
-     being dark, one edit covers it instead of six. */
-  --sidebar-fg:      #FFFFFF;
-  --sidebar-link:    rgba(255, 255, 255, 0.86);
-  --sidebar-rule:    rgba(255, 255, 255, 0.18);
-  --sidebar-hover:   rgba(255, 255, 255, 0.14);
-  /* Soft ring around a focused form control, paired with --focus-ring. */
-  --focus-halo:      var(--brand-lime);
-  --confirm-bg:      var(--brand-mint);
-  --confirm-border:  var(--brand-mint-border);
-  --confirm-text:    var(--brand-mint-text);
+  --focus-ring: var(--brand-ink);
+  --sidebar-fg: #ffffff;
+  --sidebar-link: rgba(255, 255, 255, 0.86);
+  --sidebar-rule: rgba(255, 255, 255, 0.18);
+  --sidebar-hover: rgba(255, 255, 255, 0.14);
+  --focus-halo: var(--brand-lime);
+  --confirm-bg: var(--brand-mint);
+  --confirm-border: var(--brand-mint-border);
+  --confirm-text: var(--brand-mint-text);
 
-  /* ---------- Type ---------- */
-  --font-sans: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-deva: "Mukta", "Hanken Grotesk", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans:
+    'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-deva: 'Mukta', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-body: var(--font-sans);
 
-  /* ---------- Type scale ----------
-     Referenced by Card, MetricCard, ProgressBar and BinPill long before it was
-     defined, so `font-size: var(--text-h3)` was invalid at computed-value time
-     and those elements silently inherited body size — the typographic
-     hierarchy the design system describes was not actually rendering.
-
-     In rem, deliberately: the 112.5% root in globals.css is what makes the UI
-     roomy, and a px scale here would opt every DS primitive out of it (which is
-     exactly how buttons ended up smaller than the fields beside them).
-
-     Every size in the app is its design size PLUS `--font-bump`, and never
-     below `--font-min`. The two knobs live here and nowhere else: the tokens
-     below, Tailwind's `text-*` scale (which reads these same variables), the
-     `text-fs-<px>` utility in globals.css that replaced hard-coded
-     `text-[11px]` classes, and `fontPx()` in lib/fontSize.ts for inline
-     styles and chart labels all go through them. Additive rather than a bigger
-     root on purpose — a root change would also grow every gap, and it scales
-     large text more than small, which is the opposite of what was asked. */
   --font-bump: 2pt;
   --font-min: 12px;
 
@@ -170,44 +174,35 @@
   --text-h3: max(var(--font-min), calc(1rem + var(--font-bump)));
   --text-h2: max(var(--font-min), calc(1.25rem + var(--font-bump)));
   --text-h1: max(var(--font-min), calc(1.625rem + var(--font-bump)));
-  /* Tailwind's larger steps, at its own default sizes, bumped the same way. */
   --text-xl: max(var(--font-min), calc(1.25rem + var(--font-bump)));
   --text-2xl: max(var(--font-min), calc(1.5rem + var(--font-bump)));
   --text-3xl: max(var(--font-min), calc(1.875rem + var(--font-bump)));
   --text-4xl: max(var(--font-min), calc(2.25rem + var(--font-bump)));
   --text-5xl: max(var(--font-min), calc(3rem + var(--font-bump)));
 
-  /* ---------- Radii / borders / shadows / motion ---------- */
-  --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 14px; --radius-pill: 999px;
-  --border-hair: 1px; --border-bin: 1.5px;
-  --shadow-sm: 0 1px 2px rgba(44,44,42,.05);
-  --shadow-md: 0 4px 12px rgba(44,44,42,.08);
-  --shadow-lg: 0 12px 32px rgba(44,44,42,.12);
-  --shadow-pop: 0 8px 24px rgba(31,51,18,.16);
-  --content-max: 1000px; --reading-max: 780px; --topbar-height: 56px;
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --border-hair: 1px;
+  --border-bin: 1.5px;
+  --shadow-sm: 0 1px 2px rgba(44, 44, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(44, 44, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(44, 44, 42, 0.12);
+  --shadow-pop: 0 8px 24px rgba(31, 51, 18, 0.16);
+  --content-max: 1000px;
+  --reading-max: 780px;
+  --topbar-height: 56px;
 
-  /* ---------- Motion ----------
-     These were referenced by Button, the shells, Bin and the nav links long
-     before they were defined, which made every one of those declarations
-     invalid CSS — so none of those transitions ran at all. Defined here at the
-     120–180ms the design system calls for. The 600ms flip is the one documented
-     exception (the 3D task card). */
   --dur-instant: 90ms;
   --dur-fast: 120ms;
   --dur-base: 160ms;
   --dur-slow: 180ms;
   --dur-flip: 600ms;
-  /* Decelerating: quick to start, settles softly. One curve everywhere, so
-     motion reads as one system rather than per-component taste. */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  /* ---------- Form control metrics ----------
-     One scale shared by Button, Input, Select and Textarea. Buttons used to be
-     sized in fixed px (13px text, ~29px tall) while inputs used rem-scaled
-     Tailwind classes (~43px tall), so a Save button beside its field could
-     never line up. Heights are in rem so they scale with the 112.5% root the
-     rest of the spacing already follows. */
   --control-h-sm: 2rem;
   --control-h-md: 2.5rem;
   --control-px-sm: 0.75rem;
@@ -217,70 +212,63 @@
   --control-radius: var(--radius-sm);
 }
 
-/* ============================================================
-   Dark theme
-   ------------------------------------------------------------
-   Three states, which is what the toggle in the header cycles:
-     • system  — no data-theme attribute; prefers-color-scheme decides
-     • light   — data-theme="light" wins over a dark system preference
-     • dark    — data-theme="dark"  wins over a light system preference
-
-   The values live ONCE in the --dk-* block below and the two switch rules only
-   re-alias them, so a colour is never defined in two places that can drift.
-
-   The switches re-point the PRIMITIVES (--paper, --ink, --green-bg …), not just
-   the semantic aliases. Components read primitives directly in ~120 places, and
-   custom properties resolve at use time, so overriding the primitive carries
-   both the direct readers and every alias built on it — the whole app themes
-   without a component edit. --white is deliberately left alone: it means pure
-   white, and one caller genuinely wants that.
-   ============================================================ */
 :root {
   color-scheme: light;
 
-  /* Neutrals — warm near-black, forest-tinted rather than blue-grey, so the
-     dark theme reads as the same brand and not as a generic dark mode. */
-  --dk-paper:       #14160F;  /* canvas */
-  --dk-paper-sunk:  #0E100A;  /* wells sink BELOW the canvas, as in light */
-  --dk-paper-rule:  #24281D;
-  --dk-card:        #1B1F16;  /* raised surface, lighter than the canvas */
-  --dk-line:        #2E3327;
-  --dk-line-strong: #454C3B;
-  --dk-ink:         #ECEDE6;
-  --dk-ink-2:       #B3B5AA;
-  --dk-ink-3:       #8A8D80;
-  --dk-ink-body:    #D5D6CE;
-  --dk-ink-strong:  #ECEDE6;
+  --dk-paper: #14160f;
+  --dk-paper-sunk: #0e100a;
+  --dk-paper-rule: #24281d;
+  --dk-card: #1b1f16;
+  --dk-line: #2e3327;
+  --dk-line-strong: #454c3b;
+  --dk-ink: #ecede6;
+  --dk-ink-2: #b3b5aa;
+  --dk-ink-3: #8a8d80;
+  --dk-ink-body: #d5d6ce;
+  --dk-ink-strong: #ecede6;
 
-  /* Brand. Ink lightens so headings stay readable; the slab stays dark enough
-     to keep carrying white text (white on #3E6427 is 6.4:1). */
-  --dk-brand-ink:   #A9CE84;
-  --dk-slab:        #3E6427;
-  --dk-slab-strong: #2E4A1C;
-  --dk-lime-soft:   #26331A;
-  --dk-mint:        #0F2A22;
-  --dk-mint-border: #3FA98B;
-  --dk-mint-text:   #B7EEDC;
+  --dk-brand-ink: #a9ce84;
+  --dk-slab: #3e6427;
+  --dk-slab-strong: #2e4a1c;
+  --dk-lime-soft: #26331a;
+  --dk-mint: #0f2a22;
+  --dk-mint-border: #3fa98b;
+  --dk-mint-text: #b7eedc;
 
-  /* Functional, lightened to hold contrast on a dark ground. */
-  --dk-danger:        #FF7B72;
-  --dk-danger-soft:   #FF9A93;
-  --dk-progress-good: #3ECFA0;
-  --dk-progress-time: #F5B54A;
-  --dk-info:          #74B3EC;
-  --dk-info-bg:       #12253A;
+  --dk-danger: #ff7b72;
+  --dk-danger-soft: #ff9a93;
+  --dk-progress-good: #3ecfa0;
+  --dk-progress-time: #f5b54a;
+  --dk-info: #74b3ec;
+  --dk-info-bg: #12253a;
 
-  /* Bin ramps inverted: the tinted wash becomes a deep tint, the text becomes
-     the light end. Every pairing below clears 9:1. */
-  --dk-green-bg: #1B2A11;  --dk-green-fill: #4E7A22;  --dk-green-border: #86BC4B;  --dk-green-text: #C9E6A6;  --dk-green-deep: #E6F3D6;
-  --dk-purple-bg: #201E38; --dk-purple-fill: #4B44A8; --dk-purple-border: #918AE6; --dk-purple-text: #CCC8F7; --dk-purple-deep: #E4E2FB;
-  --dk-blue-bg: #12253A;   --dk-blue-fill: #1E5A93;   --dk-blue-border: #64A8E4;   --dk-blue-text: #BCDAF6;   --dk-blue-deep: #DCEBFA;
-  --dk-orange-bg: #33230D; --dk-orange-fill: #8A5410; --dk-orange-border: #E0A44E; --dk-orange-text: #F5D19B; --dk-orange-deep: #FAE7CC;
-  --dk-pink-bg: #33141F;   --dk-pink-fill: #97325A;   --dk-pink-border: #E884A9;   --dk-pink-text: #F6C3D5;   --dk-pink-deep: #FADFE8;
+  --dk-green-bg: #1b2a11;
+  --dk-green-fill: #4e7a22;
+  --dk-green-border: #86bc4b;
+  --dk-green-text: #c9e6a6;
+  --dk-green-deep: #e6f3d6;
+  --dk-purple-bg: #201e38;
+  --dk-purple-fill: #4b44a8;
+  --dk-purple-border: #918ae6;
+  --dk-purple-text: #ccc8f7;
+  --dk-purple-deep: #e4e2fb;
+  --dk-blue-bg: #12253a;
+  --dk-blue-fill: #1e5a93;
+  --dk-blue-border: #64a8e4;
+  --dk-blue-text: #bcdaf6;
+  --dk-blue-deep: #dcebfa;
+  --dk-orange-bg: #33230d;
+  --dk-orange-fill: #8a5410;
+  --dk-orange-border: #e0a44e;
+  --dk-orange-text: #f5d19b;
+  --dk-orange-deep: #fae7cc;
+  --dk-pink-bg: #33141f;
+  --dk-pink-fill: #97325a;
+  --dk-pink-border: #e884a9;
+  --dk-pink-text: #f6c3d5;
+  --dk-pink-deep: #fadfe8;
 }
 
-/* The alias list, shared by both switches below. Kept as one block of
-   declarations so the two rules that apply it stay identical by construction. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
@@ -307,7 +295,7 @@
     --brand-mint-text: var(--dk-mint-text);
 
     --action-bg: var(--dk-slab);
-    --action-bg-hover: #4A7530;
+    --action-bg-hover: #4a7530;
     --action-bg-press: var(--dk-slab-strong);
 
     --danger: var(--dk-danger);
@@ -317,20 +305,38 @@
     --info: var(--dk-info);
     --info-bg: var(--dk-info-bg);
 
-    --green-bg: var(--dk-green-bg);   --green-fill: var(--dk-green-fill);   --green-border: var(--dk-green-border);   --green-text: var(--dk-green-text);   --green-deep: var(--dk-green-deep);
-    --purple-bg: var(--dk-purple-bg); --purple-fill: var(--dk-purple-fill); --purple-border: var(--dk-purple-border); --purple-text: var(--dk-purple-text); --purple-deep: var(--dk-purple-deep);
-    --blue-bg: var(--dk-blue-bg);     --blue-fill: var(--dk-blue-fill);     --blue-border: var(--dk-blue-border);     --blue-text: var(--dk-blue-text);     --blue-deep: var(--dk-blue-deep);
-    --orange-bg: var(--dk-orange-bg); --orange-fill: var(--dk-orange-fill); --orange-border: var(--dk-orange-border); --orange-text: var(--dk-orange-text); --orange-deep: var(--dk-orange-deep);
-    --pink-bg: var(--dk-pink-bg);     --pink-fill: var(--dk-pink-fill);     --pink-border: var(--dk-pink-border);     --pink-text: var(--dk-pink-text);     --pink-deep: var(--dk-pink-deep);
+    --green-bg: var(--dk-green-bg);
+    --green-fill: var(--dk-green-fill);
+    --green-border: var(--dk-green-border);
+    --green-text: var(--dk-green-text);
+    --green-deep: var(--dk-green-deep);
+    --purple-bg: var(--dk-purple-bg);
+    --purple-fill: var(--dk-purple-fill);
+    --purple-border: var(--dk-purple-border);
+    --purple-text: var(--dk-purple-text);
+    --purple-deep: var(--dk-purple-deep);
+    --blue-bg: var(--dk-blue-bg);
+    --blue-fill: var(--dk-blue-fill);
+    --blue-border: var(--dk-blue-border);
+    --blue-text: var(--dk-blue-text);
+    --blue-deep: var(--dk-blue-deep);
+    --orange-bg: var(--dk-orange-bg);
+    --orange-fill: var(--dk-orange-fill);
+    --orange-border: var(--dk-orange-border);
+    --orange-text: var(--dk-orange-text);
+    --orange-deep: var(--dk-orange-deep);
+    --pink-bg: var(--dk-pink-bg);
+    --pink-fill: var(--dk-pink-fill);
+    --pink-border: var(--dk-pink-border);
+    --pink-text: var(--dk-pink-text);
+    --pink-deep: var(--dk-pink-deep);
 
     --focus-halo: rgba(169, 206, 132, 0.32);
-    --note-bg: #3A3208;
-    --note-text: #F2E3A4;
+    --note-bg: #3a3208;
+    --note-text: #f2e3a4;
     --note-tape: rgba(255, 255, 255, 0.12);
     --note-tape-edge: rgba(255, 255, 255, 0.08);
 
-    /* Shadows barely read on a dark ground; deepen rather than drop them, or
-       floating elements lose the edge that separates them from the canvas. */
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
@@ -363,7 +369,7 @@
   --brand-mint-text: var(--dk-mint-text);
 
   --action-bg: var(--dk-slab);
-  --action-bg-hover: #4A7530;
+  --action-bg-hover: #4a7530;
   --action-bg-press: var(--dk-slab-strong);
 
   --danger: var(--dk-danger);
@@ -373,15 +379,35 @@
   --info: var(--dk-info);
   --info-bg: var(--dk-info-bg);
 
-  --green-bg: var(--dk-green-bg);   --green-fill: var(--dk-green-fill);   --green-border: var(--dk-green-border);   --green-text: var(--dk-green-text);   --green-deep: var(--dk-green-deep);
-  --purple-bg: var(--dk-purple-bg); --purple-fill: var(--dk-purple-fill); --purple-border: var(--dk-purple-border); --purple-text: var(--dk-purple-text); --purple-deep: var(--dk-purple-deep);
-  --blue-bg: var(--dk-blue-bg);     --blue-fill: var(--dk-blue-fill);     --blue-border: var(--dk-blue-border);     --blue-text: var(--dk-blue-text);     --blue-deep: var(--dk-blue-deep);
-  --orange-bg: var(--dk-orange-bg); --orange-fill: var(--dk-orange-fill); --orange-border: var(--dk-orange-border); --orange-text: var(--dk-orange-text); --orange-deep: var(--dk-orange-deep);
-  --pink-bg: var(--dk-pink-bg);     --pink-fill: var(--dk-pink-fill);     --pink-border: var(--dk-pink-border);     --pink-text: var(--dk-pink-text);     --pink-deep: var(--dk-pink-deep);
+  --green-bg: var(--dk-green-bg);
+  --green-fill: var(--dk-green-fill);
+  --green-border: var(--dk-green-border);
+  --green-text: var(--dk-green-text);
+  --green-deep: var(--dk-green-deep);
+  --purple-bg: var(--dk-purple-bg);
+  --purple-fill: var(--dk-purple-fill);
+  --purple-border: var(--dk-purple-border);
+  --purple-text: var(--dk-purple-text);
+  --purple-deep: var(--dk-purple-deep);
+  --blue-bg: var(--dk-blue-bg);
+  --blue-fill: var(--dk-blue-fill);
+  --blue-border: var(--dk-blue-border);
+  --blue-text: var(--dk-blue-text);
+  --blue-deep: var(--dk-blue-deep);
+  --orange-bg: var(--dk-orange-bg);
+  --orange-fill: var(--dk-orange-fill);
+  --orange-border: var(--dk-orange-border);
+  --orange-text: var(--dk-orange-text);
+  --orange-deep: var(--dk-orange-deep);
+  --pink-bg: var(--dk-pink-bg);
+  --pink-fill: var(--dk-pink-fill);
+  --pink-border: var(--dk-pink-border);
+  --pink-text: var(--dk-pink-text);
+  --pink-deep: var(--dk-pink-deep);
 
   --focus-halo: rgba(169, 206, 132, 0.32);
-  --note-bg: #3A3208;
-  --note-text: #F2E3A4;
+  --note-bg: #3a3208;
+  --note-text: #f2e3a4;
   --note-tape: rgba(255, 255, 255, 0.12);
   --note-tape-edge: rgba(255, 255, 255, 0.08);
 
@@ -391,13 +417,14 @@
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
-/* Devanagari content + tabular numerals helpers */
 :lang(hi),
-[data-script="deva"] { font-family: var(--font-deva); }
+[data-script='deva'] {
+  font-family: var(--font-deva);
+}
 
 .cwy-mono,
 [data-numeric] {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: 'tnum' 1;
 }

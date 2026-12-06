@@ -1,5 +1,3 @@
-// (2) Practice Mode page: Topic Picker → Pre-session briefing → question flow.
-// Practice results never affect Exam Mode bins (separate PracticeResult table).
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -25,11 +23,8 @@ export function PracticeModePage() {
   const [topic, setTopic] = useState<PracticeTopic | null>(null);
   const [session, setSession] = useState<PracticeSessionResponse | null>(null);
   const [qIndex, setQIndex] = useState(0);
-  // Questions already shown this session, so "Try another on this topic" can
-  // reach for something unseen instead of retracing "Next question"'s path.
   const [seenIndices, setSeenIndices] = useState<Set<number>>(() => new Set([0]));
 
-  // Shares the React Query cache with Home/Dashboard's identical query.
   const subjectsQuery = useQuery({
     queryKey: ['subjects', claims?.board, claims?.grade],
     enabled: Boolean(claims?.board && claims?.grade),
@@ -73,16 +68,11 @@ export function PracticeModePage() {
     setQIndex(next);
   }
 
-  // Every index that "Try another" is allowed to land on: not the current
-  // question, and — whenever "Next question" is offered — not its target
-  // either, so the two controls can never resolve to the same question.
   function anotherCandidates(total: number, current: number, hasNext: boolean): number[] {
     const excluded = new Set(hasNext ? [current, current + 1] : [current]);
     return Array.from({ length: total }, (_, i) => i).filter((i) => !excluded.has(i));
   }
 
-  // Picks a different question on the same topic, unseen ones first. Only
-  // called when anotherCandidates() is non-empty (see onAnother below).
   function goToAnother() {
     if (!session) return;
     const hasNext = qIndex < session.questions.length - 1;
@@ -143,10 +133,7 @@ export function PracticeModePage() {
 
         {stage === 'brief' && topic && (
           <div className="flex flex-col gap-3">
-            <PreSessionBriefing
-              topic={topic}
-              onStart={() => startSession.mutate(topic.topicId)}
-            />
+            <PreSessionBriefing topic={topic} onStart={() => startSession.mutate(topic.topicId)} />
             <button
               onClick={() => navigate(`/learn/basics?fromTopicId=${topic.topicId}`)}
               className="text-center text-sm font-medium"

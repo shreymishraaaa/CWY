@@ -1,7 +1,3 @@
-/**
- * The third-attempt video must never hand the student an option: they still
- * have an attempt left. The deterministic check behind that, without a model.
- */
 import { describe, expect, it } from 'vitest';
 import { quotesAnOption } from './videoHint';
 
@@ -15,7 +11,6 @@ describe('does a video hint quote an option?', () => {
   it('catches a short option only as a whole token run', () => {
     expect(quotesAnOption('The HCF here is 12', OPTIONS)).toBe(true);
     expect(quotesAnOption('so x = 2 works', OPTIONS)).toBe(true);
-    // "12" inside "120", or "2" inside "Class 12", is not a quote of "12" / "x = 2".
     expect(quotesAnOption('Euclid lemma with 120 and 45', OPTIONS)).toBe(false);
   });
 

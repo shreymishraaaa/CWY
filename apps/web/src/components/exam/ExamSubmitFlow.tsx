@@ -1,5 +1,3 @@
-// (4) Submit flow: gated button → confirmation modal (lists unattempted) →
-// POST submit → navigate to the report (with a skeleton while it generates).
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +21,7 @@ export function ExamSubmitFlow() {
   const unattempted = useMemo(() => {
     return questions
       .map((q, i) => ({ q, num: i + 1 }))
-      .filter(({ q }) => !results[q.id] && !(attempts[q.id]?.length));
+      .filter(({ q }) => !results[q.id] && !attempts[q.id]?.length);
   }, [questions, results, attempts]);
 
   async function confirmSubmit() {
@@ -31,7 +29,6 @@ export function ExamSubmitFlow() {
     setSubmitting(true);
     try {
       await apiPost(`/student-papers/${spId}/submit`);
-      // The report job may take a few seconds; the report page shows a skeleton.
       navigate(`/reports/${spId}`);
     } catch {
       setSubmitting(false);

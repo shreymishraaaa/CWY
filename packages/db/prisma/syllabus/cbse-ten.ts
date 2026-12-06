@@ -1,68 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 10 — Science, AI and Computer Science (Mathematics is in
- * ../curriculum.ts), for the 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own 2026-27 documents, listed on
- * cbseacademic.nic.in/curriculum_2027.html (Secondary Curriculum Part 1, Class X):
- *
- *   - Science          Science (086), Class X 2026-27
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/Science_SecP1_2026-27.pdf
- *                      with NCERT's Science textbook for Class X, Reprint 2026-27
- *                      ncert.nic.in/textbook/pdf/jesc1ps.pdf (contents), jesc101–jesc113.pdf
- *   - AI               Artificial Intelligence (417), Class X, session 2026-2027
- *                      cbseacademic.nic.in/web_material/Curriculum27/Sec/417-AI-X.pdf
- *                      and its Part A, Employability Skills, Class X, session 2026-2027
- *                      cbseacademic.nic.in/web_material/Curriculum27/Sec/EmployabilitySkills-X.pdf
- *   - Computer Science Computer Applications (165), Class X 2026-27
- *                      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart1/Computer_Applications_SecP1X_2026-27.pdf
- *
- * UNITS are each syllabus's own top-level divisions, unnumbered. CHAPTERS are
- * the textbook's chapter titles where there is a textbook (NCERT for Science),
- * and the syllabus's own sub-units where there is not. SUB-TOPICS are the
- * content points the syllabus lists, or the textbook's section headings, at the
- * grain one exam question tests. Practicals, lab exercises, projects, viva,
- * portfolios and internal assessment are left out.
- *
- * Judgement calls, each a place this file is not a transcription:
- *
- *   - Science: CBSE 2026-27 keeps three topics in the syllabus but assesses
- *     them "only formatively", never in the year-end examination: Periodic
- *     Classification of Elements, Evolution, and the electric motor,
- *     electromagnetic induction and electric generator. None is in the
- *     rationalised NCERT textbook (CBSE encloses old NCERT pages as reading
- *     material) and the syllabus points them at the portfolio, so none is
- *     here. Its "Note for Teachers" names them loosely ("Heredity and
- *     Evolution", "Electric Effects of Electric Current"); the unit text is
- *     unambiguous that Heredity itself is examined.
- *   - Science: direct and alternating current are kept under Magnetic Effects
- *     of Electric Current although the rationalised chapter has no section on
- *     them, because the syllabus lists them as examined content. Atmospheric
- *     refraction is kept: it is in the textbook and was never deleted. The
- *     colour of the Sun at sunrise and sunset, which the syllabus excludes, is
- *     not a sub-topic.
- *   - AI: Part A is one unit, Employability Skills, each skill a chapter, named
- *     without the "-II" that only marks it the second year of a two-year
- *     course. Part B's Statistical Data and Advance Python are assessed through
- *     practicals only; they are here because every Part B unit is, with only
- *     their concepts (the Orange Data Mining walk-throughs and the program list
- *     are practical work). Computer Vision and NLP are printed in a theory half
- *     and a practical half; each is one chapter, keeping the concepts of both
- *     (the convolution operator and CNN sit in the practical half) and leaving
- *     out the no-code tool walk-throughs. The first two units split into
- *     chapters at their printed sub-units; the rest are one chapter each.
- *   - AI: unit names keep CBSE's spelling — "Advance Python", "Modeling" — as
- *     printed; "Advanced Concepts of Modeling in AI" is the course table's
- *     form (the detail heading says "Advance").
- *   - Computer Science: CBSE has no Computer Science at Class 10, so this is
- *     Computer Applications (165), the subject a Class 10 school timetables.
- *     It prescribes no textbook, so its chapters are the syllabus's own bullet
- *     points, grouped as Class 10 books title them. Frames appear only in the
- *     lab exercises, so they are not here.
- */
 export const CBSE_TEN: SeedSubject[] = [
-  // ─────────────────────────────── Science (086) ───────────────────────────────
   {
     name: 'Science',
     units: [
@@ -249,7 +187,6 @@ export const CBSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ───────────────────────────── Artificial Intelligence (417) ─────────────────────────────
   {
     name: 'AI',
     units: [
@@ -461,7 +398,6 @@ export const CBSE_TEN: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────── Computer Science — Computer Applications (165) ───────────────────────
   {
     name: 'Computer Science',
     units: [

@@ -1,5 +1,3 @@
-// Today — the focused post-login view. Detailed learning, paper discovery and
-// mastery management remain available in their dedicated sections.
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -49,7 +47,6 @@ export function DashboardPage() {
     return (cards ?? []).filter((c) => new Date(c.dueDate).getTime() <= horizon).length;
   }, [cards]);
 
-  // Progress-derived display values.
   const goalPct = Math.min(100, Math.round((garden.todayXP / DAILY_GOAL) * 100));
   const week = weekActivity(garden);
   const greenCount = byBin.GREEN.length;
@@ -57,9 +54,6 @@ export function DashboardPage() {
   const totalCards = (cards ?? []).length;
   const pctGrown = totalCards > 0 ? Math.round((greenCount / totalCards) * 100) : 0;
   const firstName = claims?.name?.split(' ')[0] || claims?.email?.split('@')[0] || 'there';
-  // Today's set = the real personalized study plan (src/jobs/studyPlan.ts)
-  // when it's loaded; a sane placeholder while it's still fetching/missing so
-  // the card never looks broken.
   const studyPlan = studyPlanQuery.data;
   const setSize = studyPlan ? studyPlan.items.length : Math.max(dueCount, 8);
   const setMinutes = studyPlan
@@ -73,9 +67,6 @@ export function DashboardPage() {
 
   return (
     <StudentPage>
-      {/* ── Context strip ── */}
-      {/* Streak + notifications now live in GardenShell's persistent top strip;
-          this keeps only page-specific context. */}
       <StudentPageHeader
         title="Today"
         subtitle="Clear today’s set to keep your streak."
@@ -93,10 +84,8 @@ export function DashboardPage() {
         }
       />
 
-      {/* A paper a teacher set that is not started yet. Nothing until one is. */}
       <AssignedPapersBanner />
 
-      {/* Homework a teacher sent. Renders nothing until one has. */}
       <HomeworkBanner />
 
       <Card title="Where your concepts stand">
@@ -112,7 +101,6 @@ export function DashboardPage() {
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        {/* ── Main column ── */}
         <div className="flex flex-col gap-5">
           <TodayHero
             name={firstName}
@@ -123,9 +111,6 @@ export function DashboardPage() {
             goalToday={DAILY_GOAL}
           />
 
-          {/* Today's set (the real personalized study plan from
-              src/jobs/studyPlan.ts when loaded, ranked reviews-due-today
-              first, then weakest topics). */}
           <div
             className="relative overflow-hidden rounded-[22px] p-6"
             style={{ background: 'var(--brand-forest)' }}
@@ -167,7 +152,6 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* ── Rail ── */}
         <div className="flex flex-col gap-4">
           <Card>
             <div className="flex flex-col items-center text-center">
@@ -192,8 +176,6 @@ export function DashboardPage() {
             <WeekStrip active={week} />
           </Card>
 
-          {/* Today's nudge — square tile, right under the daily goal, next to
-              the Today hero card in the grid's first row. */}
           <StickyQuote progress={{ streak: garden.streak, dueCount, greenCount }} />
 
           <Card title="Go-Green nudge" info="goGreen">

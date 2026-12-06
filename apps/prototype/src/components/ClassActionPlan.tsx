@@ -1,22 +1,3 @@
-/**
- * The class action plan — one paper, one class, grouped by topic.
- *
- * This is the teacher's half of the report pair. The student's mastery sheet
- * answers "how did I do"; this answers the only two questions a teacher can act
- * on before Monday — WHICH topic do I go back to, and WHO do I go back to it
- * with. So the paper is cut by topic rather than by question order, the topics
- * are ranked, and every row carries the band distribution and the names.
- *
- * It is the schools' printed Teacher Report re-cut to CWY's five bands. The
- * original spends four columns on 90-100 / 60-90 / 0-60 / QNA; those become the
- * five bands plus QNA, because a band already says how the mark was earned and a
- * percentage cannot — 100% on the second attempt is Blue, and the printed report
- * files it next to a first-attempt solve.
- *
- * The bands ARE the reading order, as on the mastery sheet: a topic's heading
- * takes the colour of the middle of the class, and the ranking runs best to
- * worst, with the work lifted back to the top by the "Start here" strip.
- */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -70,19 +51,9 @@ import {
 import { HelplineStack, panelKey, type OpenPanel } from '~/components/HelplineStack';
 import { fontPx } from '@/lib/fontSize';
 
-/**
- * Pink to Green — the teacher reads this sheet the other way round from a
- * student's own copy. Nothing else on the page is worth reordering for that
- * (a proportional strip has no reading order), but every column list, chart
- * and legend below does, so they all read the weakest band first.
- */
 const TEACHER_BIN_ORDER: BinColor[] = [...BIN_ORDER].reverse();
 
-/** The sheet's column order, and the width each one is allowed to take. */
 const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[] = [
-  // Band is a shape, not a word — the glyph and the fill say which one, and the
-  // legend at the foot says what it means. Printing "Orange" beside an orange
-  // triangle on an orange row was the label saying it a third time.
   { key: 'band', label: 'Band', width: 40, align: 'center' },
   { key: 'q', label: 'Q', width: 46 },
   { key: 'mm', label: 'MM', width: 40, align: 'center' },
@@ -91,31 +62,16 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
   { key: 'descriptor', label: 'Sub-topic & descriptor', width: 186 },
 ];
 
-// The Next action column is gone: BAND_ACTION says the same sentence in the
-// legend below, once, instead of repeating it on every row of the same band.
 const TAIL: { key: string; label: string; width: number; align?: 'center' }[] = [
   { key: 'qna', label: 'QNA', width: 42, align: 'center' },
   { key: 'names', label: 'Re-teach to these students', width: 204 },
-  // The client asked for four helpline COLUMNS here. Four of them cost ~184px
-  // and put the sheet back into sideways scrolling, which they asked for in the
-  // same breath not to do. One column carrying all four openers costs 150px and
-  // keeps both asks — the four are still per question, still on the right, and
-  // each still opens its own panel.
   { key: 'helplines', label: 'Helplines', width: 138 },
 ];
 
-/** Minutes, rounded — a class report is planned in minutes, not seconds. */
 function mins(seconds: number): string {
   return `${Math.round(seconds / 60)}m`;
 }
 
-/**
- * What the paper allowed against what the class spent.
- *
- * The variation is the point, so it is the loud part: over its allocation is
- * the signal that a question cost more of the lesson than it was worth, and
- * well under it usually means they gave up rather than raced.
- */
 function TimeSpent({ allocated, average }: { allocated: number; average: number }) {
   if (!average) {
     return (
@@ -143,18 +99,6 @@ function TimeSpent({ allocated, average }: { allocated: number; average: number 
   );
 }
 
-/**
- * The share of the class in each band, as a number.
- *
- * The ramp above it is a proportional strip, which answers "roughly how much"
- * and nothing else — the counts were only ever in its `aria-label`, so a sighted
- * teacher could not read them at all. Percentages rather than counts because
- * the question is what share of the room, and a room is not always twenty.
- *
- * Rounded by largest remainder so the five add to 100. Five independently
- * rounded percentages that total 99 is the kind of thing a teacher spots and
- * then stops trusting the rest of the sheet over.
- */
 function BandShare({ counts }: { counts: Record<BinColor, number> }) {
   const total = TEACHER_BIN_ORDER.reduce((sum, b) => sum + counts[b], 0);
   if (!total) return null;
@@ -182,7 +126,6 @@ function BandShare({ counts }: { counts: Record<BinColor, number> }) {
   );
 }
 
-/** The four helplines for one question, each opening its own stacked panel. */
 function HelplineCell({
   row,
   onOpen,
@@ -212,7 +155,6 @@ function HelplineCell({
   );
 }
 
-/** One direction of travel through the bands, as shapes rather than words. */
 function WorkOrder({ label, order, note }: { label: string; order: BinColor[]; note?: string }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
@@ -233,7 +175,6 @@ function WorkOrder({ label, order, note }: { label: string; order: BinColor[]; n
   );
 }
 
-/** One band's count on a question. A zero is a dash — see the mastery sheet. */
 function Count({ value, bin }: { value: number; bin: BinColor }) {
   if (!value) {
     return (
@@ -258,14 +199,6 @@ function Count({ value, bin }: { value: number; bin: BinColor }) {
   );
 }
 
-/**
- * Who the re-teach is for.
- *
- * Named, not counted: "8 students" sends a teacher back to the matrix to find
- * out which eight, and that round trip is the reason the printed report lists
- * them. Past half the class the list stops being useful and the instruction
- * changes — that is the original's ORANGE legend, made explicit.
- */
 function ReteachList({
   row,
   onOpenStudent,
@@ -283,9 +216,6 @@ function ReteachList({
   return (
     <>
       {row.wholeClass && (
-        // Half the room or more: this is not a list of names any more, it is
-        // feedback to the whole class at once — the client's "collective
-        // feedback", which is the accurate name for it.
         <span
           className="mb-1 inline-block rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
           style={{ background: 'var(--orange-fill)', color: 'var(--orange-deep)' }}
@@ -322,8 +252,10 @@ function ReteachList({
   );
 }
 
-/** The two re-teach bands' colour stops. */
-const TONE: Record<ReteachBin, { bg: string; border: string; text: string; fill: string; deep: string }> = {
+const TONE: Record<
+  ReteachBin,
+  { bg: string; border: string; text: string; fill: string; deep: string }
+> = {
   PINK: {
     bg: 'var(--pink-bg)',
     border: 'var(--pink-border)',
@@ -340,7 +272,6 @@ const TONE: Record<ReteachBin, { bg: string; border: string; text: string; fill:
   },
 };
 
-/** What each group means, and what to do with it. Pink first: it is the worse. */
 const SPLIT: { bin: ReteachBin; title: string; meaning: string }[] = [
   {
     bin: 'PINK',
@@ -454,14 +385,6 @@ function BandGroup({
   );
 }
 
-/**
- * The class bifurcated into Pink and Orange — who the teacher goes back to.
- *
- * The per-question "Re-teach to" lists answer "who, for this question"; this
- * answers "who, for this paper", which is the list a teacher calls a group
- * from. Each child appears once, under the worse band they reached, with every
- * question that put them there.
- */
 function BandSplit({
   data,
   onOpenStudent,
@@ -504,14 +427,8 @@ function BandSplit({
 interface TopicBandDatum {
   topicId: string;
   topicName: string;
-  /** Raw answers per band — what the tooltip reports. */
   counts: Record<BinColor, number>;
-  /** How many answers are behind this bar. */
   total: number;
-  // The BARS carry share, not count. A topic with five questions used to draw a
-  // bar two and a half times the length of a three-question topic at identical
-  // class performance, and length is the one thing a stacked bar invites you to
-  // compare across rows. The counts live on, in the tooltip and in the sheet.
   GREEN: number;
   PURPLE: number;
   BLUE: number;
@@ -538,20 +455,6 @@ function BandTooltip({ active, payload }: TooltipProps<number, string>) {
   );
 }
 
-/**
- * How the class split across the five bands, topic by topic.
- *
- * Every row already carries a `BandRamp` proportional strip, but a strip has
- * no axis and no per-band count on hover — this is the one place on the sheet
- * a teacher can read "6 of 22 in Pink on Trigonometry" without doing the sum
- * by eye. Stacked Pink nearest the axis, Green furthest — the teacher's own
- * reading order, same as the rest of this sheet.
- *
- * Every bar runs 0–100%, because the question the title asks — how did the
- * class SPLIT, topic by topic — is a part-to-whole one, and topics carry
- * different numbers of questions. On counts, the longest bar meant the topic
- * with the most questions on the paper, which is not a fact about the class.
- */
 function TopicBandChart({ topics }: { topics: ClassTopicSection[] }) {
   const data: TopicBandDatum[] = topics.map((t) => {
     const total = BIN_ORDER.reduce((sum, b) => sum + t.binCounts[b], 0) || 1;
@@ -628,12 +531,8 @@ export function ClassActionPlan({
   onOpenStudent,
 }: {
   paperId: string;
-  /** Every name on the sheet opens that child's own report. */
   onOpenStudent?: (studentId: string) => void;
 }) {
-  // Several panels can be open at once — that is the whole point of the stack.
-  // Keyed per question AND kind, so re-clicking the same opener re-focuses it
-  // rather than stacking a duplicate on top of itself.
   const [panels, setPanels] = useState<OpenPanel[]>([]);
   const openHelpline = (questionId: string, qNumber: number, kind: HelplineKind) =>
     setPanels((prev) => {
@@ -663,476 +562,474 @@ export function ClassActionPlan({
   return (
     <>
       <SheetFrame id="cwy-class-action-plan">
-      {/* ── Name strip ── */}
-      <div
-        className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
-        style={{
-          borderBottom: '1.5px solid var(--border-strong)',
-          background: 'var(--paper-sunk)',
-        }}
-      >
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-          <HeaderField label="Class / Section" value={header.gradeSection} />
-          <HeaderField label="Subject" value={header.subject} />
-          <HeaderField label="Paper" value={header.paperTitle} />
-          <HeaderField label="Paper code" value={header.paperCode} />
-          <HeaderField label="Subject teacher" value={header.subjectTeacher} />
-          <HeaderField label="Class teacher" value={header.classTeacher} />
-          <HeaderField label="Principal" value={header.principal} />
-          <HeaderField label="Date · round" value={`${fmtDate(header.date)} · ${header.round}`} />
-        </div>
-
-        <div className="flex flex-none items-center gap-3">
-          <div className="text-right">
-            <div
-              data-numeric=""
-              className="text-xl font-extrabold leading-none"
-              style={{ color: 'var(--text-strong)' }}
-            >
-              {data.classAveragePercent}
-              <span className="text-sm font-bold" style={{ color: 'var(--ink-3)' }}>
-                % class average
-              </span>
-            </div>
-            <div className="mt-1 w-52">
-              <BandRamp counts={binCounts} />
-              <BandShare counts={binCounts} />
-            </div>
-            <div
-              data-numeric=""
-              className="mt-1 text-fs-10 font-bold uppercase tracking-wide"
-              style={{ color: 'var(--ink-3)' }}
-            >
-              {data.submitted} of {data.totalStudents} uploaded
-            </div>
-          </div>
-          <span
-            className="shrink-0 rounded-full px-3 py-1 text-xs font-bold"
-            style={{ background: 'var(--slab)', color: 'var(--text-on-forest)' }}
-          >
-            Grade {gradeLabel(header.grade)} · {header.board} ·{' '}
-            {MODE_LABEL[header.mode] ?? header.mode}
-          </span>
-        </div>
-      </div>
-
-      <StartHere title="Start here — the weakest topics on this paper" items={data.startHere} />
-
-      {/* ── The ranking ── */}
-      <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
-        <p
-          className="mb-2 text-fs-10 font-bold uppercase tracking-[0.08em]"
-          style={{ color: 'var(--ink-3)' }}
+        <div
+          className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
+          style={{
+            borderBottom: '1.5px solid var(--border-strong)',
+            background: 'var(--paper-sunk)',
+          }}
         >
-          Topics, strongest first
-        </p>
-        <TopicRankBars topics={topics} />
-      </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <HeaderField label="Class / Section" value={header.gradeSection} />
+            <HeaderField label="Subject" value={header.subject} />
+            <HeaderField label="Paper" value={header.paperTitle} />
+            <HeaderField label="Paper code" value={header.paperCode} />
+            <HeaderField label="Subject teacher" value={header.subjectTeacher} />
+            <HeaderField label="Class teacher" value={header.classTeacher} />
+            <HeaderField label="Principal" value={header.principal} />
+            <HeaderField label="Date · round" value={`${fmtDate(header.date)} · ${header.round}`} />
+          </div>
 
-      {/* ── One block per topic ── */}
-      {topics.map((topic, index) => (
-        <div key={topic.topicId} style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
-          <TopicHeading
-            index={index + 1}
-            topicName={topic.topicName}
-            averagePercent={topic.averagePercent}
-            bin={topic.bin}
-            right={
-              <span className="hidden w-32 sm:block">
-                <BandRamp counts={topic.binCounts} height={8} />
-              </span>
-            }
-          />
-
-          {/* Desktop: the ruled grid. */}
-          <div className="hidden overflow-x-auto sm:block">
-            <table
-              className="text-left text-fs-12.5"
-              style={{ borderCollapse: 'separate', borderSpacing: 0, minWidth: '100%' }}
+          <div className="flex flex-none items-center gap-3">
+            <div className="text-right">
+              <div
+                data-numeric=""
+                className="text-xl font-extrabold leading-none"
+                style={{ color: 'var(--text-strong)' }}
+              >
+                {data.classAveragePercent}
+                <span className="text-sm font-bold" style={{ color: 'var(--ink-3)' }}>
+                  % class average
+                </span>
+              </div>
+              <div className="mt-1 w-52">
+                <BandRamp counts={binCounts} />
+                <BandShare counts={binCounts} />
+              </div>
+              <div
+                data-numeric=""
+                className="mt-1 text-fs-10 font-bold uppercase tracking-wide"
+                style={{ color: 'var(--ink-3)' }}
+              >
+                {data.submitted} of {data.totalStudents} uploaded
+              </div>
+            </div>
+            <span
+              className="shrink-0 rounded-full px-3 py-1 text-xs font-bold"
+              style={{ background: 'var(--slab)', color: 'var(--text-on-forest)' }}
             >
-              <thead>
-                <tr>
-                  {COLUMNS.map((c) => (
-                    <th
-                      key={c.key}
-                      className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
-                      style={{
-                        width: c.width,
-                        minWidth: c.width,
-                        color: 'var(--ink-2)',
-                        background: 'var(--paper-sunk)',
-                        textAlign: c.align ?? 'left',
-                        borderBottom: '1.5px solid var(--border-strong)',
-                        borderRight: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                  {TEACHER_BIN_ORDER.map((bin) => (
-                    <th
-                      key={bin}
-                      title={`${BIN_LABEL[bin]} — how many of the class landed here`}
-                      className="px-1 py-2 align-bottom"
-                      style={{
-                        width: 46,
-                        minWidth: 46,
-                        background: 'var(--paper-sunk)',
-                        borderBottom: '1.5px solid var(--border-strong)',
-                        borderRight: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <span className="flex flex-col items-center gap-0.5">
-                        <BinGlyph bin={DS_BIN[bin]} size={9} title={null} />
-                        <span
-                          className="text-fs-9 font-bold uppercase tracking-tight"
-                          style={{ color: binRamp(bin).text }}
-                        >
-                          {BIN_LABEL[bin]}
-                        </span>
-                      </span>
-                    </th>
-                  ))}
-                  {TAIL.map((c, i) => (
-                    <th
-                      key={c.key}
-                      className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
-                      style={{
-                        width: c.width,
-                        minWidth: c.width,
-                        color: 'var(--ink-2)',
-                        background: 'var(--paper-sunk)',
-                        textAlign: c.align ?? 'left',
-                        borderBottom: '1.5px solid var(--border-strong)',
-                        borderRight:
-                          i === TAIL.length - 1 ? undefined : '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+              Grade {gradeLabel(header.grade)} · {header.board} ·{' '}
+              {MODE_LABEL[header.mode] ?? header.mode}
+            </span>
+          </div>
+        </div>
 
-              <tbody>
-                {topic.rows.map((row) => {
-                  const ramp = binRamp(row.bin);
-                  const cell = {
-                    background: ramp.bg,
-                    borderBottom: '1px solid var(--border-subtle)',
-                    borderRight: '1px solid var(--border-subtle)',
-                  };
-                  return (
-                    <tr key={row.questionId}>
-                      <td className="px-2 py-2 text-center align-top" style={cell}>
-                        <BinGlyph
-                          bin={DS_BIN[row.bin]}
-                          size={11}
-                          title={`${BIN_LABEL[row.bin]} — ${BAND_ACTION[row.bin]}`}
-                        />
-                      </td>
-                      <td className="px-2 py-2 align-top" style={cell}>
-                        <span
-                          data-numeric=""
-                          className="font-extrabold"
-                          style={{ color: 'var(--text-strong)' }}
-                        >
-                          {row.qNumber}
-                        </span>
-                        <span
-                          className="mt-0.5 block text-fs-10 font-semibold"
-                          style={{ color: 'var(--ink-3)' }}
-                        >
-                          {TYPE_LABEL[row.type] ?? row.type}
-                        </span>
-                      </td>
-                      <td
-                        data-numeric=""
-                        className="px-2 py-2 text-center align-top font-semibold"
-                        style={{ ...cell, color: 'var(--text-body)' }}
-                      >
-                        {row.maxMarks}
-                      </td>
-                      <td
-                        data-numeric=""
-                        className="px-2 py-2 text-center align-top font-extrabold"
-                        style={{ ...cell, color: ramp.text }}
-                      >
-                        {row.averagePercent}
-                      </td>
-                      <td className="px-1 py-2 text-center align-top" style={cell}>
-                        <TimeSpent allocated={row.allocatedSeconds} average={row.averageSeconds} />
-                      </td>
-                      <td className="px-2 py-2 align-top" style={cell}>
-                        <span className="block font-semibold" style={{ color: 'var(--text-body)' }}>
-                          {row.subtopicName}
-                        </span>
-                        <span
-                          className="mt-0.5 block text-fs-11.5"
-                          style={{ color: 'var(--ink-2)' }}
-                        >
-                          {row.descriptor}
-                        </span>
-                        <span
-                          className="mt-1 block text-fs-10.5"
-                          style={{ color: 'var(--ink-3)' }}
-                        >
-                          Common slip: {row.commonError.toLowerCase()}
-                        </span>
-                      </td>
+        <StartHere title="Start here — the weakest topics on this paper" items={data.startHere} />
 
-                      {TEACHER_BIN_ORDER.map((bin) => (
-                        <td key={bin} className="px-1 py-2 text-center align-top" style={cell}>
-                          <Count value={row.binCounts[bin]} bin={bin} />
-                        </td>
-                      ))}
+        <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
+          <p
+            className="mb-2 text-fs-10 font-bold uppercase tracking-[0.08em]"
+            style={{ color: 'var(--ink-3)' }}
+          >
+            Topics, strongest first
+          </p>
+          <TopicRankBars topics={topics} />
+        </div>
 
-                      <td
-                        data-numeric=""
-                        className="px-1 py-2 text-center align-top font-semibold"
+        {topics.map((topic, index) => (
+          <div key={topic.topicId} style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
+            <TopicHeading
+              index={index + 1}
+              topicName={topic.topicName}
+              averagePercent={topic.averagePercent}
+              bin={topic.bin}
+              right={
+                <span className="hidden w-32 sm:block">
+                  <BandRamp counts={topic.binCounts} height={8} />
+                </span>
+              }
+            />
+
+            <div className="hidden overflow-x-auto sm:block">
+              <table
+                className="text-left text-fs-12.5"
+                style={{ borderCollapse: 'separate', borderSpacing: 0, minWidth: '100%' }}
+              >
+                <thead>
+                  <tr>
+                    {COLUMNS.map((c) => (
+                      <th
+                        key={c.key}
+                        className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
                         style={{
-                          ...cell,
-                          color: row.notAttempted ? 'var(--ink-2)' : 'var(--ink-3)',
+                          width: c.width,
+                          minWidth: c.width,
+                          color: 'var(--ink-2)',
+                          background: 'var(--paper-sunk)',
+                          textAlign: c.align ?? 'left',
+                          borderBottom: '1.5px solid var(--border-strong)',
+                          borderRight: '1px solid var(--border-subtle)',
                         }}
                       >
-                        {row.notAttempted || '—'}
-                      </td>
-
-                      <td
-                        className="px-2 py-2 align-top"
-                        style={{ ...cell, borderRight: undefined }}
+                        {c.label}
+                      </th>
+                    ))}
+                    {TEACHER_BIN_ORDER.map((bin) => (
+                      <th
+                        key={bin}
+                        title={`${BIN_LABEL[bin]} — how many of the class landed here`}
+                        className="px-1 py-2 align-bottom"
+                        style={{
+                          width: 46,
+                          minWidth: 46,
+                          background: 'var(--paper-sunk)',
+                          borderBottom: '1.5px solid var(--border-strong)',
+                          borderRight: '1px solid var(--border-subtle)',
+                        }}
                       >
-                        <span className="flex items-start gap-2">
-                          <TickBox label={`Mark ${BAND_ACTION[row.bin]} as done`} />
-                          <span className="flex-1">
-                            <ReteachList row={row} onOpenStudent={onOpenStudent} />
+                        <span className="flex flex-col items-center gap-0.5">
+                          <BinGlyph bin={DS_BIN[bin]} size={9} title={null} />
+                          <span
+                            className="text-fs-9 font-bold uppercase tracking-tight"
+                            style={{ color: binRamp(bin).text }}
+                          >
+                            {BIN_LABEL[bin]}
                           </span>
                         </span>
-                      </td>
-
-                      <td
-                        className="px-2 py-2 align-top"
-                        style={{ ...cell, borderRight: undefined }}
-                      >
-                        <HelplineCell row={row} onOpen={openHelpline} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Phone: the same rows, one card each. */}
-          <div className="sm:hidden">
-            {topic.rows.map((row) => {
-              const ramp = binRamp(row.bin);
-              return (
-                <div
-                  key={row.questionId}
-                  className="px-3 py-2.5"
-                  style={{ background: ramp.bg, borderTop: '1px solid var(--border-subtle)' }}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span
-                      data-numeric=""
-                      className="text-sm font-extrabold"
-                      style={{ color: 'var(--text-strong)' }}
-                    >
-                      Q{row.qNumber}
-                      <span
-                        className="ml-1.5 text-fs-10 font-semibold"
-                        style={{ color: 'var(--ink-3)' }}
-                      >
-                        {TYPE_LABEL[row.type] ?? row.type} · {row.maxMarks} marks
-                      </span>
-                    </span>
-                    <span
-                      data-numeric=""
-                      className="text-sm font-extrabold"
-                      style={{ color: ramp.text }}
-                    >
-                      {row.averagePercent}%
-                    </span>
-                  </div>
-
-                  <p
-                    className="mt-0.5 text-fs-12 font-semibold"
-                    style={{ color: 'var(--text-body)' }}
-                  >
-                    {row.subtopicName}
-                  </p>
-                  <p className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
-                    {row.descriptor}
-                  </p>
-
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    {TEACHER_BIN_ORDER.filter((bin) => row.binCounts[bin] > 0).map((bin) => (
-                      <span
-                        key={bin}
-                        className="flex items-center gap-1 text-fs-10 font-bold uppercase tracking-wide"
-                        style={{ color: 'var(--ink-3)' }}
-                      >
-                        {BIN_LABEL[bin]} <Count value={row.binCounts[bin]} bin={bin} />
-                      </span>
+                      </th>
                     ))}
-                    {row.notAttempted > 0 && (
-                      <span
-                        className="text-fs-10 font-bold uppercase tracking-wide"
-                        style={{ color: 'var(--ink-3)' }}
+                    {TAIL.map((c, i) => (
+                      <th
+                        key={c.key}
+                        className="px-2 py-2 align-bottom text-fs-10 font-bold uppercase leading-tight tracking-[0.06em]"
+                        style={{
+                          width: c.width,
+                          minWidth: c.width,
+                          color: 'var(--ink-2)',
+                          background: 'var(--paper-sunk)',
+                          textAlign: c.align ?? 'left',
+                          borderBottom: '1.5px solid var(--border-strong)',
+                          borderRight:
+                            i === TAIL.length - 1 ? undefined : '1px solid var(--border-subtle)',
+                        }}
                       >
-                        QNA {row.notAttempted}
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {topic.rows.map((row) => {
+                    const ramp = binRamp(row.bin);
+                    const cell = {
+                      background: ramp.bg,
+                      borderBottom: '1px solid var(--border-subtle)',
+                      borderRight: '1px solid var(--border-subtle)',
+                    };
+                    return (
+                      <tr key={row.questionId}>
+                        <td className="px-2 py-2 text-center align-top" style={cell}>
+                          <BinGlyph
+                            bin={DS_BIN[row.bin]}
+                            size={11}
+                            title={`${BIN_LABEL[row.bin]} — ${BAND_ACTION[row.bin]}`}
+                          />
+                        </td>
+                        <td className="px-2 py-2 align-top" style={cell}>
+                          <span
+                            data-numeric=""
+                            className="font-extrabold"
+                            style={{ color: 'var(--text-strong)' }}
+                          >
+                            {row.qNumber}
+                          </span>
+                          <span
+                            className="mt-0.5 block text-fs-10 font-semibold"
+                            style={{ color: 'var(--ink-3)' }}
+                          >
+                            {TYPE_LABEL[row.type] ?? row.type}
+                          </span>
+                        </td>
+                        <td
+                          data-numeric=""
+                          className="px-2 py-2 text-center align-top font-semibold"
+                          style={{ ...cell, color: 'var(--text-body)' }}
+                        >
+                          {row.maxMarks}
+                        </td>
+                        <td
+                          data-numeric=""
+                          className="px-2 py-2 text-center align-top font-extrabold"
+                          style={{ ...cell, color: ramp.text }}
+                        >
+                          {row.averagePercent}
+                        </td>
+                        <td className="px-1 py-2 text-center align-top" style={cell}>
+                          <TimeSpent
+                            allocated={row.allocatedSeconds}
+                            average={row.averageSeconds}
+                          />
+                        </td>
+                        <td className="px-2 py-2 align-top" style={cell}>
+                          <span
+                            className="block font-semibold"
+                            style={{ color: 'var(--text-body)' }}
+                          >
+                            {row.subtopicName}
+                          </span>
+                          <span
+                            className="mt-0.5 block text-fs-11.5"
+                            style={{ color: 'var(--ink-2)' }}
+                          >
+                            {row.descriptor}
+                          </span>
+                          <span
+                            className="mt-1 block text-fs-10.5"
+                            style={{ color: 'var(--ink-3)' }}
+                          >
+                            Common slip: {row.commonError.toLowerCase()}
+                          </span>
+                        </td>
+
+                        {TEACHER_BIN_ORDER.map((bin) => (
+                          <td key={bin} className="px-1 py-2 text-center align-top" style={cell}>
+                            <Count value={row.binCounts[bin]} bin={bin} />
+                          </td>
+                        ))}
+
+                        <td
+                          data-numeric=""
+                          className="px-1 py-2 text-center align-top font-semibold"
+                          style={{
+                            ...cell,
+                            color: row.notAttempted ? 'var(--ink-2)' : 'var(--ink-3)',
+                          }}
+                        >
+                          {row.notAttempted || '—'}
+                        </td>
+
+                        <td
+                          className="px-2 py-2 align-top"
+                          style={{ ...cell, borderRight: undefined }}
+                        >
+                          <span className="flex items-start gap-2">
+                            <TickBox label={`Mark ${BAND_ACTION[row.bin]} as done`} />
+                            <span className="flex-1">
+                              <ReteachList row={row} onOpenStudent={onOpenStudent} />
+                            </span>
+                          </span>
+                        </td>
+
+                        <td
+                          className="px-2 py-2 align-top"
+                          style={{ ...cell, borderRight: undefined }}
+                        >
+                          <HelplineCell row={row} onOpen={openHelpline} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="sm:hidden">
+              {topic.rows.map((row) => {
+                const ramp = binRamp(row.bin);
+                return (
+                  <div
+                    key={row.questionId}
+                    className="px-3 py-2.5"
+                    style={{ background: ramp.bg, borderTop: '1px solid var(--border-subtle)' }}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span
+                        data-numeric=""
+                        className="text-sm font-extrabold"
+                        style={{ color: 'var(--text-strong)' }}
+                      >
+                        Q{row.qNumber}
+                        <span
+                          className="ml-1.5 text-fs-10 font-semibold"
+                          style={{ color: 'var(--ink-3)' }}
+                        >
+                          {TYPE_LABEL[row.type] ?? row.type} · {row.maxMarks} marks
+                        </span>
                       </span>
-                    )}
-                  </div>
+                      <span
+                        data-numeric=""
+                        className="text-sm font-extrabold"
+                        style={{ color: ramp.text }}
+                      >
+                        {row.averagePercent}%
+                      </span>
+                    </div>
 
-                  <p className="mt-1.5 text-fs-11" style={{ color: 'var(--ink-2)' }}>
-                    <span data-numeric="">
-                      {mins(row.allocatedSeconds)} set · {mins(row.averageSeconds)} taken
-                    </span>
-                  </p>
-                  <div className="mt-0.5">
-                    <ReteachList row={row} onOpenStudent={onOpenStudent} />
-                  </div>
-                  <div className="mt-1.5">
-                    <HelplineCell row={row} onOpen={openHelpline} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    <p
+                      className="mt-0.5 text-fs-12 font-semibold"
+                      style={{ color: 'var(--text-body)' }}
+                    >
+                      {row.subtopicName}
+                    </p>
+                    <p className="text-fs-11.5" style={{ color: 'var(--ink-2)' }}>
+                      {row.descriptor}
+                    </p>
 
-          {/* ── This chapter's own totals ── */}
-          <div
-            className="grid grid-cols-2 sm:grid-cols-4"
-            style={{
-              borderTop: '1.5px solid var(--border-strong)',
-              background: 'var(--paper-sunk)',
-            }}
-          >
-            <FooterStat label="Chapter average" value={`${topic.averagePercent}%`} />
-            <FooterStat
-              label="Questions to re-teach"
-              value={String(topic.footer.questionsToReteach)}
-              tone={topic.footer.questionsToReteach ? 'var(--orange-text)' : undefined}
-            />
-            <FooterStat label="Peer-ready" value={String(topic.footer.peerReady)} />
-            <FooterStat
-              label="Not attempted"
-              value={String(topic.footer.notAttempted)}
-              tone={topic.footer.notAttempted ? 'var(--pink-text)' : undefined}
-            />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      {TEACHER_BIN_ORDER.filter((bin) => row.binCounts[bin] > 0).map((bin) => (
+                        <span
+                          key={bin}
+                          className="flex items-center gap-1 text-fs-10 font-bold uppercase tracking-wide"
+                          style={{ color: 'var(--ink-3)' }}
+                        >
+                          {BIN_LABEL[bin]} <Count value={row.binCounts[bin]} bin={bin} />
+                        </span>
+                      ))}
+                      {row.notAttempted > 0 && (
+                        <span
+                          className="text-fs-10 font-bold uppercase tracking-wide"
+                          style={{ color: 'var(--ink-3)' }}
+                        >
+                          QNA {row.notAttempted}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-1.5 text-fs-11" style={{ color: 'var(--ink-2)' }}>
+                      <span data-numeric="">
+                        {mins(row.allocatedSeconds)} set · {mins(row.averageSeconds)} taken
+                      </span>
+                    </p>
+                    <div className="mt-0.5">
+                      <ReteachList row={row} onOpenStudent={onOpenStudent} />
+                    </div>
+                    <div className="mt-1.5">
+                      <HelplineCell row={row} onOpen={openHelpline} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div
+              className="grid grid-cols-2 sm:grid-cols-4"
+              style={{
+                borderTop: '1.5px solid var(--border-strong)',
+                background: 'var(--paper-sunk)',
+              }}
+            >
+              <FooterStat label="Chapter average" value={`${topic.averagePercent}%`} />
+              <FooterStat
+                label="Questions to re-teach"
+                value={String(topic.footer.questionsToReteach)}
+                tone={topic.footer.questionsToReteach ? 'var(--orange-text)' : undefined}
+              />
+              <FooterStat label="Peer-ready" value={String(topic.footer.peerReady)} />
+              <FooterStat
+                label="Not attempted"
+                value={String(topic.footer.notAttempted)}
+                tone={topic.footer.notAttempted ? 'var(--pink-text)' : undefined}
+              />
+            </div>
+            <div
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
+              style={{
+                borderTop: '1px solid var(--border-subtle)',
+                background: 'var(--brand-lime-soft)',
+              }}
+            >
+              <span
+                className="text-fs-11 font-bold uppercase tracking-[0.06em]"
+                style={{ color: 'var(--brand-ink)' }}
+              >
+                Marks waiting for this chapter
+              </span>
+              <span
+                data-numeric=""
+                className="text-base font-extrabold leading-none"
+                style={{ color: 'var(--brand-ink)' }}
+              >
+                {topic.footer.marksLost}
+              </span>
+              <span className="text-xs" style={{ color: 'var(--ink-2)' }}>
+                {topic.footer.marksLostNote}
+              </span>
+            </div>
           </div>
-          <div
-            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
-            style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--brand-lime-soft)' }}
+        ))}
+
+        <div
+          className="mt-4 px-4 py-2.5"
+          style={{
+            borderTop: '1.5px solid var(--border-strong)',
+            borderBottom: '1.5px solid var(--border-strong)',
+            background: 'var(--slab)',
+          }}
+        >
+          <h3
+            className="text-xs font-bold uppercase tracking-[0.08em]"
+            style={{ color: 'var(--text-on-forest)' }}
           >
-            <span
-              className="text-fs-11 font-bold uppercase tracking-[0.06em]"
-              style={{ color: 'var(--brand-ink)' }}
-            >
-              Marks waiting for this chapter
-            </span>
-            <span
-              data-numeric=""
-              className="text-base font-extrabold leading-none"
-              style={{ color: 'var(--brand-ink)' }}
-            >
-              {topic.footer.marksLost}
-            </span>
-            <span className="text-xs" style={{ color: 'var(--ink-2)' }}>
-              {topic.footer.marksLostNote}
-            </span>
+            Overall — the whole paper
+          </h3>
+        </div>
+
+        <div
+          className="grid grid-cols-3 sm:grid-cols-6"
+          style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
+        >
+          <FooterStat label="Class average" value={`${data.classAveragePercent}%`} />
+          <FooterStat label="Uploaded" value={`${data.submitted}/${data.totalStudents}`} />
+          <FooterStat
+            label="Topics to re-teach"
+            value={String(footer.topicsToReteach)}
+            tone={footer.topicsToReteach ? 'var(--orange-text)' : undefined}
+          />
+          <FooterStat
+            label="Questions to re-teach"
+            value={String(footer.questionsToReteach)}
+            tone={footer.questionsToReteach ? 'var(--orange-text)' : undefined}
+          />
+          <FooterStat label="Peer-ready" value={String(footer.peerReady)} />
+          <FooterStat
+            label="Not attempted"
+            value={String(footer.notAttempted)}
+            tone={footer.notAttempted ? 'var(--pink-text)' : undefined}
+          />
+        </div>
+
+        <BandSplit data={data} onOpenStudent={onOpenStudent} />
+
+        <div
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3"
+          style={{
+            borderTop: '1.5px solid var(--border-strong)',
+            background: 'var(--brand-lime-soft)',
+          }}
+        >
+          <span
+            className="text-xs font-bold uppercase tracking-[0.08em]"
+            style={{ color: 'var(--brand-ink)' }}
+          >
+            Marks waiting for this class
+          </span>
+          <span
+            data-numeric=""
+            className="text-xl font-extrabold leading-none"
+            style={{ color: 'var(--brand-ink)' }}
+          >
+            {footer.marksLost}
+          </span>
+          <span className="text-xs" style={{ color: 'var(--ink-2)' }}>
+            {footer.marksLostNote}
+          </span>
+        </div>
+
+        <BandLegend actions={BAND_ACTION_FULL} order={TEACHER_BIN_ORDER} />
+
+        <div
+          className="flex flex-col gap-1.5 px-4 py-3 text-fs-11"
+          style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--paper-sunk)' }}
+        >
+          <p style={{ color: 'var(--ink-2)' }}>{STANDING_NOTE}</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <WorkOrder label="You work" order={WORK_ORDER.teacher} />
+            <WorkOrder label="They work" order={WORK_ORDER.student} note={WORK_ORDER.studentNote} />
           </div>
         </div>
-      ))}
-
-      {/* ── Overall: the whole paper, after every chapter's own report ── */}
-      <div
-        className="mt-4 px-4 py-2.5"
-        style={{
-          borderTop: '1.5px solid var(--border-strong)',
-          borderBottom: '1.5px solid var(--border-strong)',
-          background: 'var(--slab)',
-        }}
-      >
-        <h3
-          className="text-xs font-bold uppercase tracking-[0.08em]"
-          style={{ color: 'var(--text-on-forest)' }}
-        >
-          Overall — the whole paper
-        </h3>
-      </div>
-
-      <div
-        className="grid grid-cols-3 sm:grid-cols-6"
-        style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
-      >
-        <FooterStat label="Class average" value={`${data.classAveragePercent}%`} />
-        <FooterStat label="Uploaded" value={`${data.submitted}/${data.totalStudents}`} />
-        <FooterStat
-          label="Topics to re-teach"
-          value={String(footer.topicsToReteach)}
-          tone={footer.topicsToReteach ? 'var(--orange-text)' : undefined}
-        />
-        <FooterStat
-          label="Questions to re-teach"
-          value={String(footer.questionsToReteach)}
-          tone={footer.questionsToReteach ? 'var(--orange-text)' : undefined}
-        />
-        <FooterStat label="Peer-ready" value={String(footer.peerReady)} />
-        <FooterStat
-          label="Not attempted"
-          value={String(footer.notAttempted)}
-          tone={footer.notAttempted ? 'var(--pink-text)' : undefined}
-        />
-      </div>
-
-      <BandSplit data={data} onOpenStudent={onOpenStudent} />
-
-      <div
-        className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3"
-        style={{
-          borderTop: '1.5px solid var(--border-strong)',
-          background: 'var(--brand-lime-soft)',
-        }}
-      >
-        <span
-          className="text-xs font-bold uppercase tracking-[0.08em]"
-          style={{ color: 'var(--brand-ink)' }}
-        >
-          Marks waiting for this class
-        </span>
-        <span
-          data-numeric=""
-          className="text-xl font-extrabold leading-none"
-          style={{ color: 'var(--brand-ink)' }}
-        >
-          {footer.marksLost}
-        </span>
-        <span className="text-xs" style={{ color: 'var(--ink-2)' }}>
-          {footer.marksLostNote}
-        </span>
-      </div>
-
-      <BandLegend actions={BAND_ACTION_FULL} order={TEACHER_BIN_ORDER} />
-
-      {/* The two things the five band lines above do not say: what is true of
-          every band, and what order to do them in. The order differs by who is
-          reading — that is the point of printing both. */}
-      <div
-        className="flex flex-col gap-1.5 px-4 py-3 text-fs-11"
-        style={{ borderTop: '1px solid var(--border-subtle)', background: 'var(--paper-sunk)' }}
-      >
-        <p style={{ color: 'var(--ink-2)' }}>{STANDING_NOTE}</p>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <WorkOrder label="You work" order={WORK_ORDER.teacher} />
-          <WorkOrder label="They work" order={WORK_ORDER.student} note={WORK_ORDER.studentNote} />
-        </div>
-      </div>
       </SheetFrame>
 
-      {/* ── Graphical analysis ── */}
       <SheetFrame id="cwy-class-action-plan-chart">
         <div className="px-4 py-3" style={{ borderBottom: '1.5px solid var(--border-strong)' }}>
           <h3 className="text-sm font-bold" style={{ color: 'var(--text-strong)' }}>

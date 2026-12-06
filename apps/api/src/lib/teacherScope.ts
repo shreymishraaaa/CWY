@@ -14,51 +14,12 @@ import {
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
 
-/**
- * What a member of staff may READ about a class's work.
- *
- * A teacher's scope is per classroom, applied to results: a paper is set FOR a
- * classroom, and read by its author, that classroom's teachers of that
- * subject, and the school admin. So every report a teacher opens is a
- * (paper × classroom) pair, and the caller must hold the paper's subject IN
- * THAT CLASSROOM. Holding it in 10-A says nothing about 10-B.
- *
- * Subjects are matched by id OR name. A seeded paper's subject is one academic
- * year's row, and a class can run another year's; the existing paper guard in
- * the teacher router falls back to the name for the same reason.
- *
- * "Reads everything" is a capability, not a role name: whoever holds
- * `read:tenant-students` here (a school admin, or a platform operator inside an
- * audited support action) reads every class in THIS workspace and no other.
- *
- * The class teacher is the one widening, and it is a relationship to a ROOM,
- * not a role: the class teacher of 10-A reads every subject's work in 10-A —
- * at a parents' evening they answer for all of it — and in 10-B, where they may
- * take Mathematics only, they read Mathematics only.
- *
- * The class and paper rules themselves live in @cwy/core (`staffScope.ts`),
- * where the worker's review email reads them too; this file turns a request
- * into a reader and a year, and keeps the checks only a request asks.
- */
-
 export { classroomsOfYear, type HeldClassroom, type TeacherYear };
 
 export function readsWholeTenant(req: Request): boolean {
   return can(capabilityContext(req), 'read:tenant-students');
 }
 
-/**
- * The academic year a teacher-console read is about.
- *
- * The school's current year unless the caller asked for another (`?year=`) —
- * or named a classroom, which carries its own year, so a link into last
- * year's class report keeps working without the client also passing the year.
- * Null for a year that does not exist.
- *
- * Only the current year is writable. A previous year's classes are archived
- * and their enrolments ended when the school started the next one; reading
- * them is how a teacher goes back for last year's papers.
- */
 export async function teacherYear(
   req: Request,
   query: { year?: string; classroomId?: string } = {},
@@ -83,22 +44,15 @@ export async function teacherYear(
   return year ? { ...year, current: false } : null;
 }
 
-/** The request's reader: who is asking, in which workspace, and how widely. */
 export function readerOf(req: Request): StaffReader {
   return {
     tenantId: req.tenant!.id,
-    // A whole-tenant reader acting through support has no membership here;
-    // it reads every room regardless, so an empty id simply matches nothing.
     membershipId: req.membership?.id ?? '',
     userId: req.user!.id,
     wholeTenant: readsWholeTenant(req),
   };
 }
 
-/**
- * The classrooms this caller may read in a cohort — the school's current year
- * unless `year` says otherwise. See `heldClassroomsFor` in @cwy/core.
- */
 export async function heldClassrooms(
   req: Request,
   filter: { board?: Board; grade?: Grade; year?: TeacherYear } = {},
@@ -108,7 +62,6 @@ export async function heldClassrooms(
   return heldClassroomsFor(readerOf(req), { ...filter, year });
 }
 
-/** Every (paper × classroom) this caller may read. See `readableTargetsFor` in @cwy/core. */
 export async function readableTargets(
   req: Request,
   filter: { board?: Board; grade?: Grade; classroomId?: string; year?: TeacherYear },
@@ -118,18 +71,6 @@ export async function readableTargets(
   return readableTargetsFor(readerOf(req), { ...filter, year });
 }
 
-/**
- * May the caller read this paper as this classroom sat it?
- *
- * The paper must be visible in this workspace, the classroom must be this
- * workspace's and of the paper's cohort, and a paper set for a class is read
- * only for that class. Then: a whole-tenant reader, the class's class teacher,
- * the paper's author, or someone holding its subject in the class.
- *
- * An archived classroom still answers: it is last year's, and its reports are
- * exactly what a teacher goes back to a previous year to read. Nothing here
- * writes, so read-only needs no further check.
- */
 export async function canReadPaperClass(
   req: Request,
   paperId: string,
@@ -172,14 +113,6 @@ export async function canReadPaperClass(
   );
 }
 
-/**
- * The subjects the caller may read for ONE student, or null for all of them.
- *
- * The student themselves, a whole-tenant reader and the child's class teacher
- * see everything. A subject teacher sees what they hold in the classes that
- * child is enrolled in — so the child's Mathematics teacher does not get their
- * English marks.
- */
 export async function subjectsReadableForStudent(
   req: Request,
   studentId: string,
@@ -204,7 +137,6 @@ export async function subjectsReadableForStudent(
   return new Set(scope.map((s) => s.subject.name));
 }
 
-/** The class a student is enrolled in for a cohort, if any. */
 export async function classroomOfStudent(
   tenantId: string,
   studentId: string,

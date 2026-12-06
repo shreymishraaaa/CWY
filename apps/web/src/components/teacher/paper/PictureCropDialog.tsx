@@ -1,7 +1,3 @@
-// Crop and turn one question picture. It works on what the picture was cut
-// from — the page of the uploaded paper, or the teacher's own photo — so a cut
-// can be drawn wider again as well as tighter. Drag the frame or its handles,
-// or drag across the picture to draw a new frame.
 import {
   useEffect,
   useRef,
@@ -12,7 +8,6 @@ import {
 import { Button } from '@/components/ds';
 import { WHOLE, turnBox, turned, type Box, type Turn } from '@/lib/questionPictures';
 
-/** The smallest frame, in thousandths of the picture: a little more than a tick box. */
 const MIN = 20;
 
 type Grip = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move' | 'new';
@@ -30,7 +25,6 @@ const HANDLES: { grip: Grip; style: CSSProperties; cursor: string }[] = [
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
 
-/** The frame after a drag of (dy, dx) thousandths on `grip`, kept on the picture. */
 function dragged(start: Box, grip: Grip, dy: number, dx: number, origin: [number, number]): Box {
   let [ymin, xmin, ymax, xmax] = start;
   if (grip === 'new') {
@@ -62,7 +56,6 @@ export function PictureCropDialog({
   onCancel,
   onSave,
 }: {
-  /** What the picture is cut from. */
   url: string;
   initialBox: Box;
   initialTurn: Turn;
@@ -81,7 +74,6 @@ export function PictureCropDialog({
     null,
   );
 
-  // Reading the picture, not writing anything: a GET of a signed URL.
   useEffect(() => {
     let live = true;
     fetch(url, { cache: 'no-store' })
@@ -102,7 +94,6 @@ export function PictureCropDialog({
 
   useEffect(() => () => bitmap?.close(), [bitmap]);
 
-  // Draw the picture as turned, at its own resolution; CSS fits it to the screen.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !bitmap) return;
@@ -136,7 +127,6 @@ export function PictureCropDialog({
   function end() {
     const current = drag.current;
     drag.current = null;
-    // A click on the picture is not a frame; keep the one there was.
     if (current?.grip === 'new' && (box[2] - box[0] < MIN || box[3] - box[1] < MIN)) {
       setBox(current.start);
     }

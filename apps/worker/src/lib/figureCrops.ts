@@ -1,27 +1,3 @@
-/**
- * Cut a paper's figures out of the uploaded PDF.
- *
- * The paper reader says where each figure is printed — a page and a box, and
- * which option a picture is (`PaperFigureRef`). This renders each page that
- * has one, cuts every figure out (`figureBounds` decides the edges), and
- * stores the cut as the question's picture, so the draft reaches the editor
- * with its figures already in place.
- *
- * Each cut records what it was cut from: the page, stored once as a JPEG, and
- * the frame on it. The editor's crop tool then opens on the whole page with
- * the frame drawn, and the teacher can move it wider as well as tighter. The
- * page itself never reaches a student — publishing keeps only the cut.
- *
- * Nothing here fails a paper. A page that will not render, a box with nothing
- * in it, an upload that does not land: that figure stays in `figures`, and the
- * editor tells the teacher which page to take it from — what happened before
- * figures were cut at all.
- *
- * The renderer (pdfjs-dist, drawing on @napi-rs/canvas) is loaded on the first
- * paper that needs it, never at import: a worker that never sees a figure
- * never loads it.
- */
-
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { logger } from '@cwy/config';
@@ -33,22 +9,12 @@ import {
 import { putObject, questionImageKey } from '@cwy/utilities';
 import { figureBounds, inkMask, type Rect } from './figureBounds';
 
-/** A page is drawn this wide: about 190 dpi on A4, sharp for a diagram's labels. */
 const PAGE_WIDTH_PX = 1600;
-/**
- * How far above and below the reader's box the page is read, as a share of its
- * height: room for the rest of a shape the box clipped, and a label beside it.
- */
 const MAX_GROW = 0.08;
-/** How close a label sits to its figure, as a share of the page's width. */
 const NEAR = 0.01;
-/** The largest a label is, either way, as a share of the page's width. */
 const LABEL = 0.03;
-/** White kept around a cut, in pixels. */
 const PAD_PX = 8;
-/** A cut smaller than this either way is a speck, not a figure. */
 const MIN_CUT_PX = 16;
-/** The page each cut is taken from, kept for re-cropping: JPEG at this quality. */
 const PAGE_JPEG_QUALITY = 82;
 
 type Pdfjs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -58,17 +24,11 @@ type Canvas = import('@napi-rs/canvas').Canvas;
 interface Renderer {
   pdfjs: Pdfjs;
   canvas: CanvasModule;
-  /** Where pdf.js reads its standard fonts and image decoders: a path ending in "/". */
   assets: string;
 }
 
 let renderer: Promise<Renderer> | null = null;
 
-/**
- * The renderer, loaded once; null (logged) when it cannot be. A failure is not
- * remembered: a worker that started before its packages were installed must
- * not stay blind to figures until it restarts.
- */
 async function loadRenderer(): Promise<Renderer | null> {
   renderer ??= (async () => {
     const require = createRequire(import.meta.url);
@@ -77,7 +37,6 @@ async function loadRenderer(): Promise<Renderer | null> {
       import('pdfjs-dist/legacy/build/pdf.mjs'),
       import('@napi-rs/canvas'),
     ]);
-    // pdf.js wants URL-shaped paths: forward slashes and a trailing one.
     return { pdfjs, canvas, assets: `${root.split(path.sep).join('/')}/` };
   })();
   try {
@@ -92,7 +51,6 @@ async function loadRenderer(): Promise<Renderer | null> {
   }
 }
 
-/** Who the cuts belong to: the workspace and the person who uploaded the paper. */
 export interface FigureOwner {
   tenantId: string;
   userId: string;
@@ -100,24 +58,17 @@ export interface FigureOwner {
 
 type CropRow = { index: number; figures?: PaperFigureRef[]; images?: QuestionImageItem[] };
 
-/** One figure's cut, before it is uploaded. */
 interface Cut {
   row: number;
   figure: PaperFigureRef;
   png: Buffer;
   width: number;
   height: number;
-  /** The frame on the page, [ymin, xmin, ymax, xmax] in thousandths of it. */
   box: [number, number, number, number];
 }
 
 const thousandths = (v: number, of: number) => Math.round((v / of) * 1000);
 
-/**
- * The rows with their figures cut out: each cut appended to `images` (the
- * question's own, or an option's), and only what could not be cut left in
- * `figures`. Rows without figures come back as they were.
- */
 export async function withFigureCrops<T extends CropRow>(
   rows: T[],
   pdf: Buffer,
@@ -130,8 +81,6 @@ export async function withFigureCrops<T extends CropRow>(
   if (!tools) return rows;
 
   const started = Date.now();
-  // A copy: pdf.js takes ownership of what it is given, and the caller still
-  // needs the paper's bytes for the similar questions.
   const task = tools.pdfjs.getDocument({
     data: new Uint8Array(pdf),
     standardFontDataUrl: `${tools.assets}standard_fonts/`,
@@ -139,7 +88,6 @@ export async function withFigureCrops<T extends CropRow>(
     verbosity: 0,
   });
   const cuts: Cut[] = [];
-  // Each page a cut came from: its key, and its upload, started as soon as it is cut.
   const pageStores = new Map<number, { key: string; upload: Promise<void> }>();
   try {
     const doc = await task.promise;
@@ -148,8 +96,6 @@ export async function withFigureCrops<T extends CropRow>(
       .sort((a, b) => a - b);
 
     for (const pageNumber of pages) {
-      // A paper with a figure on every page still finishes; the rest are
-      // left for the teacher, which is no worse than before.
       if (Date.now() > deadline) break;
       try {
         const page = await doc.getPage(pageNumber);
@@ -162,7 +108,6 @@ export async function withFigureCrops<T extends CropRow>(
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
-        // pdf.js is typed for the DOM's canvas; @napi-rs/canvas is its Node stand-in.
         await page.render({ canvas, canvasContext: ctx, viewport } as unknown as Parameters<
           typeof page.render
         >[0]).promise;
@@ -183,7 +128,6 @@ export async function withFigureCrops<T extends CropRow>(
           const upload = canvas
             .encode('jpeg', PAGE_JPEG_QUALITY)
             .then((jpeg) => putObject(key, jpeg, 'image/jpeg'));
-          // Settled below; never an unhandled rejection meanwhile.
           upload.catch(() => undefined);
           pageStores.set(pageNumber, { key, upload });
         }
@@ -203,8 +147,6 @@ export async function withFigureCrops<T extends CropRow>(
     void task.destroy();
   }
 
-  // Upload every cut, and the pages they came from. A cut whose page did not
-  // land keeps no source; a cut that did not land stays a figure to add.
   const pagesLanded = new Set<number>();
   await Promise.all(
     [...pageStores].map(([page, { upload }]) =>
@@ -277,7 +219,6 @@ export async function withFigureCrops<T extends CropRow>(
   });
 }
 
-/** One figure's cut from a rendered page, or null when its box holds no figure. */
 async function cutFigure(
   tools: Renderer,
   page: Canvas,
@@ -286,9 +227,6 @@ async function cutFigure(
   figure: PaperFigureRef,
 ): Promise<Omit<Cut, 'row' | 'figure'> | null> {
   const [ymin, xmin, ymax, xmax] = figure.box;
-  // The page's whole width, and a band above and below the box: room for the
-  // rest of a shape the box clipped, and every line of text the box reached
-  // into at its full length — a fragment of a line can look like a label.
   const region: Rect = {
     x0: 0,
     y0: Math.max(0, Math.floor((ymin / 1000 - MAX_GROW) * H)),

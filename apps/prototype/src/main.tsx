@@ -1,5 +1,3 @@
-// First, before any mock store reads its key: clears data a rehearsal on an
-// older build left behind.
 import '~/mock/storageVersion';
 import React from 'react';
 import ReactDOM from 'react-dom/client';

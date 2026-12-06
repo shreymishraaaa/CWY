@@ -1,20 +1,3 @@
-/**
- * The two things a school prints for a paper: the question paper, and the OMR
- * sheet a student marks their answers on.
- *
- * Both render off-screen and only exist on paper (`hidden print:block`); the
- * editor chooses which one a Print shows. Portrait, unlike every other sheet in
- * the prototype — see the named page in `globals.css`.
- *
- * The OMR is built to the call's spec: a paper code the scanner reads, a roll
- * number to bubble, one row of choice bubbles per objective question, and a row
- * of mark circles per subjective one — 0 to the question's marks, in half steps
- * when the paper uses half marks — plus "Filled by" and "Checked by", because
- * the second peer's signature is what makes a peer-marked sheet trustworthy.
- *
- * **No QR yet.** The paper code is printed as digits in boxes, which a person
- * and a scanner can both read; the QR half waits on the dependency decision.
- */
 import { MathText } from '@/components/exam/MathText';
 import { WORD_LIMIT, defaultAllocatedSeconds, type TeamItem } from '~/mock/paperAuthoring';
 
@@ -35,11 +18,6 @@ const SECTION: Record<string, { label: string }> = {
 
 const ink = { color: '#111' };
 
-/**
- * Circles above this stop fitting a row, and the call put subjective questions
- * at 3 marks for that reason. Longer questions still print, with a note: how
- * they should be marked on an OMR is on the open-questions list.
- */
 export const OMR_MAX_CIRCLES = 7;
 
 export function markSteps(marks: number, half: boolean): number[] {
@@ -92,7 +70,6 @@ function SheetHeader({ header, what }: { header: PrintHeader; what: string }) {
   );
 }
 
-/** The question paper, grouped into sections by type, CBSE style. */
 export function PrintablePaper({ header, items }: { header: PrintHeader; items: TeamItem[] }) {
   const totalMarks = items.reduce((s, i) => s + (i.marks ?? 0), 0);
   const minutes = Math.round(
@@ -102,11 +79,6 @@ export function PrintablePaper({ header, items }: { header: PrintHeader; items: 
       0,
     ) / 60,
   );
-  // Printed in the teacher's order, numbered as the class report numbers them —
-  // a paper that says "5" where the report says "Q4" sends a teacher hunting.
-  // So sections appear only when she has SET the paper in sections (each type
-  // in one run); regrouping a mixed paper would have to renumber it. The first
-  // cut did regroup, and printed Section A as questions 2, 3 and 7.
   const runs: { type: string; rows: TeamItem[] }[] = [];
   for (const item of items) {
     const type = item.type ?? 'SHORT_DESC';
@@ -181,12 +153,9 @@ function Bubble({ label }: { label: string }) {
   );
 }
 
-/** The OMR sheet: roll number, objective bubbles, subjective mark circles, two signatures. */
 export function OmrSheet({ header, items }: { header: PrintHeader; items: TeamItem[] }) {
   const objective = items.filter((i) => i.type === 'MCQ');
   const subjective = items.filter((i) => i.type !== 'MCQ');
-  // Half marks anywhere on the paper means half-mark circles on every row, so
-  // a checker never has to guess which rows allow them.
   const half = items.some((i) => (i.marks ?? 0) % 1 !== 0);
   const overflow = subjective.filter((i) => markSteps(i.marks ?? 0, half).length > OMR_MAX_CIRCLES);
 

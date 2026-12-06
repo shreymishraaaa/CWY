@@ -1,60 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 12 — English (Core), History and Political Science, for the
- * 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own Senior School Curriculum 2026-27, listed at
- * cbseacademic.nic.in/curriculum_2027.html, and only its CLASS XII part — each
- * of the academic documents spans Classes XI and XII:
- *
- *   - English Core (301)       cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/English_core_SecP2_2026-27.pdf
- *   - History (027)            cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/History_SecP2_2026-27.pdf
- *   - Political Science (028)  cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/PoliticalScience_SecP2_2026-27.pdf
- *
- * Titles and section headings are checked against NCERT's rationalised books,
- * Reprint 2026-27 (ncert.nic.in/textbook/pdf/): Flamingo and Vistas
- * (lefl1ps.pdf, levt1ps.pdf, contents pages), Themes in Indian History Parts
- * I-III (lehs1ps.pdf and every chapter, lehs101-104, lehs201-204,
- * lehs301-304), Contemporary World Politics (leps1ps.pdf, leps101-106) and
- * Politics in India since Independence (leps2ps.pdf, leps201-208).
- *
- * UNITS are the syllabus's own top-level divisions, unnumbered. CHAPTERS are
- * the NCERT chapters, lessons and poems the syllabus names, and for English
- * each reading and writing task its question paper sets. SUB-TOPICS are the
- * content points the syllabus lists, read against the book's section headings
- * — for a lesson or poem, its themes, characters, message and devices — at the
- * grain one exam question tests. Projects, map work, the assessment of
- * listening and speaking, and internal assessment are left out.
- *
- * Judgement calls, each where the documents allow more than one reading:
- *
- *   - English prints three sections: Reading Skills, Creative Writing Skills,
- *     and Literature (Flamingo with Vistas). Literature is a unit per book,
- *     because the paper asks of each book separately and a school can give
- *     them to two teachers. Flamingo's prose comes before its poetry, as the
- *     syllabus lists them. The letter question offers two kinds of letter, a
- *     job application with a resume and a letter to the editor; each is its
- *     own chapter. Only what the 2026-27 syllabus names is here: no note-making
- *     or summary, and none of the lessons rationalised out of either book.
- *   - History's units are the three books; the chapters are NCERT's twelve
- *     theme titles without their subtitles, which would run past seventy
- *     characters ("Bhakti-Sufi Traditions: Changes in Religious Beliefs and
- *     Devotional Texts"). CBSE prints Theme 3 once as "Kingship, Caste and
- *     Class" and once as "Kinship"; the book's "Kinship" is used. Map work is
- *     its own five marks and is left out. Sub-topics are the book's section
- *     headings, merged where a chapter has more than seven.
- *   - Political Science also prescribes "Added Reference Material", an
- *     annexure of sub-topics beyond the books (Arab Spring, BRICS, UNESCO and
- *     UNICEF, NITI Aayog, India-EU relations, JP, Lohia and Deendayal
- *     Upadhyaya, the 2019 reorganisation of Jammu and Kashmir, NDA III-V).
- *     They are examined, so each sits in the chapter the annexure names,
- *     merged with its neighbours where a chapter would run past seven.
- *   - Spelling is Indian English (Organisations, Globalisation), where the
- *     CBSE document mixes -ise and -ize; NCERT's titles use -ise.
- */
 export const CBSE_TWELVE_HUMANITIES: SeedSubject[] = [
-  // ─────────────────────────────── English (Core) (301) ───────────────────────────────
   {
     name: 'English (Core)',
     units: [
@@ -368,7 +314,6 @@ export const CBSE_TWELVE_HUMANITIES: SeedSubject[] = [
       },
     ],
   },
-  // ─────────────────────────────── History (027) ───────────────────────────────
   {
     name: 'History',
     units: [
@@ -533,7 +478,6 @@ export const CBSE_TWELVE_HUMANITIES: SeedSubject[] = [
       },
     ],
   },
-  // ─────────────────────────────── Political Science (028) ───────────────────────────────
   {
     name: 'Political Science',
     units: [

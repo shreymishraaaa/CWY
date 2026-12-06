@@ -1,12 +1,3 @@
-/**
- * Learn → Class books: the PDFs the school gave the student's class.
- *
- * Read-only on purpose. A principal stocks the shelf from the school console,
- * per class; a student sees the books of the classes they are enrolled in now
- * and opens one in a new tab through a link that lasts five minutes. Leaving a
- * class takes its books off this page — the server re-reads the enrolment for
- * the list and again for every link.
- */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StudentBookDTO } from '@cwy/config/contracts';
@@ -22,7 +13,6 @@ export function BooksPage() {
   const [error, setError] = useState('');
   const [opening, setOpening] = useState<string | null>(null);
 
-  // Grouped by class, in the order the classes first appear (newest book first).
   const byClass = new Map<string, { name: string; books: StudentBookDTO[] }>();
   for (const book of books.data ?? []) {
     const group = byClass.get(book.classroom.id) ?? { name: book.classroom.name, books: [] };

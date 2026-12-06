@@ -1,10 +1,3 @@
-/**
- * `GET /me` answers for the workspace in the URL, not the persona's home one.
- *
- * The console a person lands in is chosen from the membership `/me` reports, so
- * a mock that always reported the home membership let a school admin type
- * `/admin` at the root and be served every school on the platform.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountDTO } from '@cwy/config/contracts';
 import { resolve, setUrlWorkspace } from '~/mock/handlers';
@@ -38,7 +31,6 @@ describe('GET /me', () => {
     const account = getMe();
     expect(account.membership).toBeNull();
     expect(account.tenant?.slug).toBe('cwy');
-    // …while still saying where they DO belong, which is what the chooser lists.
     expect(account.memberships.map((m) => m.tenantSlug)).toEqual([SCHOOL_SLUG]);
   });
 

@@ -1,16 +1,3 @@
-/**
- * Platform console → one school, managed as support.
- *
- * `/admin/schools/:slug/*` renders the SCHOOL console's own pages — curriculum,
- * staff, classes, students, books, activity — for a school the super admin does not
- * belong to. Nothing here re-implements them: the API client sends this school's
- * slug on `/tenant-admin` calls made from under this path (see
- * `supportSchoolSlug`), and the server admits a super admin there as an audited
- * support action. So every rule a school admin is held to, support is held to,
- * because it is the same handler.
- *
- * The school can see it happened: opening this writes to its activity log.
- */
 import { createContext, useContext, useState } from 'react';
 import { NavLink, Outlet, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +13,6 @@ interface SupportSchool {
 
 const SupportSchoolContext = createContext<SupportSchool | null>(null);
 
-/** The school being managed as support, or null on every other screen. */
 export function useSupportSchool(): SupportSchool | null {
   return useContext(SupportSchoolContext);
 }
@@ -39,7 +25,6 @@ interface TenantSummary {
   status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
 }
 
-// In the order a school is set up, because each step reads the one above it.
 const SECTIONS = [
   { to: 'curriculum', label: 'Curriculum' },
   { to: 'staff', label: 'Staff' },
@@ -51,17 +36,10 @@ const SECTIONS = [
 
 export function SupportSchoolLayout() {
   const { slug = '' } = useParams();
-  // Keyed so that moving to another school mounts a fresh scope — see below.
   return <SupportSchoolScope key={slug} slug={slug} />;
 }
 
 function SupportSchoolScope({ slug }: { slug: string }) {
-  // The school console's cache keys carry no workspace — inside a school's own
-  // URL there is only ever one. Here there can be several in one tab, so the
-  // cache is emptied as each school's scope mounts, BEFORE any page below reads
-  // it. A lazy initialiser runs during render, which is why it is used: an
-  // effect runs after the first page has already drawn the last school's roster
-  // under this school's name.
   useState(() => queryClient.removeQueries({ queryKey: ['tenant-admin'] }));
 
   const tenants = useQuery({
@@ -83,8 +61,6 @@ function SupportSchoolScope({ slug }: { slug: string }) {
         empty={<p className="text-sm text-ink-soft">No school at /school/{slug}.</p>}
       >
         {school && school.status !== 'ACTIVE' ? (
-          // A suspended school does not resolve for anyone, support included —
-          // that is what suspension means. Reactivate it to manage it.
           <Card padding="14px 16px">
             <p className="text-sm text-ink">
               <strong>{school.name}</strong> is{' '}

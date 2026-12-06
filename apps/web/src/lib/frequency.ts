@@ -1,7 +1,3 @@
-// Buckets a list of topics/sub-topics into High/Medium/Low "how often this
-// appears in board papers" tiers, relative to the rest of the current list
-// (top/middle/bottom third by rank) — there's no fixed absolute scale for
-// "appears often" across different subjects or topic sets.
 export type FrequencyTier = 'High' | 'Medium' | 'Low';
 
 export function frequencyTiers<T>(items: T[], countOf: (item: T) => number): Map<T, FrequencyTier> {

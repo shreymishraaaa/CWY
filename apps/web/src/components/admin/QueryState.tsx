@@ -1,12 +1,3 @@
-/**
- * Loading and failure states for the admin screens.
- *
- * Exists because of one specific blank page: a platform operator opening a
- * school's workspace. The isolation model refuses them the roster — correctly —
- * so the query 403s, `data` is undefined, and every list rendered nothing at all
- * with no explanation. A blank screen reads as a broken product; "you cannot see
- * this, and here is why" reads as a boundary working.
- */
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ds';
 import { apiErrorMessage } from '@/lib/api';
@@ -14,7 +5,6 @@ import { apiErrorMessage } from '@/lib/api';
 export interface QueryStateProps {
   isPending: boolean;
   error: unknown;
-  /** Rendered when the query succeeded but returned nothing. */
   empty?: ReactNode;
   isEmpty?: boolean;
   children?: ReactNode;

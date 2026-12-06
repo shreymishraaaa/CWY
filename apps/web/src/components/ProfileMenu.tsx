@@ -1,10 +1,3 @@
-// Account menu — an avatar trigger that opens a small popover with the user's
-// identity, a link to Settings, and Log out. One instance, in the shell header,
-// for every role: it used to have a second full-width form at the foot of the
-// sidebar, so where a person signed out from depended on whether their sidebar
-// happened to be collapsed. Closes on outside click / Escape. Purely
-// presentational + navigation; the authoritative account lives in the app's own
-// profile store (see SettingsPage for reads/writes).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { roleLabel, workspaceLabel } from '@/lib/auth';
@@ -19,8 +12,6 @@ export function ProfileMenu() {
   const ref = useRef<HTMLDivElement>(null);
 
   const claims = useClaims();
-  // A school-managed student has no real email — their identity is the roll or
-  // admission number they sign in with, so fall back to their name.
   const email = claims?.email ?? claims?.name ?? '';
   const initial = (email[0] ?? 'U').toUpperCase();
   const role = roleLabel(claims);
@@ -42,9 +33,6 @@ export function ProfileMenu() {
 
   const handleLogout = () => {
     setBusy(true);
-    // signOut() revokes the Keycloak session and then hard-navigates to /login,
-    // so there is nothing to navigate to here. Doing so as well would race that
-    // redirect and could leave the SSO session alive.
     void signOut();
   };
 
@@ -105,10 +93,9 @@ export function ProfileMenu() {
             >
               {email || 'Account'}
             </div>
-            {/* Role first, workspace second: which authority you are acting with
-                matters more than where, and a school admin who has forgotten they
-                are signed in as an admin is the mistake worth preventing. */}
-            <div style={{ fontSize: fontPx(11.5), color: 'var(--text-hint)', marginTop: 2 }}>{role}</div>
+            <div style={{ fontSize: fontPx(11.5), color: 'var(--text-hint)', marginTop: 2 }}>
+              {role}
+            </div>
             {workspace && (
               <div style={{ fontSize: fontPx(11.5), color: 'var(--text-hint)', marginTop: 1 }}>
                 {workspace}
@@ -153,9 +140,6 @@ function MenuItem({
   danger?: boolean;
   disabled?: boolean;
 }) {
-  // Hover lives in `.cwy-menu-option` (globals.css) rather than in React state:
-  // a tap on a touch device fires mouseenter and never fires mouseleave, so the
-  // JS version left the last-tapped row highlighted.
   return (
     <button
       role="menuitem"

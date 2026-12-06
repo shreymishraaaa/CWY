@@ -1,14 +1,3 @@
-/**
- * The teacher's papers, kept across page loads.
- *
- * Switching persona is a full navigation (see `adoptPersona`), so anything held
- * only in module memory is gone by the time the student signs in — which is why
- * a paper a teacher published never reached the class. This is the prototype's
- * stand-in for the database: one localStorage entry, read once at load.
- *
- * Every access is guarded. A private window, blocked storage or the node test
- * runner all answer as "nothing stored", and the prototype starts clean.
- */
 import type { TeacherPaperListItem } from '@cwy/config/contracts';
 import type { MockPaper, MockQuestion } from '~/mock/data';
 import type { TeamItem } from '~/mock/paperAuthoring';
@@ -16,11 +5,8 @@ import type { TeamItem } from '~/mock/paperAuthoring';
 const KEY = 'cwy_prototype_papers';
 
 export interface StoredPapers {
-  /** Papers made in the editor, newest first. */
   created: TeacherPaperListItem[];
-  /** The editor's rows per custom paper id. */
   edits: [string, TeamItem[]][];
-  /** What a publish produced, per custom paper id. */
   published: [string, { paper: MockPaper; questions: MockQuestion[] }][];
 }
 
@@ -44,7 +30,5 @@ export function readPapers(): StoredPapers {
 export function writePapers(state: StoredPapers): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage full or blocked: the paper still works for the rest of this load.
-  }
+  } catch {}
 }

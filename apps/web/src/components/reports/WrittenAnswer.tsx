@@ -1,13 +1,3 @@
-/**
- * A written question's tries, as the student wrote them: each typed reply or
- * uploaded scan, what the scan model read in it — word for word, never
- * corrected — and how sure it was, with the AI's marks and the verdict.
- *
- * One view for everyone who reads a sitting (`GET /reports/:spId/answers/:qid`):
- * the student in the exam, as each try is graded, and on their report; a
- * teacher on the same report, who may also give the marks of a flagged answer
- * or change marks the AI got wrong (`canMark`, decided by the server).
- */
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { writtenPassMark } from '@cwy/config/contracts';
@@ -31,11 +21,6 @@ function marksText(marks: number, maxMarks: number): string {
   return `${marks} of ${maxMarks}`;
 }
 
-/**
- * What the scan model read, exactly as it returned it. Plain text on purpose —
- * not MathText, which would typeset `$…$` and so show the student something
- * other than what was read.
- */
 export function TranscriptBlock({ transcript }: { transcript: string | null }) {
   if (!transcript) {
     return <p className="text-sm text-ink-faint">Nothing could be read in this scan.</p>;
@@ -47,10 +32,6 @@ export function TranscriptBlock({ transcript }: { transcript: string | null }) {
   );
 }
 
-/**
- * Every page of a scanned answer, in order, each opening full size. Shared by
- * the report drawer and the teacher's review queue.
- */
 export function ScanPages({ urls, label }: { urls: readonly string[]; label: string }) {
   if (urls.length === 0) return null;
   return (
@@ -80,7 +61,6 @@ export function ScanPages({ urls, label }: { urls: readonly string[]; label: str
   );
 }
 
-/** One try's scan reading: its confidence and what was read. */
 function ScanReading({ attempt }: { attempt: WrittenAnswerTryDTO }) {
   return (
     <div className="flex flex-col gap-2">
@@ -110,12 +90,6 @@ function verdictText(attempt: WrittenAnswerTryDTO, maxMarks: number, viewer: Vie
     : `${verdict} · AI’s marks: ${marksText(attempt.aiMarks, maxMarks)}`;
 }
 
-/**
- * The student's written tries in the exam, under the question they are on: the
- * marks the AI gave each graded try, and for a scan what was read and how sure
- * the reader was. The bucket, and the share of the marks a closed question
- * keeps, arrive with the ladder (`BinReveal`).
- */
 export function ExamWrittenTries({
   spId,
   questionId,
@@ -123,7 +97,6 @@ export function ExamWrittenTries({
 }: {
   spId: string;
   questionId: string;
-  /** Changes when a try is graded, so the newest marks and reading are fetched. */
   refreshKey: string;
 }) {
   const { data } = useQuery({
@@ -180,7 +153,6 @@ export function ExamWrittenTries({
   );
 }
 
-/** The written answer on the paper's report — the question drawer's section. */
 export function WrittenAnswerPanel({
   spId,
   questionId,
@@ -193,9 +165,7 @@ export function WrittenAnswerPanel({
   const { data, isLoading, isError } = useQuery({
     queryKey: writtenAnswerKey(spId, questionId),
     queryFn: () => apiGet<WrittenAnswerDTO>(`/reports/${spId}/answers/${questionId}`),
-    // The scan links last fifteen minutes; a drawer reopened later fetches new ones.
     staleTime: 5 * 60_000,
-    // A teacher's marks are applied by the worker: watch until they land.
     refetchInterval: (query) =>
       query.state.data?.tries.some((t) => t.reviewReason && t.teacherMarks !== null)
         ? 2_000
@@ -281,10 +251,6 @@ export function WrittenAnswerPanel({
   );
 }
 
-/**
- * A teacher's marks: for a flagged answer (`resolve`, applied by the worker
- * with the bucket that follows) or in place of the AI's (`marks`, at once).
- */
 function MarksForm({ spId, answer }: { spId: string; answer: WrittenAnswerDTO }) {
   const qc = useQueryClient();
   const pending = answer.tries.find((t) => t.attemptId === answer.pendingReviewId) ?? null;

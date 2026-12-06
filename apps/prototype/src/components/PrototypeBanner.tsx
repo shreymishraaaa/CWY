@@ -1,8 +1,3 @@
-/**
- * A persistent "this is a prototype" affordance, and the fastest way to become
- * somebody else — a demo spends most of its time switching roles, and doing that
- * through sign-out → menu → persona is three clicks too many.
- */
 import { useState } from 'react';
 import { PERSONAS, adoptPersona, currentPersona } from '~/mock/personas';
 import { surfaceForRole, surfaceHome } from '@/lib/auth';

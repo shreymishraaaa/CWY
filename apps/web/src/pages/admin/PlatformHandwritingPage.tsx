@@ -1,19 +1,3 @@
-/**
- * The handwriting reader (/admin/handwriting) — the super admin's alone.
- *
- * Upload a picture of handwriting, or take one with the device's camera, and AI
- * reads out what is written, line for line, leaving printed text out. The
- * operator chooses the reader: the model that reads students' answer scans in
- * an exam (the default), or a lighter one. With the camera the view stays live,
- * so a page can be read, moved, and read again; every reading of the visit is
- * listed for comparing, in this tab's memory only.
- *
- * Nothing is kept on the server: the API deletes the picture once it has been
- * read, so reading it again uploads it again.
- *
- * The confidence band is the scan grader's own threshold, so what reads as
- * "hard to read" here is exactly what would send a student's scan to review.
- */
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -36,7 +20,6 @@ const MAX_MB = Math.floor(MAX_IMAGE_BYTES / 1024 / 1024);
 type Stage = 'idle' | 'uploading' | 'reading';
 type Source = 'upload' | 'camera';
 
-/** How each reader is offered. The model's name comes from the API, as it is now. */
 const READER_COPY: Record<Reader, { label: string; hint: string }> = {
   scan: {
     label: 'Student answer model',
@@ -53,16 +36,13 @@ const SOURCE_LABEL: Record<Source, string> = {
   camera: 'Use the camera',
 };
 
-/** Readings kept on the page for comparing; past this the oldest is dropped. */
 const MAX_ATTEMPTS = 20;
 
-/** One reading this visit: what was read, by which reader, and what came back. */
 interface Attempt {
   id: number;
   at: Date;
   source: Source;
   file: File;
-  /** An object URL of the picture, or null for a HEIC a browser cannot draw. */
   thumb: string | null;
   reader: Reader;
   reading?: HandwritingReadingDTO;
@@ -79,7 +59,6 @@ function clock(at: Date): string {
   return at.toTimeString().slice(0, 8);
 }
 
-/** Why a file cannot be read, or null when it can. */
 function fileProblem(file: File): string | null {
   if (!(file.type in UPLOAD_CONTENT_TYPES)) return 'Use a JPEG, PNG, WEBP or HEIC picture.';
   if (file.size > MAX_IMAGE_BYTES) return `That picture is over ${MAX_MB} MB.`;
@@ -88,7 +67,6 @@ function fileProblem(file: File): string | null {
 
 export function PlatformHandwritingPage() {
   const superAdmin = useClaims()?.platformRole === 'PLATFORM_SUPER_ADMIN';
-  // A console that is not yours answers "not found", like every other.
   if (!superAdmin) return <NotFoundPage />;
   return <HandwritingReader />;
 }
@@ -114,8 +92,6 @@ function HandwritingReader() {
   });
   const modelOf = (r: Reader) => readers.data?.find((entry) => entry.reader === r)?.model;
 
-  // Every object URL this page made — the upload preview and each reading's
-  // thumbnail — revoked when the page goes.
   const previewRef = useRef<string | null>(null);
   const thumbsRef = useRef(new Set<string>());
   useEffect(() => {
@@ -148,7 +124,6 @@ function HandwritingReader() {
     onSettled: () => setStage('idle'),
   });
 
-  /** Read one picture — an upload, or a photo just taken — as a new reading of this visit. */
   function readPicture(picked: File, from: Source) {
     if (read.isPending) return;
     const attempt: Attempt = {
@@ -156,7 +131,6 @@ function HandwritingReader() {
       at: new Date(),
       source: from,
       file: picked,
-      // A browser outside Safari cannot draw HEIC; it is still read.
       thumb: picked.type === 'image/heic' ? null : URL.createObjectURL(picked),
       reader,
     };
@@ -280,7 +254,6 @@ function HandwritingReader() {
                     disabled={busy}
                     onChange={(event) => {
                       choose(event.target.files?.[0]);
-                      // Picking the same file again still fires a change.
                       event.target.value = '';
                     }}
                   />
@@ -392,7 +365,6 @@ function ReadingCard({ attempt }: { attempt: Attempt | undefined }) {
     );
   }
 
-  // The model, not the reader's label: the title beside it has room for one line.
   const meta = `${reading.model} · ${(reading.durationMs / 1000).toFixed(1)}s`;
 
   if (reading.withheld) {
@@ -421,10 +393,7 @@ function ReadingCard({ attempt }: { attempt: Attempt | undefined }) {
       await navigator.clipboard.writeText(reading!.text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2_000);
-    } catch {
-      // Clipboard refused (an insecure origin or a denied permission): the
-      // text is still selectable on screen.
-    }
+    } catch {}
   }
 
   return (
@@ -456,7 +425,6 @@ function ReadingCard({ attempt }: { attempt: Attempt | undefined }) {
   );
 }
 
-/** Every reading of this visit, newest first, to compare one photo or model with another. */
 function VisitReadings({
   attempts,
   selectedId,
@@ -529,9 +497,7 @@ function VisitReadings({
   );
 }
 
-/** The reading, with the writer's crossings-out (`~~…~~` from the model) drawn struck through. */
 function Transcript({ text }: { text: string }) {
-  // Splitting on a capturing group puts each struck passage at an odd index.
   const parts = text.split(/~~([\s\S]+?)~~/);
   return (
     <>

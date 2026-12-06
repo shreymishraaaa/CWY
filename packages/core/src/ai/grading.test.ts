@@ -143,7 +143,6 @@ describe('marks', () => {
     if (held >= input.maxMarks) {
       expect(result).toMatchObject({ manualReview: true, errorFlags: ['marks_inconsistent'] });
     } else {
-      // Out of 2, the pass mark is 1: the marks decide, not the model's "wrong".
       expect(result).toMatchObject({ isCorrect: held >= 1, partialMarks: held });
     }
   });
@@ -218,8 +217,6 @@ describe('transcription', () => {
   });
 
   it('copies a drawing by what each line joins, not line by line', () => {
-    // A knockout fixture read line by line came back as stray brackets that
-    // named no match; it is copied as its matches, round by round, as drawn.
     expect(TRANSCRIPTION_RULES).toContain('[Diagram:');
     expect(TRANSCRIPTION_RULES).toContain('[End of diagram]');
     expect(TRANSCRIPTION_RULES).toContain('R2: [3] + (1) → 5');
@@ -227,8 +224,6 @@ describe('transcription', () => {
   });
 
   it('copies a circuit by its wiring and a graph by its plot', () => {
-    // Two circuits, one with the voltmeter in series, once read as the same
-    // list of labels: the wiring is what tells them apart.
     expect(TRANSCRIPTION_RULES).toContain('Voltmeter (V): joined to both ends of Bulb');
     expect(TRANSCRIPTION_RULES).toContain('each point plotted');
   });
@@ -339,7 +334,6 @@ describe('a question with a picture', () => {
     const call = generate.mock.calls[0]![0];
     expect(call.images).toEqual([figure]);
     expect(call.imageLabels).toEqual(['Question figure']);
-    // The default model reads it; the answer-scan model is for a student's copy.
     expect(call.model).toBeUndefined();
     expect(call.timeoutMs).toBe(60_000);
     expect(result).toMatchObject({

@@ -1,23 +1,3 @@
-/**
- * TEMPORARY — "Remove" on a row of the teacher's My papers, asked for while
- * papers are being tried out (December 2026), to be taken away later. It is
- * this file, `RemovePaperButton.tsx` in the web app, and one mount line in
- * `teacher.ts`: removing the feature is deleting the two files and that line.
- *
- * What "remove" does depends on whether students could ever have seen it:
- *
- *  - A paper never published (still being read, failed, or ready to publish)
- *    is deleted. A read still running finds nothing when it ends, and stops.
- *  - A published paper is WITHDRAWN, never deleted (`Paper.withdrawnAt`; its
- *    sittings forbid deleting it): it leaves the teacher's list, and its
- *    students' side entirely — Assigned, homework, their results and reports,
- *    reopening the exam, its review cards (`removedTeacherPaperWhere` in
- *    `lib/access.ts`, and its call sites, each marked TEMPORARY). The rows all
- *    stay, and the teacher's analytics keep the results.
- *
- * Only the teacher who set it, in this workspace, and never a paper of a
- * previous year's class, which is read-only.
- */
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
@@ -29,7 +9,6 @@ import { fail, ok } from '../lib/envelope';
 
 export const teacherPaperRemovalRouter: Router = Router();
 
-/** A class of a previous year: its papers are history, and nothing about them changes. */
 async function classArchived(tenantId: string, classroomId: string | null): Promise<boolean> {
   if (!classroomId) return false;
   const room = await prisma.classroom.findFirst({
@@ -39,10 +18,6 @@ async function classArchived(tenantId: string, classroomId: string | null): Prom
   return Boolean(room?.archivedAt);
 }
 
-/**
- * DELETE /api/v1/teacher/papers/:id — `:id` is a My papers row's id: an
- * upload's (a CustomPaper), or a published paper's that has none.
- */
 teacherPaperRemovalRouter.delete(
   '/papers/:id',
   requireCapability('create:paper'),
@@ -82,7 +57,6 @@ teacherPaperRemovalRouter.delete(
       return ok(res, { removed: true, withdrawn });
     }
 
-    // A published paper from before uploads were kept as rows: withdrawn alone.
     const paper = await prisma.paper.findFirst({
       where: { id, createdBy: teacherId, visibility: 'TENANT', ownerTenantId: tenantId },
       select: { id: true, classroomId: true, withdrawnAt: true },

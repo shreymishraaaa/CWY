@@ -1,27 +1,3 @@
-/**
- * Development accounts, across both tenancy shapes.
- *
- * These go through `auth.api.signUpEmail()` — the real Better Auth signup path —
- * rather than being inserted directly, so credentials hash exactly as they do in
- * production and the matching `Account` row is created correctly. Inserting a
- * `User` by hand produces a row that can never sign in.
- *
- * Seeds two workspaces on purpose, because most tenancy bugs are invisible with
- * only one:
- *
- *   cwy         the first-party B2C tenant (root domain)
- *   dps-rkp     a school tenant, reachable at /school/dps-rkp
- *
- * and gives the same person a membership in both, so "the same student in two
- * workspaces" — the case every unique key had to be widened for — is exercised
- * by simply logging in.
- *
- * Idempotent: an existing email is left alone apart from re-asserting the
- * application columns and memberships, which is what lets the content seed
- * resolve the dev teacher.
- *
- * Not for production. Refuses to run there.
- */
 import { prisma, type Board, type Grade, type MembershipRole } from '@cwy/db';
 import {
   FIRST_PARTY_TENANT_SLUG,
@@ -38,7 +14,6 @@ interface DevMembership {
   board?: Board;
   grade?: Grade;
   subjects?: string[];
-  /** School-local login id. Present only for the school tenant's students. */
   loginId?: string;
   admissionNumber?: string;
 }
@@ -70,8 +45,6 @@ const ACCOUNTS: DevAccount[] = [
     firstName: 'Dev',
     lastName: 'Teacher',
     memberships: [
-      // Canonical Subject.name — teacher scoping resolves these against Subject
-      // rows, so a raw slug here would lock the teacher out of their content.
       { tenantSlug: FIRST_PARTY_TENANT_SLUG, role: 'TEACHER', subjects: ['Mathematics'] },
     ],
   },
@@ -90,8 +63,6 @@ const ACCOUNTS: DevAccount[] = [
     memberships: [{ tenantSlug: SCHOOL_SLUG, role: 'TEACHER', subjects: ['Mathematics'] }],
   },
   {
-    // The interesting one: the SAME person in two workspaces, in two different
-    // cohorts. Every widened unique key exists because of this account.
     email: 'dual@cwy.local',
     password: DEV_PASSWORD,
     firstName: 'Dev',
@@ -110,11 +81,7 @@ const ACCOUNTS: DevAccount[] = [
   },
 ];
 
-/** The two workspaces every dev environment gets. */
 async function ensureTenants(): Promise<void> {
-  // The same function the API runs at startup — one implementation, so a dev
-  // environment and a deployment cannot end up with differently-configured
-  // first-party workspaces.
   await ensureFirstPartyTenant();
 
   await prisma.tenant.upsert({
@@ -124,8 +91,6 @@ async function ensureTenants(): Promise<void> {
       name: 'Delhi Public School, R.K. Puram',
       type: 'SCHOOL',
       status: 'ACTIVE',
-      // Sign-in only. Staff create every account — the safe default, and the one
-      // a school that has not thought about it should get.
       signupPolicy: 'CLOSED',
       teachersMayCreateStudents: true,
       teachersMayResetStudents: true,
@@ -152,10 +117,6 @@ async function ensureAccount(account: DevAccount): Promise<void> {
     });
   }
 
-  // Fields marked `input: false` in the Better Auth config cannot come through
-  // signup, so they are written here. Dev accounts are pre-verified — nobody
-  // should have to click a link in a logged email to use their local
-  // environment.
   const user = await prisma.user.update({
     where: { email: account.email },
     data: {
@@ -191,7 +152,6 @@ async function ensureAccount(account: DevAccount): Promise<void> {
         update: { board: spec.board, grade: spec.grade },
       });
 
-      // One open scope period per membership, guarded by a partial unique index.
       const open = await prisma.studentScopePeriod.findFirst({
         where: { membershipId: membership.id, endedAt: null },
         select: { id: true },
@@ -209,7 +169,6 @@ async function ensureAccount(account: DevAccount): Promise<void> {
       }
     }
 
-    // The school-local login identifier: what the student actually types.
     if (spec.loginId) {
       const normalized = normalizeLoginIdentifier(spec.loginId);
       if (normalized) {

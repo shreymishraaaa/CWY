@@ -1,24 +1,3 @@
-/**
- * Bucket homework — what goes home, how much of it, and how the child reads it.
- *
- * One list per child per paper, built from the band each question landed in on
- * THAT child's action plan, so a question they never reached sends nothing
- * home (it is QNA on the teacher's sheet, not Pink):
- *
- *   Pink   → rebuild the sub-topic from the basics (the scaffold);
- *   Orange → the re-teach video;
- *   Blue   → one practice on the sub-topic;
- *   Purple → a timed drill — the method is there, the speed is not;
- *   Green  → nothing.
- *
- * Plus whatever the teacher PICKED as practice for a sub-topic, for exactly the
- * children who are Orange or Pink on it — one decision, applied to the children
- * the sheet says need it and nobody else.
- *
- * The list is worked in the order the class report prints for students — Blue,
- * Orange, Pink, then the drills — and cut at the cap. What does not fit is
- * counted as held back, never silently dropped.
- */
 import type { BinColor, BinCounts, HomeworkItem, StudentHomeworkItem } from '@cwy/config/contracts';
 import { HOMEWORK_CAP_SECONDS, WORK_ORDER, bandShare } from '@cwy/config/contracts';
 import { NEEDS_TEACHER_SHARE } from './actionPlans';
@@ -28,11 +7,9 @@ const EST_SECONDS = {
   VIDEO: 420,
   PRACTICE: 300,
   SPEED_DRILL: 240,
-  /** A set the teacher assigned is a whole worksheet, not one question. */
   ASSIGNED: 900,
 } as const;
 
-/** The band each kind of item answers — which is what orders the list. */
 const BAND_OF_ITEM: Record<HomeworkItem['type'], BinColor> = {
   PRACTICE: 'BLUE',
   PEER_PAIR: 'BLUE',
@@ -46,19 +23,16 @@ const WORK_RANK: BinColor[] = [...WORK_ORDER.student, 'PURPLE', 'GREEN'];
 export interface HomeworkRow {
   questionId: string;
   subtopicId: string;
-  /** Null when the question was not reached. */
   bin: BinColor | null;
   videoRef: string | null;
 }
 
-/** What each reached question sends home, by its band. */
 export function bucketItems(rows: HomeworkRow[]): HomeworkItem[] {
   return rows.flatMap((row): HomeworkItem[] => {
     switch (row.bin) {
       case 'PINK':
         return [{ type: 'SCAFFOLD', subtopicId: row.subtopicId, estSeconds: EST_SECONDS.SCAFFOLD }];
       case 'ORANGE':
-        // A video item with nothing to play is a dead link on the child's list.
         return row.videoRef
           ? [
               {
@@ -88,7 +62,6 @@ export function bucketItems(rows: HomeworkRow[]): HomeworkItem[] {
   });
 }
 
-/** The teacher's practice picks, for the sub-topics this child is behind on. */
 export function assignedItems(
   rows: HomeworkRow[],
   practicePicks: Map<string, string[]>,
@@ -106,11 +79,6 @@ export function assignedItems(
   );
 }
 
-/**
- * Put the list in work order and cut it at the cap. Anything the teacher
- * assigned goes first — her decision, not the generator's — and the first item
- * always goes however long, so a child owed one long scaffold still gets it.
- */
 export function capItems(
   assigned: HomeworkItem[],
   generated: HomeworkItem[],
@@ -132,11 +100,6 @@ export function capItems(
   return { items, heldBack: ordered.length - items.length };
 }
 
-/**
- * The flags that mean "don't just send this one". They need the band to be a
- * real share of the child's paper — fired on one question they landed on
- * nearly every row and stopped being flags.
- */
 export function homeworkFlags(binCounts: BinCounts): string[] {
   return [
     ...(bandShare(binCounts, 'PINK') >= NEEDS_TEACHER_SHARE ? ['pink_needs_teacher'] : []),
@@ -147,11 +110,6 @@ export function homeworkFlags(binCounts: BinCounts): string[] {
 const listOf = (names: string[]): string =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-/**
- * The teacher's note, drafted from the list: plain, short, in the order the
- * child will do the work, and honest about the Pink — if those come back in
- * class first, the note says so rather than leaving a child alone with them.
- */
 export function draftMessage(args: {
   firstName: string;
   paperTitle: string;
@@ -185,7 +143,6 @@ export function draftMessage(args: {
     .join(' ');
 }
 
-/** One line for the teacher's preview. */
 export function itemLabel(item: HomeworkItem, topic: string): string {
   switch (item.type) {
     case 'SCAFFOLD':
@@ -201,14 +158,6 @@ export function itemLabel(item: HomeworkItem, topic: string): string {
   }
 }
 
-/**
- * An item as the child reads it: what to do, and a link that opens.
- *
- * Every href is a student route that exists. `/practice` takes no topic, so a
- * practice item names the topic for the child to pick; the scaffold is per
- * sub-topic and opens directly. A teacher-picked set is a path the helpline
- * offered, so it is passed through only when it is an in-app path.
- */
 export function forStudent(item: HomeworkItem, topic: string): StudentHomeworkItem {
   const estMinutes = Math.max(1, Math.round(item.estSeconds / 60));
   const band = BAND_OF_ITEM[item.type];

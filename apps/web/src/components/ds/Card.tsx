@@ -2,12 +2,6 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import type { SacInfo, SacKey } from '@/content/sacInfo';
 import { InfoTooltip } from '@/components/InfoTooltip';
 
-/**
- * CWY Card — the universal hairline-bordered paper surface.
- * Optional title (forest) + hint. Everything in CWY lives in one of these.
- * Optional `info` adds an accessible ⓘ tooltip beside the title (additive —
- * cards without it render exactly as before).
- */
 export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   title?: ReactNode;
   hint?: ReactNode;
@@ -15,7 +9,15 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   info?: SacKey | SacInfo;
 }
 
-export function Card({ title, hint, info, children, padding = '16px 18px', style, ...rest }: CardProps) {
+export function Card({
+  title,
+  hint,
+  info,
+  children,
+  padding = '16px 18px',
+  style,
+  ...rest
+}: CardProps) {
   return (
     <section
       style={{
@@ -28,9 +30,19 @@ export function Card({ title, hint, info, children, padding = '16px 18px', style
       {...rest}
     >
       {(title || hint || info) && (
-        <header style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '12px' }}>
+        <header
+          style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '12px' }}
+        >
           {title && (
-            <h3 style={{ margin: 0, fontFamily: 'var(--font-sans)', fontSize: 'var(--text-h3)', fontWeight: 600, color: 'var(--text-accent)' }}>
+            <h3
+              style={{
+                margin: 0,
+                fontFamily: 'var(--font-sans)',
+                fontSize: 'var(--text-h3)',
+                fontWeight: 600,
+                color: 'var(--text-accent)',
+              }}
+            >
               {title}
             </h3>
           )}
@@ -40,7 +52,13 @@ export function Card({ title, hint, info, children, padding = '16px 18px', style
             </span>
           )}
           {hint && (
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--text-hint)' }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-sans)',
+                fontSize: 'var(--text-xs)',
+                color: 'var(--text-hint)',
+              }}
+            >
               {hint}
             </span>
           )}

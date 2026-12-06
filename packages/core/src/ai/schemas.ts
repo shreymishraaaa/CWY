@@ -1,20 +1,8 @@
-/**
- * Zod schemas for AI request and response shapes, ported from the Python
- * service's Pydantic models.
- *
- * Each response schema is paired with a hand-written JSON Schema handed to
- * OpenRouter as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
- * Schema constrains what the model emits, the Zod schema is what actually
- * validates it, and a mismatch between them would let malformed output through.
- */
-
 import { z } from 'zod';
 import type { PaperFigureRef } from '@cwy/config/contracts';
-// One definition of a board or grade code, shared with every request contract.
 export { zBoard, zGrade } from '@cwy/config/contracts';
 export const zBin = z.enum(['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK']);
 
-/** Common errors carry arbitrary extra keys from the question bank. */
 export const commonErrorSchema = z.looseObject({
   description: z.string(),
   weight: z.number().default(0),
@@ -22,26 +10,19 @@ export const commonErrorSchema = z.looseObject({
 });
 export type CommonErrorInput = z.infer<typeof commonErrorSchema>;
 
-// ─────────────────────────────── Grading ───────────────────────────────
-
 export const gradingResultSchema = z.object({
-  /** Null means "no verdict" — pending or routed to manual review. */
   isCorrect: z.boolean().nullish().default(null),
   partialMarks: z.number().default(0),
   matchedKeywords: z.array(z.string()).default([]),
   errorFlags: z.array(z.string()).default([]),
   confidence: z.number().default(0),
-  /** Null for typed answers or a missing/unusable scan-confidence response. */
   scanConfidence: z.number().min(0).max(1).nullable().catch(null).default(null),
   manualReview: z.boolean().default(false),
-  /** Empty for correct answers; otherwise the attempt-appropriate next-step hint. */
   hint: z.string().default(''),
-  /** A scanned answer's handwriting, copied out word for word; empty for a typed one. */
   transcript: z.string().catch('').default(''),
 });
 export type GradingResult = z.infer<typeof gradingResultSchema>;
 
-/** What the model is asked to return — a subset of GradingResult. */
 export const gradingResponseJsonSchema = {
   type: 'object',
   properties: {
@@ -65,13 +46,6 @@ export const gradingResponseJsonSchema = {
     'transcript',
   ],
 } as const;
-
-// ─────────────────────────── Teacher TEAM drafting ───────────────────────────
-//
-// Every key is always present (empty when that part was not asked for), so the
-// model has one shape to fill and the route one shape to merge. The caps match
-// the editor's own field limits in `teacherPaperItemBody`, so a draft always
-// saves.
 
 export const teamDraftSchema = z.object({
   lightHint: z.string().max(500).default(''),
@@ -126,8 +100,6 @@ export const teamDraftJsonSchema = {
   ],
 } as const;
 
-// ─────────────────────── Teacher content → questions ───────────────────────
-
 export const contentIngestResponseSchema = z.object({
   questions: z
     .array(
@@ -165,8 +137,6 @@ export const contentIngestJsonSchema = {
   required: ['questions'],
 } as const;
 
-// ──────────────────────────────── Doubt ────────────────────────────────
-
 export const doubtResponseSchema = z.object({
   problemText: z.string().default(''),
   steps: z.array(z.string()).default([]),
@@ -198,8 +168,6 @@ export const doubtVisionResponseJsonSchema = {
   required: ['problemText', 'steps', 'finalAnswer', 'confidence'],
 } as const;
 
-// ──────────────────────────────── Tutor ────────────────────────────────
-
 export const tutorTurnSchema = z.object({
   role: z.enum(['student', 'tutor']),
   message: z.string().max(1_000),
@@ -212,10 +180,6 @@ export const tutorResponseSchema = z.object({
 });
 export type TutorResponse = z.infer<typeof tutorResponseSchema>;
 
-/**
- * The tutor runs on OpenAI Structured Outputs in strict mode, which rejects a
- * schema unless every property is required and `additionalProperties` is false.
- */
 export const tutorResponseJsonSchema = {
   type: 'object',
   properties: {
@@ -226,11 +190,6 @@ export const tutorResponseJsonSchema = {
   additionalProperties: false,
 };
 
-/**
- * The Pink-card tutor's reply: the same, and whether the student's latest
- * message was about something other than the question. The server, not the
- * model's wording, decides what an off-topic message gets (`tutorReply`).
- */
 export const pinkTutorResponseSchema = tutorResponseSchema.extend({
   offTopic: z.boolean().default(false),
 });
@@ -247,14 +206,6 @@ export const pinkTutorResponseJsonSchema = {
   additionalProperties: false,
 };
 
-// ──────────────────────────── Paper solve ────────────────────────────
-
-/**
- * A question's figures as a model reports them — read loosely: a malformed
- * figure is a picture the teacher adds by hand, never a failed paper, and
- * `figuresForRow` keeps only the well-formed boxes. Shared by the paper reader
- * and the figure finder, with the JSON Schema that asks for them.
- */
 const figuresSchema = z
   .array(
     z.object({
@@ -274,7 +225,6 @@ const figuresJsonSchema = {
     properties: {
       page: { type: 'integer' },
       box: { type: 'array', items: { type: 'integer' } },
-      // Which choice the picture is; null for the question's own figure.
       option: { type: ['integer', 'null'] },
     },
     required: ['page', 'box', 'option'],
@@ -293,23 +243,12 @@ export const paperSolveItemSchema = z.object({
   concept: z.string().default(''),
   options: z.array(z.string()).nullish(),
   correctOptionIdx: z.number().nullish(),
-  /**
-   * Where the question's figures are printed, for the worker to cut out. Read
-   * loosely — `normalizePaperItem` keeps only the well-formed boxes — because a
-   * malformed figure is a picture the teacher adds by hand, never a failed paper.
-   */
   figures: figuresSchema,
 });
-// The figures as `normalizePaperItem` leaves them: real boxes, four corners each.
 export type PaperSolveItem = Omit<z.infer<typeof paperSolveItemSchema>, 'figures'> & {
   figures: PaperFigureRef[];
 };
 
-/**
- * Deliberately permissive: a single malformed item must not discard a
- * 60-question paper, so items are validated and filtered individually by the
- * paper chain rather than by an all-or-nothing array parse.
- */
 export const paperSolveResponseSchema = z.object({
   items: z.array(z.unknown()).default([]),
 });
@@ -332,11 +271,8 @@ export const paperSolveResponseJsonSchema = {
           explanation: { type: 'string' },
           marks: { type: ['number', 'null'] },
           concept: { type: 'string' },
-          // OpenRouter's Gemini schema path dropped optional MCQ fields in live
-          // PDF tests. Require every field, using null for non-MCQ questions.
           options: { type: ['array', 'null'], items: { type: 'string' } },
           correctOptionIdx: { type: ['integer', 'null'] },
-          // Required for the same reason; an empty list when there is none.
           figures: figuresJsonSchema,
         },
         required: [
@@ -357,8 +293,6 @@ export const paperSolveResponseJsonSchema = {
   },
   required: ['items'],
 } as const;
-
-// ─────────────────────── Figures of a paper already read ───────────────────────
 
 export const figureFindResponseSchema = z.object({
   items: z
@@ -385,12 +319,6 @@ export const figureFindJsonSchema = {
   required: ['items'],
 } as const;
 
-// ─────────────────────────── Handwriting reader ───────────────────────────
-
-/**
- * A score outside 0–1, or none, is no score at all rather than a clamped one —
- * the same reading of a self-reported confidence as `scanConfidence`'s.
- */
 export const handwritingReadingSchema = z.object({
   text: z.string().default(''),
   confidence: z.number().min(0).max(1).nullable().catch(null).default(null),

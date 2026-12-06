@@ -1,8 +1,3 @@
-/**
- * The Pink scaffold must never hand the student an option: the paper is still
- * open, and the card the question became is reattempted later. The
- * deterministic check behind that, without a model.
- */
 import { describe, expect, it } from 'vitest';
 import { stepsWithoutOptionQuotes } from './scaffoldSteps';
 

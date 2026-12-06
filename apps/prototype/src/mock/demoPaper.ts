@@ -1,41 +1,14 @@
-/**
- * The stage demo's paper: what "AI read your PDF" fills a Social Science
- * upload with — "CWY Pilot Assessment - Grade X", History (Nationalism &
- * Revolutions), 5 marks.
- *
- * The prototype has no model to read a file, so an upload to CBSE Class 10
- * Social Science lands — after the simulated read in `handlers.ts` — holding
- * exactly the paper's questions, options and answers, with every lifeline
- * already written: the one hint, the theory, a video and the common mistakes.
- * From there it is the ordinary flow: the teacher reviews and publishes, and
- * the student sits it on the real attempt ladder.
- *
- * To demo a different paper, edit `DEMO_QUESTIONS` — nothing else reads the
- * content. A `videoRef` that names one YouTube video plays inside the exam; a
- * search opens in a new tab.
- *
- * Everything a student sees before their last try — the hint, the theory note
- * and the explanation's lines — stays on the question it belongs to and never
- * names an option. `demoPaper.test.ts` holds every line to that.
- */
 import type { TeamItem } from '~/mock/paperAuthoring';
 import { subjectById, subtopicById } from '~/mock/data';
 
 export interface DemoQuestion {
   question: string;
-  /** As printed — question 5 has three. */
   options: string[];
   correctOptionIdx: number;
-  /** The sub-topic it is filed under, by name, inside CBSE 10 Social Science. */
   subtopic: string;
   hint: string;
-  /** E — a line of theory, then the reasoning steps, one per line. */
   explanation: string;
   theoryNote: { title: string; explanation: string; keyPoints: string[] };
-  /**
-   * One video per question, checked to exist and to allow embedding, and
-   * chosen so its title does not give the answer away.
-   */
   videoRef: string;
   mistakes: string[];
 }
@@ -194,7 +167,6 @@ export const DEMO_QUESTIONS: DemoQuestion[] = [
   },
 ];
 
-/** The CBSE 10 Social Science subject id, if the tree has it. */
 function demoSubjectId(): string | undefined {
   for (const s of subjectById.values()) {
     if (
@@ -215,7 +187,6 @@ function subtopicIdNamed(subjectId: string, name: string): string | null {
   return null;
 }
 
-/** The demo paper as editor rows, or null when the upload is for another subject. */
 export function demoUploadItems(subjectId: string): TeamItem[] | null {
   if (subjectId !== demoSubjectId()) return null;
   return DEMO_QUESTIONS.map((q, i): TeamItem => ({
@@ -243,7 +214,6 @@ export function demoUploadItems(subjectId: string): TeamItem[] | null {
 
 const normalise = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** The pre-written theory note for a demo question, matched by its text. */
 export function demoTheoryFor(questionText: string): DemoQuestion['theoryNote'] | null {
   const needle = normalise(questionText);
   return DEMO_QUESTIONS.find((q) => normalise(q.question) === needle)?.theoryNote ?? null;

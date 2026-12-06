@@ -2,31 +2,10 @@ import type { AttemptJourney } from '@cwy/config/contracts';
 import { ENABLED_QUESTION_TYPES } from '@cwy/config/contracts';
 import { answeredOneOf, prisma, visibleTo, type Prisma, type PrismaClient } from '@cwy/db';
 
-/**
- * Which question each try of the attempt ladder SHOWS.
- *
- * Try 1 is always the paper's own question. On a SIMILAR_QUESTIONS sitting,
- * tries 2 and 3 show a member of that question's `QuestionVariantGroup`,
- * chosen here when the try before is graded wrong and recorded in a
- * `LadderRung` — first write wins, so the choice never changes once made. When
- * no similar question is left to give, the rung records the paper's question
- * itself and the try asks it again, as the original ladder did.
- *
- * `questionId` throughout is the PAPER's question: it keys the ladder, the
- * result and the card, whatever a try showed.
- */
-
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/**
- * The journey every sitting new code starts runs. Set explicitly at each
- * sitting's create — never left to the column's default, which stays
- * SAME_QUESTION so a sitting an old instance creates mid-deploy runs the flow
- * that instance can serve.
- */
 export const NEW_SITTING_JOURNEY: AttemptJourney = 'SIMILAR_QUESTIONS';
 
-/** djb2 over a string — a stable, dependency-free tie-break. */
 function stableHash(text: string): number {
   let hash = 5381;
   for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
@@ -37,24 +16,10 @@ export interface RungKey {
   tenantId: string;
   studentId: string;
   studentPaperId: string;
-  /** The paper's question. */
   questionId: string;
-  /** The try being opened: 2 or 3. */
   attemptIndex: number;
 }
 
-/**
- * The similar question to show at this try, or null when none is left.
- *
- * Eligible: a member of the paper question's group, visible to this
- * workspace, of a type papers carry — and NOT a question of this paper (the
- * student would meet it twice) nor one this sitting has already shown.
- *
- * Preferred: one this student has never answered in this workspace, then the
- * one they met longest ago, so a re-sit or a later paper does not hand back a
- * question they remember. Ties break on a hash of the rung, so the same rung
- * of the same sitting always ranks the same way.
- */
 export async function pickSimilarQuestion(db: Db, key: RungKey): Promise<string | null> {
   const [question, sitting] = await Promise.all([
     db.question.findUnique({
@@ -112,7 +77,7 @@ export async function pickSimilarQuestion(db: Db, key: RungKey): Promise<string 
   const ranked = [...poolIds].sort((a, b) => {
     const seenA = lastSeen.get(a) ?? -1;
     const seenB = lastSeen.get(b) ?? -1;
-    if (seenA !== seenB) return seenA - seenB; // never seen (-1) first, then oldest
+    if (seenA !== seenB) return seenA - seenB;
     return stableHash(`${seed}:${a}`) - stableHash(`${seed}:${b}`);
   });
   return ranked[0] ?? null;
@@ -120,20 +85,9 @@ export async function pickSimilarQuestion(db: Db, key: RungKey): Promise<string 
 
 export interface OpenedRung {
   servedQuestionId: string;
-  /** False when no similar question was left and the paper's question is asked again. */
   similar: boolean;
 }
 
-/**
- * Open a try: choose what it shows and record it, first write wins. Safe to
- * call again — a retried grade, a re-delivered job or a second tab gets the
- * question chosen the first time.
- *
- * The write is an insert that skips a duplicate (ON CONFLICT DO NOTHING), not
- * an upsert caught on P2002: this runs inside `finalizeAttempt`'s transaction,
- * and in Postgres a unique violation aborts the whole transaction, so there
- * would be nothing left to recover with.
- */
 export async function openRung(db: Db, key: RungKey): Promise<OpenedRung> {
   const where = {
     studentPaperId_questionId_attemptIndex: {
@@ -162,7 +116,6 @@ export async function openRung(db: Db, key: RungKey): Promise<OpenedRung> {
     ],
     skipDuplicates: true,
   });
-  // Whoever wrote first, this is the row that stands.
   const { servedQuestionId } = await db.ladderRung.findUniqueOrThrow({
     where,
     select: { servedQuestionId: true },
@@ -170,10 +123,6 @@ export async function openRung(db: Db, key: RungKey): Promise<OpenedRung> {
   return { servedQuestionId, similar: servedQuestionId !== key.questionId };
 }
 
-/**
- * The question a try shows, or null when that try has not been opened.
- * Try 1, and every try of a SAME_QUESTION sitting, is the paper's question.
- */
 export async function servedQuestionIdFor(
   args: {
     studentPaperId: string;

@@ -1,15 +1,3 @@
-/**
- * Sign up (/signup) — email, password, confirm password. Nothing else.
- *
- * Everything about the person (name, school, board, grade) is asked for AFTER
- * the email is confirmed, in /onboarding. Keeping this form to three fields is
- * deliberate: a student who abandons a long form has given us an unverified
- * address and nothing to show for it, while one who gets past this screen is
- * already signed in and can be walked through the rest.
- *
- * Better Auth creates the account, signs it in, and emails a verification link,
- * so the next screen is /verify-email with the message already on its way.
- */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ds';
@@ -31,8 +19,6 @@ export function SignupPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Field errors appear only after a submit attempt: flagging "too short" while
-  // someone is still typing is just nagging.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
   const problem = passwordProblem(password);

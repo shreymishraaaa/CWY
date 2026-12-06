@@ -1,19 +1,3 @@
-// The two things a school prints for a paper: the question paper, and the OMR
-// sheet a student marks their answers on.
-//
-// Both exist only on paper (`hidden print:block`); the editor portals one to
-// `document.body` for the length of a print. The ids `cwy-print-paper` and
-// `cwy-print-omr` are load-bearing: the `@media print` rules in globals.css key
-// off them to drop `#root` from the flow (hidden with `visibility` alone, the
-// app behind still took its space and printed a two-page paper as ten) and to
-// print these two portrait.
-//
-// The OMR follows the call's spec: the paper code a scanner reads, a roll
-// number to bubble, a row of choice bubbles per objective question, a row of
-// mark circles per subjective one (0 to its marks, in half steps when the paper
-// uses half marks), and "Filled by" / "Checked by" — the second peer's
-// signature is what makes a peer-marked sheet trustworthy. No QR: descoped, so
-// the code is printed as digits a person and a scanner can both read.
 import { paperSeconds, wordLimitFor } from '@cwy/config/contracts';
 import type { CustomPaperItem } from '@/types';
 import { MathText } from '@/components/exam/MathText';
@@ -23,7 +7,6 @@ export interface PrintHeader {
   title: string;
   classroomName: string;
   subjectName: string;
-  /** `paperCodeFor()` of the published paper, so a sheet and its report agree. */
   paperCode: string;
 }
 
@@ -36,11 +19,6 @@ const SECTION_LABEL: Record<string, string> = {
 
 const ink = { color: '#111' };
 
-/**
- * Circles past this stop fitting a row, which is why the call put subjective
- * questions at 3 marks. Longer questions still print, with a note: how they
- * should go on an OMR is an open question with the client.
- */
 export const OMR_MAX_CIRCLES = 7;
 
 export function markSteps(marks: number, half: boolean): number[] {
@@ -93,7 +71,6 @@ function SheetHeader({ header, what }: { header: PrintHeader; what: string }) {
   );
 }
 
-/** The question paper, numbered as the class report numbers it. */
 export function PrintablePaper({
   header,
   items,
@@ -101,16 +78,10 @@ export function PrintablePaper({
 }: {
   header: PrintHeader;
   items: CustomPaperItem[];
-  /** A row's picture URLs by key; a picture without one is left off the sheet. */
   pictureUrls?: (item: CustomPaperItem) => Record<string, string>;
 }) {
   const totalMarks = items.reduce((s, i) => s + (i.marks ?? 0), 0);
-  // The same figure as the on-screen paper's clock and the editor's "about N min".
   const minutes = Math.round(paperSeconds(items) / 60);
-  // Printed in the teacher's order. Sections appear only when she SET the paper
-  // in sections (each type in one run); regrouping a mixed paper would have to
-  // renumber it, and a paper that says "5" where the report says "Q4" sends a
-  // teacher hunting.
   const runs: { type: string; rows: CustomPaperItem[] }[] = [];
   for (const item of items) {
     const type = item.type ?? 'SHORT_DESC';
@@ -209,12 +180,9 @@ function Bubble({ label }: { label: string }) {
   );
 }
 
-/** The OMR sheet: roll number, objective bubbles, subjective mark circles, two signatures. */
 export function OmrSheet({ header, items }: { header: PrintHeader; items: CustomPaperItem[] }) {
   const objective = items.filter((i) => i.type === 'MCQ');
   const subjective = items.filter((i) => i.type !== 'MCQ');
-  // Half marks anywhere on the paper means half-mark circles on every row, so
-  // a checker never has to guess which rows allow them.
   const half = items.some((i) => (i.marks ?? 0) % 1 !== 0);
   const overflow = subjective.filter((i) => markSteps(i.marks ?? 0, half).length > OMR_MAX_CIRCLES);
 

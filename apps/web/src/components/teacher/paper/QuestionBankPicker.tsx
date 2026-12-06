@@ -1,9 +1,3 @@
-// "Add from bank" — the question bank, read back into a paper.
-//
-// One subject at a time, because a paper is set in one subject and a picker
-// that offers Physics to a Mathematics paper is noise. Teacher-only: a bank
-// question carries its answer key and marking scheme, which is what lets it
-// arrive in the paper with its TEAM already written.
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BANK_PAGE, conceptPlaceLabel } from '@cwy/config/contracts';
@@ -29,7 +23,6 @@ export function QuestionBankPicker({
 }: {
   subjectId: string;
   subjectName: string;
-  /** Bank ids already on this paper, so the same question is not added twice. */
   inPaper: Set<string>;
   onAdd: (question: BankQuestionDTO) => void;
   onClose: () => void;
@@ -47,8 +40,6 @@ export function QuestionBankPicker({
       if (type) params.set('type', type);
       return apiGet<QuestionBankPage>(`/teacher/question-bank?${params}`);
     },
-    // Keep the last list up while the next loads, so typing does not flash
-    // the picker empty on every key.
     placeholderData: keepPreviousData,
   });
 

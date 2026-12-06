@@ -2,33 +2,14 @@ import { Resend } from 'resend';
 import { env, isInternalEmail, isProduction, logger } from '@cwy/config';
 import { recordMailFailure } from '@cwy/utilities';
 
-/**
- * Notification and staff email.
- *
- * Separate from the API's `lib/email.ts` on purpose: that one serves Better Auth's
- * verification and reset mail, this one serves batched notifications and staff
- * mail. They share a provider and nothing else, and coupling them would mean the
- * worker importing the auth configuration. What they do share is where failures
- * are counted (`recordMailFailure`), which the super admins' alert reads.
- *
- * Without a `RESEND_API_KEY` outside production the message is logged instead of
- * sent, so a batch job is fully exercisable locally.
- */
-
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
-/** PII hygiene for log lines. */
 function maskEmail(email: string): string {
   return email.replace(/^(.).*?(@.*)$/, '$1***$2');
 }
 
 const WEB_ORIGIN = env.WEB_ORIGIN;
 
-/**
- * The gap between two sends from this process. Resend's default limit is two
- * requests a second; a Monday batch of summaries sent back to back would trip
- * it and fail the tail of the batch. Paced here, once, for every kind of mail.
- */
 const SEND_GAP_MS = 550;
 let nextSendAt = 0;
 async function paced(): Promise<void> {
@@ -77,16 +58,9 @@ async function send({
   to: string;
   subject: string;
   html: string;
-  /** The claimed row's id, so a retried job delivers exactly once. */
   idempotencyKey: string;
-  /**
-   * False for the mail-failure alert itself: counting its own failure would
-   * raise the next hour's alert about the alert, every hour, for ever.
-   */
   recordFailure?: boolean;
 }): Promise<void> {
-  // A school-issued account's address is a reserved `.invalid` placeholder no
-  // mail can reach. Callers filter too; this is the line nothing gets past.
   if (isInternalEmail(to)) return;
 
   if (!resend) {
@@ -108,7 +82,6 @@ async function send({
   logger.info('Email sent', { to: maskEmail(to), subject });
 }
 
-/** A student-facing notification: due cards, brush-up, weekly sheet. */
 export async function sendNotificationEmail({
   claimId,
   to,
@@ -117,7 +90,6 @@ export async function sendNotificationEmail({
   body,
   deepLink,
 }: {
-  /** The claimed `Notification` row: one notification, one delivery. */
   claimId: string;
   to: string;
   firstName: string | null;
@@ -140,22 +112,12 @@ export async function sendNotificationEmail({
   });
 }
 
-/**
- * The parent weekly digest.
- *
- * Growth-framed and deliberately free of marks or scores — that is what separates
- * it from the teacher-only PTM report.
- */
 export async function sendParentDigestEmail({
   claimId,
   to,
   studentFirstName,
   lines,
 }: {
-  /**
-   * The claimed `Notification` row. Keyed on it rather than the address: two
-   * children with one parent are two digests, not one sent twice.
-   */
   claimId: string;
   to: string;
   studentFirstName: string;
@@ -175,18 +137,14 @@ export async function sendParentDigestEmail({
   });
 }
 
-/** What a staff email says, built by `jobs/staffMailContent.ts`. */
 export interface StaffMail {
   subject: string;
   heading: string;
-  /** Plain sentences, one paragraph each. */
   paragraphs: string[];
-  /** Titled lists — "Not yet submitted", "Most Pink answers". Empty ones are left out. */
   sections: { title: string; items: string[] }[];
   action: { path: string; label: string };
 }
 
-/** A teacher's, class teacher's, principal's or super admin's email. */
 export async function sendStaffEmail({
   claimId,
   to,
@@ -194,7 +152,6 @@ export async function sendStaffEmail({
   mail,
   recordFailure,
 }: {
-  /** The claimed `StaffEmail` row: one email, one delivery. */
   claimId: string;
   to: string;
   firstName: string | null;

@@ -1,28 +1,3 @@
-/**
- * YouTube search — the videos a question carries, and the student's library.
- *
- * Two callers, one search. An upload finds three videos for every question
- * while the paper is read (`findQuestionVideos`), and they are stored on the
- * question, so a sitting spends no quota at all. A video link that names no
- * single video — the sub-topic search on a question nobody found videos for,
- * or the search aimed at a student's mistake — is run here at watch time,
- * because YouTube refuses to be framed on its search page.
- *
- * Every search is two Data API calls: `search.list` (100 units) for the
- * relevant candidates under SafeSearch strict, then `videos.list` (1 unit) for
- * what a search cannot say — whether the video is public, embeddable, playable
- * in India and not age-restricted, how long it is, and how many have watched
- * it. A student who taps a video that turns out not to play is worse served
- * than one shown two that do. Of what is left, three are kept: the most
- * watched, the newest still widely watched, and the best of both
- * (`pickVideos`).
- *
- * Bounded like an AI call: an 8-second timeout per request, no retry (a quota
- * error resets on Google's schedule, not ours), and a failure is logged and
- * answered with nothing. Nothing is created at import — `fetch` runs only
- * when a search does.
- */
-
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { env, logger } from '@cwy/config';
@@ -32,24 +7,11 @@ import { getRedis } from './redis';
 const SEARCH_URL = 'https://www.googleapis.com/youtube/v3/search';
 const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';
 const TIMEOUT_MS = 8_000;
-/**
- * One search asks for twenty-five: they cost the same 100 units as five, one
- * details call covers them all for 1 unit, and popularity and recency need a
- * field to choose from once the details check has dropped some.
- */
 const SEARCH_CANDIDATES = 25;
-/**
- * Popularity and recency are judged among this many of the most relevant
- * playable candidates, never the whole list — the tail of a search drifts off
- * the question, and the most watched video there is often about something else.
- */
 const RANKED_POOL = 15;
-/** Under a minute is a Short — vertical, and too quick to teach anything. */
 const MIN_SECONDS = 60;
-/** Over this is a full lecture, not help in the middle of a paper; kept only to make up three. */
 const MAX_SECONDS = 30 * 60;
 const CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Searches in flight at once while a paper's videos are found. */
 const CONCURRENCY = 4;
 
 export function isYouTubeConfigured(): boolean {
@@ -83,7 +45,6 @@ const ENTITIES: Record<string, string> = {
   apos: "'",
 };
 
-/** The API returns titles HTML-escaped ("Euclid&#39;s Lemma"); the player shows text. */
 export function decodeHtmlEntities(text: string): string {
   return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (whole, code: string) => {
     if (code[0] === '#') {
@@ -97,11 +58,6 @@ export function decodeHtmlEntities(text: string): string {
   });
 }
 
-/**
- * A Data API search response as videos, at most `limit`; anything malformed
- * is dropped, and so is a live or upcoming broadcast, which has nothing to
- * play yet or will have nothing once it ends.
- */
 export function parseYouTubeSearch(json: unknown, limit: number = QUESTION_VIDEOS.max): VideoDTO[] {
   const parsed = searchResponse.safeParse(json);
   if (!parsed.success) return [];
@@ -125,7 +81,6 @@ export function parseYouTubeSearch(json: unknown, limit: number = QUESTION_VIDEO
   return videos;
 }
 
-/** An ISO 8601 duration ("PT1H2M3S", "P1DT5M") in seconds; null when it is not one. */
 export function parseIsoDuration(value: string | null | undefined): number | null {
   const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value ?? '');
   if (!match || value === 'P' || value === 'PT') return null;
@@ -162,7 +117,6 @@ const detailsResponse = z.object({
             uploadStatus: z.string().optional(),
           })
           .optional(),
-        // A count is a decimal string; a channel that hides it sends none.
         statistics: z.object({ viewCount: z.string().optional() }).optional(),
       }),
     )
@@ -170,17 +124,13 @@ const detailsResponse = z.object({
 });
 
 export interface VideoDetails {
-  /** Plays in an embedded player, for a student in India, without signing in. */
   playable: boolean;
   durationSeconds: number | null;
-  /** How many have watched it; null when the channel hides the count. */
   views?: number | null;
 }
 
-/** Where the students are; a video blocked here does not play for any of them. */
 const REGION = 'IN';
 
-/** A `videos.list` response as each video's playability and length. */
 export function parseYouTubeDetails(json: unknown): Map<string, VideoDetails> {
   const out = new Map<string, VideoDetails>();
   const parsed = detailsResponse.safeParse(json);
@@ -195,8 +145,6 @@ export function parseYouTubeDetails(json: unknown): Map<string, VideoDetails> {
         status.embeddable === true &&
         status.privacyStatus === 'public' &&
         (status.uploadStatus === undefined || status.uploadStatus === 'processed') &&
-        // An age-restricted video asks a signed-in adult to confirm, and an
-        // embedded player cannot.
         item.contentDetails?.contentRating?.ytRating !== 'ytAgeRestricted' &&
         regionOk,
       durationSeconds: parseIsoDuration(item.contentDetails?.duration),
@@ -212,13 +160,6 @@ function viewCount(value: string | undefined): number | null {
   return Number.isSafeInteger(views) ? views : null;
 }
 
-/**
- * The candidates worth showing, in the search's order: playable, not a Short,
- * and not a full lecture — unless lectures are all there is, when they make up
- * the three a question should have. Each carries its length and views. A
- * candidate the details call did not return was deleted or made private since
- * the search indexed it.
- */
 export function keepPlayable(
   candidates: readonly VideoDTO[],
   details: ReadonlyMap<string, VideoDetails>,
@@ -246,32 +187,14 @@ const publishedMs = (video: VideoDTO): number => {
 };
 const viewsOf = (video: VideoDTO): number => video.views ?? -1;
 
-/**
- * Which of a search's playable videos a question gets, in the order shown:
- *
- *  1. the most watched — what most students before found worth watching;
- *  2. the most recent of those at least as watched as the pool's median —
- *     new enough to match today's syllabus and style, but never a video
- *     nobody has seen yet;
- *  3. then the best of both: the lowest sum of its place by views and its
- *     place by date.
- *
- * All three come from the `RANKED_POOL` most relevant, so a popular video
- * about something else never displaces one about the question. Ties keep the
- * search's order, which is relevance. With neither views nor dates (the details call
- * failed) this is the search's own order.
- */
 export function pickVideos(
   videos: readonly VideoDTO[],
   count: number = QUESTION_VIDEOS.max,
 ): VideoDTO[] {
   const pool = videos.slice(0, RANKED_POOL);
-  // Ranked even when there are no more than `count`: the order is what the
-  // student meets, most watched first, whichever three a search could find.
   const known = pool.some((video) => video.views != null || video.publishedAt);
   if (!known) return pool.slice(0, count);
 
-  // Array.prototype.sort is stable, so equal keys stay in relevance order.
   const byViews = [...pool].sort((a, b) => viewsOf(b) - viewsOf(a));
   const byDate = [...pool].sort((a, b) => publishedMs(b) - publishedMs(a));
   const viewPlace = new Map(byViews.map((video, i) => [video.id, i]));
@@ -294,14 +217,11 @@ export function pickVideos(
   return picked;
 }
 
-/** Case and spacing are not meaning, so they are not separate cache entries. */
 function cacheKey(query: string): string {
   const normalized = query.trim().replace(/\s+/g, ' ').toLowerCase();
-  // v3: three picked by views and date from a larger field, each with both.
   return `yt-search:v3:${createHash('sha256').update(normalized).digest('hex')}`;
 }
 
-/** The API's reason for a refusal ("quotaExceeded", "keyInvalid"), for the log. */
 async function refusalReason(response: Response): Promise<string | undefined> {
   try {
     const body = (await response.json()) as { error?: { errors?: { reason?: string }[] } };
@@ -313,7 +233,6 @@ async function refusalReason(response: Response): Promise<string | undefined> {
 
 async function fetchDetails(ids: string[]): Promise<Map<string, VideoDetails> | null> {
   const params = new URLSearchParams({
-    // Still 1 unit: videos.list costs the same whichever parts it returns.
     part: 'contentDetails,status,statistics',
     id: ids.join(','),
     maxResults: String(ids.length),
@@ -337,7 +256,6 @@ async function fetchVideos(query: string): Promise<VideoDTO[]> {
     part: 'snippet',
     type: 'video',
     videoEmbeddable: 'true',
-    // Playable outside youtube.com, which is the only place a student sees it.
     videoSyndicated: 'true',
     safeSearch: 'strict',
     relevanceLanguage: 'en',
@@ -350,8 +268,6 @@ async function fetchVideos(query: string): Promise<VideoDTO[]> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) {
-    // 403 is almost always the daily quota, which resets at midnight Pacific
-    // time; there is nothing to retry. The key never appears in the log.
     logger.warn('YouTube search failed', {
       status: response.status,
       reason: await refusalReason(response),
@@ -360,22 +276,10 @@ async function fetchVideos(query: string): Promise<VideoDTO[]> {
   }
   const candidates = parseYouTubeSearch(await response.json(), SEARCH_CANDIDATES);
   if (candidates.length === 0) return [];
-  // The search already asked for embeddable videos; when the details call
-  // fails, the most relevant are the best there is.
   const details = await fetchDetails(candidates.map((video) => video.id)).catch(() => null);
   return pickVideos(details ? keepPlayable(candidates, details) : candidates);
 }
 
-/**
- * Up to three playable videos for `query` (`pickVideos`), or none.
- *
- * Cached by query for a week, and with no tenant in the key — the exception
- * the tenant-in-every-key rule allows for the same reason as the video hint:
- * the value is YouTube's public answer to a query string, with no student,
- * school or result in it, and every school asking about the same sub-topic is
- * what makes the cache worth having. An empty answer is not cached: a quota
- * miss today is not a verdict for tomorrow.
- */
 export async function searchYouTubeVideos(query: string): Promise<VideoDTO[]> {
   if (!isYouTubeConfigured()) return [];
   const key = cacheKey(query);
@@ -404,34 +308,17 @@ export async function searchYouTubeVideos(query: string): Promise<VideoDTO[]> {
   return videos;
 }
 
-/** One question's searches, most specific first — `questionVideoQueries` builds them. */
 export interface QuestionVideoSearch {
   specific: string | null;
   general: string;
   broad: string | null;
 }
 
-/**
- * Three videos for each question, in the questions' order, spending at
- * most `maxSearches` searches between them.
- *
- * Quota decides the order. Every sub-topic is searched first, because those
- * searches are shared — a paper's thirty questions sit in a handful of
- * sub-topics — and give every question something. What is left goes on each
- * question's own search, which puts the most relevant videos first, and then
- * on the topic for any question still short of three. A search already run, in
- * this paper or (through the cache) any other, is not run again.
- *
- * Never throws: a failed or skipped search is a question with fewer videos,
- * which the editor shows and the teacher can find again.
- */
 export async function findQuestionVideos(
   questions: readonly QuestionVideoSearch[],
   options: {
     maxSearches: number;
-    /** Epoch ms after which no new search starts. */
     deadline?: number;
-    /** The search to run; tests pass their own. */
     search?: (query: string) => Promise<VideoDTO[]>;
   },
 ): Promise<{ videos: VideoDTO[][]; searches: number }> {

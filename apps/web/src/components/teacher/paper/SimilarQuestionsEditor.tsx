@@ -1,13 +1,3 @@
-// A paper row's similar questions: what a student meets at tries 2 and 3
-// instead of this question again. Drafted by AI while an upload is read, and
-// on demand here; every one stays editable, because the teacher's review is
-// what stands between a drafted key and a student's marks.
-//
-// A similar question to "identify the asana" names a different asana, so it
-// carries a picture of its own, drawn by AI when it was drafted. It is shown
-// here to be checked against the answer, and can be removed. When the row's
-// choices are pictures, so are its similar questions' — the row's own under
-// another question, or new ones drawn by AI — shown beside each choice.
 import {
   SIMILAR_PER_QUESTION,
   similarQuestionProblem,
@@ -24,7 +14,6 @@ const INPUT =
 
 const ORDINAL = ['1st', '2nd', '3rd'];
 
-/** A choice's picture, beside the label it is chosen by. */
 function ChoiceThumb({ url, failed, label }: { url?: string; failed: boolean; label: string }) {
   return url ? (
     <img
@@ -54,7 +43,6 @@ export function SimilarQuestionsEditor({
   type: PaperQuestionType;
   locked: boolean;
   drafting: boolean;
-  /** Where pictures' URLs come from. Absent, a similar question's picture is not shown. */
   pictures?: PictureEndpoints;
   onPatch: PatchItem;
   onDraft: () => void;
@@ -62,7 +50,6 @@ export function SimilarQuestionsEditor({
   const similar = item.similar ?? [];
   const isMcq = type === 'MCQ';
   const urls = usePictureUrls(pictures, pictureKeys(similar.flatMap((s) => s.images ?? [])));
-  // A picture the row does not have was drawn for the similar question.
   const rowKeys = new Set((item.images ?? []).map((image) => image.key));
 
   const put = (next: SimilarQuestionItem[]) => onPatch(item.index, { similar: next });

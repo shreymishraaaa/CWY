@@ -1,12 +1,3 @@
-/**
- * On Today: a paper a teacher has set that the student has not started.
- *
- * The notice a student was missing — papers were only ever listed under
- * Tests → Assigned, so a teacher could set one and the child would land on
- * Today every morning and never hear of it. It leads with the newest paper and
- * starts it in one press; anything else waiting is a link to the full list.
- * Renders nothing once every paper has been started, which is what clears it.
- */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';

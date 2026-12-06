@@ -1,5 +1,3 @@
-// Sticky exam header: a way out, progress + time + the board/grade the student
-// works in.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,10 +11,6 @@ interface ExamHeaderProps {
   submitted: number;
   elapsedSeconds: number;
   totalSeconds: number;
-  /**
-   * The paper ends when its time is up (an enforced clock): the bar counts the
-   * time LEFT. The page owns the submit; this only shows the clock.
-   */
   timed: boolean;
 }
 
@@ -47,7 +41,6 @@ export function ExamHeader({
       <LeaveExam attempted={attempted} timed={timed} />
       <header className="border-b border-slate-200 bg-card/95 backdrop-blur">
         <div className="mx-auto flex max-w-3xl flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:gap-4">
-          {/* Left: counts + board/grade */}
           <div className="flex min-w-0 items-center justify-between gap-3 sm:w-44 sm:flex-col sm:items-start sm:justify-center">
             <div className="text-sm font-semibold text-ink">
               {attempted} / {total} attempted
@@ -72,7 +65,6 @@ export function ExamHeader({
             </div>
           </div>
 
-          {/* Centre: completion progress */}
           <div className="flex-1">
             <div className="mb-1 flex justify-between text-fs-11 text-slate-500">
               <span>Progress</span>
@@ -96,7 +88,6 @@ export function ExamHeader({
             )}
           </div>
 
-          {/* Right: time bar */}
           <div className="sm:w-44">
             <div className="mb-1 flex justify-between text-fs-11 text-slate-500">
               <span title={timed ? 'The paper is submitted when the time runs out' : undefined}>
@@ -124,22 +115,11 @@ export function ExamHeader({
   );
 }
 
-/**
- * A way out of the paper that is not "submit".
- *
- * The exam screen had no exit at all: a student who opened the wrong paper, or
- * had to stop, either handed in a half-done paper or left by the browser's back
- * button. Leaving does not submit. Every answered question is already saved as
- * it is graded, so the paper stays in progress and "Resume" brings the student
- * back to it; only an answer typed and not yet submitted is lost, and the
- * confirmation says so.
- */
 function LeaveExam({ attempted, timed }: { attempted: number; timed: boolean }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
 
-  // A key listener, not a write.
   useEffect(() => {
     if (!confirming) return;
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setConfirming(false);
@@ -148,15 +128,9 @@ function LeaveExam({ attempted, timed }: { attempted: number; timed: boolean }) 
   }, [confirming]);
 
   const leave = () => {
-    // Everything fetched before the paper began is now out of date and would be
-    // served from cache: the lists would offer "Start" on the paper just left,
-    // and Resume would hydrate from the empty session it opened with.
     void queryClient.invalidateQueries({ queryKey: ['papers'] });
     void queryClient.invalidateQueries({ queryKey: ['challenge'] });
     void queryClient.invalidateQueries({ queryKey: ['session'] });
-    // Back to wherever the paper was started from — Assigned, Past papers,
-    // Today. A paper opened straight from a link has nowhere in the app to go
-    // back to.
     const index = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (index > 0) navigate(-1);
     else navigate('/tests/assigned', { replace: true });

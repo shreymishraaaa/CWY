@@ -1,17 +1,3 @@
-/**
- * The exam header, with a way out.
- *
- * Shadows `@/components/exam/ExamHeader` by wrapping it. The exam screen had no
- * exit at all: the only ways off a paper were to submit it or to use the
- * browser's back button, so a student who opened the wrong paper, or had to
- * stop, either handed in a half-done paper or left by a door nobody showed them.
- *
- * Leaving does not submit. Every answered question is already saved as it is
- * graded, so the paper stays in progress and "Resume" brings the student back
- * to it — only an answer typed and not yet submitted is lost, and the
- * confirmation says so. The header sits on both the question list and every
- * question, so the button is reachable from either.
- */
 import { useEffect, useState, type ComponentProps } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,13 +17,7 @@ export function ExamHeader(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [confirming]);
 
-  // Back to wherever the paper was started from — Assigned, Past papers, Today.
-  // A paper opened straight from a link has nowhere in the app to go back to.
   const leave = () => {
-    // Everything fetched before the paper began is now out of date, and the
-    // cache would serve it for 30 s: the lists would offer "Start" on the paper
-    // just left, and Resume would hydrate the exam from the empty session it
-    // opened with — showing 0 answered over answers that are saved.
     void queryClient.invalidateQueries({ queryKey: ['papers'] });
     void queryClient.invalidateQueries({ queryKey: ['challenge'] });
     void queryClient.invalidateQueries({ queryKey: ['session'] });
@@ -79,8 +59,8 @@ export function ExamHeader(props: Props) {
               {done > 0
                 ? `Your ${done} answered question${done === 1 ? ' is' : 's are'} saved.`
                 : 'You haven’t answered anything yet.'}{' '}
-              The paper stays open — choose <strong>Resume</strong> on it to carry on where you
-              left off.
+              The paper stays open — choose <strong>Resume</strong> on it to carry on where you left
+              off.
             </p>
             <p className="mt-2 text-xs text-slate-400">
               An answer you have typed but not submitted won’t be kept. Leaving doesn’t submit the

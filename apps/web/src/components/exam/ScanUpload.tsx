@@ -1,5 +1,3 @@
-// (c) Scan answer path: the pages of a written answer, each from the camera or
-// a file, in order — then one upload of all of them and one submit.
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import Webcam from 'react-webcam';
 import axios from 'axios';
@@ -11,7 +9,6 @@ interface ScanUploadProps {
   questionId: string;
   studentPaperId: string;
   disabled?: boolean;
-  /** Called with every page's stored S3 key, in order, once all are uploaded. */
   onUploaded: (s3Keys: string[]) => void;
 }
 
@@ -26,14 +23,9 @@ interface Page {
   preview: string;
 }
 
-// Narrowed from `image/*`, which let the picker offer files the presign
-// allowlist rejects — a GIF or a BMP came back as a 400 the student could not
-// interpret. Derived from the contract so the two cannot drift.
 const ACCEPTED_TYPES = Object.keys(UPLOAD_CONTENT_TYPES).join(',');
 
-/** The longest side a page is uploaded at: handwriting stays sharp, a page stays small. */
 const PAGE_MAX_SIDE = 2400;
-/** A photo this small is sent as it is. */
 const SHRINK_ABOVE_BYTES = 1_200_000;
 
 async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
@@ -41,11 +33,6 @@ async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
   return res.blob();
 }
 
-/**
- * A phone photo is often 5–10 MB; five of them are slow on a school's
- * connection and a heavy call to grade. Redrawn at PAGE_MAX_SIDE as a JPEG.
- * A format the browser cannot draw (HEIC, mostly) goes up as it is.
- */
 async function shrinkPage(blob: Blob): Promise<Blob> {
   if (blob.size <= SHRINK_ABOVE_BYTES || !/^image\/(jpeg|png|webp)$/.test(blob.type)) return blob;
   try {
@@ -65,15 +52,6 @@ async function shrinkPage(blob: Blob): Promise<Blob> {
   }
 }
 
-/**
- * Turn an upload failure into something the student can act on.
- *
- * The API's own message is already student-safe — every response uses the
- * `{ success, error }` envelope and never leaks internals — so prefer it over a
- * guess. Only a genuinely response-less failure is a connection problem, and
- * conflating the two is what made this unreportable: a 409 on an
- * already-submitted paper and a blocked CORS preflight read identically.
- */
 function uploadErrorMessage(err: unknown, stage: 'presign' | 'put'): string {
   if (axios.isAxiosError(err)) {
     const status = err.response?.status;
@@ -81,8 +59,6 @@ function uploadErrorMessage(err: unknown, stage: 'presign' | 'put'): string {
     if (stage === 'presign') {
       if (status) return apiErrorMessage(err);
     } else if (status) {
-      // The PUT reached S3 and was refused — a bucket or credential problem, not
-      // anything the student can fix by retrying.
       return httpErrorText(status, 'The file was rejected by storage. Please report this.');
     }
 
@@ -104,14 +80,12 @@ export function ScanUpload({ questionId, studentPaperId, disabled, onUploaded }:
   const webcamRef = useRef<Webcam>(null);
   const [mode, setMode] = useState<'camera' | 'file'>('camera');
   const [pages, setPages] = useState<Page[]>([]);
-  // Taking another page: the camera or the picker shows again under the pages so far.
   const [adding, setAdding] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const uploading = progress !== null && progress < 100;
   const full = pages.length >= MAX_SCAN_PAGES;
 
-  // Each preview is an object URL; let them go when the panel does.
   const previews = useRef<string[]>([]);
   previews.current = pages.map((page) => page.preview);
   useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), []);
@@ -120,8 +94,6 @@ export function ScanUpload({ questionId, studentPaperId, disabled, onUploaded }:
     (blobs: Blob[]) => {
       const room = Math.max(0, MAX_SCAN_PAGES - pages.length);
       setError(blobs.length > room ? `An answer can have up to ${MAX_SCAN_PAGES} pages.` : null);
-      // Made here, not in the updater: StrictMode runs an updater twice, and
-      // each run would open an object URL.
       const added = blobs.slice(0, room).map(newPage);
       setPages((current) => [...current, ...added]);
       setAdding(false);
@@ -166,34 +138,21 @@ export function ScanUpload({ questionId, studentPaperId, disabled, onUploaded }:
     if (pages.length === 0) return;
     setError(null);
     setProgress(0);
-    // Which leg failed. A bare `catch` reported every cause as a connection
-    // problem, including the ones the server had already explained.
     let stage: 'presign' | 'put' = 'presign';
     try {
       const keys: string[] = [];
       for (const [i, page] of pages.entries()) {
         const blob = await shrinkPage(page.blob);
         const contentType = blob.type || 'image/jpeg';
-        // 1) Ask the Core API for a presigned PUT URL + the S3 key, per page.
         stage = 'presign';
         const { data } = await api.post<{ data: PresignResponse }>('/uploads/presign', {
           studentPaperId,
           questionId,
           contentType,
-          // Its place in the answer, which names the stored file: page-01, page-02…
           page: i + 1,
         });
         const { uploadUrl, s3Key } = data.data;
 
-        // 2) PUT the page straight to S3.
-        //
-        // This MUST go through `uploadToS3`, not the shared `api` instance. `api`
-        // sets `withCredentials: true` for the session cookie, which turns the PUT
-        // into a credentialed CORS request — and S3 never returns
-        // `Access-Control-Allow-Credentials`, so the browser blocks the response no
-        // matter how the bucket's CORS rule is written. It surfaced as an opaque
-        // network error, i.e. "check your connection". Clearing `baseURL` alone was
-        // not enough: interceptors and defaults live on the instance.
         stage = 'put';
         await uploadToS3(uploadUrl, blob, contentType, (percent) =>
           setProgress(Math.round(((i + percent / 100) / pages.length) * 100)),

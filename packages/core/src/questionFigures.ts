@@ -1,24 +1,3 @@
-/**
- * A question's figure, as an AI call is shown it.
- *
- * A question about a diagram cannot be solved, or given a similar question,
- * by a model that cannot see the diagram. Every drafting surface that reads a
- * paper row — similar questions in the extraction worker, and TEAM and similar
- * questions on demand in the editor — asks here for what to attach:
- *
- *   - the row's own pictures, when it has any (a cropped figure, or an image
- *     its teacher added) — with its choices' pictures apart, when every
- *     choice has one, because its similar questions get picture choices too;
- *   - otherwise, when the paper's reader saw a figure that is not yet a
- *     picture on the row, the uploaded PDF itself and the pages it is on.
- *
- * Never throws: a picture that cannot be fetched is a call made without it,
- * which is what happened before figures were known at all.
- *
- * And the other way: where a picture an AI call drew for a similar question
- * is kept (`questionPictureStore`), beside the figures it was drawn from.
- */
-
 import { logger } from '@cwy/config';
 import {
   MAX_PDF_BYTES,
@@ -35,28 +14,15 @@ import type { ChoicePicture } from './ai/similarQuestions';
 
 export interface FigureMedia {
   figures?: AiMedia[];
-  /** Set when `figures` is the whole paper: where in it the figure is printed. */
   figurePages?: number[];
-  /**
-   * When every choice is a picture: each one, in choice order, the row's and
-   * as fetched. Never also in `figures`. A surface that does not tell the two
-   * apart attaches both (`allFigures`).
-   */
   choicePictures?: ChoicePicture[];
 }
 
-/** A row's figure and its picture choices as one list, for a call that reads them alike. */
 export function allFigures(media: FigureMedia): Pick<FigureMedia, 'figures' | 'figurePages'> {
   const figures = [...(media.figures ?? []), ...(media.choicePictures ?? []).map((c) => c.media)];
   return figures.length ? { figures, figurePages: media.figurePages } : {};
 }
 
-/**
- * What to attach for one row's figure.
- *
- * @param paper The uploaded PDF, already in memory (`pdf`, the worker), or its
- *              key to fetch only if a row needs it (`pdfKey`, the editor).
- */
 export async function figureMediaFor(
   item: Pick<CustomPaperItem, 'images' | 'figures' | 'options'>,
   paper: { pdf?: AiMedia | null; pdfKey?: string | null } = {},
@@ -79,8 +45,6 @@ export async function figureMediaFor(
       }),
     );
     const read = fetched.filter((picture): picture is ChoicePicture => picture !== null);
-    // Choices that are pictures, only when every one could be read: a set
-    // missing one is shown to the model as figures, as it was before.
     const choices = (item.options ?? []).map((_, i) => read.find((p) => p.image.option === i));
     const pictureChoices =
       choices.length >= 2 && choices.every(Boolean) ? (choices as ChoicePicture[]) : [];
@@ -113,23 +77,15 @@ export async function figureMediaFor(
   };
 }
 
-/**
- * A picture's width and height from its header, for a PNG or a JPEG; null for
- * anything else. A stored picture carries its size so a page can hold its
- * place before it loads — a missing one only costs that, so this reads no
- * further than the two formats the image model returns.
- */
 export function imageDimensions(
   data: Buffer | Uint8Array,
 ): { width: number; height: number } | null {
   const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  // PNG: the signature, then IHDR, whose first fields are width and height.
   if (bytes.length >= 24 && bytes.toString('latin1', 1, 4) === 'PNG') {
     const width = bytes.readUInt32BE(16);
     const height = bytes.readUInt32BE(20);
     return width > 0 && height > 0 ? { width, height } : null;
   }
-  // JPEG: walk the segments to the first start-of-frame, which holds the size.
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     let at = 2;
     while (at + 9 < bytes.length && bytes[at] === 0xff) {
@@ -149,15 +105,6 @@ export function imageDimensions(
   return null;
 }
 
-/**
- * Where a picture drawn for a question is kept: one of the workspace's
- * question pictures, under the key the server chooses (`questionImageKey`),
- * so the editor signs it and a save accepts it like any figure cut from the
- * paper. `owner` is whose paper it is — the same owner its cut figures have.
- *
- * No `alt`: a picture's alt text goes to the student with it, and the only
- * words that describe a drawn asana name the answer.
- */
 export function questionPictureStore(owner: {
   tenantId: string;
   userId: string;

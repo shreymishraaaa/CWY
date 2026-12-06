@@ -1,12 +1,3 @@
-// General topic-level Socratic AI Tutor chat — Home page's browse-by-topic
-// flow. Unlike AITutorPanel.tsx (Pink-bucket, per-question, gated server-side
-// to a struggling card), this posts to POST /tutor/topic with a subtopicId —
-// no bucket to gate on here, just auth + rate limiting (see routes/tutor.ts).
-// Stateless: nothing is persisted server-side, a page refresh clears it.
-//
-// Opened on one question — a report row, a class's helpline — it names the
-// question (and, on a report, the sitting), and the server hands the tutor the
-// question and the student's tries at it, so it never has to ask for them.
 import { useState } from 'react';
 import { apiErrorMessage, apiPost } from '@/lib/api';
 
@@ -30,9 +21,7 @@ export function AITutorTopicPanel({
 }: {
   subtopicId: string;
   topicLabel: string;
-  /** The question this chat is about, when it is opened on one. */
   questionId?: string;
-  /** The sitting it was answered in, on a student's report. */
   studentPaperId?: string;
 }) {
   const [history, setHistory] = useState<TutorTurn[]>([]);
@@ -44,7 +33,10 @@ export function AITutorTopicPanel({
     const text = input.trim();
     if (!text || sending) return;
     setError('');
-    const nextHistory: TutorTurn[] = [...history, { role: 'student', message: text } as TutorTurn].slice(-MAX_HISTORY);
+    const nextHistory: TutorTurn[] = [
+      ...history,
+      { role: 'student', message: text } as TutorTurn,
+    ].slice(-MAX_HISTORY);
     setHistory(nextHistory);
     setInput('');
     setSending(true);
@@ -55,7 +47,9 @@ export function AITutorTopicPanel({
         ...(questionId ? { questionId } : {}),
         ...(questionId && studentPaperId ? { studentPaperId } : {}),
       });
-      setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
+      setHistory((h) =>
+        [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY),
+      );
     } catch (err: unknown) {
       setError(apiErrorMessage(err));
     } finally {

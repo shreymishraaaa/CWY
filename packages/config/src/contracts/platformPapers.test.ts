@@ -1,7 +1,3 @@
-/**
- * `cwy.paperhelp/1` — the file an author downloads, edits and uploads. The
- * schema IS the format, so what it accepts and refuses is the contract.
- */
 import { describe, expect, it } from 'vitest';
 import {
   PAPER_HELP_FORMAT,
@@ -98,7 +94,6 @@ describe('staging a past paper', () => {
         fileName: 'bank.pdf',
       }).success,
     ).toBe(true);
-    // A paper read from a PDF still needs its year.
     expect(
       platformPaperUploadBody.safeParse({
         title: 'x',

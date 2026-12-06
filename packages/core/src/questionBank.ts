@@ -1,10 +1,3 @@
-/**
- * The student's question bank — the pure half: where each question is filed,
- * the tree the student browses, where a question came from, the order a
- * sub-topic lists in, and the practice paper a selection is sat on. The API
- * (`apps/api/src/lib/questionBank.ts`) loads the rows; nothing here reads the
- * database, so the rules are tested without one.
- */
 import { createHash } from 'node:crypto';
 import type {
   QuestionBankSource,
@@ -12,13 +5,8 @@ import type {
   QuestionBankTreeDTO,
 } from '@cwy/config/contracts';
 
-/**
- * Paper ids a bank practice sitting is sat on. Not `practice_`: the topic
- * common errors are built from Practice by topic alone, by that prefix.
- */
 export const QUESTION_BANK_PAPER_PREFIX = 'qbank_';
 
-/** One sub-topic of the student's tree, with the path above it. */
 export interface BankNodeRow {
   id: string;
   name: string;
@@ -37,12 +25,10 @@ export interface BankNodeRow {
   };
 }
 
-/** What placing and labelling a question reads of it. */
 export interface BankQuestionRow {
   id: string;
   conceptKey: string;
   subtopicId: string;
-  /** Null for CWY's own; the school's id for a question of a teacher's paper. */
   ownerTenantId: string | null;
   boardYears: number[];
   frequencyCount: number;
@@ -50,18 +36,10 @@ export interface BankQuestionRow {
 
 export interface BankPlacement {
   questionId: string;
-  /** The sub-topic of the student's own tree it is listed under. */
   nodeId: string;
   fromTeacher: boolean;
 }
 
-/**
- * Where each question is listed. CWY's questions are filed by concept, so a
- * question written against any year's tree lists under the student's year's
- * sub-topic for it. A teacher's question lists there too when its concept is
- * one the school offers, and otherwise under the sub-topic it was published
- * into — a node of the school's own, such as an upload's own chapter.
- */
 export function placeBankQuestions(
   questions: readonly BankQuestionRow[],
   offeredByConcept: ReadonlyMap<string, string>,
@@ -78,7 +56,6 @@ export function placeBankQuestions(
 const byOrder = <T extends { order: number; name: string }>(a: T, b: T) =>
   a.order - b.order || a.name.localeCompare(b.name);
 
-/** Subject · unit · topic · sub-topic, holding only branches with a question. */
 export function buildBankTree(
   nodes: ReadonlyMap<string, BankNodeRow>,
   placements: readonly BankPlacement[],
@@ -143,7 +120,6 @@ export function buildBankTree(
   return { subjects: tree };
 }
 
-/** Where a question came from: a teacher's paper, a past board paper, or CWY's bank. */
 export function bankSourceOf(
   question: Pick<BankQuestionRow, 'ownerTenantId' | 'boardYears'>,
   teacherPaperTitle: string | undefined,
@@ -163,10 +139,6 @@ const SOURCE_RANK: Record<QuestionBankSource['kind'], number> = {
   CWY: 2,
 };
 
-/**
- * The order a sub-topic lists in: the class's own teachers' questions first,
- * then past board papers, then CWY's bank — each most-asked first.
- */
 export function bankListOrder<T extends { source: QuestionBankSource; frequencyCount: number }>(
   a: T,
   b: T,
@@ -176,11 +148,6 @@ export function bankListOrder<T extends { source: QuestionBankSource; frequencyC
   );
 }
 
-/**
- * The practice paper a selection is sat on. Named by the workspace and the
- * exact questions, so the same selection reuses its paper, and the upsert
- * that rewrites an open sitting's list only ever rewrites it to itself.
- */
 export function bankPracticePaperId(tenantId: string, questionIds: readonly string[]): string {
   const digest = createHash('sha256')
     .update([...questionIds].sort().join(','))

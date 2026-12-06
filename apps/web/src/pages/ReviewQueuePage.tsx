@@ -1,5 +1,3 @@
-// Teacher moderation: give marks to flagged answers and resolve reported
-// question issues. Answer keys stay within the role-gated question review.
 import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';

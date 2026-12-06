@@ -1,10 +1,3 @@
-// (5) Orchestrator for the attempt ladder:
-// IDLE → ANSWERING → GRADING → [HELP →] RESULT | ATTEMPT_2 | ATTEMPT_3
-// The original ladder (SAME_QUESTION): wrong once → hint; twice → video and
-// theory; three times → Pink, and the question opens its scaffold.
-// The similar-question journey: every try is followed by its help, right or
-// wrong — tips after try 1, theory and explanation after try 2, scaffolding
-// after try 3 — and tries 2 and 3 show a similar question the server chose.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { answerReviewMessage, wordLimitFor, youTubeVideoId } from '@cwy/config/contracts';
@@ -38,7 +31,6 @@ type AttemptResponse =
       attemptsUsed: number;
       overTime: boolean;
       scaffoldActive: boolean;
-      /** The closing try's help — the similar-question journey shows it on a right answer too. */
       support?: SupportPayload | null;
     }
   | {
@@ -52,18 +44,11 @@ type AttemptResponse =
 
 const NO_ATTEMPTS: Attempt[] = [];
 
-/**
- * The answer panel. An exam runs exactly two clocks: the paper's, in the
- * header, and this question's — the one that separates Green from Purple,
- * which starts when the ladder mounts.
- */
 export function AnswerPanel({ onClose }: { onClose: () => void }) {
   const activeId = useExamStore((s) => s.activeQuestionId);
-  // Keyed so each question starts with its own clock.
   return <AnswerLadder key={activeId ?? ''} onClose={onClose} />;
 }
 
-/** Increment an effort counter by 1s while `active` is true. */
 function useEffortTimer(type: 'hint' | 'video' | 'theory', active: boolean) {
   const increment = useExamStore((s) => s.incrementEffort);
   useEffect(() => {
@@ -102,24 +87,16 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [scanMode, setScanMode] = useState<'typed' | 'scan'>('typed');
   const [theoryOpen, setTheoryOpen] = useState(false);
-  // The video library is open — the only place a video plays, so the effort timer's.
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [typedDraft, setTypedDraft] = useState('');
-  // The help the latest graded try opened, with the try it belongs to: a
-  // result can arrive over SSE without passing through here, and help kept
-  // from an earlier try must not be shown as the closing try's.
   const [support, setSupport] = useState<{
     attemptIndex: number;
     payload: SupportPayload | null;
   } | null>(null);
-  // The similar-question journey's help step: shown after a wrong try graded
-  // in this visit, before the next (similar) question. A reload skips it and
-  // shows the same help above that question instead.
   const [helpStep, setHelpStep] = useState<{
     attemptIndex: number;
     support: SupportPayload | null;
   } | null>(null);
-  // Transient note for AI grades that need manual review / failed.
   const [gradeNote, setGradeNote] = useState<string | null>(null);
   const startRef = useRef<number>(Date.now());
   const pendingAttemptRef = useRef<{
@@ -127,7 +104,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     method: 'OPTION' | 'TYPED' | 'SCAN';
   } | null>(null);
 
-  // Reset per-question UI state when the active question changes.
   useEffect(() => {
     startRef.current = Date.now();
     setScanMode('typed');
@@ -138,17 +114,12 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setTypedDraft('');
   }, [activeId]);
 
-  // Poll the AI grading job as a fallback to the socket result.
   const poller = useGradingPoller(pendingJobId);
 
-  // When the real result arrives (socket or poll-complete), clear pending.
   useEffect(() => {
     if ((result || reviewAttempt) && pendingJobId) setPendingJob(null);
   }, [result, reviewAttempt, pendingJobId, setPendingJob]);
 
-  // Apply an async AI grade once its job finishes. The worker runs in a separate
-  // process (no socket to this client), so the poller is the delivery channel:
-  // we apply its result exactly like a synchronous attempt response.
   useEffect(() => {
     if (!pendingJobId || !activeId || !spId) return;
     const state = poller.data?.state;
@@ -201,7 +172,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         scanConfidence: r.scanConfidence,
       });
     } else {
-      // Wrong but ladder open — record the miss and reveal the unlocked support.
       recordAttempt({
         id: `${activeId}-${r.attemptIndex}`,
         studentPaperId: spId,
@@ -231,14 +201,9 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setPendingJob,
   ]);
 
-  // Same wrong-but-open outcome, arriving over SSE instead. This is the fast path
-  // — it lands as soon as the worker publishes, rather than on the next poll tick
-  // — so it clears `pendingJobId` and the poller stops on its own.
   useEffect(() => {
     if (!openLadderGrade || !activeId || !spId) return;
     if (openLadderGrade.questionId !== activeId) {
-      // Graded while the student was on another question; the ladder state will be
-      // re-read when they navigate back. Drop it rather than applying it here.
       setOpenLadderGrade(null);
       return;
     }
@@ -274,8 +239,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setPendingJob,
   ]);
 
-  // Polling gave up without a terminal state. The attempt is persisted server-side,
-  // so this is a delivery failure, not a lost answer — say that, and let them move on.
   useEffect(() => {
     if (!poller.timedOut || !pendingJobId) return;
     setGradeNote(
@@ -285,9 +248,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     setPendingJob(null);
   }, [poller.timedOut, pendingJobId, setPendingJob]);
 
-  // The try whose help is wanted now: the one before the try being answered,
-  // or the closing one. Held live from its response, or — after a reload, or
-  // when the result came over SSE — re-fetched from what the server says.
   const helpTry = result ? result.attemptsUsed : (attemptIndex ?? 1) - 1;
   const liveHelp = support?.attemptIndex === helpTry ? support : null;
   const supportQuery = useQuery({
@@ -295,20 +255,13 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     enabled:
       Boolean(spId && activeId) &&
       !liveHelp &&
-      (result
-        ? // A closed question's help: the similar-question journey shows it
-          // after a right first or second try too.
-          similarJourney && result.attemptsUsed < 3
-        : helpTry >= 1),
+      (result ? similarJourney && result.attemptsUsed < 3 : helpTry >= 1),
     queryFn: () =>
       apiGet<{ support: SupportPayload | null; attemptIndex?: number }>(
         `/student-papers/${spId}/support/${activeId}`,
       ),
   });
 
-  // The question a try shows. Try 1 is the paper's; on the similar-question
-  // journey tries 2 and 3 are the similar questions the server opened when the
-  // try before was graded wrong — fetched, never chosen here.
   const shownIndex = result ? result.attemptsUsed : (attemptIndex ?? 1);
   const rungsQuery = useQuery({
     queryKey: ['exam-rungs', spId, activeId, shownIndex],
@@ -317,9 +270,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   });
   const rung = rungsQuery.data?.rungs.find((r) => r.attemptIndex === shownIndex) ?? null;
 
-  // The third-attempt video, searched for the mistake the second answer
-  // showed. Asked for separately so the attempt response never waits on a
-  // model; until it arrives (or if it never does) the sub-topic search stands.
   const videoHint = useQuery({
     queryKey: ['video-hint', spId, activeId],
     enabled:
@@ -340,11 +290,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
 
   const secondsTaken = () => Math.max(1, Math.round((Date.now() - startRef.current) / 1000));
   const idx = attemptIndex ?? 1;
-  // What this try shows: the paper's question, or the similar one opened for it.
   const shown: Question = similarJourney && shownIndex >= 2 && rung ? rung.question : question;
   const waitingForRung = similarJourney && shownIndex >= 2 && !rung && !result;
-  // The request failed, or came back without the try: say so and offer a retry
-  // (a GET, so from the click) rather than a spinner that never ends.
   const rungMissing =
     waitingForRung && !rungsQuery.isFetching && (rungsQuery.isError || rungsQuery.isSuccess);
   const askedAgain = shown.id === question.id;
@@ -352,7 +299,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   async function submit(payload: {
     answer: string | null;
     answerMethod: 'OPTION' | 'TYPED' | 'SCAN' | 'SKIPPED';
-    /** A scan's pages, in order. */
     s3Keys?: string[];
   }) {
     if (!activeId || !spId) return;
@@ -401,8 +347,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         });
         setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
       } else {
-        // Wrong but ladder open — reveal the unlocked support tier and reset
-        // the timer for the next attempt.
         setSupport({ attemptIndex: thisIndex, payload: res.support ?? null });
         if (similarJourney) setHelpStep({ attemptIndex: thisIndex, support: res.support ?? null });
         startRef.current = Date.now();
@@ -423,8 +367,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
   const readingsKey = `${questionAttempts
     .map((a) => `${a.attemptIndex}:${String(a.isCorrect)}:${a.reviewReason ?? ''}`)
     .join(',')}|${result?.finalBin ?? ''}`;
-  // Live help takes precedence; the resolver is the fallback, and only for the
-  // same try (it answers with the latest graded one, which a skip is not).
   const resolved =
     supportQuery.data?.attemptIndex === helpTry ? (supportQuery.data?.support ?? null) : null;
   const activeSupport: SupportPayload | null = liveHelp ? liveHelp.payload : resolved;
@@ -433,28 +375,19 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
     activeSupport?.content.strongHintText?.trim() ||
     null;
   const videoRef = activeSupport?.content.videoRef ?? null;
-  // The question's own videos: the ones found when its paper was uploaded,
-  // and a single video its teacher chose. Both play in the library, which
-  // stops before YouTube's end screen; a plain embed here did not.
   const questionVideos = activeSupport?.content.videos ?? [];
   const pinnedVideoId = youTubeVideoId(videoRef);
   const ownVideoCount =
     questionVideos.length +
     (pinnedVideoId && !questionVideos.some((video) => video.id === pinnedVideoId) ? 1 : 0);
   const mistakeVideo = videoHint.data?.video ?? null;
-  // Only a limit the paper actually set. A bank question with none must not
-  // suddenly tell a student "40 words" because that is the editor's default.
   const wordLimit = question.wordLimit ? wordLimitFor(question) : null;
-  // A written answer is carried to the next try only when that try asks the
-  // same question again; a similar question starts from an empty box.
   const previousTypedAnswer = askedAgain
     ? [...questionAttempts]
         .reverse()
         .find((attempt) => attempt.answerMethod === 'TYPED' && attempt.submittedAnswer)
         ?.submittedAnswer
     : undefined;
-  // The help a closed question shows beside its bucket (similar-question journey).
-  // Try 3's help is the scaffold, which has its own panel.
   const resultHelp = similarJourney && result && result.attemptsUsed < 3 ? activeSupport : null;
   const submitAnyway = question.type !== 'MCQ' && idx >= 2;
 
@@ -505,16 +438,12 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
           />
         </div>
 
-        {/* The AI's marks for each written try, and what it read in a scan
-            with how sure it was — fetched again each time a try is graded or
-            flagged. */}
         {writtenHere && !grading && (
           <div className="mb-4">
             <ExamWrittenTries spId={spId} questionId={activeId} refreshKey={readingsKey} />
           </div>
         )}
 
-        {/* RESULT */}
         {result ? (
           <>
             <BinReveal
@@ -528,8 +457,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                 <TryHelp support={resultHelp} />
               </div>
             )}
-            {/* The server's own verdict that this ladder opened its scaffold —
-                Pink, or any third try on the similar-question journey. */}
             {result.scaffoldActive ? (
               <ScaffoldReveal
                 spId={spId}
@@ -561,10 +488,8 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         ) : grading ? (
-          /* GRADING */
           <GradingSpinner />
         ) : helpStep ? (
-          /* HELP — after a wrong try on the similar-question journey */
           <div className="flex flex-col gap-3">
             <p className="text-sm font-semibold text-ink">
               Not quite. {helpStep.attemptIndex === 1 ? 'Here is a tip' : 'Here is how it works'}{' '}
@@ -594,7 +519,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         ) : (
-          /* ANSWERING (+ attempt-2 / attempt-3 support) */
           <>
             {gradeNote && (
               <div className="mb-4 rounded-xl border border-info/40 bg-info-bg p-3 text-sm text-info">
@@ -616,9 +540,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            {/* One hint, opened by the first wrong try and kept for the rest
-                of the question. A question written with two shows its first,
-                or its second when that is all it has. */}
             {!similarJourney && idx >= 2 && (
               <div className="mb-4 rounded-xl border border-bin-orange-border bg-bin-orange-bg p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-bin-orange-text">
@@ -651,9 +572,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                     {ownVideoCount > 1 ? ` · ${ownVideoCount}` : ''}
                   </WatchVideosButton>
                 )}
-                {/* Videos on the student's own mistake, once the search for
-                    it is back. Alongside the question's own videos, never
-                    instead of them. */}
                 {mistakeVideo && (
                   <div>
                     <WatchVideosButton
@@ -671,10 +589,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
                     )}
                   </div>
                 )}
-                {/* A question with no videos of its own — published before
-                    they were found, or none were — keeps the sub-topic
-                    search publish wrote, which the library runs and plays
-                    here. Without it the lifeline silently vanished. */}
                 {ownVideoCount === 0 && !mistakeVideo && videoRef && (
                   <WatchVideosButton
                     source={{ videoRef }}
@@ -696,7 +610,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            {/* Input by question type */}
             {waitingForRung ? null : shown.type === 'MCQ' ? (
               <MCQInput
                 key={`${shown.id}-${idx}`}
@@ -769,7 +682,6 @@ function AnswerLadder({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      {/* Theory note drawer (unlocked content during attempt 3). */}
       <HelplineDrawer
         open={theoryOpen}
         onClose={() => setTheoryOpen(false)}
@@ -793,16 +705,6 @@ interface QuestionTheory {
   keyPoints: string[];
 }
 
-/**
- * The theory drawer: a note on the idea THIS question tests, then the
- * uploaded note for its sub-topic (or its topic), or the one-line reference
- * when CWY has not written one yet.
- *
- * Both are fetched when the drawer opens rather than with the question: the
- * server releases them only once the ladder has unlocked the theory rung, so
- * asking earlier would only be refused. The question's note is written by a
- * model and can be slow or absent; the stored note never waits on it.
- */
 function TheoryDrawerBody({
   spId,
   questionId,

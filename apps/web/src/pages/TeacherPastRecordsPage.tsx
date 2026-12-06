@@ -1,10 +1,3 @@
-// Past records (/teacher/past-records): the teacher's former students.
-//
-// When a student moves to another class or section, or a class's year ends,
-// the student starts afresh — they no longer see that class's papers. Its
-// teachers keep them: every sitting of a paper set for the class, with its
-// marks and buckets, found here by name or admission number. Nothing is ever
-// deleted; this is where the old class's record is read from.
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { PastRecordsDTO } from '@cwy/config/contracts';
@@ -33,8 +26,6 @@ export function TeacherPastRecordsPage() {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [classroomId, setClassroomId] = useState('');
-  // Debounced, so a name typed letter by letter is one request. Local state
-  // only — no write happens in this effect.
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(search.trim()), 250);
     return () => window.clearTimeout(timer);

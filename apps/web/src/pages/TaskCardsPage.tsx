@@ -1,10 +1,3 @@
-// Task cards — a 5-column, Trello-style board of every task card, one column
-// per mastery sack. Compact preview tiles live in the columns (draggable
-// between columns exactly like MasteryBoard.tsx's `data-bin-dropzone`
-// mechanism); clicking one expands the real, unmodified TaskCard.tsx —
-// flip, reattempt, move-to-green, review, all of it — into a centered
-// overlay via a framer-motion shared layoutId, so it visually grows out of
-// its column into the middle of the screen.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useAnimationControls, type PanInfo } from 'framer-motion';
@@ -41,9 +34,6 @@ function CardTile({
   const key = BIN_VAR_KEY[card.currentBin];
   const figure = card.images?.find((image) => image.option == null);
 
-  // Single source of truth for this tile's opacity/position — handles the
-  // mount-in pop AND the fade when its expanded modal is open, without
-  // fighting a plain `style.opacity` for the same property.
   useEffect(() => {
     controls.start({ opacity: hidden ? 0 : 1, y: 0, scale: 1, transition: { duration: 0.2 } });
   }, [hidden, controls]);
@@ -56,9 +46,6 @@ function CardTile({
     if (!targetBin || targetBin === card.currentBin) return;
 
     if (isBetterBin(targetBin, card.currentBin)) {
-      // Upward moves have to be earned, not self-reported — open the full
-      // card so the student can actually reattempt it (same rule TaskCard.tsx
-      // enforces for its own drag-and-drop).
       onOpen();
       return;
     }
@@ -107,8 +94,6 @@ function CardTile({
       <div className="line-clamp-2 text-fs-13" style={{ color: 'var(--text-body)' }}>
         <MathText>{card.questionText || 'Question'}</MathText>
       </div>
-      {/* A small look at the figure, so a picture question is known in the
-          column; the opened card shows it full and tappable. */}
       {figure && (
         <img
           src={figure.url}
@@ -123,14 +108,6 @@ function CardTile({
 
 export function TaskCardsPage() {
   const navigate = useNavigate();
-  // The open card, and the column it was opened from. While it is open its
-  // tile stays in that column even if the card changes sack underneath it — a
-  // correct reattempt moves a Pink card to Green with the overlay still up.
-  // Moving the tile then would mount a SECOND element with the overlay's
-  // layoutId in another column, and framer-motion would hand the shared layout
-  // to the new tile: the open card was projected into the column behind a
-  // backdrop that still swallowed every click, which read as a frozen screen.
-  // So the move waits until the card is closed, then animates as one.
   const [expanded, setExpanded] = useState<{ id: string; bin: BinColor } | null>(null);
   const expandedId = expanded?.id ?? null;
   const [dragging, setDragging] = useState(false);
@@ -238,7 +215,6 @@ export function TaskCardsPage() {
         </div>
       )}
 
-      {/* Expanded card — grows from its tile into the middle of the screen. */}
       <AnimatePresence>
         {expandedCard && (
           <>

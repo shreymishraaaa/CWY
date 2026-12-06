@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { choicesApart, questionWithoutChoices } from './mcqChoices';
 
-// The rows below are as the paper reader returned them for a CBSE Class 10
-// sample paper: the choices in `options`, and again at the end of `question`.
-
 describe('questionWithoutChoices', () => {
   it('takes the choices off the end of the question', () => {
     expect(
@@ -81,9 +78,9 @@ describe('questionWithoutChoices', () => {
     for (const question of [
       'The greatest number which divides both 134 and 188 is:',
       '(A) 13 (B) 26 (C) 39 (D) 65 — which of these divides both 134 and 188?',
-      'Which divides both? (A) 13 (B) 26 (C) 39', // one choice missing
-      'Which divides both? (A) 13 (B) 39 (C) 26 (D) 65', // not in order
-      'Which divides both? (A) 12 (B) 26 (C) 39 (D) 65', // not these options
+      'Which divides both? (A) 13 (B) 26 (C) 39',
+      'Which divides both? (A) 13 (B) 39 (C) 26 (D) 65',
+      'Which divides both? (A) 12 (B) 26 (C) 39 (D) 65',
     ]) {
       expect(questionWithoutChoices(question, options)).toBe(question);
     }

@@ -1,23 +1,3 @@
-/**
- * The in-app video library — every "watch a video" in the student app.
- *
- * What a source can carry, and how each is shown — never in a new tab:
- *
- *   - the VIDEOS found for a question  → listed and played here, with no
- *     when its paper was uploaded        search at all, so a sitting spends
- *                                        no YouTube quota;
- *   - ONE video a teacher chose        → pinned first, and played here;
- *   - a YouTube SEARCH (the sub-topic  → only when nothing is stored: run
- *     fallback, or the search aimed      through `GET /videos/search`, and the
- *     at the student's mistake)          videos it finds listed and played;
- *   - any other link                   → the one case that still opens outside,
- *                                        because nothing else can be framed.
- *
- * Every video plays in `YouTubePlayer`, which stops before YouTube's end
- * screen of recommendations. The dialog is portalled to <body>: a task card is
- * a dragged, transformed element, and a fixed overlay inside one is positioned
- * against the card instead of the screen.
- */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -27,20 +7,15 @@ import { apiGet } from '@/lib/api';
 import { YouTubePlayer, formatDuration } from './YouTubePlayer';
 
 export interface VideoSource {
-  /** A stored reference: one video's link, or a YouTube search link. */
   videoRef?: string | null;
-  /** A search to run instead of (or as well as) the reference's own. */
   query?: string | null;
-  /** The videos stored on the question. When there are any, nothing is searched. */
   videos?: VideoDTO[] | null;
 }
 
-/** What a source resolves to: a video to pin first, the stored ones, and a search for the rest. */
 function resolve({ videoRef, query, videos }: VideoSource) {
   const pinnedId = youTubeVideoId(videoRef);
   const stored = (videos ?? []).filter((video) => /^[\w-]{11}$/.test(video.id));
   const search = stored.length > 0 ? null : query?.trim() || youTubeSearchQuery(videoRef);
-  // Anything else that is a web link cannot play here; it is the last resort.
   const external =
     !pinnedId && !search && stored.length === 0 && videoRef && /^https?:\/\//.test(videoRef)
       ? videoRef
@@ -48,16 +23,11 @@ function resolve({ videoRef, query, videos }: VideoSource) {
   return { pinnedId, stored, search: search || null, external };
 }
 
-/** True when a source has anything to show at all. */
 export function hasVideo(source: VideoSource): boolean {
   const { pinnedId, stored, search, external } = resolve(source);
   return Boolean(pinnedId || stored.length || search || external);
 }
 
-/**
- * The button that opens the library. Renders nothing for a source with no
- * video, so a caller need not check first.
- */
 export function WatchVideosButton({
   source,
   title,
@@ -66,18 +36,15 @@ export function WatchVideosButton({
   onOpenChange,
 }: {
   source: VideoSource;
-  /** The dialog's heading — what the videos are about. */
   title: string;
   className?: string;
   children: ReactNode;
-  /** For effort timing: told when the player opens and closes. */
   onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const resolved = resolve(source);
   if (!hasVideo(source)) return null;
 
-  // A non-YouTube link is the one thing that cannot be played in place.
   if (resolved.external) {
     return (
       <a href={resolved.external} target="_blank" rel="noreferrer" className={className}>
@@ -126,8 +93,6 @@ function VideoLibraryDialog({
   const results = useQuery({
     queryKey: ['videos', search],
     enabled: Boolean(search),
-    // A search's answer is cached server-side for a week; no need to ask twice
-    // in one sitting.
     staleTime: 60 * 60 * 1000,
     retry: false,
     queryFn: () =>
@@ -150,10 +115,6 @@ function VideoLibraryDialog({
   const playing = videos.find((video) => video.id === chosenId) ?? videos[0] ?? null;
   const next = playing ? (videos[videos.indexOf(playing) + 1] ?? null) : null;
 
-  // Escape closes, and focus starts on the close button — once, on open. The
-  // latest `onClose` is read through a ref: the exam re-renders its parent
-  // every second, and re-running this would pull focus back each time. Local
-  // UI only — no write happens in this effect.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {

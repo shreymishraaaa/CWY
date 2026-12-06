@@ -1,13 +1,3 @@
-/**
- * Submitting a sitting — what the student's Submit does, and what the paper's
- * clock does for them when a timed paper runs out (`contracts/paperClock.ts`).
- *
- * One definition for both, because a paper submitted by its clock has to end
- * exactly as one the student submitted: the open ladders closed as Pink, the
- * report generated, a class move waiting for this test started, the class's
- * numbers refreshed. The route, the exam's own reads and the worker's sweep
- * all come here.
- */
 import { logger, type Board, type Grade } from '@cwy/config';
 import { paperClockEnforced, paperClockExpired, paperEndsAt } from '@cwy/config/contracts';
 import { prisma } from '@cwy/db';
@@ -27,34 +17,18 @@ export interface SubmitSittingInput {
   studentPaperId: string;
   studentId: string;
   paperId: string;
-  /**
-   * The student's board and grade, for the confidence bands. The caller's
-   * membership when the student submits; read here when the clock does.
-   */
   scope?: { board: Board; grade: Grade } | null;
-  /** When the sitting ended — the clock's end for a timed-out paper. Now otherwise. */
   at?: Date;
 }
 
-/**
- * Submit one sitting. Returns false when it was already submitted, in which
- * case nothing else is done: the claim is atomic, so of a student's Submit, the
- * exam screen's time-up and the sweep, exactly one does the work.
- */
 export async function submitSitting(input: SubmitSittingInput): Promise<boolean> {
   const { tenantId, studentPaperId, studentId } = input;
-  // Atomic claim: two concurrent submits can both have read the sitting open,
-  // but only one flips the row — and only that one enqueues the report.
   const claimed = await prisma.studentPaper.updateMany({
     where: { id: studentPaperId, tenantId, status: { not: 'submitted' } },
     data: { status: 'submitted', submittedAt: input.at ?? new Date() },
   });
   if (claimed.count === 0) return false;
 
-  // Every question the student worked on becomes a card: a ladder left open
-  // (wrong, tries remaining) closes as Pink. After the claim, so no attempt
-  // can land behind it; before the report, so the report counts it. A
-  // failure here must not strand the report, so it is logged, not thrown.
   try {
     await closeOpenLadders({ tenantId, studentPaperId, studentId });
   } catch (err) {
@@ -73,9 +47,6 @@ export async function submitSitting(input: SubmitSittingInput): Promise<boolean>
   });
   await enqueueReportGeneration({ tenantId, studentPaperId, studentId });
 
-  // A class move staff made during this test: the report screen now counts
-  // down two minutes, and the move is timed for the end of it. If the timed
-  // job cannot be queued, the worker's sweep applies the move a minute late.
   const countdowns = await startClassMoveCountdown(tenantId, studentPaperId);
   for (const hold of countdowns) {
     await enqueueClassMoveApply({ tenantId, holdId: hold.id }, hold.effectiveAt).catch((err) =>
@@ -86,11 +57,8 @@ export async function submitSitting(input: SubmitSittingInput): Promise<boolean>
     );
   }
 
-  // A new submission changes class-wide stats.
   void invalidateTeacherOverview(tenantId, input.paperId);
 
-  // Confidence bands off the critical path: the student is waiting on a
-  // redirect, not on this.
   const scope =
     input.scope !== undefined ? input.scope : await scopeOfStudentInTenant(tenantId, studentId);
   if (scope) {
@@ -109,7 +77,6 @@ export async function submitSitting(input: SubmitSittingInput): Promise<boolean>
   return true;
 }
 
-/** What `submitIfTimeUp` needs of a sitting. */
 export interface ClockedSitting {
   id: string;
   tenantId: string;
@@ -119,12 +86,6 @@ export interface ClockedSitting {
   startedAt: Date;
 }
 
-/**
- * A timed sitting whose clock and grace have run out is submitted, here and
- * now — for a student who comes back to it before the sweep has. True when the
- * sitting is closed by its clock (by this call or an earlier one), so the
- * caller answers as though it were submitted.
- */
 export async function submitIfTimeUp(
   sitting: ClockedSitting,
   paper: { timerMode: 'ADVISORY' | 'ENFORCED'; totalSeconds: number },
@@ -142,12 +103,6 @@ export async function submitIfTimeUp(
   return true;
 }
 
-/**
- * The sweep: submit every timed sitting whose clock ran out with nobody on the
- * exam screen to submit it. Timed papers are few (past papers), so they are
- * found first and their open sittings read by paper — never a scan of every
- * open sitting, which drills keep open for good.
- */
 export async function submitTimedOutSittings(now: Date = new Date()): Promise<number> {
   const papers = await prisma.paper.findMany({
     where: { timerMode: 'ENFORCED', totalSeconds: { gt: 0 } },
@@ -175,7 +130,6 @@ export async function submitTimedOutSittings(now: Date = new Date()): Promise<nu
     try {
       if (await submitIfTimeUp(sitting, byId.get(sitting.paperId)!, now)) submitted += 1;
     } catch (err) {
-      // One sitting must not stop the rest; the next minute tries it again.
       logger.error('Submitting a timed-out sitting failed', {
         studentPaperId: sitting.id,
         err: (err as Error).message,

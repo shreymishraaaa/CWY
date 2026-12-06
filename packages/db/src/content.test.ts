@@ -1,8 +1,3 @@
-/**
- * Content resolves to the curriculum by concept, so a reader on a cloned year
- * finds what was filed under last year's row — and finds it once. Against an
- * in-memory stand-in for the few queries these helpers make.
- */
 import { describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -20,7 +15,6 @@ import {
 const ALGEBRA = 'cbse.10.mathematics.algebra.polynomials.zeroes';
 const GEOMETRY = 'cbse.10.mathematics.geometry.triangles.similarity';
 
-// Two years of the same sub-topics: same conceptKey, different rows.
 const subtopics = [
   { id: 'st_2026_alg', conceptKey: ALGEBRA, yearId: 'y26' },
   { id: 'st_2027_alg', conceptKey: ALGEBRA, yearId: 'y27' },
@@ -43,7 +37,6 @@ const topics = [
     yearId: 'y27',
   },
 ];
-// The bank is filed under 2026-27 only, as the seed writes it.
 const questions = [
   { id: 'q1', conceptKey: ALGEBRA, board: 'CBSE', frequencyCount: 3 },
   { id: 'q2', conceptKey: ALGEBRA, board: 'CBSE', frequencyCount: 2 },
@@ -219,7 +212,6 @@ describe('frequencyByConcept', () => {
     const thisYear = subtopics.filter((s) => s.yearId === 'y27');
     const sums = await frequencyByConcept(db, thisYear, { board: 'CBSE' });
     expect(sums.get(ALGEBRA)).toBe(5);
-    // The caller's own filters still apply (the ICSE question is not counted).
     expect(sums.get(GEOMETRY)).toBe(5);
   });
 

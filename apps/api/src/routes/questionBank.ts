@@ -27,20 +27,6 @@ import { withPictures } from '../lib/questionImages';
 import { startPracticeSitting } from '../lib/practiceSitting';
 import { classPaperOf, loadStudentBank, type StudentBank } from '../lib/questionBank';
 
-/**
- * The student's question bank — Practice → Question bank.
- *
- * Browse what the student may practise by subject · unit · topic · sub-topic
- * (`lib/questionBank.ts` says what that is), and practise a question or a
- * sub-topic as a practice sitting on the exam ladder — which counts to
- * mastery, bins and task cards, as practice by topic does.
- *
- * A question whose answer must not reach this student yet — on a teacher's
- * paper they have not submitted, or in a sitting they have open — is listed
- * but locked, by the one rule every other surface uses
- * (`questionsWithAnswerWithheld`). Practising it would grade it on the spot
- * and reveal its answer at the third try.
- */
 export const questionBankRouter: Router = Router();
 questionBankRouter.use(requireAuth, requireTenantContext);
 
@@ -58,7 +44,6 @@ function bankFor(req: Request) {
   });
 }
 
-/** One sub-topic's questions, in listing order, with where each came from. */
 function nodeQuestions(bank: StudentBank, nodeId: string) {
   return bank.placements
     .filter((p) => p.nodeId === nodeId)
@@ -71,14 +56,12 @@ function nodeQuestions(bank: StudentBank, nodeId: string) {
     .sort(bankListOrder);
 }
 
-/** Why a withheld question cannot be practised yet, in the student's words. */
 function lockReason(paper: { title: string; sat: boolean } | undefined): string {
   return paper && !paper.sat
     ? `Opens once you have submitted “${paper.title}”.`
     : 'It is in a test you have open. Finish that first.';
 }
 
-/** GET /api/v1/question-bank/tree */
 questionBankRouter.get(
   '/tree',
   rateLimit({ windowMs: 60_000, max: 60, label: 'question-bank-tree', keyBy: 'user' }),
@@ -89,7 +72,6 @@ questionBankRouter.get(
   }),
 );
 
-/** GET /api/v1/question-bank/subtopics/:id — one sub-topic's questions. */
 questionBankRouter.get(
   '/subtopics/:id',
   rateLimit({ windowMs: 60_000, max: 60, label: 'question-bank-list', keyBy: 'user' }),
@@ -108,8 +90,6 @@ questionBankRouter.get(
         where: { tenantId: req.tenant!.id, studentId: req.user!.id, questionId: { in: ids } },
         select: { questionId: true, currentBin: true },
       }),
-      // Bank practice started and left: it holds its questions' answers back
-      // until it is finished, so the list offers to carry on there.
       prisma.studentPaper.findMany({
         where: {
           tenantId: req.tenant!.id,
@@ -128,7 +108,6 @@ questionBankRouter.get(
       for (const id of sitting.paper.questionIds)
         if (!resumeOf.has(id)) resumeOf.set(id, sitting.id);
     }
-    // The answer key and the help never ship here: the same projection as an exam.
     const served = await withPictures(
       listed.map((q) =>
         stripQuestionForExam(rowOf.get(q.id)! as unknown as Record<string, unknown>),
@@ -159,11 +138,6 @@ questionBankRouter.get(
   }),
 );
 
-/**
- * POST /api/v1/question-bank/practice — practise from one sub-topic: the
- * questions named, or every open one (up to the maximum). Answers a sitting to
- * open at `/exam/:id`.
- */
 questionBankRouter.post(
   '/practice',
   requireVerified,
@@ -179,8 +153,6 @@ questionBankRouter.post(
 
     const listed = nodeQuestions(bank, node.id);
     const asked = parsed.data.questionIds;
-    // A named question must be one this student's bank lists HERE — an id is a
-    // candidate, never authority.
     if (asked && asked.some((id) => !listed.some((q) => q.id === id))) {
       return fail(res, 404, 'Question not found in your question bank.');
     }
@@ -220,7 +192,6 @@ questionBankRouter.post(
       board: s.board,
       grade: s.grade,
       questions,
-      // It may carry the school's own questions, so it is the school's.
       ownedByTenant: true,
       createdBy: req.user!.id,
     });

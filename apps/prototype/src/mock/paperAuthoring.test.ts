@@ -1,11 +1,3 @@
-/**
- * The paper editor's rules, and the routes behind them.
- *
- * What a teacher would check by hand: a scheme the AI writes adds up to the
- * question; "fill" never overwrites what she wrote; "rewrite" actually writes
- * something new; a tag names the sub-topic the question is about; a new paper
- * is blank; and a draft holds its own subject's questions, not someone else's.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolve, setUrlWorkspace } from '~/mock/handlers';
 import {
@@ -41,8 +33,8 @@ describe('time and length', () => {
   it('defaults the time with the product publish rule', () => {
     expect(defaultAllocatedSeconds('MCQ', 1)).toBe(60);
     expect(defaultAllocatedSeconds('SHORT_DESC', 2)).toBe(180);
-    expect(defaultAllocatedSeconds('LONG_DESC', 10)).toBe(600); // capped
-    expect(defaultAllocatedSeconds('SHORT_DESC', 0.5)).toBe(60); // floored
+    expect(defaultAllocatedSeconds('LONG_DESC', 10)).toBe(600);
+    expect(defaultAllocatedSeconds('SHORT_DESC', 0.5)).toBe(60);
   });
 
   it('counts a formula as one word, however long its LaTeX', () => {
@@ -114,7 +106,6 @@ describe('concept tagging', () => {
   });
 
   it('is not fooled by little words — "of" is not a topic', () => {
-    // Every sub-topic named "X of Y" once matched this, and called it sure.
     expect(tagConcept('Express 148 as a product of its prime factors.', maths.id)!.sure).toBe(
       false,
     );
@@ -188,7 +179,6 @@ describe('authoring into the bank', () => {
     expect(b.explanation).toContain('Factorise');
     expect(schemeTotal(b.markingScheme)).toBe(2);
 
-    // Nowhere else: not CWY's shared bank, not another school's.
     expect(searchBank({ subjectId: maths.id, workspace: null, q: '96 and 404' }).total).toBe(0);
     expect(
       searchBank({ subjectId: maths.id, workspace: 'nps-indiranagar', q: '96 and 404' }).total,
@@ -232,7 +222,6 @@ describe('the paper routes', () => {
     }
   });
 
-  /** A paper that already has questions — the blank one made above has none. */
   const withQuestions = (pred: (d: Detail) => boolean) =>
     call<{ id: string }[]>('GET', '/teacher/custom-papers')
       .map((p) => call<Detail>('GET', `/teacher/custom-papers/${p.id}`))
@@ -267,7 +256,6 @@ describe('the paper routes', () => {
     }).items[0];
     expect(after.explanation).not.toBe(before.explanation);
     expect(after.aiDrafted).toContain('E');
-    // Asked for E, so nothing else moved.
     expect(after.lightHint).toBe(before.lightHint);
   });
 });

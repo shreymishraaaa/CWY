@@ -1,10 +1,3 @@
-// "Where your concepts stand" — a compact 5-tile summary of the mastery bins.
-// Sits above the interactive MasteryBoard accordion; purely a glanceable count,
-// no drag-and-drop here.
-//
-// Each tile is marked with its bin's SHAPE rather than a generic leaf: this is
-// the most-glanced-at read of the ramp in the product, so it is the place the
-// colour-only encoding hurt most.
 import type { BinColor, TaskCardDTO } from '@/types';
 import { BIN_LABEL, BIN_NOTE, BIN_ORDER, BIN_VAR_KEY } from '@/lib/bins';
 import { BinGlyph } from '@/components/ds';

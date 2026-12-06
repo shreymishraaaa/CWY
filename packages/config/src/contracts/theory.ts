@@ -1,28 +1,7 @@
-/**
- * Theory notes — the reading a student opens when the attempt ladder reaches
- * its third rung ("Read Theory" in the exam).
- *
- * One JSON document per topic or sub-topic, uploaded by CWY in the curriculum
- * console. This schema IS the file format: the console validates an upload
- * against it before it is stored, and the exam renders exactly these fields, so
- * a file that uploads is a file that displays. `THEORY_NOTE_TEMPLATE` below is
- * a working example for authors.
- *
- * Text fields accept inline maths between `$…$` (and display maths between
- * `$$…$$`), which the exam renders with KaTeX. Nothing else is interpreted —
- * there is no HTML, so a note cannot carry a script or a link onto a student's
- * screen.
- *
- * Strict: an unknown key is rejected rather than ignored. A typo such as
- * "section" for "sections" would otherwise upload cleanly and show a student an
- * empty note.
- */
 import { z } from 'zod';
 
-/** Written into every file, so a later format can be told apart from this one. */
 export const THEORY_NOTE_FORMAT = 'cwy.theory/1';
 
-/** The whole document, serialised. Generous for prose; small for a payload. */
 export const THEORY_NOTE_MAX_BYTES = 64 * 1024;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -30,32 +9,26 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 export const theoryNoteSchema = z
   .object({
     format: z.literal(THEORY_NOTE_FORMAT),
-    /** Shown as the drawer's heading. */
     title: text(200),
-    /** One short paragraph — what this is and why it matters. */
     summary: text(1500).optional(),
-    /** The explanation itself, in reading order. */
     sections: z
       .array(
         z
           .object({
             heading: text(200),
             body: text(6000),
-            /** Optional bullets under the paragraph. */
             points: z.array(text(500)).max(20).optional(),
           })
           .strict(),
       )
       .min(1)
       .max(20),
-    /** The few things to hold on to. */
     keyPoints: z.array(text(500)).max(15).optional(),
     formulas: z
       .array(
         z
           .object({
             label: text(200),
-            /** LaTeX, without the surrounding `$`. */
             expression: text(500),
             note: text(500).optional(),
           })
@@ -76,7 +49,6 @@ export const theoryNoteSchema = z
       .max(10)
       .optional(),
     commonMistakes: z.array(text(500)).max(15).optional(),
-    /** A one-line takeaway, printed last. */
     remember: text(500).optional(),
   })
   .strict();
@@ -85,13 +57,10 @@ export type TheoryNoteContent = z.infer<typeof theoryNoteSchema>;
 
 export type TheoryNoteLevel = 'CHAPTER' | 'SUBTOPIC';
 
-/** PUT /curriculum/theory — upload or replace the note on one node. */
 export const theoryNoteUploadBody = z.object({
   level: z.enum(['CHAPTER', 'SUBTOPIC']),
   nodeId: z.string().min(1),
   fileName: z.string().trim().max(200).optional(),
-  // Validated separately with `theoryNoteSchema`, so the error a person sees
-  // names the field in THEIR file rather than `content.sections.0.body`.
   content: z.unknown(),
 });
 export type TheoryNoteUploadBody = z.infer<typeof theoryNoteUploadBody>;
@@ -101,7 +70,6 @@ export const theoryNoteQuery = z.object({
   nodeId: z.string().min(1),
 });
 
-/** The console's view of one node's note. */
 export interface TheoryNoteDTO {
   level: TheoryNoteLevel;
   conceptKey: string;
@@ -110,20 +78,12 @@ export interface TheoryNoteDTO {
   content: TheoryNoteContent;
 }
 
-/**
- * What the exam's "Read Theory" drawer receives. `scope` says whether the note
- * is the sub-topic's own or its topic's, which covers it when it has none.
- */
 export interface ExamTheoryDTO {
   scope: TheoryNoteLevel;
   nodeName: string;
   content: TheoryNoteContent;
 }
 
-/**
- * Turn a validation failure into lines a content author can act on —
- * `sections[2].body: required` rather than a stack of Zod issue objects.
- */
 export function describeTheoryNoteErrors(error: z.ZodError): string[] {
   return error.issues.slice(0, 12).map((issue) => {
     const where = issue.path
@@ -133,7 +93,6 @@ export function describeTheoryNoteErrors(error: z.ZodError): string[] {
   });
 }
 
-/** A complete, valid note — what "Download template" hands an author. */
 export const THEORY_NOTE_TEMPLATE: TheoryNoteContent = {
   format: THEORY_NOTE_FORMAT,
   title: 'Nature of roots of a quadratic equation',

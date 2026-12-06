@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GENERIC_GUIDANCE, SUBJECT_PROMPTS, subjectGuidanceFor } from './subject-prompts';
 
-/** A prompt long enough to crowd out the base rules is a prompt that gets ignored. */
 const MAX_GUIDANCE_CHARS = 2_000;
 
 describe('subject prompts', () => {

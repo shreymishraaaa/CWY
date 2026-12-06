@@ -1,19 +1,3 @@
-/**
- * School admin → Staff → Import a CSV.
- *
- * The staff list's answer to the student import: a file (or a paste from a
- * spreadsheet) read in the browser through the same tokenizer, validated row by
- * row against the same contract the server uses, and sent only once every row
- * reads. The server then adds each PERSON — rows sharing an email are one
- * teacher taking several classes — through the same `createStaff` as the
- * single form.
- *
- * What differs from students is the password. A school chooses a student's;
- * a staff member's is generated, so the result is the one place each new
- * temporary password is shown. It is shown once, and can be saved as a CSV to
- * hand out — there is no way back to it afterwards, exactly as with the single
- * form's reveal.
- */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { MEMBERSHIP_ROLE_LABEL } from '@cwy/config/contracts';
@@ -31,12 +15,9 @@ export function StaffImportCard({
   onImported,
 }: {
   rooms: ClassroomDTO[];
-  /** The school's curriculum selection, so the sample names subjects it runs. */
   offered: ReadonlySet<string>;
   onImported: (result: StaffImportResultDTO) => void;
 }) {
-  // The first class's subjects — the ones a sample row and the hint can name
-  // knowing the server will find them there.
   const firstRoom = rooms[0] ?? null;
   const { subjects } = useOfferedSubjects(
     firstRoom?.board ?? null,
@@ -199,7 +180,6 @@ export function StaffImportCard({
   );
 }
 
-/** What an import did: who was added (with any new password, once) and who was not. */
 export function StaffImportResult({
   result,
   onDone,

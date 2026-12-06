@@ -19,25 +19,10 @@ import { questionInOpenSitting, questionOnUnsatTeacherPaper, studentScope } from
 import { fail, ok } from '../lib/envelope';
 import { withPictures } from '../lib/questionImages';
 
-/**
- * Scaffold Path engine. Content (ScaffoldLevel) is authored per board+grade and
- * only surfaces to the matching student. Attempts are practice-only — they write
- * PracticeResult and NEVER assign exam bins.
- */
 export const scaffoldRouter: Router = Router();
 scaffoldRouter.use(requireAuth, requireTenantContext);
 
 const MAX_LEVEL = 3;
-// GET /api/v1/scaffold/topics?subjectId=&fromTopicId=
-//
-// Proactive Scaffold Mode's topic/subtopic picker (as opposed to the reactive
-// entry from a wrong attempt, which already knows its subtopicId). Only
-// topics that actually have authored ScaffoldLevel content are returned —
-// otherwise the picker would dead-end on a topic with nothing to show.
-// When `fromTopicId` is given (deep-linked from Practice/Exam), the topics
-// before it in the syllabus — in an earlier unit, or earlier in its own — are
-// flagged `isPrerequisite`, so the picker can surface "strengthen the basics
-// first" ahead of everything else.
 const scaffoldTopicsQuery = z.object({
   subjectId: z.string().min(1),
   fromTopicId: z.string().min(1).optional(),
@@ -65,8 +50,6 @@ scaffoldRouter.get(
 
     const topics = await prisma.topic.findMany({
       where: { subjectId, ...offeredTopicWhere(req.tenant!) },
-      // Syllabus order: a topic the console adds to an early unit later is
-      // numbered after the subject's last topic, so its own order is not enough.
       orderBy: [{ unit: { order: 'asc' } }, { order: 'asc' }],
       select: {
         id: true,
@@ -81,9 +64,6 @@ scaffoldRouter.get(
       },
     });
 
-    // Scaffold content is filed under whichever year's sub-topic it was
-    // authored against, so "has content" is asked of the concept: one query
-    // for the whole picker.
     const authored = await prisma.scaffoldLevel.findMany({
       where: {
         board: s.board,
@@ -111,8 +91,6 @@ scaffoldRouter.get(
       unitId: t.unit.id,
       unitName: t.unit.name,
       unitOrder: t.unit.order,
-      // Within a unit, topic order; across units, unit order — for the same
-      // reason the list is sorted that way.
       isPrerequisite: from
         ? t.unit.id === from.unit.id
           ? t.order < from.order
@@ -125,16 +103,12 @@ scaffoldRouter.get(
   }),
 );
 
-// GET /api/v1/scaffold/:subtopicId/levels  (no practiceQIds revealed)
 scaffoldRouter.get(
   '/:subtopicId/levels',
   asyncHandler(async (req, res) => {
     const s = studentScope(req);
     if (!s) return fail(res, 400, 'Student board/grade missing from token.');
 
-    // The id may be any year's sub-topic — the picker hands out the reader's
-    // year, a task card or a wrong attempt the question's own — so the levels
-    // are the concept's.
     const levels = await scaffoldLevelsOf(prisma, param(req, 'subtopicId'), s);
     return ok(
       res,
@@ -149,7 +123,6 @@ scaffoldRouter.get(
   }),
 );
 
-// GET /api/v1/scaffold/:subtopicId/levels/:level
 scaffoldRouter.get(
   '/:subtopicId/levels/:level',
   asyncHandler(async (req, res) => {
@@ -166,7 +139,6 @@ scaffoldRouter.get(
     if (!sl) return fail(res, 404, 'Scaffold level not found for your board/grade.');
     const subtopics = await subtopicConcepts(prisma, [param(req, 'subtopicId')]);
 
-    // Practice questions for this level (answer keys stripped).
     const practiceQuestions = sl.practiceQIds.length
       ? await prisma.question.findMany({
           where: {
@@ -178,14 +150,12 @@ scaffoldRouter.get(
         })
       : [];
 
-    // Side-branch: extra same-subtopic practice ranked by frequency, excluding the level's set.
     const sidebranch = await prisma.question.findMany({
       where: {
         ...questionsUnderWhere(subtopics),
         board: s.board,
         grade: s.grade,
         id: { notIn: sl.practiceQIds },
-        // CWY's shared bank or this school's own, and only what can be graded here.
         ...visibleTo(req.tenant!.id),
         type: 'MCQ',
       },
@@ -197,15 +167,12 @@ scaffoldRouter.get(
       level: sl.level,
       theoryNote: sl.theoryNote,
       workedExamples: sl.workedExamples,
-      // The scaffold's own theoryNote/workedExamples above ARE the re-teach
-      // content; the questions themselves still keep their hints gated.
       practiceQuestions: await withPictures(practiceQuestions.map(stripQuestionForExam)),
       sidebranchQuestions: await withPictures(sidebranch.map(stripQuestionForExam)),
     });
   }),
 );
 
-// POST /api/v1/scaffold/:subtopicId/attempt
 const attemptBody = z.object({
   questionId: z.string().min(1),
   answer: z.string().nullable().optional(),
@@ -220,9 +187,6 @@ scaffoldRouter.post(
     const parsed = attemptBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid attempt payload.');
 
-    // Only a question this scaffold could have served: its own sub-topic's
-    // concept (any year's row of it), in the student's cohort. Not any id in
-    // the bank.
     const subtopics = await subtopicConcepts(prisma, [param(req, 'subtopicId')]);
     const question = subtopics.length
       ? await prisma.question.findFirst({
@@ -236,18 +200,13 @@ scaffoldRouter.post(
         })
       : null;
     if (!question) return fail(res, 404, 'Question not found.');
-    // The side-branch serves any question of the sub-topic, which can include
-    // one a paper the student has open is still asking.
     if (await questionInOpenSitting(req.tenant!.id, req.user!.id, question.id)) {
       return fail(res, 409, 'Finish the paper this question is in first.');
     }
-    // Nor one of the school's own questions on a teacher's paper not yet sat:
-    // retries here are unlimited, so it would yield the key to that paper.
     if (await questionOnUnsatTeacherPaper(req.tenant!.id, req.user!.id, question.id)) {
       return fail(res, 409, 'This question is on a paper your teacher set. Answer it there first.');
     }
 
-    // MCQ grades immediately; typed answers would route to the AI service.
     let isCorrect: boolean;
     if (parsed.data.answerMethod === 'OPTION' && question.type === 'MCQ') {
       isCorrect = Number(parsed.data.answer) === question.correctOptionIdx;
@@ -259,19 +218,6 @@ scaffoldRouter.post(
       );
     }
 
-    // Practice-only tracking — no bin assignment on QuestionResult.
-    // NOTE: scaffold rows are NOT backed by a StudentPaper. They are identified
-    // by `source: 'scaffold'` and the `scaffold:` sessionId prefix (namespaced by
-    // student); never join PracticeResult.sessionId → StudentPaper for these.
-    // Upsert on (sessionId, questionId): the scaffold pseudo-session persists
-    // across levels, so a re-attempt (or a double-submit) overwrites with the
-    // newest bin/level instead of stacking duplicate rows.
-    // The tenant leads the pseudo-session id. PracticeResult is unique on
-    // (sessionId, questionId), and a real StudentPaper id is globally unique so
-    // it carries its workspace implicitly — this synthetic id does not. Without
-    // the tenant prefix, the same student practising the same subtopic in two
-    // workspaces would collide, and the second write would silently overwrite
-    // the first workspace's result.
     const scaffoldSessionId = `scaffold:${req.tenant!.id}:${req.user!.id}:${param(req, 'subtopicId')}`;
     await prisma.practiceResult.upsert({
       where: { sessionId_questionId: { sessionId: scaffoldSessionId, questionId: question.id } },
@@ -289,7 +235,6 @@ scaffoldRouter.post(
       update: { bin: isCorrect ? 'GREEN' : 'PINK', level: parsed.data.level },
     });
 
-    // Next action.
     let nextAction: 'advance' | 'sidebranch' | 'reattempt_original';
     if (parsed.data.level === MAX_LEVEL && isCorrect) {
       nextAction = 'reattempt_original';

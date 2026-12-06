@@ -1,18 +1,3 @@
-/**
- * Workspace chooser (/choose-workspace).
- *
- * Two situations land here, and they need the same screen:
- *
- *  - a person with memberships in several workspaces who wants to switch;
- *  - a person with a session but NO membership in the workspace this URL names
- *    — a stale `/school/:slug` link, or someone a school has removed. AuthGate
- *    sends them here rather than showing a bare 403, because the useful answer
- *    is "here is where you DO belong".
- *
- * Switching is a full navigation, not a state change. The tenant is resolved
- * once per tab from the URL, so a hard navigation is what actually changes
- * workspace — and it keeps two tabs on two workspaces genuinely independent.
- */
 import { useAccount } from '@/hooks/useSession';
 import { signOut } from '@/lib/session';
 import { pathInTenant, tenant } from '@/lib/tenant';
@@ -32,9 +17,7 @@ export function ChooseWorkspacePage() {
   return (
     <AuthLayout width={640}>
       <div className="flex flex-col gap-5">
-        <AuthHeading
-          title={memberships.length === 0 ? 'No access here' : 'Choose a workspace'}
-        >
+        <AuthHeading title={memberships.length === 0 ? 'No access here' : 'Choose a workspace'}>
           {memberships.length === 0
             ? tenant.slug
               ? 'Your account isn’t a member of this school. If you think it should be, ask the school to add you.'

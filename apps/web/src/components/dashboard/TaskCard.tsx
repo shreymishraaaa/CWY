@@ -1,19 +1,3 @@
-// (7) Flip card: front (pills + question + tab content) ↔ back (answer +
-// actions, now behind the same tabs — see below). Draggable to ANY sack in
-// MasteryBoard.tsx (which renders `data-bin-dropzone` on every sack row
-// while a drag is active — collapsed sacks work as drop targets too, same
-// as a folder icon in a file manager).
-//
-// Practice/Theory/Scaffold/Video(/AI Tutor on Pink) are per-card, and follow
-// the card across the flip: on the front they're rounded pills (question
-// stays centered, only the panel below it swaps); once inverted, the same
-// selector re-renders as an underlined tab bar at the top of the back face,
-// so Theory/Scaffold/Video/Tutor are still reachable while looking at the
-// solution side. The "Practice" tab is special-cased per face: on the front
-// it's the due date + "Open card" flip trigger, on the back it's the actual
-// answer/reattempt UI that was always there. Clicking anywhere outside the
-// card while it's flipped also flips it back — the same "tap away to
-// return" behavior the /cards board's expanded modal already has.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useAnimationControls, type PanInfo } from 'framer-motion';
@@ -24,7 +8,6 @@ import { QuestionFigures } from '@/components/exam/QuestionFigures';
 import { AITutorPanel } from '@/components/exam/AITutorPanel';
 import { WatchVideosButton } from '@/components/video/VideoLibrary';
 
-/** Lower index = better bin (BIN_ORDER is GREEN..PINK, best to worst). */
 function isBetterBin(target: BinColor, current: BinColor): boolean {
   return BIN_ORDER.indexOf(target) < BIN_ORDER.indexOf(current);
 }
@@ -71,7 +54,14 @@ function dueLabel(iso: string): string {
   return `In ${days} days`;
 }
 
-export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattempt, onDragActive }: TaskCardProps) {
+export function TaskCard({
+  card,
+  onMoveToGreen,
+  onMoveToBin,
+  onReview,
+  onReattempt,
+  onDragActive,
+}: TaskCardProps) {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
@@ -79,13 +69,14 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
   const [expanded, setExpanded] = useState(false);
   const [backExpanded, setBackExpanded] = useState(false);
   const [reattempting, setReattempting] = useState(false);
-  const [reattemptResult, setReattemptResult] = useState<'correct' | 'incorrect' | 'error' | null>(null);
+  const [reattemptResult, setReattemptResult] = useState<'correct' | 'incorrect' | 'error' | null>(
+    null,
+  );
   const [upwardMoveHint, setUpwardMoveHint] = useState(false);
   const controls = useAnimationControls();
   const isGreen = card.currentBin === 'GREEN';
-  const canReattempt = card.questionType === 'MCQ' && Array.isArray(card.options) && card.options.length > 0;
-  // An MCQ attempt is stored as the chosen option's index; a student reads the
-  // option, not "1".
+  const canReattempt =
+    card.questionType === 'MCQ' && Array.isArray(card.options) && card.options.length > 0;
   const chosenOption =
     canReattempt && card.submittedAnswer != null && /^\d+$/.test(card.submittedAnswer)
       ? card.options![Number(card.submittedAnswer)]
@@ -94,18 +85,15 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
     chosenOption !== undefined
       ? `${String.fromCharCode(65 + Number(card.submittedAnswer))}. ${chosenOption}`
       : card.submittedAnswer;
-  const tabs = card.currentBin === 'PINK' ? [...BASE_TABS, { key: 'tutor' as const, label: 'AI Tutor' }] : BASE_TABS;
-  // A card that leaves Pink loses its AI Tutor tab; one left open on it would
-  // render an empty panel, so the card falls back to Practice.
+  const tabs =
+    card.currentBin === 'PINK'
+      ? [...BASE_TABS, { key: 'tutor' as const, label: 'AI Tutor' }]
+      : BASE_TABS;
   const tab: Tab = tabs.some((t) => t.key === chosenTab) ? chosenTab : 'practice';
 
-  // Tap anywhere outside the card flips it back to the front, same "return
-  // to the original screen" pattern the /cards board's expanded card uses.
   useEffect(() => {
     if (!flipped) return;
     function handleOutside(e: MouseEvent) {
-      // A figure opened full size sits outside the card, on the page body;
-      // looking at it is not leaving the card.
       if ((e.target as Element | null)?.closest?.('[data-figure-viewer]')) return;
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setFlipped(false);
@@ -123,8 +111,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
     if (!targetBin || targetBin === card.currentBin) return;
 
     if (isBetterBin(targetBin, card.currentBin)) {
-      // Upward move: has to be earned, not self-reported. Open the card to
-      // the reattempt UI (MCQ only); otherwise reject the drop entirely.
       setUpwardMoveHint(true);
       window.setTimeout(() => setUpwardMoveHint(false), 3000);
       if (canReattempt) {
@@ -136,12 +122,10 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       return;
     }
 
-    // Same-or-worse bin: still a free self-report.
     try {
       if (targetBin === 'GREEN') await onMoveToGreen(card.id);
       else await onMoveToBin?.(card.id, targetBin);
     } catch {
-      // Snap back + shake on failure.
       await controls.start({ x: [0, -8, 8, -6, 6, 0], transition: { duration: 0.3 } });
     }
   }
@@ -160,9 +144,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
     }
   }
 
-  // Theory/Scaffold/Video/Tutor render identically on either face — only
-  // "practice" differs (question+due-date on the front, the answer/
-  // reattempt UI on the back), so it's handled separately at each call site.
   function renderResourceTab(t: Exclude<Tab, 'practice'>) {
     if (t === 'theory') {
       return card.theoryRef ? (
@@ -184,8 +165,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       );
     }
     if (t === 'video') {
-      // Played in the in-app library, never a new tab: a search reference
-      // becomes three to five videos the student picks from.
       return card.videoRef ? (
         <WatchVideosButton
           source={{ videoRef: card.videoRef }}
@@ -199,9 +178,12 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
         <p className="text-xs text-slate-400">No video linked for this one yet.</p>
       );
     }
-    // tutor
     return card.currentBin === 'PINK' ? (
-      <AITutorPanel questionId={card.questionId} questionText={card.questionText} subtopicId={card.subtopicId} />
+      <AITutorPanel
+        questionId={card.questionId}
+        questionText={card.questionText}
+        subtopicId={card.subtopicId}
+      />
     ) : null;
   }
 
@@ -218,25 +200,20 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
       className="relative"
       style={{ perspective: 1200 }}
     >
-      <div
-        className="relative w-full"
-        style={{ transformStyle: 'preserve-3d' }}
-      >
-        {/* Inner flip wrapper — front/back are stacked via CSS grid (both
-            placed in grid cell 1/1) rather than absolute positioning, so the
-            card's height is always the taller of the two faces instead of
-            the back face being clipped/scrolled to whatever height the
-            front face happens to have. */}
+      <div className="relative w-full" style={{ transformStyle: 'preserve-3d' }}>
         <motion.div
           className="grid w-full"
           style={{ transformStyle: 'preserve-3d' }}
           animate={{ rotateY: flipped ? 180 : 0 }}
           transition={{ duration: 0.4, ease: FLIP_EASE }}
         >
-          {/* FRONT */}
           <div
             className="flex min-h-[220px] flex-col rounded-2xl border-l-4 bg-card p-4 shadow-sm"
-            style={{ gridArea: '1 / 1', borderLeftColor: BIN_FILL[card.currentBin], backfaceVisibility: 'hidden' }}
+            style={{
+              gridArea: '1 / 1',
+              borderLeftColor: BIN_FILL[card.currentBin],
+              backfaceVisibility: 'hidden',
+            }}
           >
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -251,8 +228,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                 </span>
               </div>
 
-              {/* Per-card resource pills — a shared layoutId slides the active
-                  highlight between pills instead of just swapping colors. */}
               <div className="flex flex-wrap gap-1.5">
                 {tabs.map((t) => {
                   const active = tab === t.key;
@@ -283,15 +258,16 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
 
               {upwardMoveHint && !canReattempt && (
                 <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">
-                  Descriptive questions can't be re-verified here yet — try this sub-topic in Practice Mode instead.
+                  Descriptive questions can't be re-verified here yet — try this sub-topic in
+                  Practice Mode instead.
                 </p>
               )}
             </div>
 
-            {/* Question — centered in the middle of the card, between the
-                pills above and the tab panel below; stays put across every
-                pill, only the panel below it changes. */}
-            <motion.div layout className="flex flex-1 flex-col items-center justify-center gap-1 py-3 text-center">
+            <motion.div
+              layout
+              className="flex flex-1 flex-col items-center justify-center gap-1 py-3 text-center"
+            >
               <div className={`text-sm text-ink ${expanded ? '' : 'line-clamp-3'}`}>
                 <MathText>{card.questionText || 'Question'}</MathText>
               </div>
@@ -304,7 +280,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                   {expanded ? 'Show less' : 'read more'}
                 </motion.button>
               )}
-              {/* The question's figure, small on the front; a tap opens it full size. */}
               <QuestionFigures
                 images={card.images}
                 className="mt-2 justify-center"
@@ -312,7 +287,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
               />
             </motion.div>
 
-            {/* Tab panel — fades/slides in whenever the selected pill changes. */}
             <div>
               <AnimatePresence mode="wait">
                 <motion.div
@@ -341,12 +315,13 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
             </div>
           </div>
 
-          {/* BACK — the same pills reappear here as an underlined tab bar.
-              "Practice" shows the answer/reattempt UI that was always here;
-              the other tabs reuse the exact same panels as the front. */}
           <div
             className="rounded-2xl border border-slate-200 bg-card p-4 shadow-sm"
-            style={{ gridArea: '1 / 1', backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+            style={{
+              gridArea: '1 / 1',
+              backfaceVisibility: 'hidden',
+              transform: 'rotateY(180deg)',
+            }}
           >
             <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-200">
               <div className="flex gap-4">
@@ -381,10 +356,10 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
               </motion.button>
             </div>
 
-            {/* The question stays on the opened card, above every tab: the
-                answer, the options and the hints mean nothing without it. */}
             <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Question</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Question
+              </p>
               <div className={`text-sm text-ink ${backExpanded ? '' : 'line-clamp-4'}`}>
                 <MathText>{card.questionText || 'Question'}</MathText>
               </div>
@@ -419,13 +394,17 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
 
                     <div className="space-y-2 text-sm">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-green-700">Correct answer</p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-green-700">
+                          Correct answer
+                        </p>
                         <div className="text-ink">
                           <MathText>{card.correctAnswer ?? '—'}</MathText>
                         </div>
                       </div>
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Your answer</p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                          Your answer
+                        </p>
                         <div className="text-slate-600">
                           <MathText>{yourAnswer ?? '—'}</MathText>
                         </div>
@@ -437,7 +416,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                       )}
                     </div>
 
-                    {/* One-click MCQ reattempt */}
                     {canReattempt && onReattempt && (
                       <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                         <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -445,8 +423,6 @@ export function TaskCard({ card, onMoveToGreen, onMoveToBin, onReview, onReattem
                         </p>
                         <div className="flex flex-col gap-1.5">
                           {card.options!.map((opt, i) => {
-                            // A choice that is a picture is shown as one; a tap
-                            // on it chooses it, as in the exam.
                             const picture = card.images?.find((image) => image.option === i);
                             return (
                               <motion.button

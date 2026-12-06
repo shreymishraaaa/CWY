@@ -1,4 +1,3 @@
-// TEMPORARY — goes with the Remove button (teacherPaperRemoval.ts).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ papers: vi.fn() }));
@@ -28,7 +27,6 @@ describe('papers a teacher removed', () => {
 
   it('take their cards off the board, but not a question a standing paper still asks', async () => {
     mocks.papers
-      // The removed mini test asked q1 and q2; the class paper it came from still asks q2.
       .mockResolvedValueOnce([{ questionIds: ['q1', 'q2'] }])
       .mockResolvedValueOnce([{ questionIds: ['q2', 'q3'] }]);
     expect(await questionsOfRemovedPapers('school')).toEqual(['q1']);

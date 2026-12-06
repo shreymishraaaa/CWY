@@ -1,68 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * CBSE · Class 12 — the commerce subjects: Accountancy, Business Studies and
- * Economics, for the 2026-27 session: the board examination of 2027.
- *
- * Written from CBSE's own Senior School Curriculum 2026-27, listed at
- * cbseacademic.nic.in/curriculum_2027.html, and only its CLASS XII part — each
- * of the academic documents spans Classes XI and XII:
- *
- *   - Accountancy (055)      cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Accountancy_SecP2_2026-27.pdf
- *   - Business Studies (054) cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/BusinessStudies_SecP2_2026-27.pdf
- *   - Economics (030)        cbseacademic.nic.in/web_material/CurriculumMain27/SecPart2/Economics_SecP2_2026-27.pdf
- *
- * Chapter titles are checked against the contents pages of NCERT's
- * rationalised books, Reprint 2026-27 (ncert.nic.in/textbook/pdf/): Accountancy
- * Parts I and II (leac1ps.pdf, leac2ps.pdf), Computerised Accounting System
- * (leca1ps.pdf), Business Studies Parts I and II (lebs1ps.pdf, lebs2ps.pdf),
- * Introductory Macroeconomics (leec1ps.pdf) and Indian Economic Development
- * (keec1ps.pdf — NCERT prints it as a Class XI book; CBSE prescribes it for
- * Class XII's Part B).
- *
- * UNITS are the syllabus's own Parts, unnumbered. CHAPTERS are the units CBSE
- * numbers under each Part, or the NCERT chapters where a CBSE unit spans
- * several. SUB-TOPICS are the content points the syllabus lists, read against
- * the book's section headings, at the grain one exam question tests. Project
- * work, the practical file and viva are left out.
- *
- * Judgement calls, each where the documents allow more than one reading:
- *
- *   - Accountancy's Part B is a CHOICE: a school teaches either Financial
- *     Statement Analysis or Computerised Accounting, each 20 marks of the
- *     theory paper. Both are units here, so a school assigns whichever it
- *     teaches. The Part keeps CBSE's name, "Financial Statement Analysis"; its
- *     first unit, Analysis of Financial Statements, is a chapter under it.
- *   - Accountancy's Part A prints two units, Partnership Firms and Companies,
- *     each a run of bullets. Each bullet that is a topic of its own is a
- *     chapter: Goodwill and Change in Profit Sharing Ratio as CBSE lists them
- *     (NCERT folds both into Admission), Admission, Retirement and Death,
- *     Dissolution; then Share Capital and Debentures. Forfeiture and re-issue,
- *     a bullet of Accounting for Share Capital, is its own chapter so that
- *     neither runs past seven sub-topics.
- *   - Redemption of debentures is still printed in NCERT's Part II but is not
- *     in the syllabus beyond issue "with terms of redemption", so its methods
- *     are left out. So is what CBSE excludes by name: piecemeal distribution,
- *     sale to a company and insolvency on dissolution; interest on calls; TDS
- *     on debenture interest; exceptional and extraordinary items.
- *   - Computerised Accounting's chapters are CBSE's three headings. NCERT's
- *     book cuts the spreadsheet material into four chapters and has none for
- *     installing and using a CAS, which the syllabus keeps.
- *   - Business Studies: Financial Markets is Unit 10 of the 2026-27 syllabus
- *     and in the theory paper, though NCERT's rationalised Part II no longer
- *     prints it; it is kept. Marketing is the syllabus's unit heading and
- *     NCERT's chapter title; only the marks table says "Marketing Management".
- *   - Economics: Part A's chapters are CBSE's five units, each one NCERT
- *     chapter (NCERT's "National Income Accounting" and "Open Economy
- *     Macroeconomics" are CBSE's "National Income and Related Aggregates" and
- *     "Balance of Payments"). Part B prints three broad units over eight NCERT
- *     chapters, so its chapters are NCERT's eight; the rationalised book has no
- *     Poverty or Infrastructure chapter, and neither has the syllabus.
- *   - Spelling is Indian English (Organising, Demonetisation, Computerised)
- *     where CBSE's documents mix -ise and -ize.
- */
 export const CBSE_TWELVE_COMMERCE: SeedSubject[] = [
-  // ─────────────────────────────── Accountancy (055) ───────────────────────────────
   {
     name: 'Accountancy',
     units: [
@@ -258,7 +196,6 @@ export const CBSE_TWELVE_COMMERCE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Business Studies (054) ───────────────────────────────
   {
     name: 'Business Studies',
     units: [
@@ -409,7 +346,6 @@ export const CBSE_TWELVE_COMMERCE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Economics (030) ───────────────────────────────
   {
     name: 'Economics',
     units: [

@@ -56,27 +56,8 @@ import {
   processSchoolWeekly,
 } from './jobs/staffMail';
 
-/**
- * The background worker: every BullMQ consumer plus the repeatable cron
- * registrations. It listens on no port and accepts no product traffic.
- *
- * Job payloads are Zod-parsed on receipt, not just on enqueue. A malformed job —
- * from an older deploy's producer, say — then fails at the boundary with a clear
- * error rather than somewhere deep inside a processor.
- *
- * `Job` rows in PostgreSQL are updated around each durable job so the API can
- * answer a status poll without touching Redis. `markJob*` never throws on a
- * missing row: the row is a status mirror, not a lock.
- */
-
 const workers: Worker[] = [];
 
-/**
- * Wrap a processor with `Job` row bookkeeping.
- *
- * The result is stored on the row, which is what makes a completed job's verdict
- * survive Redis eviction and readable from any API instance.
- */
 function tracked<T, R>(handler: (job: Job<T>) => Promise<R>) {
   return async (job: Job<T>): Promise<R> => {
     const id = job.id ?? '';
@@ -87,9 +68,6 @@ function tracked<T, R>(handler: (job: Job<T>) => Promise<R>) {
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // Only mark failed once BullMQ has exhausted its attempts — an earlier
-      // failure is about to be retried, and a premature terminal state would make
-      // a client's poller give up on a job that is still going to succeed.
       const attemptsAllowed = job.opts.attempts ?? 1;
       if (job.attemptsMade + 1 >= attemptsAllowed) {
         await markJobFailed(id, message);
@@ -129,13 +107,9 @@ async function main(): Promise<void> {
     new Worker(
       QUEUE_NAMES.AI_GRADE,
       tracked(async (job) => {
-        // Validate in place: spreading the job would lose BullMQ's own methods
-        // (attemptsMade, opts, …) that the processors rely on.
         job.data = aiGradeJobSchema.parse(job.data);
         return processAiGrade(job);
       }),
-      // Concurrency 5 keeps a batch of scanned answers moving without opening an
-      // unbounded number of paid model calls at once.
       { connection, concurrency: 5 },
     ),
     'ai-grade',
@@ -158,13 +132,10 @@ async function main(): Promise<void> {
       QUEUE_NAMES.CUSTOM_PAPER_EXTRACT,
       tracked(async (job) => {
         job.data = customPaperExtractJobSchema.parse(job.data);
-        // One queue, one job at a time: a paper is never read and searched at once.
         return job.name === CUSTOM_PAPER_JOBS.FIND_FIGURES
           ? processPaperFigures(job)
           : processCustomPaperExtract(job);
       }),
-      // Serial: a paper solve can write 64k tokens over ten minutes, and two at
-      // once mostly buys rate-limit errors.
       { connection, concurrency: 1 },
     ),
     'custom-paper-extract',
@@ -224,7 +195,6 @@ async function main(): Promise<void> {
           case COMMON_ERRORS_JOBS.SWEEP:
             return processCommonErrorsSweep();
           case COMMON_ERRORS_JOBS.REFRESH_TOPIC:
-            // Validate in place, as everywhere else.
             job.data = topicCommonErrorsJobSchema.parse(job.data);
             return processTopicCommonErrors(job);
           default:
@@ -232,8 +202,6 @@ async function main(): Promise<void> {
             return null;
         }
       },
-      // Serial: one paid model call at a time is plenty for a nightly batch,
-      // and two at once mostly buys rate-limit errors.
       { connection, concurrency: 1 },
     ),
     'common-errors',
@@ -247,7 +215,6 @@ async function main(): Promise<void> {
           case CLASS_MOVE_JOBS.APPLY: {
             job.data = classMoveJobSchema.parse(job.data);
             const { tenantId, holdId } = job.data as { tenantId: string; holdId: string };
-            // A payload is data that sat in Redis: the hold must be this tenant's.
             const hold = await prisma.classMoveHold.findUnique({
               where: { id: holdId },
               select: { tenantId: true },
@@ -269,9 +236,6 @@ async function main(): Promise<void> {
     'class-moves',
   );
 
-  // The paper's clock: submits a timed sitting left open past its time.
-  // Idempotent by construction — each sitting is claimed atomically, so an
-  // overlapping tick or a second worker submits nothing twice.
   register(
     new Worker(
       QUEUE_NAMES.PAPER_CLOCK,
@@ -285,8 +249,6 @@ async function main(): Promise<void> {
     'paper-clock',
   );
 
-  // The pictures of a question's scaffold: two at a time, each a few paid
-  // image calls, so a run of Pink questions cannot open many at once.
   register(
     new Worker(
       QUEUE_NAMES.SCAFFOLD_PICTURES,
@@ -306,15 +268,11 @@ async function main(): Promise<void> {
     env: env.NODE_ENV,
     aiRetry: AI_JOB_RETRY.attempts,
   });
-  // The worker is where papers are read and answers graded, so its log is the
-  // one an operator reads when an upload fails. Never awaited, never fatal.
   void checkOpenRouterKey();
 }
 
 const shutdown = async (signal: string): Promise<void> => {
   logger.info('Shutting down worker', { signal });
-  // Close consumers first so nothing new is picked up, then the producers and the
-  // shared connection.
   await Promise.allSettled(workers.map((worker) => worker.close()));
   await closeQueues();
   await closeRedis();

@@ -1,51 +1,6 @@
 import type { SeedSubject } from '../curriculum';
 
-/**
- * ISC (CISCE) · Class XII — Physics, Chemistry, Biology, Computer Science and
- * Artificial Intelligence, Paper I (theory) only. Stored as board=ICSE,
- * grade=TWELVE, beside the Mathematics tree in `curriculum.ts`.
- *
- * Session 2026-27, for the ISC Year 2027 examination. Every subject is taken
- * from the CLASS XII half of CISCE's own "ISC Year 2027" syllabus, listed on
- * https://cisce.org/regulations-and-syllabus-isc-2027/ :
- *   Physics (861)                  https://cisce.org/wp-content/uploads/2026/02/ISC-2027-Physics.pdf
- *   Chemistry (862)                https://cisce.org/wp-content/uploads/2025/04/19.-ISC-Chemistry-1.pdf
- *   Biology (863)                  https://cisce.org/wp-content/uploads/2025/04/20.-ISC-Biology.pdf
- *   Computer Science (868)         https://cisce.org/wp-content/uploads/2025/04/25.-ISC-Computer-Science.doc.pdf
- *   Artificial Intelligence (883)  https://cisce.org/wp-content/uploads/2025/04/36.-ISC-Artificial-Intelligence.pdf
- *
- * Units are the syllabus's numbered Class XII units, in its order. Chapters are
- * its named sub-sections — "(i) Electric Charges and Fields" — and a unit
- * printed without any is one chapter of the same name. Sub-topics are the
- * content points under each, grouped so one exam question tests one. Practical
- * work, project work and the practical file are left out.
- *
- * Judgement calls, each a place this file is not a transcription:
- * - Chemistry prints no (i)/(ii) sub-sections, so chapters follow its own
- *   sub-headings where it has them (Haloalkanes / Haloarenes; Alcohols /
- *   Phenols / Ethers; Aldehydes and Ketones / Carboxylic Acids; Amines /
- *   Cyanides and Isocyanides / Diazonium Salts; d-Block / f-Block). Solutions
- *   is split at its "(iii) Colligative properties", and Electrochemistry into
- *   cells and conductance, because neither fits seven sub-topics whole.
- *   Biomolecules stays one chapter: its vitamins and nucleic-acids parts are
- *   too small to stand alone. "d" and "f" stay lower case, as chemists write them.
- * - Computer Science numbers fourteen small topics under three sections, and
- *   the sections are the real division (the theory paper is set in Sections A,
- *   B and C). So the sections are the units, named from what they contain, and
- *   the topics their chapters; Boolean Algebra and Computer Hardware are split
- *   at their own (a)/(b) items, and Data Structures at its (a)/(b). Topic 3
- *   (algorithms implemented in the lab) is practical work and topic 4 is a
- *   heading for revising Class XI, so neither is a chapter.
- * - Artificial Intelligence: CISCE offers "Artificial Intelligence (883)" at
- *   ISC, so the 'AI' subject is its Class XII theory. Unit 2's title is
- *   shortened to fit 70 characters; its three paradigms are its chapters.
- *   Units 3 to 5 print one-line sub-sections, which are the sub-topics of a
- *   single chapter. Unit 5, "Introduction to Computer Vision (CV)", is named
- *   Computer Vision. CISCE's separate "Robotics (884)" is not included.
- * - Physics writes "Huygen's principle"; this file spells it Huygens'.
- */
 export const ICSE_TWELVE: SeedSubject[] = [
-  // ─────────────────────────────── Physics (861) ───────────────────────────────
   {
     name: 'Physics',
     units: [
@@ -263,7 +218,6 @@ export const ICSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Chemistry (862) ───────────────────────────────
   {
     name: 'Chemistry',
     units: [
@@ -528,7 +482,6 @@ export const ICSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Biology (863) ───────────────────────────────
   {
     name: 'Biology',
     units: [
@@ -714,7 +667,6 @@ export const ICSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Computer Science (868) ───────────────────────────────
   {
     name: 'Computer Science',
     units: [
@@ -885,7 +837,6 @@ export const ICSE_TWELVE: SeedSubject[] = [
     ],
   },
 
-  // ─────────────────────────────── Artificial Intelligence (883) ───────────────────────────────
   {
     name: 'AI',
     units: [

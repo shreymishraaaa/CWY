@@ -1,7 +1,3 @@
-// "From your teachers" — papers teachers uploaded + published for this board &
-// grade, grouped by subject. Each paper starts through the normal exam flow
-// (POST /student-papers → /exam/:spId), so the attempt ladder, hints, grading
-// and the mastery sacks all behave exactly like any other paper.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -15,7 +11,6 @@ export function TeacherPapersCard() {
   const navigate = useNavigate();
   const [startingId, setStartingId] = useState<string | null>(null);
 
-  // The shared read: reactive claims, so it runs on a fresh load too.
   const { papers } = useAssignedPapers();
 
   const startExam = useMutation({
@@ -24,10 +19,6 @@ export function TeacherPapersCard() {
     onSettled: () => setStartingId(null),
   });
 
-  // Group by subject so a student sees "Physics — from your teacher" etc.
-  // Newest first, inside a subject and across them: the paper a teacher has
-  // just set is the one the student came here for, so it leads the card
-  // rather than waiting its turn in the alphabet.
   const bySubject = useMemo(() => {
     const newest = (list: TeacherPaperSummaryDTO[]) =>
       Math.max(...list.map((p) => Date.parse(p.createdAt) || 0));
@@ -43,7 +34,6 @@ export function TeacherPapersCard() {
     return [...m.entries()].sort((a, b) => newest(b[1]) - newest(a[1]));
   }, [papers]);
 
-  // Quietly absent until a teacher publishes something for this board/grade.
   if (papers.length === 0) return null;
 
   return (
@@ -65,7 +55,10 @@ export function TeacherPapersCard() {
               {subjectPapers.map((p) => {
                 const minutes = Math.max(1, Math.round(p.totalSeconds / 60));
                 return (
-                  <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5">
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5"
+                  >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-sm font-bold text-ink">{p.title}</span>
@@ -79,17 +72,25 @@ export function TeacherPapersCard() {
                         )}
                       </div>
                       <div className="text-xs text-ink-faint" data-numeric="">
-                        {p.questionCount} question{p.questionCount === 1 ? '' : 's'} · {p.totalMarks} marks · about {minutes} min
+                        {p.questionCount} question{p.questionCount === 1 ? '' : 's'} ·{' '}
+                        {p.totalMarks} marks · about {minutes} min
                       </div>
                     </div>
 
                     {p.attempt?.status === 'submitted' ? (
-                      <Button size="sm" variant="secondary" onClick={() => navigate(`/reports/${p.attempt!.studentPaperId}`)}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate(`/reports/${p.attempt!.studentPaperId}`)}
+                      >
                         View report
                       </Button>
                     ) : p.attempt?.status === 'in_progress' ? (
-                      <Button size="sm" onClick={() => navigate(`/exam/${p.attempt!.studentPaperId}`)}
-                        iconLeft={<Icon name="play" size={13} />}>
+                      <Button
+                        size="sm"
+                        onClick={() => navigate(`/exam/${p.attempt!.studentPaperId}`)}
+                        iconLeft={<Icon name="play" size={13} />}
+                      >
                         Resume
                       </Button>
                     ) : (
@@ -111,7 +112,9 @@ export function TeacherPapersCard() {
             </div>
           </div>
         ))}
-        {startExam.isError && <p className="text-xs text-danger">Couldn’t start that paper. Please try again.</p>}
+        {startExam.isError && (
+          <p className="text-xs text-danger">Couldn’t start that paper. Please try again.</p>
+        )}
       </div>
     </Card>
   );

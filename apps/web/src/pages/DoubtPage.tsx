@@ -1,6 +1,3 @@
-// Photo-a-doubt → step-by-step solution. Snap/upload a problem photo (OCR'd
-// server-side) or type it, and get a worked walkthrough. Uploads go straight to
-// S3 via a presigned PUT; only the s3Key is sent to the API.
 import { useState } from 'react';
 import { apiPost } from '@/lib/api';
 import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';

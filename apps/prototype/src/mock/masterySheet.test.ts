@@ -1,10 +1,3 @@
-/**
- * The sheet's footer is the part that drifts.
- *
- * Average, Marks waiting and the band counts are all second readings of the same
- * rows, and a demo where the totals disagree with the grid above them is worse
- * than no demo — it is the one thing a viewer checks by hand.
- */
 import { describe, expect, it } from 'vitest';
 import { buildMasterySheet, listMasterySheets } from '~/mock/masterySheet';
 import { BIN_ORDER, REFERENCE_PAPER, studentPaperId, subtopicById } from '~/mock/data';
@@ -44,20 +37,12 @@ describe('buildMasterySheet', () => {
   });
 
   it("keeps the rest of the class out of a child's own sheet", () => {
-    // Every Orange and Pink row used to read "18 students slip here", in the
-    // Common error analysis cell and again in the drawer. That is a cohort
-    // count on a student's own report — the comparison the client ruled out.
-    // It cannot come back behind a prop either: this sheet IS the teacher's
-    // one-student view, and a second mode is how the two documents drift.
     for (const row of buildMasterySheet(spId)!.rows) {
       expect(Object.keys(row)).not.toContain('commonErrorFrequency');
     }
   });
 
   it('carries a resolvable sub-topic id on every row', () => {
-    // The drawer's tutor panel and its "rebuild from the basics" link are both
-    // scoped by sub-topic. A missing id sends the link to /learn/basics/undefined
-    // and makes the tutor 400 — neither shows up until someone opens a row.
     for (const row of buildMasterySheet(spId)!.rows) {
       expect(subtopicById.has(row.subtopicId)).toBe(true);
     }

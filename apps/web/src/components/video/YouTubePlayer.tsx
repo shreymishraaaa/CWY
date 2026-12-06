@@ -1,25 +1,6 @@
-/**
- * The one YouTube player in the product — every video a student watches plays
- * here, inside the page, and none of them ends on YouTube's wall of
- * recommendations.
- *
- * A plain embed cannot promise that: `rel=0` only narrows the end screen to
- * the same channel, and a student mid-paper who taps one of those is gone.
- * So the player is driven through YouTube's IFrame Player API, which reports
- * where playback is. A quarter-second before the end it is paused and hidden,
- * and our own "Watch again / Next video" takes its place, so the end screen is
- * never drawn. If a throttled background tab misses that moment, the ENDED
- * event hides it just the same.
- *
- * What stays YouTube's: the logo and title, which its terms require and which
- * open youtube.com in a NEW tab — never this one — only if tapped, and nothing
- * is drawn over a playing video. `youtube-nocookie.com` keeps the viewing out
- * of the student's YouTube history until they play.
- */
 import { useEffect, useRef, useState } from 'react';
 import type { VideoDTO } from '@cwy/config/contracts';
 
-/** Just what this file calls of the IFrame Player API. */
 interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
@@ -54,13 +35,11 @@ declare global {
   }
 }
 
-/** How close to the end the player stops itself — inside YouTube's own end-screen trigger. */
 const END_MARGIN_SECONDS = 0.6;
 const POLL_MS = 250;
 
 let api: Promise<YTNamespace> | null = null;
 
-/** The IFrame API, loaded once per page. A failed load can be tried again. */
 function loadYouTubeApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   api ??= new Promise<YTNamespace>((resolve, reject) => {
@@ -82,7 +61,6 @@ function loadYouTubeApi(): Promise<YTNamespace> {
   return api;
 }
 
-/** "8:32", "1:02:05" */
 export function formatDuration(seconds: number | null | undefined): string | null {
   if (seconds === null || seconds === undefined || seconds <= 0) return null;
   const h = Math.floor(seconds / 3600);
@@ -92,14 +70,12 @@ export function formatDuration(seconds: number | null | undefined): string | nul
   return `${h > 0 ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
 }
 
-/** "1.2M views" — the short form YouTube itself prints beside a video. */
 export function formatViews(views: number | null | undefined): string | null {
   if (views === null || views === undefined || views < 0) return null;
   const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
   return `${compact.format(views)} ${views === 1 ? 'view' : 'views'}`;
 }
 
-/** "3 months ago", from when a video was published; null when that is unknown. */
 export function formatAge(publishedAt: string | null | undefined, now = Date.now()): string | null {
   const ms = publishedAt ? Date.parse(publishedAt) : NaN;
   if (!Number.isFinite(ms)) return null;
@@ -116,7 +92,6 @@ export function YouTubePlayer({
   onNext,
 }: {
   video: VideoDTO;
-  /** The video after this one in the list, offered when this one finishes. */
   next?: VideoDTO | null;
   onNext?: () => void;
 }) {
@@ -125,9 +100,6 @@ export function YouTubePlayer({
   const [finished, setFinished] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // Builds and tears down the player for one video. Local UI state only — no
-  // write happens here. StrictMode's double run destroys the first player
-  // before building the second.
   useEffect(() => {
     let cancelled = false;
     let poll: number | undefined;
@@ -135,8 +107,6 @@ export function YouTubePlayer({
       window.clearInterval(poll);
       poll = undefined;
     };
-    // The API replaces the element it is handed with its iframe. Handing it a
-    // child made here, rather than React's own node, keeps React's tree intact.
     const target = document.createElement('div');
     frameRef.current?.appendChild(target);
     setFinished(false);
@@ -152,12 +122,8 @@ export function YouTubePlayer({
           height: '100%',
           playerVars: {
             autoplay: 1,
-            // Related videos from this channel only, should the end screen
-            // ever show despite the stop below.
             rel: 0,
-            // Plays in the page on iPhones instead of taking over the screen.
             playsinline: 1,
-            // No annotations or info cards drawn over the lesson.
             iv_load_policy: 3,
             fs: 1,
             origin: window.location.origin,
@@ -180,7 +146,6 @@ export function YouTubePlayer({
                 }
               }, POLL_MS);
             },
-            // Removed, made private or not embeddable since it was found.
             onError: () => setFailed(true),
           },
         });

@@ -1,5 +1,3 @@
-// "You vs. Past You" — re-attempt a paper and beat your prior best. Read-only over
-// the challenge API; re-attempt reuses POST /student-papers. Additive page.
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';

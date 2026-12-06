@@ -1,20 +1,6 @@
 import { prisma } from '@cwy/db';
 import { NEW_SITTING_JOURNEY } from '@cwy/core';
 
-/**
- * A practice sitting: a REUSABLE practice Paper (deterministic id, upserted)
- * plus a fresh StudentPaper, answered on the exam ladder — so it runs the same
- * journey as an exam and counts to mastery the same way (`finalizeAttempt`
- * writes the result and the task card whatever the paper's mode).
- *
- * One definition for every practice entrance — by topic, and from the question
- * bank — so they cannot start sittings differently.
- *
- * Reusing the paper avoids unbounded Paper growth on every start; session
- * history lives in the StudentPaper rows. The upsert rewrites the question list
- * under every OPEN sitting on that paper, so `paperId` must name everything
- * that decides the list.
- */
 export async function startPracticeSitting(args: {
   tenantId: string;
   studentId: string;
@@ -24,10 +10,6 @@ export async function startPracticeSitting(args: {
   board: string;
   grade: string;
   questions: readonly { id: string; maxMarks: number; allocatedSeconds: number }[];
-  /**
-   * A paper built from one workspace's selection or its own questions belongs
-   * to it. Left GLOBAL, any workspace could open it by id.
-   */
   ownedByTenant: boolean;
   createdBy: string;
 }) {
@@ -56,7 +38,6 @@ export async function startPracticeSitting(args: {
     },
   });
 
-  // Answered on the exam ladder, so it runs the same journey as an exam.
   const session = await prisma.studentPaper.create({
     data: {
       tenantId: args.tenantId,

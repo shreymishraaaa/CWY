@@ -1,12 +1,3 @@
-// The chrome both roles share: a collapsible desktop sidebar, a mobile drawer,
-// a sticky top bar, an optional contextual tab row, and the animated content
-// area.
-//
-// Extracted from GardenShell when teachers moved off the top-bar AppShell. The
-// alternative — a second sidebar implementation — would have meant two copies
-// of the collapse persistence, the drawer, the focus handling and the route
-// transition, drifting apart the first time one was touched. Everything
-// role-specific (nav items, tabs, header extras) arrives as props.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -43,19 +34,6 @@ const sidebarLinkStyle = (isActive: boolean, collapsed = false): CSSProperties =
     'background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard)',
 });
 
-/**
- * Should this entry match its path EXACTLY rather than its whole subtree?
- *
- * A NavLink lights up for its path and everything under it, which is what keeps
- * "Practice" lit on /practice/cards — right for a section parent. It is wrong for
- * an entry that another entry lives beneath: that one prefixes its siblings and
- * stays lit next to whichever is actually open. `/admin` did exactly this, so
- * "Schools" was highlighted alongside "Staff" the whole time.
- *
- * Derived from the nav itself rather than configured per shell. The hardcoded
- * `item.to === '/teacher'` this replaced covered one console and silently stopped
- * applying the moment that path stopped being a nav entry.
- */
 function matchesExactly(item: ShellNavItem, items: ShellNavItem[]): boolean {
   return items.some((other) => other.to !== item.to && other.to.startsWith(`${item.to}/`));
 }
@@ -100,9 +78,6 @@ function SectionTabs({ tabs, label }: { tabs: ShellTab[] | undefined; label: str
             {({ isActive }) => (
               <>
                 {tab.label}
-                {/* A shared layoutId slides the underline between tabs instead
-                    of snapping it, which is what makes the row read as one
-                    control rather than four independent links. */}
                 {isActive && (
                   <motion.span
                     layoutId="section-tab-underline"
@@ -121,21 +96,11 @@ function SectionTabs({ tabs, label }: { tabs: ShellTab[] | undefined; label: str
 
 export interface SidebarShellProps {
   nav: ShellNavItem[];
-  /** Contextual tabs for the section the current path falls in, if any. */
   tabs?: ShellTab[];
-  /** Where the logo links to. */
   homeTo: string;
-  /**
-   * A line in the top bar that says something the badge beside it does not —
-   * the student's cohort. Staff pass nothing: their subtitle WAS their role, so
-   * the header stated it twice, once as text and once as the RoleBadge.
-   */
   subtitle?: string;
-  /** Pinned above the profile menu (students get "Ask a doubt"). */
   footerNav?: ShellNavItem;
-  /** Streak pill, notification bell — anything role-specific in the top bar. */
   headerExtras?: ReactNode;
-  /** Persistence key, so a teacher's collapse preference is their own. */
   collapseKey: string;
 }
 
@@ -156,17 +121,11 @@ export function SidebarShell({
   const reduceMotion = useReducedMotion();
   const hasTabs = Boolean(tabs && tabs.length > 0);
 
-  // Where am I — by longest matching prefix, so /practice/cards resolves to
-  // Practice rather than to whichever nav item happens to be listed first.
   const sectionLabel = [...nav]
     .sort((a, b) => b.to.length - a.to.length)
     .find(
       (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
     )?.label;
-  // Longest prefix here too. Several tab groups lead with the section root
-  // (/learn, /practice), which prefixes every sibling — matched in declaration
-  // order, /learn/basics resolves to the "Subjects" tab and the breadcrumb
-  // freezes on the first tab for the whole section.
   const tabLabel = [...(tabs ?? [])]
     .sort((a, b) => b.to.length - a.to.length)
     .find((t) => location.pathname === t.to || location.pathname.startsWith(`${t.to}/`))?.label;
@@ -224,9 +183,6 @@ export function SidebarShell({
           {!sidebarCollapsed && <span className="text-fs-16 font-extrabold">CWY</span>}
         </NavLink>
         <PrimaryNav items={nav} collapsed={sidebarCollapsed} />
-        {/* The account lives in the header, not here — see the header's own
-            note. All that is pinned to the bottom of the sidebar is the
-            role's one footer destination, if it has one. */}
         <div className="mt-auto flex flex-col gap-3">{footerLink(sidebarCollapsed)}</div>
       </aside>
 
@@ -234,10 +190,6 @@ export function SidebarShell({
         className={`flex min-h-screen flex-col ${sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-52'}`}
         style={{ transition: 'padding var(--dur-base) var(--ease-standard)' }}
       >
-        {/* The header belongs to the content area, not to the sidebar.
-            Both were forest, so the two read as one undifferentiated slab and
-            the eye had nothing to separate navigation from the page. Paper with
-            a hairline under it gives the sidebar an edge to be an edge against. */}
         <header
           className={`sticky top-0 z-40 flex items-center gap-3 px-4 py-2.5 ${
             hasTabs ? '' : 'border-b border-line'
@@ -265,9 +217,6 @@ export function SidebarShell({
             </NavLink>
           </div>
 
-          {/* Desktop collapse control. In the header rather than floating on the
-              sidebar's edge: it is a property of the layout, so it sits with the
-              other layout chrome and never overlaps the nav it controls. */}
           <button
             type="button"
             onClick={toggleSidebar}
@@ -285,10 +234,6 @@ export function SidebarShell({
             <Icon name="panel-left" size={18} />
           </button>
 
-          {/* Section › tab. This is the only place the current screen is named
-              once the sidebar is collapsed, and it is what the page H1 sits
-              under — so pages title the specific screen, never their own
-              section. */}
           {sectionLabel && (
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
               <span aria-hidden className="hidden text-line-strong lg:inline">
@@ -318,20 +263,9 @@ export function SidebarShell({
                 {subtitle}
               </span>
             )}
-            {/* Always visible, never behind a click: which authority you are
-                acting with is the thing that should not be a surprise, and a
-                school admin who has forgotten they are an admin is exactly the
-                mistake this prevents. */}
             <RoleBadge />
             {headerExtras}
-            {/* After the bell, and in the shell rather than in each role's
-                headerExtras, so staff get the theme control too — the streak
-                pill and the bell are the student-only parts. */}
             <ThemeToggle />
-            {/* One place, always. It used to sit at the foot of the sidebar and
-                move up here only once the sidebar was collapsed, so "where do I
-                sign out" had two answers depending on a layout preference — and
-                on mobile, an answer behind the drawer. */}
             <ProfileMenu />
           </div>
         </header>
@@ -392,18 +326,7 @@ export function SidebarShell({
 
         <SectionTabs tabs={tabs} label="Section" />
 
-        {/* One content column for both roles. Student pages constrain
-            themselves with StudentPage (max-w-5xl) while staff pages relied on
-            the old top-bar shell's 1000px main, so the two roles read at
-            different widths on the same screen size. */}
         <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6">
-          {/* Keyed on pathname so each screen fades and lifts in rather than
-              appearing instantly. `mode="wait"` would blank the column for the
-              exit duration on every click, which reads as slower than no
-              animation at all — so the incoming screen simply replaces the old
-              one. No AnimatePresence: an exiting copy would render <Outlet /> for the
-              new route too, duplicating the page. Distance is small on purpose; the point is continuity, not
-              travel. */}
           <motion.div
             key={location.pathname}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}

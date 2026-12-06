@@ -1,25 +1,3 @@
-/**
- * The paper editor, as the client asked for it.
- *
- * Shadows `apps/web`'s `CustomPaperPanel` (see vite.config.ts) and keeps its
- * whole flow — the list, save as draft, publish, read-only once published — so
- * both pages that mount it behave as before. What it adds, per question:
- *
- *  - a **time** the teacher sets, defaulting to the product's publish rule;
- *  - a **word limit** for the written answer, defaulting by type;
- *  - a live **preview** of any `$…$` maths, which the product renders only once
- *    a student sees it — too late to find a typo;
- *  - a **TEAM** section in place of the two hint fields — a Hint, Explanation, the
- *    Answer with its marking scheme, common Mistakes — that AI can fill or
- *    rewrite, part by part, and that stays editable;
- *  - a **concept tag** that points at a sub-topic, with a pencil and a re-tag;
- *  - a **video** for the third-attempt lifeline, defaulting to the sub-topic's;
- *  - **Add from bank**, so a teacher can reuse what the bank already holds.
- *
- * The model and its rules live in `~/mock/paperAuthoring.ts`, shared with the
- * mock routes. Storing any of it is [backend]: the product's item has none of
- * these fields.
- */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -50,7 +28,6 @@ import {
   type TeamPart,
 } from '~/mock/paperAuthoring';
 import { QuestionBankPicker } from '~/components/paper/QuestionBankPicker';
-// The product's own type list — `ENABLED_QUESTION_TYPES`.
 import { QUESTION_TYPE_LABEL, QUESTION_TYPES } from '@/components/teacher/paper/editorItems';
 
 type Detail = Omit<CustomPaperDetail, 'items'> & { items: TeamItem[] };
@@ -59,11 +36,9 @@ type TagResult = (ConceptOption & { sure: boolean }) | null;
 interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  /** Render only the editor, for `/teacher/papers/:id/edit`. */
   standalone?: boolean;
   onBack?: () => void;
 }
-
 
 const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
   draft: { text: 'Draft', cls: 'bg-slate-100 text-slate-700' },
@@ -82,7 +57,6 @@ const LABEL = 'mb-1 block text-fs-11 font-semibold uppercase tracking-wide';
 const INPUT =
   'w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-forest disabled:bg-paper-sunk';
 
-/** A new row starts as the first type a teacher can set — multiple choice, for now. */
 function defaultItem(index: number): TeamItem {
   const type = QUESTION_TYPES[0]!.value;
   return normalizeItem(
@@ -106,8 +80,6 @@ function normalizeItem(item: TeamItem, index: number): TeamItem {
     question: item.question ?? '',
     answer: item.answer ?? '',
     marks: item.marks ?? 1,
-    // One hint per question. A paper saved with two keeps its first, or its
-    // second when that is all it has.
     lightHint: item.lightHint || item.strongHint || '',
     strongHint: '',
     concept: item.concept ?? '',
@@ -125,19 +97,9 @@ function normalizeItem(item: TeamItem, index: number): TeamItem {
   };
 }
 
-/**
- * Items as they arrive, numbered from 1 like everything the server stores.
- *
- * Not `items.map(normalizeItem)`: `map` hands over the array position, which
- * is 0-based, and the item's `index` is what every per-question call sends.
- * The product editor does exactly that (`CustomPaperPanel.tsx:236`), so after
- * any save its cards read Q0, Q1… and "Generate" on one fills the question
- * above it — the API matches on `index`, and its items count from 1.
- */
 const fromServer = (item: TeamItem, position: number): TeamItem =>
   normalizeItem(item, position + 1);
 
-/** Trim and re-index before a draft crosses the API boundary. */
 export function serializeItems(items: TeamItem[]): TeamItem[] {
   return items.map((item, position) => {
     const type = item.type ?? 'SHORT_DESC';
@@ -172,7 +134,6 @@ export function serializeItems(items: TeamItem[]): TeamItem[] {
   });
 }
 
-/** What the reader is doing, by the share of the read that has passed. */
 const READ_STEPS: { at: number; label: string }[] = [
   { at: 0, label: 'Uploading the PDF' },
   { at: 0.1, label: 'Reading every page' },
@@ -182,12 +143,6 @@ const READ_STEPS: { at: number; label: string }[] = [
   { at: 0.84, label: 'Choosing videos and tagging sub-topics' },
 ];
 
-/**
- * The upload's "Reading paper…" state, paced to the mock's read
- * (`PDF_READ_MS`): a bar and the steps the reader works through. Timed from
- * the upload, so a reload mid-read picks up where it was. The detail query's
- * 3-second poll swaps this for the editor the moment the paper lands.
- */
 function ReadingPaper({ title, since }: { title: string; since: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -196,7 +151,6 @@ function ReadingPaper({ title, since }: { title: string; since: string }) {
   }, []);
   const started = Date.parse(since);
   const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
-  // Never 100% before the paper lands: the bar finishes when the editor opens.
   const progress = Math.min(0.97, elapsed / PDF_READ_MS);
   const current = READ_STEPS.findLastIndex((step) => progress >= step.at);
   const secondsLeft = Math.max(1, Math.ceil((PDF_READ_MS - elapsed) / 1000));
@@ -375,7 +329,6 @@ function PaperReview({
     queryFn: () => apiGet<ConceptOption[]>(`/teacher/concepts?subjectId=${detail.subjectId}`),
   });
 
-  // A previous year's paper opens and prints; nothing on it changes.
   const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
@@ -384,7 +337,6 @@ function PaperReview({
     void queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
   };
 
-  /** Anything unsaved goes up first, so the AI reads what is on the screen. */
   const flush = async () => {
     if (!dirty) return;
     await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
@@ -457,7 +409,6 @@ function PaperReview({
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  /** Editing a part the AI wrote makes it the teacher's — the draft flag comes off. */
   const patchItem = (index: number, patch: Partial<TeamItem>, part?: TeamPart) => {
     setItems((current) =>
       current.map((item) =>
@@ -496,9 +447,6 @@ function PaperReview({
     setMessage('');
   };
 
-  // What a Print shows: the question paper or the OMR sheet. Rendered only for
-  // the print, synchronously, so there is no effect and no stale sheet left in
-  // the DOM for the next one.
   const [printing, setPrinting] = useState<'paper' | 'omr' | null>(null);
   const account = useAccount(true);
   const printHeader = {
@@ -506,8 +454,6 @@ function PaperReview({
     title: detail.title,
     classroomName: detail.classroomName ?? '',
     subjectName: detail.subjectName ?? '',
-    // The class report's own code for the paper, so the code a scanner reads
-    // off an OMR is the one printed on that paper's report.
     paperCode: paperCodeFor(detail.publishedPaperId ?? detail.id),
   };
   const print = (kind: 'paper' | 'omr') => {
@@ -526,13 +472,9 @@ function PaperReview({
   const totalMinutes = Math.round(paperSeconds(items) / 60);
 
   const confirmPublish = () => {
-    // A scheme that does not total its question is the first thing a teacher
-    // checks on a marked script — say so before students sit it, not after.
     const off = items.filter(
       (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
     );
-    // The hint is the first lifeline; a question without one gives a student
-    // a stock line on attempts 2 and 3 instead of help.
     const hintless = items.filter((i) => !i.lightHint?.trim());
     const warning = [
       off.length
@@ -699,8 +641,6 @@ function PaperReview({
         ))
       )}
 
-      {/* Outside #root, so the print rules can drop the whole app from the
-          page flow — see globals.css. */}
       {printing === 'paper' &&
         createPortal(<PrintablePaper header={printHeader} items={items} />, document.body)}
       {printing === 'omr' &&
@@ -726,7 +666,6 @@ function PaperReview({
   );
 }
 
-/** A live render of `$…$` maths, shown only when there is some to render. */
 function MathPreview({ text }: { text: string }) {
   if (!text.includes('$')) return null;
   return (
@@ -764,7 +703,6 @@ export function PaperItemEditor({
   onTypeChange: (index: number, type: PaperQuestionType) => void;
   onGenerate: (parts: TeamPart[], mode: 'fill' | 'rewrite') => void;
   onTag: () => void;
-  /** Absent where there is nothing to remove the question from — the Author page. */
   onRemove?: () => void;
 }) {
   const type = item.type ?? 'SHORT_DESC';
@@ -791,7 +729,6 @@ export function PaperItemEditor({
               {questionType.label}
             </option>
           ))}
-          {/* Keep an unsupported imported type visible until the teacher changes it. */}
           {!isEnabledQuestionType(type) && (
             <option value={type} disabled>
               {QUESTION_TYPE_LABEL[type]} — not offered
@@ -815,8 +752,6 @@ export function PaperItemEditor({
           />
         </label>
 
-        {/* Time: the product derives it at publish and never asks. The default
-            is that same rule, so leaving it alone changes nothing. */}
         <label className="flex items-center gap-1 text-xs text-slate-500">
           Time
           <input
@@ -974,13 +909,6 @@ export function PaperItemEditor({
   );
 }
 
-/**
- * TEAM, in place of the two hint fields.
- *
- * One section with four parts rather than four loose fields, because the four
- * are read together — by the student as the ladder climbs, and by the teacher
- * on the class report's TEAM panel, which prints them in this same order.
- */
 function TeamEditor({
   item,
   limit,
@@ -1052,8 +980,6 @@ function TeamEditor({
       <TeamPartRow part="T" item={item} editable={editable} locked={locked} onRewrite={onGenerate}>
         <label className="block">
           <span className={`${LABEL} text-amber-600`}>Hint · after a wrong first try</span>
-          {/* Two lines, not one: a hint is a sentence, and a single-line
-              field hid the half of it that names the step. */}
           <textarea
             value={item.lightHint ?? ''}
             disabled={locked}
@@ -1237,13 +1163,6 @@ function TeamPartRow({
   );
 }
 
-/**
- * The concept, as a tag on the syllabus rather than a free-text label.
- *
- * The product's field is a 2–4 word string that becomes a sub-topic at
- * publish; what it could not do was point at one that already exists, show
- * which chapter that is, or be re-read after the question changed.
- */
 function ConceptTag({
   item,
   concepts,

@@ -13,7 +13,6 @@ describe('the password a person chooses', () => {
   });
 
   it('counts characters as a person types them, not as bytes', () => {
-    // Eleven characters, one of them ₹ — still short.
     expect(passwordProblem('₹abcdefghij')).toContain('at least 12');
     expect(passwordProblem('₹abcdefghijk')).toBeNull();
   });
@@ -50,13 +49,11 @@ describe('how strong a password looks', () => {
   });
 
   it('marks down runs, repeats, common words and the person’s own details', () => {
-    // The same characters, so only the pattern differs.
     const bits = (password: string, avoid: string[] = []) => passwordStrength(password, avoid).bits;
     expect(bits('Qz1234567#Lp')).toBeLessThan(bits('Qz7351624#Lp'));
     expect(bits('Qz7777777#Lp')).toBeLessThan(bits('Qz7351624#Lp'));
     expect(bits('Password@2026')).toBeLessThan(bits('Pswdroas@6202'));
     expect(bits('Mx7#qLt9pWz2', ['mx7#ql'])).toBeLessThan(bits('Mx7#qLt9pWz2'));
-    // An admission number inside the password is the first thing anyone tries.
     expect(passwordStrength('2026001@school', ['2026001']).level).toBeLessThanOrEqual(1);
   });
 

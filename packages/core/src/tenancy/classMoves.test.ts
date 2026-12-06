@@ -17,7 +17,6 @@ const sitting = (over: Partial<Parameters<typeof sittingIsLive>[0]> = {}) => ({
 describe('a test still being sat', () => {
   it('is open and inside its paper’s time plus a grace', () => {
     expect(sittingIsLive(sitting(), at('2026-11-18T10:30:00Z'))).toBe(true);
-    // An hour's paper, fifteen minutes' grace: live until 11:15.
     expect(sittingIsLive(sitting(), at('2026-11-18T11:14:00Z'))).toBe(true);
     expect(sittingIsLive(sitting(), at('2026-11-18T11:16:00Z'))).toBe(false);
     expect(SITTING_GRACE_MS).toBe(15 * 60_000);

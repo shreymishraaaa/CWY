@@ -1,17 +1,3 @@
-/**
- * Loading reports out of the database, and the two writes they lead to.
- *
- * The builders in this folder are pure; this file is the only part that talks
- * to Prisma. It answers ONE question for every caller — "what did this class
- * do on this paper" — as a `PaperSitting`, so the class plan, the student plan,
- * the pairing, the strugglers and the term report are always built from the
- * same rows.
- *
- * It does not decide who may read what. Every function takes a tenant and ids
- * the route has already authorised, and every query still carries `tenantId`,
- * so an id from another workspace finds nothing rather than relying on the
- * route alone.
- */
 import { prisma, resourcePicksOf } from '@cwy/db';
 import type {
   BinColor,
@@ -42,7 +28,6 @@ import {
   itemLabel,
 } from './homework';
 
-/** One (paper × class) to load. A null class means every sitter in the workspace. */
 export interface SittingTarget {
   paperId: string;
   classroomId: string | null;
@@ -68,7 +53,6 @@ function asCommonErrors(value: unknown[]): { description: string; weight: number
     .filter((e): e is { description: string; weight: number } => Boolean(e?.description));
 }
 
-/** The question rows every report reads, keyed by id. */
 async function loadQuestions(ids: string[]) {
   const rows = await prisma.question.findMany({
     where: { id: { in: [...new Set(ids)] } },
@@ -108,8 +92,6 @@ function sittingQuestions(
   questionIds: string[],
   byId: Map<string, QuestionRow>,
 ): SittingQuestion[] {
-  // A question deleted since the paper was set has nothing to report on; the
-  // remaining ones keep their place numbers, so Q4 is still Q4.
   return questionIds.flatMap((id, i): SittingQuestion[] => {
     const q = byId.get(id);
     if (!q) return [];
@@ -135,7 +117,6 @@ function sittingQuestions(
   });
 }
 
-/** Seconds spent per (session, question), summed over every attempt. */
 async function secondsBySessionQuestion(spIds: string[]): Promise<Map<string, number>> {
   if (spIds.length === 0) return new Map();
   const sums = await prisma.attempt.groupBy({
@@ -148,7 +129,6 @@ async function secondsBySessionQuestion(spIds: string[]): Promise<Map<string, nu
   );
 }
 
-/** Names and roll numbers for a set of students, in this workspace. */
 async function rosterEntries(
   tenantId: string,
   studentIds: string[],
@@ -169,13 +149,6 @@ async function rosterEntries(
   );
 }
 
-/**
- * Load each (paper × class) as the class sat it.
- *
- * Batched: one query per table however many targets, because the picker and
- * the strugglers read every paper in scope at once and a per-paper loop here
- * is exactly the N+1 this function would otherwise become.
- */
 export async function loadPaperSittings(
   tenantId: string,
   targets: SittingTarget[],
@@ -245,15 +218,11 @@ export async function loadPaperSittings(
   const paperById = new Map(papers.map((p) => [p.id, p]));
   const classroomById = new Map(classrooms.map((c) => [c.id, c]));
 
-  // Who is on each roster: the class's enrolment, or — for a workspace-wide
-  // read — whoever in this workspace started the paper.
   const sittingsQuery = await prisma.studentPaper.findMany({
     where: { tenantId, paperId: { in: paperIds } },
     orderBy: { startedAt: 'desc' },
     select: { id: true, studentId: true, paperId: true, status: true, startedAt: true },
   });
-  // Pick within each archived enrolment period. A later retake of a shared
-  // paper must not rewrite the previous year's report after re-enrolment.
   const latestByTarget = new Map<string, Map<string, (typeof sittingsQuery)[number]>>();
   for (const target of targets) {
     const room = target.classroomId ? classroomById.get(target.classroomId) : null;
@@ -326,7 +295,6 @@ export async function loadPaperSittings(
 
   const pendingBySp = new Map<string, Set<string>>();
   for (const attempt of pending) {
-    // A grade may finish between the parallel reads; its final result wins.
     if (resultsBySp.get(attempt.studentPaperId)?.has(attempt.questionId)) continue;
     const pendingQuestions = pendingBySp.get(attempt.studentPaperId) ?? new Set<string>();
     pendingQuestions.add(attempt.questionId);
@@ -357,9 +325,6 @@ export async function loadPaperSittings(
       });
     }
 
-    // Everyone who holds this subject in this class — matched by name as well
-    // as id, because a seeded paper's subject is one academic year's row and
-    // the class may run another year's.
     const subjectTeachers = room
       ? [
           ...new Set(
@@ -406,9 +371,6 @@ export async function loadPaperSitting(
   return (await loadPaperSittings(tenantId, [target])).get(targetKey(target)) ?? null;
 }
 
-// ─────────────────────────── the mastery sheet ───────────────────────────
-
-/** Everything one sheet needs, for one sitting in this workspace. */
 export async function loadMasterySheetInput(
   tenantId: string,
   studentPaperId: string,
@@ -531,15 +493,10 @@ async function videoPickCounts(
   tenantId: string,
   subtopicIds: string[],
 ): Promise<Map<string, number>> {
-  // By concept: a pick made on last year's row of a sub-topic still counts.
   const picks = await resourcePicksOf(prisma, tenantId, subtopicIds, 'VIDEO');
   return new Map([...picks].map(([subtopicId, list]) => [subtopicId, list.length]));
 }
 
-/**
- * Every sitting this student has in this workspace, newest first, as sheets.
- * `subjectNames` narrows it for a reader who may not see every subject.
- */
 export async function loadStudentSheetInputs(
   tenantId: string,
   studentId: string,
@@ -555,7 +512,6 @@ export async function loadStudentSheetInputs(
       paper: { select: { subject: { select: { name: true } } } },
     },
   });
-  // A retake replaces the earlier sitting, as it does on the teacher's side.
   const seen = new Set<string>();
   const kept = sps.filter((sp) => {
     if (seen.has(sp.paperId)) return false;
@@ -571,14 +527,10 @@ export async function loadStudentSheetInputs(
   );
 }
 
-// ─────────────────────────── homework ───────────────────────────
-
-/** A sub-topic's practice picks, keyed by sub-topic, for one workspace. */
 async function practicePicks(
   tenantId: string,
   subtopicIds: string[],
 ): Promise<Map<string, string[]>> {
-  // By concept: a pick made on last year's row of a sub-topic still counts.
   const picks = await resourcePicksOf(prisma, tenantId, subtopicIds, 'PRACTICE');
   return new Map([...picks].map(([subtopicId, list]) => [subtopicId, list.map((p) => p.url)]));
 }
@@ -588,16 +540,6 @@ const subtopicNameFor = (sitting: PaperSitting) => {
   return (item: HomeworkItem) => (item.subtopicId && names.get(item.subtopicId)) || 'this topic';
 };
 
-/**
- * Build and store one list per child who sat the paper.
- *
- * Upserts on `Homework(tenantId, paperId, studentId)`, so a double-click or a
- * regenerate replaces the draft instead of stacking a second one. A list that
- * was already SENT keeps its sent copy, and its status, until the teacher sends
- * again — a regenerate is a new draft, not an unsend. It used to reset the row
- * to PREVIEW, which took the list off the child's Today before any replacement
- * had gone out.
- */
 export async function generateBucketHomework(
   tenantId: string,
   sitting: PaperSitting,
@@ -656,8 +598,6 @@ export async function generateBucketHomework(
         draftedAt,
         status: 'PREVIEW',
       },
-      // The draft only. Status, sentAt and the sent copy describe what the
-      // child already has, and drafting the next list does not change that.
       update: {
         teacherId,
         items: items as unknown as object[],
@@ -688,15 +628,6 @@ export async function generateBucketHomework(
   return drafts;
 }
 
-/**
- * Send one list as the teacher left it: a subset of its draft, and her note.
- *
- * Writes the SENT copy and leaves the draft alone, so the indexes in `keep`
- * mean the same thing however many times this runs — a retry or a second Send
- * converges. Null when `draftedAt` no longer names the stored draft: someone
- * regenerated it after this teacher opened the preview, and their indexes point
- * into a list they never saw.
- */
 export async function sendHomework(
   tenantId: string,
   homeworkId: string,
@@ -709,15 +640,11 @@ export async function sendHomework(
   });
   if (!homework) return null;
   const draft = homework.items as unknown as HomeworkItem[];
-  // Indexes, not items: the teacher may DROP what the generator built, never
-  // write a new href that would then sit on a child's list as a trusted link.
   const kept = [...new Set(body.keep)]
     .filter((i) => Number.isInteger(i) && i >= 0 && i < draft.length)
     .sort((a, b) => a - b)
     .map((i) => draft[i]!);
   const sentAt = new Date();
-  // Guarded on the draft again: a regenerate landing between the read and this
-  // write must not have its new draft marked as sent with the old items.
   const { count } = await prisma.homework.updateMany({
     where: { id: homeworkId, tenantId, draftedAt },
     data: {
@@ -730,7 +657,6 @@ export async function sendHomework(
   return count ? { sentAt: sentAt.toISOString() } : null;
 }
 
-/** What a child's teachers have actually sent them here, newest first. */
 export async function listStudentHomework(
   tenantId: string,
   studentId: string,

@@ -10,14 +10,8 @@ import { fail, ok } from '../lib/envelope';
 
 export const contentRouter: Router = Router();
 contentRouter.use(requireAuth);
-// Every content route is tenant-scoped. Reports are moderated by their own
-// capability, while the question bank below is CWY-owned and platform-only.
 contentRouter.use(requireTenantContext);
 
-// ─────────────────────────── Moderation: reports ───────────────────────────
-
-// GET /api/v1/admin/reports?status=OPEN — queue with question context (the key
-// is included so the reviewer can judge the report; this route is role-gated).
 contentRouter.get(
   '/reports',
   requireCapability('moderate:reports'),
@@ -54,7 +48,6 @@ const resolveBody = z.object({
   resolutionNote: z.string().max(500).optional(),
 });
 
-// PATCH /api/v1/admin/reports/:id — resolve or dismiss a report.
 contentRouter.patch(
   '/reports/:id',
   requireCapability('moderate:reports'),
@@ -84,14 +77,6 @@ contentRouter.patch(
   }),
 );
 
-// ─────────────────────────────── Authoring ───────────────────────────────
-//
-// Creating a question moved to `POST /teacher/questions` (routes/teacherAuthoring.ts),
-// which takes the paper editor's whole row — TEAM, time, word limit, reading
-// window — and decides from the caller's capability whether it lands in CWY's
-// shared bank or the caller's own school's. Editing a key stays here, for the
-// review queue.
-
 const editBody = z
   .object({
     prompt: z.string().min(3).max(4000).optional(),
@@ -106,7 +91,6 @@ const editBody = z
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update.' });
 
-// PATCH /api/v1/admin/questions/:id — edit a question (e.g. fix a reported key).
 contentRouter.patch(
   '/questions/:id',
   requireCapability('author:content'),
@@ -116,14 +100,11 @@ contentRouter.patch(
       return fail(res, 400, parsed.error.issues.map((i) => i.message).join('; '));
     const d = parsed.data;
 
-    // CWY's shared bank and CWY's own questions — never a school's private
-    // ones, which belong to that school's teachers alone.
     const q = await prisma.question.findFirst({
       where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
     });
     if (!q) return fail(res, 404, 'Question not found.');
 
-    // Keep MCQ answer-key consistent if the index/options are being changed.
     if (d.correctOptionIdx !== undefined && q.type === 'MCQ') {
       const opts = (d.options ?? (q.options as unknown as string[] | null) ?? []) as string[];
       if (d.correctOptionIdx >= opts.length)
@@ -149,7 +130,6 @@ contentRouter.patch(
   }),
 );
 
-// GET /api/v1/admin/questions?board=&grade=&subtopicId=&authoredOnly=true
 contentRouter.get(
   '/questions',
   requireCapability('author:content'),
@@ -165,8 +145,6 @@ contentRouter.get(
     if (!parsed.success) return fail(res, 400, 'board and grade are required.');
     const { board, grade, subtopicId, authoredOnly } = parsed.data;
 
-    // A sub-topic's questions are its concept's, whichever year each was
-    // written against.
     const under = subtopicId
       ? questionsUnderWhere(await subtopicConcepts(prisma, [subtopicId]))
       : {};

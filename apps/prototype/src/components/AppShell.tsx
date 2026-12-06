@@ -1,15 +1,3 @@
-/**
- * The staff sidebar, with Author for every teacher.
- *
- * Shadows `@/components/AppShell`, which adds "Author" only in CWY's own
- * workspace — so the school's class teacher, the person the client asked
- * about, had no Author entry and got "not found" at `/teacher/author`. The
- * client's answer to "can a teacher author?" was yes, into their own school's
- * bank; see `pages/AuthorQuestionPage.tsx`.
- *
- * The three product entries are restated rather than imported because the
- * product builds its nav inside the component, where nothing can reach it.
- */
 import { SidebarShell, type ShellNavItem } from '@/components/SidebarShell';
 import { useClaims } from '@/hooks/useSession';
 import { TeacherYearSwitcher } from '@/components/teacher/TeacherYearSwitcher';

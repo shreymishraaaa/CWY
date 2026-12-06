@@ -1,12 +1,3 @@
-/**
- * Where a submitted paper lands — an exam, a teacher's class paper, a mini
- * test, a diagnostic.
- *
- * One sheet, not five tabs: marks, the question view, topics and time are
- * columns on the mastery sheet now, so a student reads one document instead of
- * comparing five. The page is only a frame; the sheet is shared with the
- * Progress tab and the teacher's one-student view so the three cannot drift.
- */
 import { useParams } from 'react-router-dom';
 import { StudentPage, StudentPageHeader } from '@/components/ds';
 import { MasterySheet } from '@/components/reports/MasterySheet';
@@ -33,7 +24,6 @@ export function ReportPage() {
         }
       />
 
-      {/* A class move made during this test counts down here. */}
       <ClassMoveNotice />
 
       <MasterySheet spId={spId} />

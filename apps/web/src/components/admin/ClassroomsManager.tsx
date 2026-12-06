@@ -1,16 +1,3 @@
-/**
- * Classrooms, and who teaches what in them — the screen both consoles render.
- *
- * A school admin runs it against their own school; a platform super admin runs
- * it against CWY's own workspace. The job is identical, so the component is one
- * component: a class is a board and a grade, and a teacher reaches it, and
- * therefore its papers and its results, by holding a subject IN it. The two
- * differ in exactly two things, and both are props — which API the writes go to,
- * and whether sections exist at all.
- *
- * The classroom CODE is shown prominently because it is not decoration: it is
- * what a roster import types in its second column.
- */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '@/lib/api';
@@ -36,65 +23,28 @@ import {
 import { QueryState } from '@/components/admin/QueryState';
 import { ClassBooksPanel, ClassStudentsPanel } from '@/components/admin/ClassroomPanels';
 
-/** Someone who can be given a subject here. Both consoles reduce their own staff list to this. */
 export interface AssignableTeacher {
   membershipId: string;
   name: string;
-  /** False for a counsellor: a class teacher manages a roster, which they do not. */
   canBeClassTeacher?: boolean;
 }
 
 export interface ClassroomsManagerProps {
-  /** Page copy. The two consoles describe the same screen to different readers. */
   title: string;
   subtitle: string;
-  /** Where classroom writes go — `/tenant-admin/classrooms` or `/platform/classrooms`. */
   endpoint: string;
-  /** The React Query key the two lists share, so a write invalidates the right one. */
   queryKey: readonly unknown[];
-  /** The board·grade pairs this workspace runs. A cohort it has not selected gets no class. */
   cohorts: { board: Board; grade: Grade }[];
   cohortsLoaded: boolean;
   teachers: AssignableTeacher[];
-  /**
-   * Whether a class can be divided into sections. False for the first-party
-   * workspace: CWY's own students are one cohort per board·grade, so a section
-   * there would be a division of nothing.
-   */
   allowSection?: boolean;
-  /**
-   * The topics this workspace runs, or null for the whole tree. A school picks
-   * subjects and units from what it has not unticked under Curriculum — which
-   * includes a subject CWY has not written a syllabus for yet
-   * (lib/assignableSubjects).
-   */
   offeredChapterIds?: ReadonlySet<string> | null;
-  /**
-   * Whether classes have a class teacher here — a school's do. Writes go to
-   * `${endpoint}/:id/class-teacher`.
-   */
   classTeachers?: boolean;
-  /**
-   * Whether each card also opens its Students and Books — a school's do; CWY's
-   * own workspace has no roster to list and no shelf to stock. Both read
-   * `/tenant-admin` (components/admin/ClassroomPanels).
-   */
   classPanels?: boolean;
 }
 
-/** Which of a card's panels is open. */
 type CardPanel = 'teachers' | 'students' | 'books';
 
-/**
- * A cohort's subjects a teacher can be given here — `assignableSubjects`
- * (lib/assignableSubjects) over the class's curriculum tree. The tree is a
- * syllabus readable by any signed-in caller, so one query serves both consoles.
- *
- * `academicYearId` is the CLASS's year. A school runs its own year, which need
- * not be the platform's active one (it starts the next when it is ready), and
- * the class's subjects are the only ones the server accepts for it — a tree of
- * another year would offer subjects that are all silently rejected.
- */
 export function useOfferedSubjects(
   board: Board | null,
   grade: Grade | null,
@@ -117,21 +67,11 @@ export function useOfferedSubjects(
   return { subjects, isPending: tree.isPending };
 }
 
-/** One subject in one class, and all of it or some of its units. */
 export interface SubjectUnitsValue {
   subjectId: string;
-  /** Null is the whole subject. */
   unitIds: string[] | null;
 }
 
-/**
- * Subject, then "All units (whole subject)" OR a selection of units.
- *
- * "All units" is its own choice rather than every unit ticked: it has to keep
- * meaning all of them when next year's syllabus adds one, and an enumerated set
- * silently would not. Shared by the classroom card and the
- * staff page, so the two editors offer exactly the same choice.
- */
 export function SubjectUnitsPicker({
   subjects,
   value,
@@ -172,7 +112,6 @@ export function SubjectUnitsPicker({
           topics reach them as they are added.
         </p>
       )}
-      {/* No units means nothing to choose between: the whole subject it is. */}
       {subject && subject.units.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-2 text-fs-13">
@@ -204,7 +143,6 @@ export function SubjectUnitsPicker({
                       else next.delete(unit.id);
                       onChange({
                         subjectId: value.subjectId,
-                        // Kept in syllabus order, not click order.
                         unitIds: subject.units.map((u) => u.id).filter((uid) => next.has(uid)),
                       });
                     }}
@@ -223,7 +161,6 @@ export function SubjectUnitsPicker({
   );
 }
 
-/** Is a picker value complete enough to save? */
 export function isCompleteSubjectUnits(value: SubjectUnitsValue): boolean {
   return Boolean(value.subjectId) && (value.unitIds === null || value.unitIds.length > 0);
 }
@@ -250,7 +187,6 @@ export function ClassroomsManager({
   const [cohort, setCohort] = useState('');
   const [section, setSection] = useState('');
   const [error, setError] = useState('');
-  // One card, one panel open at a time — this is a list, not a dashboard.
   const [expanded, setExpanded] = useState<{ id: string; panel: CardPanel } | null>(null);
   const panels: { panel: CardPanel; label: string }[] = classPanels
     ? [
@@ -329,8 +265,6 @@ export function ClassroomsManager({
                   </Select>
                 )}
               </Field>
-              {/* Disabled rather than absent where sections do not apply, so the
-                  two consoles stay the same screen and the reason is stated. */}
               <Field
                 label="Section (optional)"
                 className="min-w-[140px] flex-1"
@@ -449,11 +383,6 @@ export function ClassroomsManager({
   );
 }
 
-/**
- * Who looks after this class. A relationship to this room, not a role: the
- * class teacher reads every subject's work here and manages its roster, and
- * nothing changes for them in the class next door.
- */
 function ClassTeacherControl({
   classroom,
   endpoint,
@@ -472,7 +401,6 @@ function ClassTeacherControl({
       apiPut(`${endpoint}/${classroom.id}/class-teacher`, { membershipId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
-      // The staff list shows "Class teacher · 10-A" too.
       void queryClient.invalidateQueries({ queryKey: ['tenant-admin', 'staff'] });
     },
     onError: (err: Error) => onError(err.message),
@@ -510,14 +438,6 @@ function ClassTeacherControl({
   );
 }
 
-/**
- * Who teaches this class, and what.
- *
- * One row per (teacher, subject, unit). "All units" is a distinct choice rather
- * than every unit ticked — it has to keep meaning all of them when next year's
- * syllabus adds one, and an enumerated set silently would not. Choosing several
- * units sends one row per unit; the server normalizes the lot.
- */
 function TeacherScopeEditor({
   classroom,
   endpoint,
@@ -553,9 +473,6 @@ function TeacherScopeEditor({
     onError: (err: Error) => onError(err.message),
   });
 
-  // Replace-in-full on every change: the list on screen IS the intended set, so
-  // add and remove both send the whole thing rather than a diff the server would
-  // have to reconcile against a page someone left open.
   const current = classroom.scope.map((row) => ({
     membershipId: row.membershipId,
     subjectId: row.subjectId,

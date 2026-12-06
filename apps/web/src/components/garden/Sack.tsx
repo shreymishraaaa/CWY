@@ -1,10 +1,3 @@
-// The mastery-bin marker — a tinted tile carrying the bin's shape.
-//
-// Was a drawn "seed sack" illustration. It went for the same reason Sprouty
-// did: the audience is Grade 10 and 12 students sitting boards, and this
-// component is also rendered on the TEACHER analytics screen, where a row of
-// cartoon seed sacks is actively working against the product. The bin ramp
-// carries the meaning; it does not need a costume.
 import { BinGlyph } from '@/components/ds';
 import type { DsBin } from '@/components/ds';
 import type { SacInfo, SacKey } from '@/content/sacInfo';
@@ -35,13 +28,10 @@ export interface SackRow {
   label: string;
   count: number;
   note: string;
-  /** 0–100 share of this bin's cards that are ready to move up. */
   maturity: number;
-  /** Optional ⓘ explaining what this bin means. */
   info?: SacKey | SacInfo;
 }
 
-/** The five bins stacked, Pink → Green. */
 export function SacksList({ rows }: { rows: SackRow[] }) {
   return (
     <div className="flex flex-col gap-2.5">

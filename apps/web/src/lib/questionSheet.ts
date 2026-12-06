@@ -1,23 +1,3 @@
-/**
- * A question-bank sheet — the platform console's "Import a sheet".
- *
- * One question per row: its type, the question, up to four choices and which
- * is correct, the answer, marks, and the topic, sub-topic and unit it is filed
- * under. Read here, in the browser, through the roster imports' tokenizer, so
- * a CSV file and a paste from Excel or Google Sheets are the same thing.
- * Nothing is uploaded: the rows become a draft set, reviewed in the editor
- * like a PDF's before anything is published.
- *
- * Unit, topic and sub-topic are matched by name to the subject's own
- * curriculum. A row whose names match nothing still imports — untagged, for
- * the reviewer to file (or re-tag with AI) — because a typo must not cost the
- * whole row.
- *
- * Unit is the LAST column because it came later: a sheet laid out before it,
- * with a header row or without one, reads exactly as it always did. A sheet
- * with its header row is read by the header's names, so its columns may come
- * in any order.
- */
 import {
   MAX_DRAFT_ROWS,
   isEnabledQuestionType,
@@ -43,8 +23,6 @@ export const QUESTION_SHEET_COLUMNS = [
   'Marks',
   'Topic',
   'Sub-topic',
-  // Last, not before Topic where it reads naturally: a sheet from before the
-  // column, with no header row, is read by position.
   'Unit',
 ] as const;
 
@@ -99,14 +77,12 @@ export const QUESTION_SHEET_GUIDE: Record<Column, ImportColumnGuide> = {
   },
 };
 
-/** A row read from the sheet, and whether its topic names found a sub-topic. */
 export interface SheetQuestion {
   line: number;
   item: CustomPaperItem;
   tagged: boolean;
 }
 
-/** Names compared the way a person reads them: case, spacing and punctuation aside. */
 const key = (text: string) =>
   text
     .toLowerCase()
@@ -114,14 +90,12 @@ const key = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/** The names a row files itself under. Blank unit or topic means "any". */
 export interface SheetPlace {
   unit: string;
   topic: string;
   subtopic: string;
 }
 
-/** The sub-topic a row's names point at, or null when none — or more than one — does. */
 export function matchConcept(
   concepts: readonly ConceptOption[],
   { unit, topic, subtopic }: SheetPlace,
@@ -136,17 +110,11 @@ export function matchConcept(
   return named.length === 1 ? named[0]! : null;
 }
 
-/** A header cell as a column: "Sub topic", "Subtopic" and "SUB-TOPIC" are one name. */
 const columnKey = (text: string) => key(text).replace(/ /g, '');
 const COLUMN_BY_KEY = new Map<string, Column>(
   QUESTION_SHEET_COLUMNS.map((column) => [columnKey(column), column]),
 );
 
-/**
- * Where each column sits: by the header's names when the first row is one,
- * otherwise in `QUESTION_SHEET_COLUMNS` order. A first row is a header when it
- * names the Question column — no question is the single word "Question".
- */
 function sheetLayout(firstRow: readonly string[] | undefined): {
   header: boolean;
   width: number;
@@ -184,7 +152,6 @@ function typeOf(cell: string, hasChoices: boolean): PaperQuestionType | null {
   return null;
 }
 
-/** "A"–"D", "1"–"4", or the correct choice's own text. */
 function correctIndexOf(cell: string, options: readonly string[]): number | null {
   const value = cell.trim();
   if (!value) return null;
@@ -195,10 +162,6 @@ function correctIndexOf(cell: string, options: readonly string[]): number | null
   return byText >= 0 ? byText : null;
 }
 
-/**
- * The sheet's rows as draft rows. Every malformed row is reported by its line —
- * none disappears without a message — and the rest still import.
- */
 export function parseQuestionSheet(
   text: string,
   concepts: readonly ConceptOption[],
@@ -229,7 +192,6 @@ export function parseQuestionSheet(
       errors.push(`Row ${line}: the question is empty.`);
       continue;
     }
-    // Choices keep their letters: a blank B cannot shift C into its place.
     const lettered = CHOICE_LETTERS.map((letter) => cell(`Option ${letter}`));
     const lastGiven = lettered.reduce((last, option, i) => (option ? i : last), -1);
     const options = lettered.slice(0, lastGiven + 1);
@@ -294,11 +256,6 @@ export function parseQuestionSheet(
   return { questions, errors };
 }
 
-/**
- * The sets a sheet becomes. A draft holds at most `MAX_DRAFT_ROWS` rows — the
- * editor's and the publish transaction's size — so a longer sheet is several
- * sets, named "(1 of 3)" and so on, each reviewed and published on its own.
- */
 export function sheetSets(
   title: string,
   questions: readonly SheetQuestion[],
@@ -312,17 +269,12 @@ export function sheetSets(
   }));
 }
 
-/**
- * A sample to fill: the header and two rows filed under the subject's own
- * first sub-topic, so the names shown are ones that match.
- */
 export function questionSheetSample(concepts: readonly ConceptOption[]): string[][] {
   const first = concepts[0];
   const unit = first?.unitName ?? QUESTION_SHEET_GUIDE.Unit.example;
   const topic = first?.chapterName ?? QUESTION_SHEET_GUIDE.Topic.example;
   const subtopic = first?.name ?? QUESTION_SHEET_GUIDE['Sub-topic'].example;
   const place = { Unit: unit, Topic: topic, 'Sub-topic': subtopic };
-  // By name, so a row cannot drift from the header when a column moves.
   const sampleRow = (fields: Partial<Record<Column, string>>) =>
     QUESTION_SHEET_COLUMNS.map((column) => fields[column] ?? '');
   return [

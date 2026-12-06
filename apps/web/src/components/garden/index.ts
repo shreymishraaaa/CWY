@@ -1,4 +1,3 @@
-// Student dashboard component kit. Import from '@/components/garden'.
 export { Icon } from './icons';
 export type { IconName, IconProps } from './icons';
 export { Ring } from './Ring';

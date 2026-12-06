@@ -1,11 +1,5 @@
 import type { Response } from 'express';
 
-/**
- * The response envelope every endpoint uses: `{ success, data? , error? }`.
- *
- * Preserved byte-for-byte from the pre-migration API so the web client's
- * `unwrap()` needs no change.
- */
 export interface Envelope<T = unknown> {
   success: boolean;
   data?: T;

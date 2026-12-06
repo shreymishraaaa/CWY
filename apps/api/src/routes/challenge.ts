@@ -25,11 +25,6 @@ interface RunSummary {
   earnedMarks: number;
 }
 
-/**
- * All of a student's runs of one paper in this workspace, oldest → newest, each
- * summarised. The tenant is in the lookup: the same person sitting the same
- * past paper at school and at home has two records, not one.
- */
 async function runsForPaper(
   tenantId: string,
   studentId: string,
@@ -71,7 +66,9 @@ async function runsForPaper(
   });
 }
 
-function bestOf(runs: RunSummary[]): { mastered: number; earnedMarks: number; fastestSeconds: number } | null {
+function bestOf(
+  runs: RunSummary[],
+): { mastered: number; earnedMarks: number; fastestSeconds: number } | null {
   const submitted = runs.filter((r) => r.status === 'submitted');
   if (submitted.length === 0) return null;
   const times = submitted.map((r) => r.totalSeconds).filter((t) => t > 0);
@@ -82,14 +79,6 @@ function bestOf(runs: RunSummary[]): { mastered: number; earnedMarks: number; fa
   };
 }
 
-/**
- * GET /api/v1/challenge/papers — "Beat your best": the past papers this student
- * has already sat here, with a best-run rollup.
- *
- * Only CWY's own full papers (`beatYourBestPaperWhere`). A teacher's paper is
- * never offered — it is sat once, and the start route refuses a second sitting
- * whatever page sent the student there.
- */
 challengeRouter.get(
   '/papers',
   asyncHandler(async (req, res) => {
@@ -104,7 +93,14 @@ challengeRouter.get(
 
     const papers = await prisma.paper.findMany({
       where: { id: { in: paperIds } },
-      select: { id: true, title: true, mode: true, examYear: true, totalMarks: true, questionIds: true },
+      select: {
+        id: true,
+        title: true,
+        mode: true,
+        examYear: true,
+        totalMarks: true,
+        questionIds: true,
+      },
     });
 
     const out = [];
@@ -123,7 +119,6 @@ challengeRouter.get(
         best,
       });
     }
-    // Most-contested papers first (where self-competition is most meaningful).
     out.sort((a, b) => b.submittedAttempts - a.submittedAttempts || b.attempts - a.attempts);
     return ok(res, out);
   }),

@@ -1,4 +1,3 @@
-// Loading skeletons that mirror each tab's final layout proportions.
 type Variant = 'marks' | 'table' | 'chart' | 'time';
 
 function Bar({ className = '' }: { className?: string }) {

@@ -81,35 +81,17 @@ function TeacherPaperAnalyticsRedirect() {
 
 export default function App() {
   return (
-    /*
-     * `basename` is what makes one route table serve every workspace.
-     *
-     * At a school URL the basename is `/school/<slug>`, so every route below
-     * resolves unchanged and every <Link to="/today"> renders as
-     * `/school/<slug>/today`. No route had to be duplicated for school tenants,
-     * and no page had to learn that workspaces exist.
-     *
-     * It is computed once at module load from the URL, so switching workspace is
-     * a full navigation — which is also what keeps two tabs on two workspaces
-     * genuinely independent.
-     */
     <BrowserRouter
       basename={tenant.basename}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes>
-        {/* ── Signed-out only. An active session never sits here; GuestOnly
-            forwards it to the home of the surface that session belongs to. ── */}
-        {/* The root is the marketing page for CWY's own product, but a school URL
-            has nothing to market — `/school/:slug` is that school's student
-            sign-in, the address printed on a slip and handed to a class. */}
         <Route
           path="/"
           element={
             <GuestOnly>{tenant.slug ? <LoginPage box="STUDENT" /> : <LandingPage />}</GuestOnly>
           }
         />
-        {/* The student login. */}
         <Route
           path="/login"
           element={
@@ -118,11 +100,6 @@ export default function App() {
             </GuestOnly>
           }
         />
-        {/* The one entrance for everyone who is not a student: teachers, school
-            admins, and at the root domain platform operators. Nobody declares
-            which — `GET /me` reports the membership, and that decides the console.
-            Neither `/teacher` nor `/admin` is a login url; both are consoles, and
-            asking for either signed out redirects here. */}
         <Route
           path="/staff"
           element={
@@ -148,46 +125,28 @@ export default function App() {
           }
         />
 
-        {/* Reset links may be opened while a user still has a session, so this
-            route must remain public rather than sitting behind GuestOnly. */}
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Better Auth redirects email links here on both success and failure.
-            It stays public because an expired link may be opened without a session. */}
         <Route path="/email-verification" element={<EmailVerificationResultPage />} />
 
-        {/* ── Signed in, but still working through the sign-up flow. Each of
-            these is exempt from the very check it exists to satisfy. ── */}
         <Route element={<RequireAuth stage="session" />}>
           <Route path="/verify-email" element={<VerifyEmailPage />} />
-          {/* Exempt from the `app` rung by design: this is the ONE thing someone
-              holding a temporary password must be able to reach. */}
           <Route path="/change-password" element={<ChangePasswordPage />} />
-          {/* Also exempt: a person with no membership in this workspace needs to
-              see the workspaces they do have, not a 403. */}
           <Route path="/choose-workspace" element={<ChooseWorkspacePage />} />
         </Route>
         <Route element={<RequireAuth stage="verified" />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
         </Route>
 
-        {/* ── The app proper: signed in, verified, onboarded. ── */}
         <Route element={<RequireAuth />}>
-          {/* Profile & settings serves every role, so it sits OUTSIDE the surface
-              gates below and renders in whichever shell the user already
-              navigates in — see components/RoleShell. */}
           <Route element={<RoleShell />}>
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
 
-          {/* ── Student surface: the root of the URL space. Staff asking for any
-              of these get "not found" rather than a redirect. ── */}
           <Route element={<RequireSurface surface="STUDENT" />}>
             <Route path="/start" element={<StartPage />} />
-            {/* Exam taking is intentionally chrome-free (focused, full-bleed). */}
             <Route path="/exam/:spId" element={<ExamPage />} />
 
-            {/* The Daily Garden sidebar shell. */}
             <Route element={<GardenShell />}>
               <Route path="/today" element={<DashboardPage />} />
               <Route path="/learn" element={<HomePage />} />
@@ -209,7 +168,6 @@ export default function App() {
               <Route path="/tests/challenge" element={<ChallengePage />} />
               <Route path="/reports/:spId" element={<ReportPage />} />
 
-              {/* Compatibility routes for existing bookmarks and in-product links. */}
               <Route path="/home" element={<LegacyRedirect to="/learn" />} />
               <Route path="/dashboard" element={<LegacyRedirect to="/today" />} />
               <Route path="/papers" element={<LegacyRedirect to="/tests/past-papers" />} />
@@ -226,33 +184,18 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* ── Admin surface. Console only: signed out, RequireAuth sends the
-              visitor to `/staff` and remembers `/admin` as the destination. ── */}
           <Route element={<RequireSurface surface="ADMIN" />}>
-            {/* The same sidebar shell every other role uses, configured for
-                administration. */}
             <Route element={<AdminShell />}>
-              {/* `/admin` carries no screen of its own. It is the console's front
-                  door, and it forwards to the first nav entry — which has its OWN
-                  path so that it stops being a prefix of every sibling and
-                  highlighting itself alongside them. */}
               <Route
                 path="/admin"
                 element={
                   <Navigate to={tenant.slug ? '/admin/curriculum' : '/admin/schools'} replace />
                 }
               />
-              {/* One path, two consoles, twice over. At the root domain these are
-                  the platform screens; at a school URL they are that school's.
-                  AdminShell picks the navigation to match. */}
               <Route
                 path="/admin/schools"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformSchoolsPage />}
               />
-              {/* One school, managed from the platform console as support. The
-                  school console's own pages, pointed at that school — see
-                  SupportSchoolLayout. Root domain only: at a school URL the tab
-                  already has a workspace, and this must not be a second one. */}
               <Route
                 path="/admin/schools/:slug"
                 element={tenant.slug ? <NotFoundPage /> : <SupportSchoolLayout />}
@@ -269,19 +212,11 @@ export default function App() {
                 path="/admin/students"
                 element={tenant.slug ? <SchoolRosterPage /> : <NotFoundPage />}
               />
-              {/* The one admin screen that renders on BOTH consoles, because it
-                  is one tree: the platform authors it, a school selects from it.
-                  CurriculumPage picks which controls to draw; the server decides
-                  which it will accept. */}
               <Route path="/admin/curriculum" element={<CurriculumPage />} />
-              {/* The same tree, read whole — CWY's syllabus, not a school's
-                  selection of it, so platform only. */}
               <Route
                 path="/admin/syllabus"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformSyllabusPage />}
               />
-              {/* Past papers for every school. Platform only: at a school URL the
-                  console has no business authoring CWY's own papers. */}
               <Route
                 path="/admin/papers"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformPapersPage />}
@@ -290,8 +225,6 @@ export default function App() {
                 path="/admin/papers/:id"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformPaperEditorPage />}
               />
-              {/* CWY's question bank: sets with no paper, reviewed in the past
-                  papers' own editor. Platform only, like Past papers. */}
               <Route
                 path="/admin/question-bank"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformQuestionBankPage />}
@@ -304,23 +237,14 @@ export default function App() {
                 path="/admin/staff"
                 element={tenant.slug ? <SchoolStaffPage /> : <PlatformStaffPage />}
               />
-              {/* The super admin's handwriting reader. Platform only; the page
-                  itself answers "not found" to a platform admin. */}
               <Route
                 path="/admin/handwriting"
                 element={tenant.slug ? <NotFoundPage /> : <PlatformHandwritingPage />}
               />
-              {/* One path, two consoles again. A school's classes at a school
-                  URL; CWY's own at the root, where the first-party workspace has
-                  teachers and students of its own to organise. */}
               <Route
                 path="/admin/classrooms"
                 element={tenant.slug ? <SchoolClassroomsPage /> : <PlatformClassroomsPage />}
               />
-              {/* School-only. At the root domain a platform operator holds no
-                  membership in any workspace, so these would 403 on every query
-                  rather than render — "not found" is the honest answer, and it
-                  matches what /admin/students already says. */}
               <Route
                 path="/admin/books"
                 element={tenant.slug ? <SchoolBooksPage /> : <NotFoundPage />}
@@ -336,11 +260,8 @@ export default function App() {
             </Route>
           </Route>
 
-          {/* ── Teacher surface. Console only, like /admin above. ── */}
           <Route element={<RequireSurface surface="TEACHER" />}>
-            {/* The staff sidebar shell. */}
             <Route element={<AppShell />}>
-              {/* The paper list is the teacher console's front door. */}
               <Route path="/teacher" element={<Navigate to="/teacher/papers" replace />} />
               <Route
                 path="/teacher/dashboard"
@@ -354,17 +275,12 @@ export default function App() {
               <Route path="/teacher/ptm/:studentId" element={<PTMReportPage />} />
               <Route path="/teacher/reports" element={<ReviewQueuePage />} />
               <Route path="/teacher/author" element={<AuthorQuestionPage />} />
-              {/* A class teacher's own class: roll numbers, and moving students
-                  to another class or section. The server limits it to their class. */}
               <Route path="/teacher/class" element={<SchoolRosterPage console="classTeacher" />} />
               <Route path="/teacher/past-records" element={<TeacherPastRecordsPage />} />
             </Route>
           </Route>
         </Route>
 
-        {/* A path that matches nothing says so. It used to redirect to /today,
-            which sent staff to a console they cannot use and made every typo look
-            like the student app misbehaving. */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

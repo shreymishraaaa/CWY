@@ -1,9 +1,3 @@
-/**
- * A similar question with a picture of its own, through drafting with the
- * model calls mocked out: what is asserted is the orchestration — the picture
- * is drawn from the brief and the row's figure, stored, checked looking at
- * that picture, and the draft dropped whenever any of that fails.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuestionImageItem } from '@cwy/config/contracts';
 
@@ -63,7 +57,6 @@ const sameFigure = {
   pictureBrief: null,
 };
 
-/** The drafting call answers `similar`; each check answers what `verdict` says for its picture. */
 function model(verdict: { drawn: number; shared: number }) {
   generateJson.mockImplementation(async (args: { surface: string; images?: AiMedia[] }) => {
     if (args.surface === 'similar_questions') {
@@ -109,7 +102,6 @@ describe('a similar question with a picture of its own', () => {
     const [first, second] = out.get(1)!;
     expect(first).toMatchObject({ question: 'Identify the asana.', images: [stored] });
     expect(first).not.toHaveProperty('pictureBrief');
-    // The other asks about the row's own figure, as before.
     expect(second?.images).toBeUndefined();
     expect(store).toHaveBeenCalledWith(drawn);
 
@@ -117,7 +109,6 @@ describe('a similar question with a picture of its own', () => {
     expect(drawArgs.images).toEqual([figure]);
     expect(drawArgs.user).toContain('<picture_brief>');
     expect(drawArgs.user).toContain('right foot pressed on the inner left thigh');
-    // Two checks: the drawn one looking at its own picture, the other at the row's.
     const checks = generateJson.mock.calls.filter(([a]) => a.surface === 'similar_check');
     expect(checks.map(([a]) => a.images?.[0])).toEqual(expect.arrayContaining([drawn, figure]));
     expect(checks).toHaveLength(2);
@@ -188,7 +179,6 @@ describe('a similar question whose choices are pictures', () => {
     })),
   };
   const briefs = ['Bhujangasana.', 'Halasana.', 'Vrikshasana.', 'Tadasana.'];
-  // One drawn picture per brief, so what was drawn for which choice can be told apart.
   const drawnFor = (brief: string) => png(20 + briefs.indexOf(brief));
   const newSet = {
     ...sameFigure,
@@ -262,7 +252,6 @@ describe('a similar question whose choices are pictures', () => {
     expect(drawnSet).not.toHaveProperty('choiceBriefs');
     expect(drawnSet?.images?.map((image) => image.option)).toEqual([0, 1, 2, 3]);
     expect(store.mock.calls.map(([media]) => media)).toEqual(briefs.map(drawnFor));
-    // The other asks about the row's own pictures, under its own labels.
     expect(reused?.images?.map((image) => image.key)).toEqual(
       choiceSource.choicePictures!.map(({ image }) => image.key),
     );

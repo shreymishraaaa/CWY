@@ -21,33 +21,8 @@ describe('imageDimensions', () => {
 
   it('walks a JPEG’s segments to its frame', () => {
     const jpeg = Buffer.from([
-      0xff,
-      0xd8, // start of image
-      0xff,
-      0xe0,
-      0x00,
-      0x04,
-      0x00,
-      0x00, // an APP0 segment to skip
-      0xff,
-      0xc0,
-      0x00,
-      0x11,
-      0x08,
-      0x02,
-      0x58,
-      0x03,
-      0x20,
-      0x03,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x02, 0x58,
+      0x03, 0x20, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]);
     expect(imageDimensions(jpeg)).toEqual({ width: 800, height: 600 });
   });
@@ -81,7 +56,6 @@ describe('figureMediaFor', () => {
       bytes(choice(0).key),
       bytes(choice(1).key),
     ]);
-    // A call that reads them alike gets the figure first, then the choices.
     expect(allFigures(media).figures?.map((m) => m.data)).toEqual([
       bytes(own.key),
       bytes(choice(0).key),

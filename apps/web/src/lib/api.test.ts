@@ -35,7 +35,6 @@ describe('API request timeouts', () => {
   );
 
   it('shows a failed call as its code and a sentence, not axios’s message', async () => {
-    // The response interceptor reads the page's path to decide on a 401.
     vi.stubGlobal('window', { location: { pathname: '/today', assign: vi.fn() } });
     api.defaults.adapter = vi.fn<AxiosAdapter>(async (config) => {
       const response = {

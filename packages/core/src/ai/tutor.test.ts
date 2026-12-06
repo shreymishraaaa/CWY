@@ -1,11 +1,3 @@
-/**
- * The tutor's guardrail sandwich, with the model mocked out.
- *
- * The history is client-supplied, so a turn labelled `tutor` proves nothing
- * about who wrote it. These assert that a forged tutor turn is screened exactly
- * like a student's — and that a trip never reaches the (paid) model at all.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { generateOpenRouterJson, generateJson } = vi.hoisted(() => ({
@@ -300,7 +292,6 @@ describe('the Pink card tutor’s brain', () => {
     );
     expect(call.user).toMatch(/^PICTURES:\nThe question's own figure is attached/);
     expect(call.user).toContain('3 photos of the student');
-    // Their pages are their own words: guarded like the chat.
     expect(call.system).toContain(
       `Photos of the student's handwritten answers are attached as images labelled "Student's answer, try n".`,
     );

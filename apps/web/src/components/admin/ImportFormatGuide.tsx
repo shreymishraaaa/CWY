@@ -1,14 +1,3 @@
-/**
- * How to fill an import file — shown at the top of both import cards.
- *
- * An admin meeting "Import a CSV" for the first time has a spreadsheet in one
- * hand and no idea which columns we want, in which order, or what a class code
- * is. So the card opens with the steps, a sample file to start from, and what
- * goes in each column. The sample is built in the browser from the school's
- * own class codes (and, for staff, its own subject names), so it is already a
- * valid import before the admin changes a cell; the column notes come from the
- * same guide record the parser's column list keys.
- */
 import { downloadCsv, type ImportColumnGuide } from '@/lib/rosterImport';
 import { Button } from '@/components/ds';
 
@@ -20,9 +9,7 @@ export function ImportFormatGuide({
 }: {
   columns: Record<string, ImportColumnGuide>;
   sampleFileName: string;
-  /** Built on click, so it reads the school's classes as they are now. */
   sample: () => string[][];
-  /** "student" or "teacher and class" — what one row of the file is. */
   rowNoun: string;
 }) {
   return (

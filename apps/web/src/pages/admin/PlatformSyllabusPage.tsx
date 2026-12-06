@@ -1,13 +1,3 @@
-/**
- * The Syllabus viewer (/admin/syllabus) — CWY's syllabus, read end to end.
- *
- * The Curriculum studio edits one node at a time, a column per level; this
- * reads one board · grade · year whole: every subject, its units, their topics
- * and sub-topics, in syllabus order. Read-only — a change is made in the
- * studio. Boards, grades and years come from the API, so a board or grade an
- * operator adds is here on the next fetch, with its units, without a change to
- * this page.
- */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -46,12 +36,8 @@ export function PlatformSyllabusPage() {
 
   const [picked, setPicked] = useState<{ board?: Board; grade?: Grade; yearId?: string }>({});
   const [search, setSearch] = useState('');
-  // Expand all / Collapse all re-mount every unit with that state; a unit
-  // opened or closed by hand afterwards keeps what the operator did.
   const [units, setUnits] = useState<{ open: boolean; round: number }>({ open: true, round: 0 });
 
-  // Until something is picked: the first board · grade CWY has a syllabus for,
-  // in the current year — derived, so no effect has to set it.
   const firstTaught = levels.data?.cohorts[0];
   const board = picked.board ?? firstTaught?.board ?? levels.data?.boards[0]?.code ?? null;
   const grade = picked.grade ?? firstTaught?.grade ?? levels.data?.grades[0]?.code ?? null;
@@ -68,8 +54,6 @@ export function PlatformSyllabusPage() {
 
   const subjects = useMemo(() => syllabus.data?.subjects ?? [], [syllabus.data]);
   const shown = useMemo(() => filterSyllabus(subjects, search), [subjects, search]);
-  // A unit's number is its place in the whole subject, so a search that shows
-  // only Algebra still calls it Unit 2.
   const unitNumber = useMemo(
     () => new Map(subjects.flatMap((subject) => subject.units.map((unit, i) => [unit.id, i + 1]))),
     [subjects],
@@ -152,8 +136,6 @@ export function PlatformSyllabusPage() {
       </Card>
 
       <QueryState
-        // `isLoading`, not `isPending`, for the syllabus: with no board or grade
-        // to ask for it never runs, and the empty state should say so.
         isPending={levels.isPending || years.isPending || syllabus.isLoading}
         error={levels.error ?? years.error ?? syllabus.error}
       >
@@ -250,8 +232,6 @@ export function PlatformSyllabusPage() {
                 key={subject.id}
                 subject={subject}
                 unitNumber={unitNumber}
-                // A search shows its matches open; otherwise the last expand or
-                // collapse decides, and the key re-mounts each unit to apply it.
                 open={searching || units.open}
                 round={searching ? `search:${search}` : `round:${units.round}`}
               />

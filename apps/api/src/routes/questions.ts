@@ -20,31 +20,10 @@ import { questionInOpenSitting } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
 import { withPictures } from '../lib/questionImages';
 
-/**
- * Curriculum and paper reads.
- *
- * Every question that leaves this router goes through `stripQuestionForExam`,
- * which removes the answer key AND the learning-support fields. Hints, theory and
- * video are revealed only as the attempt ladder unlocks them, never in an initial
- * payload.
- *
- * This router owns several top-level paths rather than one prefix, which is why
- * `app.ts` mounts it last among the `/api/v1` routers.
- */
 export const questionsRouter: Router = Router();
 
-// This router shares /api/v1: guards belong on matched routes so unknown URLs return 404.
 const questionGuards = [requireAuth, requireTenantContext] as const;
 
-/**
- * A `where` fragment for "papers this student is actually an audience for".
- *
- * A teacher's paper is set for ONE class. Tenant scoping alone would hand a
- * paper written for 10-A to every Class 10 student in the school, which is not
- * what the teacher did when they chose a classroom. A null classroom is seeded
- * content, or an upload from before classrooms carried one, and reaches the
- * cohort as it always did.
- */
 function audienceOf(membershipId: string) {
   return {
     OR: [
@@ -54,9 +33,6 @@ function audienceOf(membershipId: string) {
   };
 }
 
-// ─────────────── Subjects / topics / subtopics ───────────────
-
-/** GET /api/v1/subjects?board=&grade= */
 questionsRouter.get(
   '/subjects',
   ...questionGuards,
@@ -70,7 +46,6 @@ questionsRouter.get(
       );
     }
     const { board, grade } = parsed.data;
-    // A school sees the subjects it offers; see offeredSubjectWhere.
     ok(
       res,
       await prisma.subject.findMany({
@@ -81,7 +56,6 @@ questionsRouter.get(
   }),
 );
 
-/** GET /api/v1/topics?subjectId=&board=&grade= */
 questionsRouter.get(
   '/topics',
   ...questionGuards,
@@ -91,8 +65,6 @@ questionsRouter.get(
       return fail(res, 400, 'Invalid query. Require subjectId, board and grade.');
     }
     const { subjectId, board, grade } = parsed.data;
-    // Scoped through the subject's board+grade, so cross-board leakage is
-    // impossible even with a subjectId from another cohort.
     ok(
       res,
       await prisma.topic.findMany({
@@ -103,7 +75,6 @@ questionsRouter.get(
   }),
 );
 
-/** GET /api/v1/subtopics?topicId=&board=&grade= */
 questionsRouter.get(
   '/subtopics',
   ...questionGuards,
@@ -122,9 +93,6 @@ questionsRouter.get(
       orderBy: { name: 'asc' },
     });
 
-    // Weightage: how often questions from this subtopic have appeared in past
-    // board papers, summed across its questions — every year's questions on
-    // the concept, since the bank stays filed under the year it was written in.
     const frequency = await frequencyByConcept(prisma, subtopics, { board, grade });
     ok(
       res,
@@ -136,9 +104,6 @@ questionsRouter.get(
   }),
 );
 
-// ─────────────────────────── Questions ───────────────────────────
-
-/** GET /api/v1/questions/:id */
 questionsRouter.get(
   '/questions/:id',
   ...questionGuards,
@@ -154,15 +119,6 @@ questionsRouter.get(
   }),
 );
 
-/**
- * GET /api/v1/questions/:id/parent
- *
- * The enriched, fully-worked "parent" question for a companion practice MCQ,
- * linked by the `seed:<id>` ↔ `sq:<id>` tag pair.
- *
- * GUARDED: the worked solution is revealed only AFTER the student has attempted
- * the companion, so this can never be used to peek at an exam answer.
- */
 questionsRouter.get(
   '/questions/:id/parent',
   ...questionGuards,
@@ -215,15 +171,9 @@ questionsRouter.get(
       },
     });
     if (!parent) return ok(res, { parent: null });
-    // The companion check above is not enough: seeded full papers are made of
-    // parents. Answer the companion, read the parent's worked solution here,
-    // then answer the parent in the open paper first time for Green.
     if (await questionInOpenSitting(req.tenant!.id, studentId, parent.id)) {
       return fail(res, 409, 'Finish the paper this question is in first.');
     }
-    // Nor before the paper is opened: read the solution now, start the paper,
-    // answer first time. A parent that sits on an exam paper is shown only once
-    // the student has answered it there.
     const [onPaper, answered] = await Promise.all([
       prisma.paper.count({
         where: {
@@ -241,12 +191,6 @@ questionsRouter.get(
   }),
 );
 
-/**
- * POST /api/v1/questions/:id/report — a student flags a quality issue.
- *
- * De-duped to one OPEN report per (question, student), so a frustrated student
- * cannot flood the moderation queue.
- */
 const REPORT_REASONS = ['wrong_answer', 'typo', 'unclear', 'off_syllabus', 'other'] as const;
 const reportBody = z.object({
   reason: z.enum(REPORT_REASONS),
@@ -288,15 +232,6 @@ questionsRouter.post(
   }),
 );
 
-/**
- * GET /api/v1/questions/:id/examples — worked examples for this subtopic.
- *
- * Lived in the practice router before, which forced that router to mount at a
- * bare prefix. Worked examples are a question concern, so it belongs here.
- *
- * Supplements from sibling questions and authored scaffold levels when the
- * question's own set is thin, because three examples is the useful minimum.
- */
 questionsRouter.get(
   '/questions/:id/examples',
   ...questionGuards,
@@ -313,8 +248,6 @@ questionsRouter.get(
 
     const examples: unknown[] = [...((question.workedExamples as unknown[]) ?? [])];
     if (examples.length < 3) {
-      // Siblings by concept: the same sub-topic in any year, not just the row
-      // this question happens to be filed under.
       const [siblings, scaffoldRows] = await Promise.all([
         prisma.question.findMany({
           where: { conceptKey: question.conceptKey, ...visibleTo(req.tenant!.id) },
@@ -336,8 +269,6 @@ questionsRouter.get(
   }),
 );
 
-// ───────────────────────────── Papers ─────────────────────────────
-
 const createPaperSchema = z.object({
   title: z.string().min(1),
   subjectId: z.string().min(1),
@@ -351,7 +282,6 @@ const createPaperSchema = z.object({
   topicFilter: z.string().optional(),
 });
 
-/** POST /api/v1/papers — compose a reusable platform paper from authored questions. */
 questionsRouter.post(
   '/papers',
   ...questionGuards,
@@ -373,10 +303,6 @@ questionsRouter.post(
       return fail(res, 400, 'Paper board/grade must match the subject board/grade.');
     }
 
-    // A subject-assigned teacher may only author within their assigned subjects.
-    // `subjects` is now a list rather than a single bound name — a teacher can
-    // legitimately hold Physics and Chemistry — and an empty list means
-    // unassigned, which authors nothing rather than everything.
     const assigned = req.membership!.subjects;
     if (req.membership!.role === 'TEACHER') {
       if (assigned.length === 0) {
@@ -387,7 +313,6 @@ questionsRouter.post(
       }
     }
 
-    // Every referenced question must exist and share the paper's board+grade.
     const questions = await prisma.question.findMany({
       where: { id: { in: body.questionIds } },
       select: { id: true, board: true, grade: true, type: true },
@@ -428,12 +353,6 @@ questionsRouter.post(
   }),
 );
 
-/**
- * GET /api/v1/papers?board=&grade=&pyq=&source=
- *
- * Paper summaries with no questions. Drives the Exam Mode picker and the
- * dashboard's "From your teachers" card.
- */
 questionsRouter.get(
   '/papers',
   ...questionGuards,
@@ -448,10 +367,6 @@ questionsRouter.get(
     const { board, grade, pyq, source } = parsed.data;
 
     if (source === 'teacher') {
-      // Tenant-scoped: a teacher's uploaded paper is discoverable only inside
-      // the workspace that owns it. The old version compared two self-reported
-      // school slug strings; this is a foreign-key match, so a student cannot
-      // reach another school's content by typing its name at onboarding.
       const papers = await prisma.paper.findMany({
         where: {
           board,
@@ -475,7 +390,6 @@ questionsRouter.get(
         orderBy: { createdAt: 'desc' },
       });
 
-      // The caller's latest attempt per paper → Start / Resume / View report.
       const sessions = await prisma.studentPaper.findMany({
         where: {
           tenantId: req.tenant!.id,
@@ -510,11 +424,7 @@ questionsRouter.get(
       where: {
         board,
         grade,
-        // Withdrawn papers leave every list; sittings and reports keep working.
         withdrawnAt: null,
-        // CWY's shared papers, or this school's own — and of those, only one set
-        // for the caller's class. Without both, another school's papers (and
-        // another class's) were listed here by title.
         AND: [visibleTo(req.tenant!.id), audienceOf(req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
@@ -535,7 +445,6 @@ questionsRouter.get(
       orderBy: [{ examYear: 'desc' }, { createdAt: 'desc' }],
     });
 
-    // Ship the count, not the ids.
     ok(
       res,
       papers.map(({ questionIds, ...paper }) => ({
@@ -546,18 +455,10 @@ questionsRouter.get(
   }),
 );
 
-/** GET /api/v1/papers/:id — the paper plus its ordered questions. */
 questionsRouter.get(
   '/papers/:id',
   ...questionGuards,
   asyncHandler(async (req, res) => {
-    // 404 rather than 403 for another tenant's paper: acknowledging that it
-    // exists would confirm which paper ids belong to which school.
-    //
-    // The same audience the list applies, or a sitting the caller already has.
-    // Tenant scoping alone served a paper set for 10-A to a 10-B student who
-    // had the id, questions and all. A sitting keeps it readable once it is
-    // withdrawn or the student has moved class, as the list promises.
     const paper = await prisma.paper.findFirst({
       where: {
         id: param(req, 'id'),
@@ -568,8 +469,6 @@ questionsRouter.get(
               {
                 withdrawnAt: null,
                 ...audienceOf(req.membership!.id),
-                // A bank practice paper has no class, but can hold ONE class's
-                // teacher questions: it is read only through its own sitting.
                 NOT: { id: { startsWith: QUESTION_BANK_PAPER_PREFIX } },
               },
               { studentPapers: { some: { tenantId: req.tenant!.id, studentId: req.user!.id } } },
@@ -584,7 +483,6 @@ questionsRouter.get(
       where: { id: { in: paper.questionIds } },
     });
 
-    // Preserve the paper's declared order, and strip for exam delivery.
     const byId = new Map(questions.map((q) => [q.id, q]));
     const ordered = paper.questionIds
       .map((id) => byId.get(id))

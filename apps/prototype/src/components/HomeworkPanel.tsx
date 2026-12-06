@@ -1,21 +1,3 @@
-/**
- * Bucket homework — what goes home tonight, one list per child.
- *
- * It sits under the class action plan because it is the second half of reading
- * one: the sheet says which topic and which children, this says what they each
- * do about it. The rows are named rather than counted, for the same reason the
- * sheet names them — "12 students" sends a teacher back to the matrix to find
- * out which twelve.
- *
- * Nothing here is derived in the component. Every list comes from the child's
- * own action plan (see the homework handler), capped at half an hour and put
- * in the order the report tells students to work. What did not fit is counted
- * on the row, so a teacher can see what is waiting rather than wonder.
- *
- * Send sends the list AS THE TEACHER LEFT IT — items dropped, note edited — and
- * it lands on the child's Today and Assigned papers. That student-side read
- * does not exist in the product; see `mock/homework.ts`.
- */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { apiPost } from '@/lib/api';
@@ -30,7 +12,6 @@ const TYPE_LABEL: Record<HomeworkItem['type'], string> = {
   PEER_PAIR: 'Peer pair',
 };
 
-/** The band each item answers — the reason this is "bucket" homework. */
 const TYPE_TONE: Record<HomeworkItem['type'], string> = {
   SPEED_DRILL: 'var(--purple-text)',
   PRACTICE: 'var(--blue-text)',
@@ -53,7 +34,6 @@ export function HomeworkPanel({
   previews: HomeworkDraft[];
   nameFor: (studentId: string) => string;
 }) {
-  // A local copy, so a teacher can drop an item or reword the note before it goes.
   const [rows, setRows] = useState<HomeworkDraft[]>(previews);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sent, setSent] = useState<Set<string>>(

@@ -1,16 +1,3 @@
-/**
- * The student's bell, with what is new.
- *
- * Shadows `@/components/dashboard/NotificationBadge`, which shows the cards due
- * and nothing else — so a paper a teacher had just set never reached it. This
- * one leads with a "New" list (`GET /me/notifications`: a paper set for the
- * child's class), then the cards due as before.
- *
- * Viewing clears it: opening the bell marks every notice it showed as seen and
- * every due card as looked at, so the count drops to nothing. The notices stay
- * on screen until the tray closes — clearing them under the reader's eyes would
- * hide what they opened it to read.
- */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -21,7 +8,6 @@ import { BIN_FILL } from '@/lib/bins';
 import type { TaskCardDTO } from '@/types';
 import type { StudentNotice } from '~/mock/handlers';
 
-/** Due cards already looked at in the bell, so they stop counting. */
 const CARDS_SEEN_KEY = 'cwy_prototype_cards_seen';
 
 function readCardsSeen(): Set<string> {
@@ -35,9 +21,7 @@ function readCardsSeen(): Set<string> {
 function writeCardsSeen(ids: Set<string>): void {
   try {
     localStorage.setItem(CARDS_SEEN_KEY, JSON.stringify([...ids]));
-  } catch {
-    // Storage blocked: they count again on the next load.
-  }
+  } catch {}
 }
 
 export function NotificationBadge() {
@@ -50,7 +34,6 @@ export function NotificationBadge() {
     refetchInterval: 15_000,
   });
   const [open, setOpen] = useState(false);
-  // What was new when the tray opened — shown until it closes.
   const [showing, setShowing] = useState<StudentNotice[]>([]);
   const [cardsSeen, setCardsSeen] = useState(readCardsSeen);
 

@@ -1,49 +1,9 @@
-/**
- * What a school runs — written here, and only here.
- *
- * A school FOLLOWS CWY's curriculum for the boards it was set up with. That
- * rule has two moments, and each is one function below, so it cannot be
- * stated two slightly different ways:
- *
- *   1. at onboarding, a school gets every grade CWY teaches under its boards
- *      (`offerFullCurriculum`);
- *   2. when CWY adds a topic later, every school that runs that board·grade
- *      gets it too — and when that topic is the FIRST of a grade CWY did not
- *      teach before, every school on the board gets the grade with it, as
- *      onboarding would have given it (`offerChapterToFollowers`).
- *
- * There is no third moment for a new academic year: no console can open one or
- * move a school onto it, so a school's selection stays in the year it has.
- *
- * A school admin can still untick a topic they do not teach. Following means
- * new syllabus arrives on its own; it does not mean a choice the school made is
- * overwritten.
- *
- * Offerings are per (tenant, academic year). Subjects and units are derived
- * from the chapters beneath them. Sub-topics follow their chapter, minus the
- * ones a school has explicitly skipped (`TenantSubTopicExclusion`) — an
- * exclusion, so a sub-topic CWY adds later reaches every school with no fourth
- * moment here.
- *
- * What a school's students and teachers may SEE is the `offered*Where` family
- * at the bottom of this file. Every read that lists curriculum to a school user
- * goes through them, so "offered" has one definition.
- */
 import type { Prisma, PrismaClient, TenantType } from '@prisma/client';
 import type { Board, Grade } from '@cwy/config';
 import { academicYearOfTenant, ownYearIdOf } from './curriculum';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/**
- * Give a school the whole curriculum for its boards, in one academic year:
- * every grade CWY teaches under each board THIS year, read off the syllabus
- * rather than a fixed list — so a grade a platform operator adds, once it has
- * subjects, reaches the next school on that board without a code change.
- *
- * Idempotent: grade rows upsert on their unique key and chapter rows skip
- * duplicates, so a retry or a second call converges.
- */
 export async function offerFullCurriculum(
   db: Db,
   tenantId: string,
@@ -77,7 +37,6 @@ export async function offerFullCurriculum(
   return { cohorts: cohorts.length, chapters: created.count };
 }
 
-/** A board change a caller can show as-is. */
 export class TenantBoardError extends Error {
   constructor(
     message: string,
@@ -88,25 +47,6 @@ export class TenantBoardError extends Error {
   }
 }
 
-/**
- * Set the boards a school teaches (`TenantBoard`), and what follows from it.
- *
- * Boards are CWY's to set — at creation, and later only by a platform operator
- * — never the school's: a principal chooses WHAT they teach under their boards,
- * never which boards. So this is the one writer of that table, and it carries
- * the two consequences with it:
- *
- *   - a newly added board brings its whole curriculum for the school's year, the
- *     same as onboarding (`offerFullCurriculum`), so the school can make a
- *     class under it at once;
- *   - a dropped board takes its active-year selection with it, and is refused
- *     while any live classroom still runs it — those classes hold students and
- *     results, and orphaning them is not a side effect of a settings change.
- *
- * Earlier years are left alone: they are the record of what the school taught.
- * Idempotent: setting the same list twice changes nothing. Pass a transaction
- * client to make it atomic with whatever else the caller writes.
- */
 export async function setTenantBoards(
   db: Db,
   tenantId: string,
@@ -142,8 +82,6 @@ export async function setTenantBoards(
     }
   }
 
-  // The school's OWN year — the one it was created in, or the one it moved to
-  // before year changes were taken out — never the platform's active year.
   const year = await academicYearOfTenant(db, tenantId);
 
   if (removed.length > 0) {
@@ -173,17 +111,6 @@ export async function setTenantBoards(
   return { added, removed };
 }
 
-/**
- * A topic CWY just added reaches every school running its board·grade that year.
- * Returns how many schools received it.
- *
- * The first topic of a grade CWY did not teach before — Grade 6 the day its
- * syllabus starts — reaches every workspace on the board in that year, with the
- * grade itself. No school can have chosen against a grade that had no syllabus,
- * and a school onboarded later would have been given it, so one onboarded
- * earlier is given it now. Only the first topic: once a grade has syllabus, a
- * school without it has unticked it, and that choice stands.
- */
 export async function offerChapterToFollowers(db: Db, topicId: string): Promise<number> {
   const topic = await db.topic.findUnique({
     where: { id: topicId },
@@ -200,7 +127,6 @@ export async function offerChapterToFollowers(db: Db, topicId: string): Promise<
       where: { id: academicYearId },
       select: { isActive: true },
     });
-    // A workspace's year is its own (`ownYearIdOf`), or the active one.
     const inThisYear: Prisma.TenantWhereInput[] = [
       { type: 'SCHOOL', currentAcademicYearId: academicYearId },
       ...(year?.isActive
@@ -232,42 +158,14 @@ export async function offerChapterToFollowers(db: Db, topicId: string): Promise<
   return created.count;
 }
 
-/**
- * Which curriculum a workspace's people see.
- *
- * A SCHOOL sees what it selected: the chapters it offers and, of those
- * chapters' sub-topics, every one it has not skipped. The FIRST-PARTY workspace sees the whole
- * tree — it is CWY's own product, it has no selection screen, and the platform
- * console that would be one is where the tree is authored.
- *
- * Both see ONE academic year: the workspace's own (`ownYearIdOf`), or the
- * global active year. Without that a school that has rolled over — offerings
- * in two years — and CWY's own workspace the moment a second year is opened
- * would list every subject and topic twice. The year is read off the resolved
- * tenant rather than fetched, so these stay plain `where` fragments; a null
- * year id is expressed as a relation filter on the active flag, which is the
- * same fallback `academicYearOfTenant` takes.
- *
- * Returned as Prisma `where` fragments, to be AND-ed into a read that already
- * scopes by board and grade. Never a reason to drop that scope. The topic and
- * subject fragments wrap their conditions in `AND`, because callers SPREAD
- * them next to their own `subject: { board, grade }` — a bare `subject` key
- * here would silently replace the caller's cohort filter.
- */
 export interface OfferingScope {
   id: string;
   type: TenantType;
-  /** `Tenant.currentAcademicYearId`; absent or null means the global active year. */
   currentAcademicYearId?: string | null;
 }
 
 const followsWholeTree = (tenant: OfferingScope) => tenant.type !== 'SCHOOL';
 
-/**
- * The workspace's year, as a condition on a Subject. Exported for the few reads
- * that want the year WITHOUT the school's selection — a paper shared across
- * workspaces (the diagnostic), or a student's record (analytics, bands).
- */
 export function subjectInYear(tenant: OfferingScope): Prisma.SubjectWhereInput {
   const yearId = ownYearIdOf(tenant);
   return yearId ? { academicYearId: yearId } : { academicYear: { isActive: true } };

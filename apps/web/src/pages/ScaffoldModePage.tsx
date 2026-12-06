@@ -1,18 +1,3 @@
-// Scaffold Mode — the PROACTIVE entry point: a student opens this on purpose
-// to revisit earlier chapters/topics and restart from the basics, independent
-// of any wrong attempt. (The REACTIVE path — triggered from a wrong attempt,
-// already knowing its subtopicId — is unchanged: see PracticeAnswerCard's
-// onScaffold and TaskCard's "Scaffold from Zero" action, both of which still
-// navigate straight to /learn/basics/:subtopicId.)
-//
-// Flow: pick a subject → see its topics under their units (in curriculum
-// sequence) → pick a subtopic → land on the existing /learn/basics/:subtopicId
-// level engine, completely unchanged. When arriving via ?fromTopicId= (a deep
-// link from Practice Mode), topics that precede that topic are grouped under
-// "Strengthen the basics first". That split is the student's own (what comes
-// before the topic they are on), so it stays on top, and units file the topics
-// inside each half — the prerequisites run across units, and a unit heading
-// says which part of the syllabus each one is from.
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';

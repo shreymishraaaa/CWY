@@ -22,7 +22,6 @@ import { TRUNCATION_MARKER } from './ai/textguard';
 const NOW = new Date('2026-10-07T20:00:00.000Z');
 const HOUR = 3_600_000;
 
-/** `n` wrong attempts on one option, spread over `students` students. */
 function rows(questionId: string, option: number, n: number, students: number): WrongAttemptRow[] {
   return Array.from({ length: n }, (_, i) => ({
     questionId,
@@ -44,8 +43,6 @@ function mcq(
     ...over,
   };
 }
-
-// ─────────────────────────────── Tally ───────────────────────────────
 
 describe('tallyWrongOptions', () => {
   it('counts attempts and distinct students per question and option', () => {
@@ -85,7 +82,6 @@ describe('threshold', () => {
     );
     expect(meetsCommonErrorsThreshold(fewAttempts)).toBe(false);
 
-    // Plenty of attempts, but from too few students to call it "your school".
     const fewStudents = sampleOf(
       tallyWrongOptions(rows('q', 1, 40, COMMON_ERRORS_MIN_STUDENTS - 1)),
     );
@@ -99,8 +95,6 @@ describe('threshold', () => {
   });
 });
 
-// ─────────────────────────── Scheduling rules ───────────────────────────
-
 describe('isFreshlyChecked', () => {
   it('is false for a pair never looked at', () => {
     expect(isFreshlyChecked(null, NOW)).toBe(false);
@@ -110,7 +104,6 @@ describe('isFreshlyChecked', () => {
   it('is true inside the window and false once it has passed', () => {
     expect(isFreshlyChecked(new Date(NOW.getTime() - HOUR), NOW)).toBe(true);
     expect(isFreshlyChecked(new Date(NOW.getTime() - 21 * HOUR), NOW)).toBe(false);
-    // Yesterday's run that started late must not make today's skip.
     expect(isFreshlyChecked(new Date(NOW.getTime() - 22.5 * HOUR), NOW)).toBe(false);
   });
 });
@@ -132,20 +125,16 @@ describe('pairsDueForRefresh', () => {
     );
     expect(due).toEqual([
       { tenantId: 't1', conceptKey: 'cbse.10.maths.a' },
-      // Same topic, other school: its own pair, judged on its own look.
       { tenantId: 't2', conceptKey: 'cbse.10.maths.a' },
     ]);
   });
 });
-
-// ─────────────────────────── Prompt building ───────────────────────────
 
 describe('buildPromptQuestions', () => {
   it('orders by most missed, numbers refs, and never lists the correct option as wrong', () => {
     const tallies = tallyWrongOptions([
       ...rows('q1', 1, 2, 2),
       ...rows('q2', 2, 6, 4),
-      // Recorded as wrong but now equals the key — the question was edited.
       ...rows('q2', 0, 3, 3),
     ]);
     const out = buildPromptQuestions(tallies, [mcq('q1'), mcq('q2')]);
@@ -205,8 +194,6 @@ describe('buildPromptQuestions', () => {
   });
 });
 
-// ─────────────────────────── Resolving the answer ───────────────────────────
-
 describe('pointsAtAnOption', () => {
   it.each([
     'Students pick option B',
@@ -237,11 +224,10 @@ describe('resolveCommonErrors', () => {
         {
           title: 'Sign slips',
           ...base,
-          // Option numbers are 1-based in the prompt. q1/option index 1 → "2".
           seenOn: [
             { question: 'Q1', option: 2 },
             { question: 'q2', option: 4 },
-            { question: 'Q1', option: 2 }, // duplicate — counted once
+            { question: 'Q1', option: 2 },
           ],
         },
       ],
@@ -257,7 +243,6 @@ describe('resolveCommonErrors', () => {
     const out = resolveCommonErrors(
       [
         { title: 'Invented', ...base, seenOn: [{ question: 'Q9', option: 2 }] },
-        // Option 1 on Q1 is the CORRECT option (index 0).
         { title: 'Correct one', ...base, seenOn: [{ question: 'Q1', option: 1 }] },
         { title: 'Nobody chose it', ...base, seenOn: [{ question: 'Q2', option: 2 }] },
         { title: 'No evidence', ...base, seenOn: [] },
@@ -286,8 +271,6 @@ describe('resolveCommonErrors', () => {
     expect(out.map((e) => e.title)).toEqual(['Big one', 'Small one']);
   });
 });
-
-// ─────────────────────────── The job's idempotency ───────────────────────────
 
 function fakeDb(state: { checkedAt?: Date | null; status?: string; wrong?: WrongAttemptRow[] }) {
   const upsert = vi.fn(async () => ({}));

@@ -1,23 +1,3 @@
-/**
- * The mastery sheet — the prototype's only student report, as a component.
- *
- * Two surfaces render it: `/reports/:spId`, where a submitted paper lands, and
- * the Progress tab, where a student picks which paper to look at. It lives here
- * rather than in either page because a second copy of a fifteen-column grid is
- * the kind of duplicate that drifts silently — one surface gets a new column and
- * the other quietly does not.
- *
- * The layout is the paper sheet a teacher already hands out: one heavy-ruled
- * block with a name strip on top, the five mastery bands down the left rail, and
- * the totals across the bottom. The bands ARE the reading order — a student
- * scans the Pink rows first because they are last, not because a chart told them
- * to — which is why the rows are sorted into rail groups rather than left in
- * serial order.
- *
- * Fifteen columns do not fit a phone, and squeezing them would lose the sheet.
- * So the grid scrolls horizontally with the rail and the question number pinned,
- * and below 640px it becomes one card per question under the same five bands.
- */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -44,7 +24,6 @@ function fmt(seconds: number): string {
   return m ? `${m}m ${s}s` : `${s}s`;
 }
 
-/** The sheet's column order, and the width each one is allowed to take. */
 const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[] = [
   { key: 'question', label: 'Question', width: 92 },
   { key: 'mm', label: 'MM', width: 46, align: 'center' },
@@ -65,13 +44,6 @@ const COLUMNS: { key: string; label: string; width: number; align?: 'center' }[]
 const RAIL_WIDTH = 104;
 const QUESTION_WIDTH = COLUMNS[0].width;
 
-/**
- * One support count.
- *
- * A zero is a dash rather than a `0` on purpose: fifteen columns of digits give
- * the eye nothing to catch, and what a student needs to spot is where the
- * support actually went.
- */
 function Tally({ value, tone }: { value: number; tone: string }) {
   if (!value) {
     return (
@@ -99,13 +71,6 @@ export function MasterySheet({ spId }: { spId: string }) {
     queryFn: () => apiGet<MasterySheetReport>(`/reports/${spId}/mastery-sheet`),
   });
 
-  /**
-   * Rows regrouped into the five bands, empty bands included — the rail is fixed.
-   *
-   * Always Green to Pink. The teacher's copy used to flip this to lead with the
-   * weakest band, which meant the sheet a teacher discussed at a PTM was not the
-   * sheet the child was holding. One report, one reading order.
-   */
   const bands = useMemo(
     () =>
       BIN_ORDER.map((bin) => ({
@@ -129,7 +94,6 @@ export function MasterySheet({ spId }: { spId: string }) {
 
   return (
     <>
-      {/* The sheet: name strip, ruled grid, totals — one bordered block. */}
       <section
         id="cwy-mastery-sheet"
         className="overflow-hidden"
@@ -139,7 +103,6 @@ export function MasterySheet({ spId }: { spId: string }) {
           borderRadius: 'var(--radius-lg)',
         }}
       >
-        {/* ── Name strip ── */}
         <div
           className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
           style={{
@@ -179,7 +142,6 @@ export function MasterySheet({ spId }: { spId: string }) {
           </div>
         </div>
 
-        {/* ── The grid (desktop) ── */}
         <div className="hidden overflow-x-auto sm:block">
           <table
             className="text-left text-fs-12.5"
@@ -187,7 +149,6 @@ export function MasterySheet({ spId }: { spId: string }) {
           >
             <thead>
               <tr>
-                {/* Blank corner: the rail below it is labelled by its bands. */}
                 <th
                   className="sticky left-0 z-30"
                   style={{
@@ -414,7 +375,6 @@ export function MasterySheet({ spId }: { spId: string }) {
           </table>
         </div>
 
-        {/* ── The grid (phone): the same five bands, one card per question ── */}
         <div className="sm:hidden">
           {bands.map(({ bin, rows: bandRows }) => {
             const ramp = binRamp(bin);
@@ -521,7 +481,6 @@ export function MasterySheet({ spId }: { spId: string }) {
           })}
         </div>
 
-        {/* ── Totals ── */}
         <div
           className="grid grid-cols-3 sm:grid-cols-6"
           style={{ borderTop: '1.5px solid var(--border-strong)', background: 'var(--paper-sunk)' }}
@@ -566,9 +525,6 @@ export function MasterySheet({ spId }: { spId: string }) {
             {footer.marksWaitingNote}
           </span>
         </div>
-        {/* The band says HOW a mark was earned, not only whether — which is the
-            whole reason the sheet is sorted by band. Said once, in the child's
-            words, with the client's name for it. */}
         <p
           className="px-4 py-2 text-fs-11"
           style={{ borderTop: '1px solid var(--border-subtle)', color: 'var(--ink-3)' }}
@@ -618,9 +574,6 @@ export function MasterySheet({ spId }: { spId: string }) {
                 </p>
               </div>
             ) : openRow.bin === 'PINK' ? (
-              // Pink is the only bin `POST /tutor/session` accepts — routes/tutor.ts
-              // re-reads the task card every turn and 403s anything else, so a Blue
-              // row offered this panel would work here and fail in the product.
               <AITutorPanel
                 questionId={openRow.questionId}
                 questionText={openRow.questionText}

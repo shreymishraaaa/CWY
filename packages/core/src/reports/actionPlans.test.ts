@@ -63,11 +63,6 @@ function question(n: number, topic: string, maxMarks = 4, unit = 1): SittingQues
   };
 }
 
-/**
- * A class from a band grid: `bands[s][q]` is student s's band on question q,
- * null for a question they did not reach, and an `undefined` row for a child
- * who never started.
- */
 function sittingFrom(
   bands: ((BinColor | null)[] | undefined)[],
   questions: SittingQuestion[],
@@ -133,9 +128,9 @@ const CLASS: ((BinColor | null)[] | undefined)[] = [
   ['GREEN', 'GREEN', 'BLUE', 'PINK'],
   ['GREEN', 'PURPLE', 'ORANGE', 'ORANGE'],
   ['BLUE', 'GREEN', 'GREEN', 'BLUE'],
-  ['ORANGE', 'BLUE', 'PINK', null], // mid-paper: never reached Q4
+  ['ORANGE', 'BLUE', 'PINK', null],
   ['GREEN', 'GREEN', 'GREEN', 'GREEN'],
-  undefined, // never started
+  undefined,
 ];
 
 describe('class action plan', () => {
@@ -196,9 +191,6 @@ describe('the class on one question', () => {
   const sitting = sittingFrom(CLASS, QUESTIONS);
 
   it('reports who reached it, and nothing it cannot observe', () => {
-    // Q4 reached by 4; s4 never got there. Marks carry the attempt multiplier
-    // — a correct Blue answer earns half — so no step or slip count is read
-    // off them.
     expect(classOnQuestion(sitting, 'q4')).toEqual({ reached: 4 });
   });
 
@@ -208,7 +200,6 @@ describe('the class on one question', () => {
 });
 
 describe('one denominator, everywhere', () => {
-  // One right, one never touched, equally weighted, and the paper SUBMITTED.
   const two = [question(1, 'A', 2), question(2, 'A', 2)];
   const sitting = sittingFrom([['GREEN', null]], two);
   sitting.sittings.get('s1')!.submitted = true;
@@ -254,7 +245,9 @@ describe('one denominator, everywhere', () => {
       bin: null,
       reviewReason: 'low_scan_confidence',
     });
-    expect(sheetOption({ ...input, paperId: 'paper', date: input.submittedAt }).percentage).toBe(100);
+    expect(sheetOption({ ...input, paperId: 'paper', date: input.submittedAt }).percentage).toBe(
+      100,
+    );
   });
 
   it('leaves a blank out while the paper is still in progress, on both', () => {
@@ -310,7 +303,6 @@ describe('peer pairing', () => {
     for (const pair of plan.pairs) {
       expect(pair.mentorId).not.toBe(pair.learnerId);
     }
-    // s1's only owed questions are Blue Q3 and Pink Q4 — Q4 must not be paired.
     const s1 = plan.pairs.find((p) => p.learnerId === 's1');
     expect(s1?.questions.map((q) => q.qNumber)).not.toContain(4);
   });
@@ -369,8 +361,6 @@ describe('repeat strugglers and the term report', () => {
   });
 
   it('reads how each topic moved in syllabus order, unit by unit', () => {
-    // Asked in paper order B (unit 2), C (unit 1), A (unit 1): the sheet files
-    // them by unit, then topic, whatever order the papers met them in.
     const mixed = [question(1, 'B', 4, 2), question(2, 'C', 4, 1), question(3, 'A', 4, 1)];
     mixed[1]!.topicOrder = 5;
     mixed[2]!.topicOrder = 2;

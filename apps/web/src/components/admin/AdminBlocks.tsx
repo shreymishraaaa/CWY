@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { BinColor } from '@cwy/config/contracts';
 import { binRamp } from '@/lib/bins';
 
-/** Shared colour blocks keep the overview and curriculum workspace in the same language. */
 export function AdminBlock({
   label,
   value,

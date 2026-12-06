@@ -1,7 +1,3 @@
-// Practice/Scaffold answer card. Worked examples are browsable up front, but
-// the hint follows the same criteria as exams: it unlocks ONLY after a wrong
-// attempt (the server reveals it in the attempt response — it never ships in
-// the initial question payload). No timer, immediate feedback after each answer.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -20,7 +16,6 @@ type SubmitResult = {
 
 interface Props {
   question: Question;
-  /** Subject/topic tag row shown above the question — purely presentational. */
   subjectLabel?: string;
   topicLabel?: string;
   onSubmit: (selectedIdx: number) => Promise<SubmitResult>;
@@ -72,7 +67,10 @@ export function PracticeAnswerCard({
   const resultTone = result ? BIN_TONE[result.bin ?? (result.isCorrect ? 'GREEN' : 'PINK')] : null;
 
   return (
-    <div className="rounded-[22px] p-6" style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}>
+    <div
+      className="rounded-[22px] p-6"
+      style={{ background: 'var(--surface-card)', border: '1px solid var(--border-default)' }}
+    >
       {(subjectLabel || topicLabel) && (
         <div className="mb-3.5 flex items-center gap-2.5">
           {subjectLabel && (
@@ -91,52 +89,81 @@ export function PracticeAnswerCard({
         </div>
       )}
 
-      <div className="text-fs-19 font-bold leading-snug tracking-tight" style={{ color: 'var(--text-strong)' }}>
+      <div
+        className="text-fs-19 font-bold leading-snug tracking-tight"
+        style={{ color: 'var(--text-strong)' }}
+      >
         <MathText>{question.text || 'Question'}</MathText>
       </div>
       <QuestionFigures images={question.images} />
 
-      {/* Helplines are GATED: the hint unlocks only after a wrong attempt. */}
       <div className="mt-4 flex gap-2 text-sm">
         <button
           onClick={() => setTab('help')}
           className="rounded-full px-3.5 py-1.5 text-fs-13 font-bold transition"
-          style={tab === 'help' ? { background: 'var(--brand-forest)', color: '#fff' } : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
+          style={
+            tab === 'help'
+              ? { background: 'var(--brand-forest)', color: '#fff' }
+              : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }
+          }
         >
           Helplines
         </button>
         <button
           onClick={() => setTab('examples')}
           className="rounded-full px-3.5 py-1.5 text-fs-13 font-bold transition"
-          style={tab === 'examples' ? { background: 'var(--brand-forest)', color: '#fff' } : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
+          style={
+            tab === 'examples'
+              ? { background: 'var(--brand-forest)', color: '#fff' }
+              : { background: 'var(--paper-sunk)', color: 'var(--ink-2)' }
+          }
         >
           Worked examples
         </button>
       </div>
 
       {tab === 'help' ? (
-        <div className="mt-2.5 space-y-2 rounded-2xl p-3.5 text-sm" style={{ background: 'var(--surface-sunk)' }}>
+        <div
+          className="mt-2.5 space-y-2 rounded-2xl p-3.5 text-sm"
+          style={{ background: 'var(--surface-sunk)' }}
+        >
           {!result ? (
-            <p style={{ color: 'var(--ink-3)' }}>🔒 Give it a try first — a hint unlocks after your attempt.</p>
+            <p style={{ color: 'var(--ink-3)' }}>
+              🔒 Give it a try first — a hint unlocks after your attempt.
+            </p>
           ) : result.isCorrect ? (
             <p style={{ color: 'var(--ink-3)' }}>You got it right — no hint needed! 🎉</p>
           ) : (
             <>
-              {result.support?.tipsText && <p style={{ color: 'var(--text-body)' }}>💡 {result.support.tipsText}</p>}
-              {result.support?.theoryRef && <p style={{ color: 'var(--ink-2)' }}>📖 Theory: {result.support.theoryRef}</p>}
+              {result.support?.tipsText && (
+                <p style={{ color: 'var(--text-body)' }}>💡 {result.support.tipsText}</p>
+              )}
+              {result.support?.theoryRef && (
+                <p style={{ color: 'var(--ink-2)' }}>📖 Theory: {result.support.theoryRef}</p>
+              )}
               {Boolean(result.support?.videoRef || result.support?.videos?.length) && (
-                <WatchVideosButton source={{ videoRef: result.support?.videoRef, videos: result.support?.videos }} title="Concept videos" className="text-left underline">
+                <WatchVideosButton
+                  source={{ videoRef: result.support?.videoRef, videos: result.support?.videos }}
+                  title="Concept videos"
+                  className="text-left underline"
+                >
                   <span style={{ color: 'var(--info)' }}>📹 Watch concept videos</span>
                 </WatchVideosButton>
               )}
-              {!result.support?.tipsText && !result.support?.theoryRef && !result.support?.videoRef && !result.support?.videos?.length && (
-                <p style={{ color: 'var(--ink-3)' }}>No extra helplines for this question.</p>
-              )}
+              {!result.support?.tipsText &&
+                !result.support?.theoryRef &&
+                !result.support?.videoRef &&
+                !result.support?.videos?.length && (
+                  <p style={{ color: 'var(--ink-3)' }}>No extra helplines for this question.</p>
+                )}
             </>
           )}
         </div>
       ) : (
-        <div className="mt-2.5 space-y-2 rounded-2xl p-3.5 text-sm" style={{ background: 'var(--surface-sunk)' }}>
+        <div
+          className="mt-2.5 space-y-2 rounded-2xl p-3.5 text-sm"
+          style={{ background: 'var(--surface-sunk)' }}
+        >
           {examples.isLoading ? (
             <p style={{ color: 'var(--ink-3)' }}>Loading examples…</p>
           ) : (examples.data ?? []).length === 0 ? (
@@ -144,10 +171,16 @@ export function PracticeAnswerCard({
           ) : (
             (examples.data ?? []).map((ex, i) => (
               <div key={i} className="rounded-lg p-2" style={{ background: 'var(--surface-card)' }}>
-                {ex.step && <p className="font-semibold" style={{ color: 'var(--text-body)' }}>{ex.step}</p>}
+                {ex.step && (
+                  <p className="font-semibold" style={{ color: 'var(--text-body)' }}>
+                    {ex.step}
+                  </p>
+                )}
                 {ex.explanation && <p style={{ color: 'var(--ink-2)' }}>{ex.explanation}</p>}
                 {!ex.step && !ex.explanation && (
-                  <pre className="whitespace-pre-wrap text-xs" style={{ color: 'var(--ink-2)' }}>{JSON.stringify(ex)}</pre>
+                  <pre className="whitespace-pre-wrap text-xs" style={{ color: 'var(--ink-2)' }}>
+                    {JSON.stringify(ex)}
+                  </pre>
                 )}
               </div>
             ))
@@ -155,17 +188,25 @@ export function PracticeAnswerCard({
         </div>
       )}
 
-      {/* Input + feedback */}
       <div className="mt-5">
         {result ? (
           <div className="space-y-3">
-            <div className="rounded-2xl p-4 text-center" style={{ background: resultTone!.bg, color: resultTone!.text }}>
-              <p className="text-lg font-extrabold">{result.isCorrect ? 'Correct!' : 'Not quite — keep going'}</p>
-              {result.bin && <p className="text-sm font-semibold opacity-90">{BIN_LABEL[result.bin]}</p>}
+            <div
+              className="rounded-2xl p-4 text-center"
+              style={{ background: resultTone!.bg, color: resultTone!.text }}
+            >
+              <p className="text-lg font-extrabold">
+                {result.isCorrect ? 'Correct!' : 'Not quite — keep going'}
+              </p>
+              {result.bin && (
+                <p className="text-sm font-semibold opacity-90">{BIN_LABEL[result.bin]}</p>
+              )}
             </div>
-            {/* The earned hint — unlocked by this wrong attempt. */}
             {!result.isCorrect && result.support?.tipsText && (
-              <div className="rounded-xl p-3 text-sm font-medium" style={{ background: 'var(--orange-bg)', color: 'var(--orange-text)' }}>
+              <div
+                className="rounded-xl p-3 text-sm font-medium"
+                style={{ background: 'var(--orange-bg)', color: 'var(--orange-text)' }}
+              >
                 💡 Hint: {result.support.tipsText}
               </div>
             )}
@@ -200,7 +241,12 @@ export function PracticeAnswerCard({
             </div>
           </div>
         ) : (
-          <MCQInput options={question.options ?? []} images={question.images} submitting={submitting} onSubmit={handleSubmit} />
+          <MCQInput
+            options={question.options ?? []}
+            images={question.images}
+            submitting={submitting}
+            onSubmit={handleSubmit}
+          />
         )}
       </div>
     </div>

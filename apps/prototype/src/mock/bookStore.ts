@@ -1,25 +1,13 @@
-/**
- * Class books, kept across page loads.
- *
- * The demo is a principal adding a book and a student then reading it — two
- * personas, and switching persona is a full navigation, so a shelf held in
- * module memory would be empty by the time the student signs in. Same stand-in
- * for the database as `paperStore.ts`: one localStorage entry, every access
- * guarded, and a private window or the node test runner starts from the seed.
- */
 import type { ClassBookDTO } from '@cwy/config/contracts';
 
 const KEY = 'cwy_prototype_books';
 
 export interface StoredBook extends ClassBookDTO {
-  /** Which school's shelf — a class id alone is not the whole address. */
   schoolSlug: string;
-  /** The key the mock presign issued; the register checks its prefix. */
   s3Key: string;
   removedAt: string | null;
 }
 
-/** One book on 10-A's shelf from the start, so the student side is never blank in a demo. */
 const SEED: StoredBook[] = [
   {
     id: 'book_seed_maths',
@@ -49,16 +37,9 @@ export function readBooks(): StoredBook[] {
 export function writeBooks(books: StoredBook[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(books));
-  } catch {
-    // Storage full or blocked: the shelf still works for the rest of this load.
-  }
+  } catch {}
 }
 
-/**
- * A one-page PDF naming the book — what "Open" shows for a book whose bytes
- * the mock never kept (the seed, or one uploaded before the last reload).
- * Offsets are computed, so the cross-reference table is valid.
- */
 export function placeholderPdf(title: string): Blob {
   const safe = title.replace(/[^\x20-\x7e]/g, '-').replace(/[()\\]/g, '');
   const text = `BT /F1 20 Tf 60 720 Td (${safe}) Tj 0 -32 Td /F1 12 Tf (A class book in the CWY prototype.) Tj ET`;

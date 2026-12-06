@@ -1,10 +1,3 @@
-// The teacher console's year, in the top bar: which academic year the lists
-// below are showing, and — when the teacher looks after a class this year —
-// "Class teacher · 10-A", which is what widens what they can read.
-//
-// One control for every teacher page, because a year chosen on My papers and
-// silently forgotten on Analytics would show last year's papers beside this
-// year's reports. The state is `useTeacherYear`'s.
 import { useTeacherYear } from '@/hooks/useTeacherYear';
 
 export function TeacherYearSwitcher() {
@@ -52,10 +45,6 @@ export function TeacherYearSwitcher() {
   );
 }
 
-/**
- * Said once at the top of a teacher page while a previous year is on screen,
- * so nobody wonders why there is no "New paper".
- */
 export function PreviousYearNotice() {
   const { year, readOnly, years, setYear } = useTeacherYear();
   if (!readOnly || !year || !years) return null;

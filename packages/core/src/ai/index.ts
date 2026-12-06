@@ -1,13 +1,3 @@
-/**
- * AI surface for CWY — the TypeScript port of the retired Python FastAPI service.
- *
- * All models run through `providers/openrouter.ts`, wrapped by the two-layer
- * guardrails in `guardrails.ts`.
- *
- * Interactive surfaces (doubt, tutor) are called in-process by `apps/api`;
- * durable and expensive ones (grading, paper solve) are called by `apps/worker`.
- */
-
 export * from './guardrails';
 export * from './textguard';
 export * from './lang';

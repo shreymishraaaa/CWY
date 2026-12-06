@@ -1,4 +1,3 @@
-// Renders mixed text + LaTeX. Inline math wrapped in $…$, display math in $$…$$.
 import { useMemo } from 'react';
 import katex from 'katex';
 
@@ -14,7 +13,6 @@ interface Segment {
 
 function tokenize(input: string): Segment[] {
   const segments: Segment[] = [];
-  // Match $$…$$ (display) or $…$ (inline). Non-greedy.
   const regex = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
   let last = 0;
   let match: RegExpExecArray | null;
@@ -36,9 +34,11 @@ function tokenize(input: string): Segment[] {
 }
 
 export function MathText({ children, className }: MathTextProps) {
-  // Be defensive: a missing/non-string value must never crash the render
-  // (e.g. a question still loading or a field the API didn't populate).
-  const segments = useMemo(() => tokenize(typeof children === 'string' ? children : children == null ? '' : String(children)), [children]);
+  const segments = useMemo(
+    () =>
+      tokenize(typeof children === 'string' ? children : children == null ? '' : String(children)),
+    [children],
+  );
   return (
     <span className={className}>
       {segments.map((seg, i) => {

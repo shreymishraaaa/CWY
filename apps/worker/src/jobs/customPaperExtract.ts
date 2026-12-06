@@ -46,24 +46,6 @@ import {
 } from '@cwy/utilities';
 import { withFigureCrops } from '../lib/figureCrops';
 
-/**
- * Custom-paper extraction, solving and tagging — a teacher's upload, or a
- * platform operator's past paper (`isGlobal`). One job for both: the two
- * differ only in whose sub-topics a row may be filed under.
- *
- * The uploader presigns and PUTs a PDF straight to S3; this worker fetches it,
- * sends the original bytes through OpenRouter, files each extracted question
- * under one of the subject's real sub-topics in a second, much smaller call,
- * drafts each row's similar questions — what a student meets at tries 2 and 3
- * instead of the same question again — and, beside them, a marking scheme for
- * each written row, finds three YouTube videos for each, and persists the rows
- * for review. Nothing is published from here.
- *
- * The byte hash is calculated before the paid model call, so re-uploading the
- * same PDF can reuse the prior result without any OCR or text-extraction pass.
- */
-
-/** What an uploader is told. Never the provider's message, which is for operators. */
 const NOT_CONFIGURED_MESSAGE =
   'AI is not configured, so this PDF could not be read. Type the questions in manually instead.';
 const QUOTA_MESSAGE =
@@ -71,7 +53,6 @@ const QUOTA_MESSAGE =
 const GENERIC_MESSAGE =
   'The AI could not read this paper. Try the upload again in a few minutes, or type the questions in manually.';
 
-/** How an extraction failure reads to the person who uploaded the paper. */
 export function readableExtractFailure(err: unknown): string {
   if (err instanceof AiNotConfigured) return NOT_CONFIGURED_MESSAGE;
   if (err instanceof AiQuotaExhausted) return QUOTA_MESSAGE;
@@ -85,12 +66,6 @@ async function failPaper(id: string, error: string): Promise<void> {
     .catch(() => undefined);
 }
 
-/**
- * File every row under a sub-topic: one model call, the word-match when the
- * model cannot be asked. Never fails the extraction — an untagged row is
- * something the reviewer fixes with one click; a paper lost to a tagging
- * hiccup is an upload to redo.
- */
 async function tagRows(
   paper: {
     id: string;
@@ -105,7 +80,6 @@ async function tagRows(
 ): Promise<PaperSolveItem[]> {
   if (!paper.subjectId || items.length === 0) return items;
   const [concepts, subject] = await Promise.all([
-    // A paper for every school files only under CWY's shared tree.
     subjectConcepts(paper.subjectId, paper.isGlobal ? 'GLOBAL' : { tenantId: paper.tenantId }),
     prisma.subject.findUnique({ where: { id: paper.subjectId }, select: { name: true } }),
   ]);
@@ -146,16 +120,6 @@ type DraftRow = Omit<PaperSolveItem, 'figures'> & {
   figures?: PaperFigureRef[];
 };
 
-/**
- * Draft every row's similar questions, with the prompt for the paper's subject
- * and class. Done here, before the paper reaches 'review', because the editor
- * saves rows whole: a draft landing after the teacher started editing would
- * overwrite her work.
- *
- * Has its own budget after the solve's, and never fails the extraction — a
- * row without similar questions still publishes (its tries 2 and 3 ask its own
- * question again), and the editor can draft them for one row at a time.
- */
 async function withSimilarQuestions(
   paper: {
     id: string;
@@ -166,7 +130,6 @@ async function withSimilarQuestions(
     subjectId: string | null;
   },
   items: DraftRow[],
-  /** The uploaded paper, for the rows whose figure is still only a place on a page. */
   pdf: AiMedia,
 ): Promise<DraftRow[]> {
   if (items.length === 0) return items;
@@ -182,9 +145,6 @@ async function withSimilarQuestions(
       grade: paper.grade,
       subjectSlug: subject?.slug ?? null,
       subjectName: subject?.name ?? '',
-      // A question with a figure is drafted looking at it: its similar
-      // questions are shown with the same figure, or one drawn from it — and
-      // get picture choices when its choices are pictures.
       sources: await Promise.all(
         items.map(async (item) => ({
           index: item.index,
@@ -197,7 +157,6 @@ async function withSimilarQuestions(
         })),
       ),
       deadline: Date.now() + SIMILAR_BUDGET_MS,
-      // A drawn picture has the same owner as the figures cut from this paper.
       storePicture: questionPictureStore({ tenantId: paper.tenantId, userId: paper.teacherId }),
     });
     logger.info('custom-paper-extract: similar questions drafted', {
@@ -218,24 +177,12 @@ async function withSimilarQuestions(
   }
 }
 
-/**
- * A marking scheme for every written row that has none, built on the answer
- * the reader wrote — what the grader marks a student's written answer against.
- * Every upload gets them by default, so a teacher reviews a scheme rather
- * than writing one. Drafted beside the similar questions (the two are
- * independent), and here, before 'review', for the same reason: the editor
- * saves rows whole.
- *
- * Never fails the extraction. A row without a scheme still publishes, marked
- * against its answer, and the editor can generate one.
- */
 async function markingSchemesFor(
   paper: { id: string; board: string; grade: string; subjectId: string | null },
   items: readonly DraftRow[],
 ): Promise<Map<number, MarkingStepDTO[]>> {
   const wanting = items
     .map((item) => ({ item, type: questionTypeFor(item) }))
-    // A row the guardrail withheld is the teacher's to write, scheme and all.
     .filter(
       ({ item, type }) =>
         item.answer !== REFUSAL_PAPER_ITEM && lacksMarkingScheme({ ...item, type }),
@@ -273,7 +220,6 @@ async function markingSchemesFor(
   }
 }
 
-/** Each row its drafted scheme, where it still has none. */
 function withSchemes(items: DraftRow[], schemes: ReadonlyMap<number, MarkingStepDTO[]>) {
   return items.map((item) =>
     schemes.has(item.index) && lacksMarkingScheme({ ...item, type: questionTypeFor(item) })
@@ -282,32 +228,11 @@ function withSchemes(items: DraftRow[], schemes: ReadonlyMap<number, MarkingStep
   );
 }
 
-/**
- * Searches one upload may spend finding videos. Each is 100 of the project's
- * 10,000 daily YouTube units, shared with every other upload and with the
- * students' library, so a forty-question paper cannot spend the day alone. The
- * sub-topics are searched first (`findQuestionVideos`), so even a paper that
- * runs out gives every question its sub-topic's videos.
- */
 const PAPER_VIDEO_SEARCHES = 20;
-/** No new search starts after this, whatever is left of the budget above. */
 const VIDEO_BUDGET_MS = 60_000;
 
-/** Cutting figures out: a few hundred milliseconds a page, so a minute is many pages. */
 const CROP_BUDGET_MS = 60_000;
 
-/**
- * Find three YouTube videos for every row that has none — the help the
- * exam plays after a student's second try. Here, before 'review', for the same
- * reason as the similar questions: the editor saves rows whole.
- *
- * `focus` is what the reader called each question before tagging replaced it
- * with the sub-topic's name; it is the most specific search there is.
- *
- * Never fails the extraction. With no YouTube key, a spent quota or nothing
- * found, a row publishes without videos and the exam searches its sub-topic
- * live, as it did before; the editor shows which rows are short.
- */
 async function withVideos(
   paper: {
     id: string;
@@ -342,7 +267,6 @@ async function withVideos(
       const tagged = concepts.find((c) => c.subtopicId === item.subtopicId);
       const concept = (item.concept ?? '').trim();
       if (!tagged && !concept) return [];
-      // No fallback topic for an untagged row: there is none to name.
       const place = placeOf(paper.board, paper.grade, subject?.name ?? '', '', tagged, concept);
       return [{ index: item.index, queries: questionVideoQueries(place, focus.get(item.index)) }];
     });
@@ -375,14 +299,11 @@ export async function processCustomPaperExtract(
   const { tenantId, customPaperId } = job.data;
 
   const paper = await prisma.customPaper.findUnique({ where: { id: customPaperId } });
-  // Removed by its teacher before it was read (My papers' Remove): nothing to
-  // read, and a retry would find nothing either.
   if (!paper) {
     logger.info('custom-paper-extract: paper removed before it was read', { customPaperId });
     return;
   }
 
-  // Verified before the paid solve, not after.
   if (paper.tenantId !== tenantId) {
     logger.error('custom-paper-extract: tenant mismatch; refusing to process', {
       jobId: job.id,
@@ -393,9 +314,6 @@ export async function processCustomPaperExtract(
     throw new Error('Tenant mismatch between extract job payload and CustomPaper');
   }
 
-  // Already processed? A re-delivered job or a duplicate enqueue. `rawText` is
-  // nulled on success, so re-running would otherwise mis-mark a solved paper as
-  // "failed: no readable text".
   if (paper.status !== 'processing') {
     logger.info('custom-paper-extract: already processed, skipping', {
       customPaperId,
@@ -404,18 +322,12 @@ export async function processCustomPaperExtract(
     return;
   }
 
-  // No key is not a transient fault: say so now, in words the uploader can act
-  // on, rather than fetching the file and burning BullMQ's retries on a call
-  // that cannot succeed. The draft stays, and can be filled in by hand.
   if (!isOpenRouterConfigured()) {
     logger.warn('custom-paper-extract: OPENROUTER_API_KEY is not configured', { customPaperId });
     await failPaper(paper.id, NOT_CONFIGURED_MESSAGE);
     return;
   }
 
-  // Set while the paid solve runs. It retries inside the paper's budget, so a
-  // failure there is final: a BullMQ retry would start a second budget, with
-  // the serial queue holding every other upload behind it.
   let solving = false;
   try {
     const deadline = Date.now() + PAPER_BUDGET_MS;
@@ -424,7 +336,6 @@ export async function processCustomPaperExtract(
       return;
     }
 
-    // ── Fetch and validate ──
     let bytes: Buffer;
     try {
       bytes = await getObjectBytes(paper.s3Key, MAX_PDF_BYTES);
@@ -437,19 +348,11 @@ export async function processCustomPaperExtract(
       return;
     }
 
-    // A PDF magic-number check, because the presign only constrained the declared
-    // content type and a client can PUT anything to a signed URL.
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') {
       await failPaper(paper.id, 'That file is not a PDF. Please upload a valid PDF.');
       return;
     }
 
-    // ── Content dedupe ──
-    //
-    // Re-uploading the same PDF must not run a second paid solve. Rows in
-    // 'failed' are excluded so a genuine retry still works. Scoped to the same
-    // subject and the same kind of paper, because the copied rows carry tags
-    // that only mean something in that subject's tree.
     const contentHash = crypto.createHash('sha256').update(bytes).digest('hex');
     const pdf: AiMedia = { data: bytes, mimeType: 'application/pdf' };
     const alreadySolved = await prisma.customPaper.findFirst({
@@ -466,8 +369,6 @@ export async function processCustomPaperExtract(
       orderBy: { createdAt: 'desc' },
       select: { id: true, items: true, status: true },
     });
-    // A solve from before rows carried an explanation would copy every row in
-    // blank; that paper is solved again, once, and the new solve is reused.
     const reusable =
       alreadySolved &&
       Array.isArray(alreadySolved.items) &&
@@ -482,23 +383,18 @@ export async function processCustomPaperExtract(
         customPaperId,
         sourceId: alreadySolved.id,
       });
-      // A solve from before rows carried similar questions is copied, then
-      // given them: drafting is far cheaper than reading the PDF again.
-      // Rows from before figures were cut have them cut now, from this copy.
       const copied = await withFigureCrops(
         alreadySolved.items as unknown as DraftRow[],
         bytes,
         { tenantId: paper.tenantId, userId: paper.teacherId },
         Date.now() + CROP_BUDGET_MS,
       );
-      // Likewise marking schemes, for a solve from before rows were given them.
       const [drafted, schemes] = await Promise.all([
         copied.some((row) => row.similar?.length)
           ? copied
           : withSimilarQuestions(paper, copied, pdf),
         markingSchemesFor(paper, copied),
       ]);
-      // Likewise videos, for a row the earlier upload found none for.
       const rows = await withVideos(paper, withSchemes(drafted, schemes));
       await prisma.customPaper.update({
         where: { id: paper.id },
@@ -534,11 +430,7 @@ export async function processCustomPaperExtract(
       return;
     }
 
-    // The reader's own label for each question, before tagging replaces it
-    // with its sub-topic's name: the most specific video search there is.
     const focus = new Map(solved.map((item) => [item.index, (item.concept ?? '').trim()]));
-    // Each figure the reader saw, cut out of the page and made the question's
-    // picture — before similar questions are drafted, which then see the cut.
     const cut = await withFigureCrops(
       solved,
       bytes,
@@ -555,12 +447,10 @@ export async function processCustomPaperExtract(
     await prisma.customPaper.update({
       where: { id: paper.id },
       data: {
-        // Awaiting review before publish.
         status: 'review',
         items: items as unknown as Prisma.InputJsonValue,
         contentHash,
         error: null,
-        // Legacy column remains empty; the original PDF is the model input.
         rawText: null,
       },
     });
@@ -570,22 +460,16 @@ export async function processCustomPaperExtract(
     const message = err instanceof Error ? err.message : String(err);
     logger.error('Failed to solve custom paper', { customPaperId, err: message });
 
-    // A spent quota or a refused paper will fail identically on a retry, and a
-    // failed solve has already had its retries.
     const permanent =
       solving ||
       err instanceof AiNotConfigured ||
       err instanceof AiQuotaExhausted ||
       err instanceof AiContentRefused;
-    // Otherwise mark 'failed' only on the FINAL attempt. An earlier failure is
-    // about to be retried, and a premature 'failed' flashes in the uploader's UI
-    // and re-opens the dedupe window mid-retry.
     const attemptsAllowed = job.opts.attempts ?? 1;
     if (permanent || job.attemptsMade + 1 >= attemptsAllowed) {
       await failPaper(customPaperId, readableExtractFailure(err));
     }
     if (permanent) return;
-    // Rethrow so BullMQ records the failure and retries while attempts remain.
     throw err;
   }
 }

@@ -1,10 +1,3 @@
-/**
- * Confidence bands across an academic-year rollover. A band's `topicId` is
- * whichever year's topic it was computed under, so the write files it under
- * the workspace's own year and the read matches by concept — a school that
- * rolled over keeps its bands, and a workspace that did not sees no change.
- * Against an in-memory stand-in for the tables involved.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CONCEPT = 'cbse.10.mathematics.algebra.polynomials';
@@ -26,7 +19,6 @@ interface BandRow {
 const state = {
   bands: [] as BandRow[],
   tenantYear: 'y26',
-  // Every result is on a question filed under LAST year's topic, as the bank is.
   results: ['p1', 'p2', 'p3'].map((studentPaperId) => ({
     studentPaperId,
     finalBin: 'GREEN',

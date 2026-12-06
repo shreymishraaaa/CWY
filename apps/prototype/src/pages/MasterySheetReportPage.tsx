@@ -1,14 +1,3 @@
-/**
- * Where a submitted paper lands.
- *
- * Shadows `@/pages/ReportPage`, so every route into a finished paper — an exam
- * submitted through ExamSubmitFlow, a practice paper, a mini test, a diagnostic
- * — arrives here. The five-tab report is not reachable in the prototype; the
- * tabs became columns on the sheet.
- *
- * The page is only a frame: the sheet itself is `~/components/MasterySheet`,
- * shared with the Progress tab so the two cannot drift.
- */
 import { useParams } from 'react-router-dom';
 import { StudentPage, StudentPageHeader } from '@/components/ds';
 import { MasterySheet } from '~/components/MasterySheet';

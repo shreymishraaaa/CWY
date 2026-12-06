@@ -1,8 +1,3 @@
-/**
- * What a written answer earns: the AI's marks scaled by the try that closed the
- * question, or a teacher's marks exactly — and the bucket a teacher's marks put
- * a flagged try in.
- */
 import { describe, expect, it, vi } from 'vitest';
 import { scaledMarks, type BinColor } from '@cwy/config/contracts';
 
@@ -10,7 +5,6 @@ vi.mock('@cwy/db', () => ({ prisma: {} }));
 const { finalizeAttempt } = await import('./finalizeAttempt');
 const { binForTeacherMarks } = await import('./binAssignment');
 
-/** A transaction that remembers the result row it was asked to write. */
 function fakeTx() {
   const written: { result?: Record<string, unknown> } = {};
   const tx = {
@@ -118,7 +112,6 @@ describe('an AI-graded written answer', () => {
 });
 
 describe("the bucket a teacher's marks give a flagged try", () => {
-  // A 5-mark question: its pass mark is 3.5 (70%).
   const at = (attemptIndex: number, marks: number, secondsTaken = 30, maxMarks = 5) =>
     binForTeacherMarks({ marks, maxMarks, attemptIndex, secondsTaken, allocatedSeconds: 60 });
 

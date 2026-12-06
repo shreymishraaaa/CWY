@@ -1,16 +1,3 @@
-/**
- * Pair-up suggestions — "Sunita → Surya", and nothing more elaborate than that.
- *
- * The client was specific about the shape: a list a teacher reads out in five
- * minutes at the end of a lesson, and that parents can carry on with at home.
- * So it is names, in a row, with the questions the two of them are meant to sit
- * down over — not a matrix, not a drag-and-drop board, and not a per-question
- * table that makes a teacher work out who that leaves paired with whom.
- *
- * The questions too much of the class got wrong are lifted OUT of the list and
- * shown on their own: there are not enough people who solved those to go round,
- * and pairing on them quietly produces pairs where neither child knows it.
- */
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
 import type { PairingPlan } from '~/mock/actionPlans';
@@ -29,7 +16,10 @@ export function PeerPairs({
 
   if (isLoading) {
     return (
-      <div className="h-24 animate-pulse rounded-2xl" style={{ background: 'var(--surface-sunk)' }} />
+      <div
+        className="h-24 animate-pulse rounded-2xl"
+        style={{ background: 'var(--surface-sunk)' }}
+      />
     );
   }
   if (isError || !data) return null;

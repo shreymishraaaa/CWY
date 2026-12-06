@@ -3,7 +3,6 @@ import { plainMath, toSourceNotation, usesLatex } from './plainMath';
 
 describe('toSourceNotation — a plain-text source', () => {
   it('takes the $ signs off numbers in a question and its options', () => {
-    // The draft that prompted this: a plain-text paper, numbers in $ signs.
     expect(toSourceNotation('Knockout tournament with $40$ teams. Byes:', false)).toBe(
       'Knockout tournament with 40 teams. Byes:',
     );

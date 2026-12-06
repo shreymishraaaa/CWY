@@ -40,12 +40,12 @@ describe('finding the figures of a paper already read', () => {
               { page: 1, box: [545, 199, 668, 389], option: 0 },
               { page: 1, box: [574, 633, 680, 822], option: 1 },
               { page: 1, box: [675, 199, 781, 389], option: 2 },
-              { page: 1, box: [675, 199, 781, 389], option: 5 }, // a choice this row lacks: the question's
+              { page: 1, box: [675, 199, 781, 389], option: 5 },
             ],
           },
           { index: 2, figures: [] },
-          { index: 22, figures: [{ page: 2, box: [100, 100, 104, 500], option: null }] }, // no area
-          { index: 99, figures: [{ page: 1, box: [0, 0, 500, 500], option: null }] }, // not listed
+          { index: 22, figures: [{ page: 2, box: [100, 100, 104, 500], option: null }] },
+          { index: 99, figures: [{ page: 1, box: [0, 0, 500, 500], option: null }] },
         ],
       }),
     );

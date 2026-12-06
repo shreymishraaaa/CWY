@@ -1,6 +1,3 @@
-// "Appears often / Sometimes / Rarely" chip — the CWY Design System's
-// ascending-bars frequency badge, shared by the Practice topic picker and
-// Home's subject/topic browser.
 import type { FrequencyTier } from '@/lib/frequency';
 
 const META: Record<FrequencyTier, { label: string; bars: number }> = {
@@ -11,7 +8,14 @@ const META: Record<FrequencyTier, { label: string; bars: number }> = {
 
 function Bars({ n }: { n: number }) {
   return (
-    <svg width={13} height={13} viewBox="0 0 24 24" fill="currentColor" style={{ display: 'block', flex: 'none' }} aria-hidden="true">
+    <svg
+      width={13}
+      height={13}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      style={{ display: 'block', flex: 'none' }}
+      aria-hidden="true"
+    >
       <rect x={2} y={14} width={4} height={7} rx={1} opacity={n >= 1 ? 1 : 0.28} />
       <rect x={10} y={9} width={4} height={12} rx={1} opacity={n >= 2 ? 1 : 0.28} />
       <rect x={18} y={4} width={4} height={17} rx={1} opacity={n >= 3 ? 1 : 0.28} />

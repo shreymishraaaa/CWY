@@ -1,9 +1,3 @@
-/**
- * The key builders are load-bearing in a way that fails silently: a key that is
- * wrong by one character does not throw, it simply matches nothing, and the
- * symptom is content that never appears under a chapter. These tests pin the
- * exact strings.
- */
 import { describe, expect, it } from 'vitest';
 import {
   classroomCode,
@@ -45,14 +39,10 @@ describe('curriculum keys', () => {
   });
 
   it('stops at a gap rather than closing it', () => {
-    // A chapter with no unit is a caller bug. Producing 'cbse…mathematics.quadratic-equations'
-    // would tag content against a node that does not exist.
     expect(curriculumKey({ ...path, unit: undefined })).toBe('cbse.2026-27.10.mathematics');
   });
 
   it('separates two years of one concept by key, and joins them by concept', () => {
-    // This pair is the whole roll-over: the nodes are distinct rows, and the
-    // content tagged against them is the same content.
     const next = curriculumKey({ ...path, yearSlug: '2027-28' });
     expect(next).not.toBe(curriculumKey(path));
     expect(conceptKey({ ...path, yearSlug: '2027-28' })).toBe(conceptKey(path));
@@ -68,8 +58,6 @@ describe('curriculumSlug', () => {
   });
 
   it('spells out an ampersand so it does not vanish', () => {
-    // 'Statistics & Probability' and 'Statistics and Probability' are the same
-    // unit written two ways, and must produce one slug.
     expect(curriculumSlug('Statistics & Probability')).toBe(
       curriculumSlug('Statistics and Probability'),
     );
@@ -106,13 +94,17 @@ describe('grades as data', () => {
   it('keeps every existing key: TEN and TWELVE still read as 10 and 12', () => {
     expect(gradeLabel('TEN')).toBe('10');
     expect(gradeLabel('TWELVE')).toBe('12');
-    expect(conceptKey({ board: 'ICSE', grade: 'TWELVE', subject: 'physics' })).toBe('icse.12.physics');
+    expect(conceptKey({ board: 'ICSE', grade: 'TWELVE', subject: 'physics' })).toBe(
+      'icse.12.physics',
+    );
   });
 
   it('reads a numbered grade by its number, and anything else by its code', () => {
     expect(gradeLabel('G9')).toBe('9');
     expect(gradeLabel('G09')).toBe('9');
     expect(gradeLabel('KG')).toBe('kg');
-    expect(conceptKey({ board: 'IB', grade: 'G9', subject: 'mathematics' })).toBe('ib.9.mathematics');
+    expect(conceptKey({ board: 'IB', grade: 'G9', subject: 'mathematics' })).toBe(
+      'ib.9.mathematics',
+    );
   });
 });
