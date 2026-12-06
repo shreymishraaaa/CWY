@@ -48,6 +48,7 @@ import type {
   TeacherOverview,
   TeacherPaperListItem,
   TeacherYearsDTO,
+  TopicUnit,
   TeacherPaperSummaryDTO,
   TeacherRosterResponse,
   TenantPublicDTO,
@@ -164,6 +165,7 @@ import {
   subtopicById,
   subtopicDTOs,
   todayKey,
+  type MockChapter,
   type MockPaper,
   type MockQuestion,
   DPS_SCHOOL,
@@ -996,6 +998,7 @@ route('GET', /^\/reports\/([^/]+)\/topic-wise$/, ({ params }): TopicWiseReport =
     return {
       topicId: chapterId,
       topicName: chapterById.get(chapterId)!.name,
+      ...unitOf(chapterById.get(chapterId)!),
       dominantBin,
       totalEarned: list.reduce((s, r) => s + r.result.earnedMarks, 0),
       totalPossible: list.reduce((s, r) => s + r.question.maxMarks, 0),
@@ -1400,6 +1403,13 @@ route('POST', /^\/garden\/water$/, ({ body }) => ({
 
 // ─────────────────────────── practice, drills, scaffold ───────────────────────────
 
+/** A topic's unit as the API reports it: its id, its name and its place in the subject. */
+function unitOf(chapter: MockChapter): TopicUnit {
+  const units = subjectById.get(chapter.subjectId)?.units ?? [];
+  const index = units.findIndex((u) => u.id === chapter.unitId);
+  return { unitId: chapter.unitId, unitName: units[index]?.name ?? '', unitOrder: index + 1 };
+}
+
 route('GET', /^\/practice\/topics$/, (): PracticeTopic[] => {
   const persona = me();
   const board = persona.account.membership?.board ?? 'CBSE';
@@ -1409,6 +1419,7 @@ route('GET', /^\/practice\/topics$/, (): PracticeTopic[] => {
       u.chapters.map((c) => ({
         topicId: c.id,
         name: c.name,
+        ...unitOf(c),
         subjectId: s.id,
         frequencyCount: c.subtopics.reduce((sum, st) => sum + st.frequencyCount, 0),
         confidenceBand: pickOne(`${c.id}band`, ['GREEN', 'BLUE', 'ORANGE_PINK', null] as const),
@@ -1592,6 +1603,7 @@ route('GET', /^\/scaffold\/topics$/, ({ query }): ScaffoldTopic[] => {
   return chapters.map((c, i) => ({
     topicId: c.id,
     name: c.name,
+    ...unitOf(c),
     order: i + 1,
     isPrerequisite: fromIndex >= 0 && i < fromIndex,
     confidenceBand: pickOne(`${c.id}sband`, ['GREEN', 'BLUE', 'ORANGE_PINK', null] as const),
@@ -4104,6 +4116,7 @@ function mockTag(question: string, subjectId: string): PlatformTagResult {
           subtopicId: tag.subtopicId,
           name: tag.name,
           chapterName: tag.chapterName,
+          unitName: tag.unitName,
           sure: tag.sure,
         },
         by: 'ai',
