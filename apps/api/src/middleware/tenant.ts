@@ -179,7 +179,7 @@ function slugFromHostname(hostname: string): string | null {
 /**
  * Resolve the tenant for this request, attaching `req.tenant` when one applies.
  *
- * Resolution order matches docs/MULTI_TENANT_ARCHITECTURE.md. The clause worth
+ * Resolution follows the steps below, in order. The clause worth
  * reading twice is the conflict check: when the host names one tenant and the
  * header names another, this REJECTS rather than picking a winner. Silently
  * preferring one would turn a bug in the client into a cross-tenant read, and

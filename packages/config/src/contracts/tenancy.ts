@@ -234,7 +234,7 @@ const zTenantStaffRole = z.enum(TENANT_STAFF_ROLES, {
  * One classroom · subject a teacher takes, and which of its units.
  *
  * `unitIds: null` is the whole subject — one null-unit scope row, which keeps
- * meaning "all of it" when next year's syllabus adds a unit (AGENTS.md rule 5).
+ * meaning "all of it" when next year's syllabus adds a unit.
  * A list is that many unit rows. An EMPTY list would be a subject taught in no
  * part, which is not a thing a form should be able to send.
  */

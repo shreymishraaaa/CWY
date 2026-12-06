@@ -45,7 +45,7 @@ export interface MasterySheetRow {
   secondsTaken: number;
   allocatedSeconds: number;
   overTime: boolean;
-  /** A CHAPTER. The UI says Topic; the schema says chapter. See AGENTS.md. */
+  /** A CHAPTER. The UI says Topic; the schema says chapter. */
   topicName: string;
   /** What the tutor and scaffold links are scoped to — both take a sub-topic. */
   subtopicId: string;

@@ -5,8 +5,8 @@
  * One JSON document per topic or sub-topic, uploaded by CWY in the curriculum
  * console. This schema IS the file format: the console validates an upload
  * against it before it is stored, and the exam renders exactly these fields, so
- * a file that uploads is a file that displays. `docs/THEORY_NOTES.md` explains
- * it for authors, and `THEORY_NOTE_TEMPLATE` below is a working example.
+ * a file that uploads is a file that displays. `THEORY_NOTE_TEMPLATE` below is
+ * a working example for authors.
  *
  * Text fields accept inline maths between `$…$` (and display maths between
  * `$$…$$`), which the exam renders with KaTeX. Nothing else is interpreted —

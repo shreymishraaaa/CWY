@@ -14,7 +14,7 @@
  * The second half of this file is the help-content file format,
  * `cwy.paperhelp/1`: the per-question support of a published paper (hints,
  * theory line, worked steps, video, common mistakes), downloaded and uploaded as
- * one JSON document. `docs/PAPER_HELP.md` explains it for authors.
+ * one JSON document.
  */
 import { z } from 'zod';
 import { teacherPaperItemBody, zBoard, zGrade } from './api';

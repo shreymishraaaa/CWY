@@ -103,7 +103,7 @@ type Req = Parameters<typeof requireAuth>[0];
 /**
  * Does the caller act across the whole school — every class, every student?
  *
- * A capability, not a role name (AGENTS.md rule 2): a school admin holds
+ * A capability, not a role name: a school admin holds
  * `manage:classrooms` directly and CWY support through the audited support
  * flow. Everyone else is narrowed to their own classes by a relationship check.
  */

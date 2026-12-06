@@ -12,7 +12,7 @@
  * So they go through Better Auth's server context instead. `ctx.password.hash`
  * is Better Auth's own hasher with its own configured parameters, and
  * `internalAdapter.updatePassword` is its own account write. This is NOT
- * hand-rolling a hash — the rule in AGENTS.md — it is the supported server-side
+ * hand-rolling a hash — it is the supported server-side
  * primitive underneath the endpoint, without the endpoint's session check.
  *
  * ONE helper, because the alternative is three call sites each deciding how to

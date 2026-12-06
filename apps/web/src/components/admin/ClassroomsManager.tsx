@@ -129,7 +129,7 @@ export interface SubjectUnitsValue {
  *
  * "All units" is its own choice rather than every unit ticked: it has to keep
  * meaning all of them when next year's syllabus adds one, and an enumerated set
- * silently would not (AGENTS.md rule 5). Shared by the classroom card and the
+ * silently would not. Shared by the classroom card and the
  * staff page, so the two editors offer exactly the same choice.
  */
 export function SubjectUnitsPicker({

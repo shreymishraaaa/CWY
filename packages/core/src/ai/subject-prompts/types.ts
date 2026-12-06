@@ -1,6 +1,6 @@
 /**
  * One subject's guidance for one class, read into the similar-questions
- * system prompt. See ./README.md for how a file is added.
+ * system prompt. A new file is listed in ./index.ts.
  */
 export interface SubjectPrompt {
   /** The subject's slug, exactly as `Subject.slug` stores it: 'mathematics'. */

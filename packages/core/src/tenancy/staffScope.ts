@@ -1,7 +1,7 @@
 /**
  * What a member of staff may READ about a class's work.
  *
- * The rule is AGENTS.md rule 5, applied to results: a paper is set FOR a
+ * A teacher's scope is per classroom, applied to results: a paper is set FOR a
  * classroom, and read by its author, that classroom's teachers of that
  * subject, and the school admin. So every report a teacher opens is a
  * (paper × classroom) pair, and the reader must hold the paper's subject IN
