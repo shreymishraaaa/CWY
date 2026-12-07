@@ -1,17 +1,3 @@
--- Published MCQs whose question still ends with its own choices.
---
--- The paper reader printed an MCQ's choices into its question as well as its
--- options ("…is:\n(A) 13 (B) 26 (C) 39 (D) 65" with options ["13", "26", "39",
--- "65"]), publishing copied the question as it stood, and students saw the
--- choices twice. New rows are cleaned by `questionWithoutChoices` in
--- `packages/core/src/mcqChoices.ts`, where a row is read and published; this
--- cleans the questions published before it, once.
---
--- It is that rule's EXACT pass only: a question loses its tail only when the
--- tail is its own options, in order, each after its label ((A), [A], A), A.,
--- A:, a, i, 1…) — so a statement list like "I: … II: …" or "Assertion (A): …"
--- is never touched, and a question that would be left empty keeps its text.
--- The options and the answer key are not changed. Data only; no schema change.
 DO $backfill$
 DECLARE
   q RECORD;
@@ -45,7 +31,6 @@ BEGIN
         || CASE WHEN k > 1 THEN '[\s,;]*' ELSE '' END
         || '(?:\(\s*' || name || '\s*\)|\[\s*' || name || '\s*\]|' || name || '\s*\)|'
         || name || '[.:](?=\s))\s*'
-        -- The choice's words, regex-escaped, any spacing between them and any dash.
         || array_to_string(ARRAY(
              SELECT regexp_replace(
                       regexp_replace(w.word, '([.*+?^${}()|\[\]\\])', '\\\1', 'g'),

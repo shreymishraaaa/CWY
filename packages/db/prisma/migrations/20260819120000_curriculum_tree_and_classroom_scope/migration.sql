@@ -1,24 +1,3 @@
--- Curriculum tree, academic years, and per-classroom teacher scope.
---
--- Three changes in one migration because they are one change: the curriculum
--- gains a Unit level and an academic year, every node gains the dotted keys that
--- make content mapping idempotent, and a teacher's subject scope moves from the
--- whole school onto the individual classroom.
---
--- Ordered expand → backfill → contract. Every column that ends up NOT NULL is
--- added nullable, filled from data already present, and only then tightened, so
--- the previous version of the application keeps running against the database
--- throughout the expand phase.
---
--- The one fact that cannot be derived from existing rows is WHICH UNIT a chapter
--- belongs to — 'Real Numbers' sits under 'Number Systems' because the CBSE
--- syllabus says so, and nothing in the old schema recorded it. That mapping is
--- carried literally in step 5b, generated from prisma/curriculum.ts, and it is
--- the reason this migration is hand-written rather than generated.
-
--- ═══════════════════════ 1. New tables ═══════════════════════
-
--- CreateTable
 CREATE TABLE "ClassroomTeacherScope" (
     "id" TEXT NOT NULL,
     "tenantId" TEXT NOT NULL,
@@ -31,7 +10,6 @@ CREATE TABLE "ClassroomTeacherScope" (
     CONSTRAINT "ClassroomTeacherScope_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "TenantGradeOffering" (
     "id" TEXT NOT NULL,
     "tenantId" TEXT NOT NULL,
@@ -43,7 +21,6 @@ CREATE TABLE "TenantGradeOffering" (
     CONSTRAINT "TenantGradeOffering_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "TenantChapterOffering" (
     "id" TEXT NOT NULL,
     "tenantId" TEXT NOT NULL,
@@ -53,7 +30,6 @@ CREATE TABLE "TenantChapterOffering" (
     CONSTRAINT "TenantChapterOffering_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "AcademicYear" (
     "id" TEXT NOT NULL,
     "label" TEXT NOT NULL,
@@ -67,7 +43,6 @@ CREATE TABLE "AcademicYear" (
     CONSTRAINT "AcademicYear_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "Unit" (
     "id" TEXT NOT NULL,
     "subjectId" TEXT NOT NULL,
@@ -84,57 +59,36 @@ CREATE TABLE "Unit" (
     CONSTRAINT "Unit_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE INDEX "ClassroomTeacherScope_tenantId_classroomId_idx" ON "ClassroomTeacherScope"("tenantId", "classroomId");
 
--- CreateIndex
 CREATE INDEX "ClassroomTeacherScope_membershipId_idx" ON "ClassroomTeacherScope"("membershipId");
 
--- CreateIndex
 CREATE INDEX "ClassroomTeacherScope_subjectId_idx" ON "ClassroomTeacherScope"("subjectId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "ClassroomTeacherScope_classroomId_membershipId_subjectId_un_key" ON "ClassroomTeacherScope"("classroomId", "membershipId", "subjectId", "unitId");
 
--- CreateIndex
 CREATE INDEX "TenantGradeOffering_tenantId_academicYearId_idx" ON "TenantGradeOffering"("tenantId", "academicYearId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "TenantGradeOffering_tenantId_academicYearId_board_grade_key" ON "TenantGradeOffering"("tenantId", "academicYearId", "board", "grade");
 
--- CreateIndex
 CREATE INDEX "TenantChapterOffering_tenantId_idx" ON "TenantChapterOffering"("tenantId");
 
--- CreateIndex
 CREATE INDEX "TenantChapterOffering_topicId_idx" ON "TenantChapterOffering"("topicId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "TenantChapterOffering_tenantId_topicId_key" ON "TenantChapterOffering"("tenantId", "topicId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "AcademicYear_label_key" ON "AcademicYear"("label");
 
--- CreateIndex
 CREATE UNIQUE INDEX "AcademicYear_slug_key" ON "AcademicYear"("slug");
 
--- CreateIndex
 CREATE INDEX "Unit_subjectId_order_idx" ON "Unit"("subjectId", "order");
 
--- CreateIndex
 CREATE INDEX "Unit_conceptKey_idx" ON "Unit"("conceptKey");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Unit_key_key" ON "Unit"("key");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Unit_subjectId_slug_key" ON "Unit"("subjectId", "slug");
 
--- ═══════════════ 2. Slug derivation, for the backfill only ═══════════════
---
--- Mirrors `curriculumSlug()` in @cwy/config. Created in pg_temp and gone when
--- this migration's session ends: a permanent copy would be a second definition
--- of the rule, free to drift from the TypeScript one, and a slug that disagrees
--- by a single character detaches content from its chapter silently.
 CREATE FUNCTION pg_temp.cwy_curriculum_slug(raw text) RETURNS text AS $fn$
   SELECT left(
     trim(both '-' from
@@ -145,28 +99,18 @@ CREATE FUNCTION pg_temp.cwy_curriculum_slug(raw text) RETURNS text AS $fn$
     ), 80);
 $fn$ LANGUAGE sql IMMUTABLE;
 
--- Grade enum → the '10' / '12' segment of a key.
 CREATE FUNCTION pg_temp.cwy_grade_segment(g "Grade") RETURNS text AS $fn$
   SELECT CASE g WHEN 'TEN' THEN '10' WHEN 'TWELVE' THEN '12' END;
 $fn$ LANGUAGE sql IMMUTABLE;
 
--- ═══════════════ 3. The first academic year ═══════════════
---
--- Everything that exists today was authored for the current year, so that is
--- what it backfills to.
 INSERT INTO "AcademicYear" ("id", "label", "slug", "isActive", "createdAt", "updatedAt")
 VALUES ('acy_2026_27', '2026-27', '2026-27', true, NOW(), NOW())
 ON CONFLICT ("slug") DO NOTHING;
 
--- ═══════════════ 4. Expand: the new columns, nullable ═══════════════
-
--- AlterTable
 ALTER TABLE "Paper" ADD COLUMN     "classroomId" TEXT;
 
--- AlterTable
 ALTER TABLE "Question" ADD COLUMN     "conceptKey" TEXT;
 
--- AlterTable
 ALTER TABLE "SubTopic" ADD COLUMN     "conceptKey" TEXT,
 ADD COLUMN     "key" TEXT,
 ADD COLUMN     "order" INTEGER NOT NULL DEFAULT 0,
@@ -174,7 +118,6 @@ ADD COLUMN     "ownerTenantId" TEXT,
 ADD COLUMN     "slug" TEXT,
 ADD COLUMN     "visibility" "ContentVisibility" NOT NULL DEFAULT 'GLOBAL';
 
--- AlterTable
 ALTER TABLE "Subject" ADD COLUMN     "academicYearId" TEXT,
 ADD COLUMN     "conceptKey" TEXT,
 ADD COLUMN     "key" TEXT,
@@ -183,7 +126,6 @@ ADD COLUMN     "ownerTenantId" TEXT,
 ADD COLUMN     "slug" TEXT,
 ADD COLUMN     "visibility" "ContentVisibility" NOT NULL DEFAULT 'GLOBAL';
 
--- AlterTable
 ALTER TABLE "Topic" ADD COLUMN     "conceptKey" TEXT,
 ADD COLUMN     "key" TEXT,
 ADD COLUMN     "ownerTenantId" TEXT,
@@ -191,13 +133,9 @@ ADD COLUMN     "slug" TEXT,
 ADD COLUMN     "unitId" TEXT,
 ADD COLUMN     "visibility" "ContentVisibility" NOT NULL DEFAULT 'GLOBAL';
 
--- AlterTable (the old free-text academicYear column survives until step 6)
 ALTER TABLE "Classroom" ADD COLUMN     "academicYearId" TEXT,
 ADD COLUMN     "code" TEXT;
 
--- ═══════════════════════ 5. Backfill ═══════════════════════
-
--- 5a. Subjects: bound to the year, slug from the name, keys from the path.
 UPDATE "Subject" SET
   "academicYearId" = 'acy_2026_27',
   "slug"           = pg_temp.cwy_curriculum_slug("name"),
@@ -207,7 +145,6 @@ UPDATE "Subject" SET
                      || '.' || pg_temp.cwy_curriculum_slug("name")
 WHERE "key" IS NULL;
 
--- 5b. The chapter → unit mapping, generated from prisma/curriculum.ts.
 CREATE TEMP TABLE cwy_unit_map (
   board         text,
   grade         text,
@@ -283,8 +220,6 @@ INSERT INTO cwy_unit_map VALUES
   ('ICSE', 'TWELVE', 'mathematics', 'linear-regression', 'Linear Regression', 'linear-regression', 7, 13),
   ('ICSE', 'TWELVE', 'mathematics', 'linear-programming', 'Linear Programming', 'linear-programming', 8, 14);
 
--- 5c. Create the units the mapping names. The id is derived from the unit's own
--- key so a re-run cannot mint a second copy.
 INSERT INTO "Unit" ("id", "subjectId", "name", "slug", "key", "conceptKey", "order", "createdAt", "updatedAt")
 SELECT
   'unt_' || md5(s."key" || '.' || m.unit_slug),
@@ -304,7 +239,6 @@ JOIN "Subject" s
 GROUP BY s."id", s."key", s."conceptKey", m.unit_name, m.unit_slug
 ON CONFLICT DO NOTHING;
 
--- 5d. Attach every existing chapter to its unit and give it its keys.
 UPDATE "Topic" t SET
   "unitId"     = u."id",
   "slug"       = m.chapter_slug,
@@ -320,8 +254,6 @@ WHERE t."subjectId" = s."id"
   AND u."subjectId" = s."id"
   AND u."slug"      = m.unit_slug;
 
--- A chapter the mapping does not name would reach the NOT NULL below with a
--- null unit. Failing here names the chapter; failing there names the column.
 DO $chk$
 DECLARE orphans text;
 BEGIN
@@ -331,7 +263,6 @@ BEGIN
   END IF;
 END $chk$;
 
--- 5e. Subtopics inherit their chapter's path.
 UPDATE "SubTopic" st SET
   "slug"       = pg_temp.cwy_curriculum_slug(st."name"),
   "key"        = t."key" || '.' || pg_temp.cwy_curriculum_slug(st."name"),
@@ -339,44 +270,27 @@ UPDATE "SubTopic" st SET
 FROM "Topic" t
 WHERE st."topicId" = t."id" AND st."key" IS NULL;
 
--- 5f. Tag every question with the concept its subtopic teaches. This is what
--- carries the bank across a syllabus roll-over without a link table.
 UPDATE "Question" q SET "conceptKey" = st."conceptKey"
 FROM "SubTopic" st
 WHERE q."subtopicId" = st."id" AND q."conceptKey" IS NULL;
 
--- 5g. Classrooms: bind to the year and mint the roster-facing code.
 UPDATE "Classroom" SET
   "academicYearId" = 'acy_2026_27',
   "code" = lower("board"::text) || '-grade-' || pg_temp.cwy_grade_segment("grade")
            || COALESCE('_' || pg_temp.cwy_curriculum_slug("section"), '')
 WHERE "academicYearId" IS NULL;
 
--- ═══ 5h. Drop what these changes replace ═══
---
--- Before the contract step, not after: the Classroom uniqueness below covers
--- the free-text academicYear column, so dropping that column would take the
--- index with it and leave this statement with nothing to drop.
-
--- DropForeignKey
 ALTER TABLE "TeacherAssignment" DROP CONSTRAINT "TeacherAssignment_membershipId_fkey";
 
--- DropForeignKey
 ALTER TABLE "TeacherAssignment" DROP CONSTRAINT "TeacherAssignment_subjectId_fkey";
 
--- DropIndex
 DROP INDEX "Classroom_tenantId_name_academicYear_key";
 
--- DropIndex
 DROP INDEX "SubTopic_topicId_idx";
 
--- DropIndex
 DROP INDEX "Subject_name_board_grade_key";
 
--- DropTable
 DROP TABLE "TeacherAssignment";
-
--- ═══════════════════ 6. Contract: tighten ═══════════════════
 
 ALTER TABLE "Subject"
   ALTER COLUMN "academicYearId" SET NOT NULL,
@@ -402,126 +316,81 @@ ALTER TABLE "Classroom"
   ALTER COLUMN "code" SET NOT NULL,
   DROP COLUMN "academicYear";
 
--- ═══════ 7. Indexes, keys and constraints ═══════
-
--- CreateIndex
 CREATE INDEX "Classroom_tenantId_academicYearId_idx" ON "Classroom"("tenantId", "academicYearId");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Classroom_tenantId_academicYearId_code_key" ON "Classroom"("tenantId", "academicYearId", "code");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Classroom_tenantId_academicYearId_name_key" ON "Classroom"("tenantId", "academicYearId", "name");
 
--- CreateIndex
 CREATE INDEX "Paper_classroomId_createdAt_idx" ON "Paper"("classroomId", "createdAt");
 
--- CreateIndex
 CREATE INDEX "Question_conceptKey_idx" ON "Question"("conceptKey");
 
--- CreateIndex
 CREATE INDEX "SubTopic_topicId_order_idx" ON "SubTopic"("topicId", "order");
 
--- CreateIndex
 CREATE INDEX "SubTopic_conceptKey_idx" ON "SubTopic"("conceptKey");
 
--- CreateIndex
 CREATE UNIQUE INDEX "SubTopic_key_key" ON "SubTopic"("key");
 
--- CreateIndex
 CREATE UNIQUE INDEX "SubTopic_topicId_slug_key" ON "SubTopic"("topicId", "slug");
 
--- CreateIndex
 CREATE INDEX "Subject_conceptKey_idx" ON "Subject"("conceptKey");
 
--- CreateIndex
 CREATE INDEX "Subject_academicYearId_board_grade_idx" ON "Subject"("academicYearId", "board", "grade");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Subject_key_key" ON "Subject"("key");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Subject_academicYearId_board_grade_slug_key" ON "Subject"("academicYearId", "board", "grade", "slug");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Subject_academicYearId_board_grade_name_key" ON "Subject"("academicYearId", "board", "grade", "name");
 
--- CreateIndex
 CREATE INDEX "Topic_unitId_order_idx" ON "Topic"("unitId", "order");
 
--- CreateIndex
 CREATE INDEX "Topic_conceptKey_idx" ON "Topic"("conceptKey");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Topic_key_key" ON "Topic"("key");
 
--- CreateIndex
 CREATE UNIQUE INDEX "Topic_unitId_slug_key" ON "Topic"("unitId", "slug");
 
--- AddForeignKey
 ALTER TABLE "Classroom" ADD CONSTRAINT "Classroom_academicYearId_fkey" FOREIGN KEY ("academicYearId") REFERENCES "AcademicYear"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ClassroomTeacherScope" ADD CONSTRAINT "ClassroomTeacherScope_classroomId_fkey" FOREIGN KEY ("classroomId") REFERENCES "Classroom"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ClassroomTeacherScope" ADD CONSTRAINT "ClassroomTeacherScope_membershipId_fkey" FOREIGN KEY ("membershipId") REFERENCES "TenantMembership"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ClassroomTeacherScope" ADD CONSTRAINT "ClassroomTeacherScope_subjectId_fkey" FOREIGN KEY ("subjectId") REFERENCES "Subject"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ClassroomTeacherScope" ADD CONSTRAINT "ClassroomTeacherScope_unitId_fkey" FOREIGN KEY ("unitId") REFERENCES "Unit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "ClassroomTeacherScope" ADD CONSTRAINT "ClassroomTeacherScope_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "TenantGradeOffering" ADD CONSTRAINT "TenantGradeOffering_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "TenantGradeOffering" ADD CONSTRAINT "TenantGradeOffering_academicYearId_fkey" FOREIGN KEY ("academicYearId") REFERENCES "AcademicYear"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "TenantChapterOffering" ADD CONSTRAINT "TenantChapterOffering_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "TenantChapterOffering" ADD CONSTRAINT "TenantChapterOffering_topicId_fkey" FOREIGN KEY ("topicId") REFERENCES "Topic"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Subject" ADD CONSTRAINT "Subject_academicYearId_fkey" FOREIGN KEY ("academicYearId") REFERENCES "AcademicYear"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Unit" ADD CONSTRAINT "Unit_subjectId_fkey" FOREIGN KEY ("subjectId") REFERENCES "Subject"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Unit" ADD CONSTRAINT "Unit_ownerTenantId_fkey" FOREIGN KEY ("ownerTenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Topic" ADD CONSTRAINT "Topic_unitId_fkey" FOREIGN KEY ("unitId") REFERENCES "Unit"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Subject" ADD CONSTRAINT "Subject_ownerTenantId_fkey" FOREIGN KEY ("ownerTenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Topic" ADD CONSTRAINT "Topic_ownerTenantId_fkey" FOREIGN KEY ("ownerTenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "SubTopic" ADD CONSTRAINT "SubTopic_ownerTenantId_fkey" FOREIGN KEY ("ownerTenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
 ALTER TABLE "Paper" ADD CONSTRAINT "Paper_classroomId_fkey" FOREIGN KEY ("classroomId") REFERENCES "Classroom"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
--- Exactly one year is current. A convention would be resolved arbitrarily the
--- day two rows claimed it, and "the active year" is read on every classroom
--- create.
 CREATE UNIQUE INDEX "academic_year_single_active_idx"
   ON "AcademicYear" (("isActive")) WHERE "isActive";
 
--- The agreement `question_visibility_owner_chk` already enforces, applied to
--- every curriculum node. All four are GLOBAL today; the constraint is what stops
--- a future school-authored chapter from being global and owned at once, which
--- would make it invisible to queries written against either meaning.
 ALTER TABLE "Subject"
   ADD CONSTRAINT "subject_visibility_owner_chk"
   CHECK (

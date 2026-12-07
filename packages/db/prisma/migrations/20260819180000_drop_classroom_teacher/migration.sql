@@ -1,15 +1,1 @@
--- Drop ClassroomTeacher.
---
--- It answered "is this teacher on this class at all", which
--- ClassroomTeacherScope already answers with `some { membershipId }`. The row
--- was derived from the scope rows and written in the same transaction, so it
--- carried no fact of its own — only the possibility of disagreeing with the
--- rows it was derived from, which is the failure this codebase keeps hitting.
---
--- `assignmentType` ('CLASS_TEACHER' | 'SUBJECT_TEACHER' | 'COUNSELLOR') goes
--- with it. Nothing has read it since a teacher's subjects moved onto the
--- classroom, and it was never written with anything but its default.
---
--- No backfill: every row in this table is reconstructible from
--- ClassroomTeacherScope, which is the definition of the problem with it.
 DROP TABLE "ClassroomTeacher";

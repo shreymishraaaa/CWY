@@ -1,13 +1,3 @@
--- Boards and grades become data.
---
--- Hand-written in place of what `prisma migrate dev` generated: for an enum →
--- text change Prisma emits DROP COLUMN + ADD COLUMN, which would empty all 36
--- board/grade columns and silently drop every index built on them. Here each
--- column is converted IN PLACE, so every stored value and every index survives,
--- and an old instance still writing 'CBSE' / 'TEN' during a rolling deploy
--- writes a value the new column accepts (expand/contract, rule 10).
-
--- 1. The lookup tables, filled with the only codes any row can hold today.
 CREATE TABLE "CurriculumBoard" (
     "code" TEXT NOT NULL,
     "label" TEXT NOT NULL,
@@ -34,14 +24,12 @@ INSERT INTO "CurriculumGrade" ("code", "label", "sortOrder") VALUES
   ('TEN', 'Grade 10', 10),
   ('TWELVE', 'Grade 12', 12);
 
--- 2. The MVP grade checks go: a grade is now valid when it is a row above.
 ALTER TABLE "Paper" DROP CONSTRAINT IF EXISTS "paper_grade_mvp_chk";
 ALTER TABLE "Question" DROP CONSTRAINT IF EXISTS "question_grade_mvp_chk";
 ALTER TABLE "Subject" DROP CONSTRAINT IF EXISTS "subject_grade_mvp_chk";
 ALTER TABLE "StudentMembershipProfile" DROP CONSTRAINT IF EXISTS "student_profile_grade_mvp_chk";
 ALTER TABLE "Classroom" DROP CONSTRAINT IF EXISTS "classroom_grade_mvp_chk";
 
--- 3. Enum → text, in place.
 ALTER TABLE "Classroom"
   ALTER COLUMN "board" TYPE TEXT USING "board"::text,
   ALTER COLUMN "grade" TYPE TEXT USING "grade"::text;
@@ -97,18 +85,10 @@ ALTER TABLE "WeeklySheet"
   ALTER COLUMN "board" TYPE TEXT USING "board"::text,
   ALTER COLUMN "grade" TYPE TEXT USING "grade"::text;
 
--- 4. Nothing uses the enum types any more — except, when every migration runs
--- in ONE session (a fresh install, or Prisma's shadow database), the temporary
--- helper `20260819120000_curriculum_tree_and_classroom_scope` created in pg_temp
--- and never dropped, whose signature takes "Grade". It dies with its session;
--- here it is dropped first, or the type cannot be.
 DROP FUNCTION IF EXISTS pg_temp.cwy_grade_segment("Grade");
 DROP TYPE "Board";
 DROP TYPE "Grade";
 
--- 5. Every board/grade column points at its row. ON UPDATE CASCADE is belt and
--- braces — codes are immutable by policy — and ON DELETE RESTRICT is what stops a
--- board or grade still in use from being removed.
 ALTER TABLE "StudentScopePeriod" ADD CONSTRAINT "StudentScopePeriod_board_fkey" FOREIGN KEY ("board") REFERENCES "CurriculumBoard"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "StudentScopePeriod" ADD CONSTRAINT "StudentScopePeriod_grade_fkey" FOREIGN KEY ("grade") REFERENCES "CurriculumGrade"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "StudentMembershipProfile" ADD CONSTRAINT "StudentMembershipProfile_board_fkey" FOREIGN KEY ("board") REFERENCES "CurriculumBoard"("code") ON DELETE RESTRICT ON UPDATE CASCADE;
