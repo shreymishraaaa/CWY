@@ -1,4 +1,3 @@
--- CreateTable
 CREATE TABLE "TopicCommonErrors" (
     "id" TEXT NOT NULL,
     "tenantId" TEXT NOT NULL,
@@ -15,8 +14,6 @@ CREATE TABLE "TopicCommonErrors" (
     CONSTRAINT "TopicCommonErrors_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE UNIQUE INDEX "TopicCommonErrors_tenantId_conceptKey_key" ON "TopicCommonErrors"("tenantId", "conceptKey");
 
--- AddForeignKey
 ALTER TABLE "TopicCommonErrors" ADD CONSTRAINT "TopicCommonErrors_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;

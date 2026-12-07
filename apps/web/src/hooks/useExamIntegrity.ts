@@ -5,6 +5,10 @@ function emit(spId: string, type: string, questionId?: string): void {
   void apiPost(`/student-papers/${spId}/integrity`, { type, questionId }).catch(() => undefined);
 }
 
+function markStarted(spId: string, questionId: string): void {
+  void apiPost(`/student-papers/${spId}/questions/${questionId}/start`).catch(() => undefined);
+}
+
 export function useExamIntegrity(spId: string | null, activeQuestionId: string | null): void {
   const startedRef = useRef<Set<string>>(new Set());
 
@@ -12,10 +16,7 @@ export function useExamIntegrity(spId: string | null, activeQuestionId: string |
     if (!spId || !activeQuestionId) return;
     if (startedRef.current.has(activeQuestionId)) return;
     startedRef.current.add(activeQuestionId);
-    // eslint-disable-next-line no-restricted-syntax
-    void apiPost(`/student-papers/${spId}/questions/${activeQuestionId}/start`).catch(
-      () => undefined,
-    );
+    markStarted(spId, activeQuestionId);
   }, [spId, activeQuestionId]);
 
   useEffect(() => {

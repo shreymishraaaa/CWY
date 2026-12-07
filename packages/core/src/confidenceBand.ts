@@ -54,7 +54,6 @@ export function computeBand(results: BandInputResult[]): BandComputation {
   return { band: BIN_TO_BAND[dominantBin], papersCount, dominantBin };
 }
 
-/* istanbul ignore next */
 export async function recomputeConfidenceBands(
   tenantId: string,
   studentId: string,

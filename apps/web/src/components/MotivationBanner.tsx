@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { pickMotivation, stageFor } from '@/content/motivation';
 
 interface Props {
@@ -9,13 +9,19 @@ interface Props {
 
 export function MotivationBanner({ attemptIndex, topicName, questionId }: Props) {
   const stage = stageFor(attemptIndex);
-  const msg = useMemo(
-    () => pickMotivation({ attemptIndex, topicName }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [questionId, stage],
+  return (
+    <MotivationCard
+      key={`${questionId}:${stage}`}
+      attemptIndex={attemptIndex}
+      topicName={topicName}
+    />
   );
+}
 
-  const second = stage === 'second';
+function MotivationCard({ attemptIndex, topicName }: Omit<Props, 'questionId'>) {
+  const [msg] = useState(() => pickMotivation({ attemptIndex, topicName }));
+
+  const second = stageFor(attemptIndex) === 'second';
   const palette = second
     ? {
         bg: 'var(--green-bg, #E8F5E9)',
