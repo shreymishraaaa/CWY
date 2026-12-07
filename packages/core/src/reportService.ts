@@ -1,14 +1,15 @@
-import type { BinColor, Board, Grade, Paper, Question, QuestionResult, StudentPaper } from '@cwy/db';
+import type {
+  BinColor,
+  Board,
+  Grade,
+  Paper,
+  Question,
+  QuestionResult,
+  StudentPaper,
+} from '@cwy/db';
 import { prisma } from '@cwy/db';
-import { syllabusOrderIndex, syllabusTopicLabel } from './topicGrouping';
-
-/**
- * ReportService — derives all student reports from QuestionResult / StudentPaper
- * (never recomputed on the client). Every report carries a header with the
- * board + grade so the curriculum is never ambiguous.
- */
-
-// ── Shared shapes ──
+import type { TopicWiseReport, TopicWiseTopic } from '@cwy/config/contracts';
+import { syllabusTopicLabel } from './topicGrouping';
 
 export interface ReportHeader {
   studentPaperId: string;
@@ -32,8 +33,6 @@ function bandGroup(bin: BinColor): BandGroupKey {
   if (bin === 'BLUE') return 'blue';
   return 'orangePink';
 }
-
-// ── Report DTOs ──
 
 export interface MarksBreakdownReport {
   header: ReportHeader;
@@ -65,23 +64,6 @@ export interface QuestionWiseRow {
 export interface QuestionWiseReport {
   header: ReportHeader;
   rows: QuestionWiseRow[];
-}
-
-export interface TopicWiseTopic {
-  topicId: string;
-  topicName: string;
-  dominantBin: BinColor;
-  totalEarned: number;
-  totalPossible: number;
-  questions: { questionId: string; subtopicName: string; finalBin: BinColor; marksEarned: number; maxMarks: number }[];
-}
-
-export interface TopicWiseReport {
-  header: ReportHeader;
-  topics: TopicWiseTopic[];
-  strongestTopic: { topicId: string; topicName: string } | null;
-  watchTopics: { topicId: string; topicName: string }[];
-  weakestTopics: { topicId: string; topicName: string }[]; // recommended remedial order (worst first)
 }
 
 export interface TimeAnalysisReport {
@@ -126,12 +108,24 @@ export interface ProgressDashboard {
   effortMetrics: EffortMetrics;
 }
 
-// ── Internal per-paper context ──
-
 interface PaperContext {
   sp: StudentPaper;
   paper: Paper;
-  questions: Map<string, Question & { subtopic: { id: string; name: string; topic: { id: string; name: string } } }>;
+  questions: Map<
+    string,
+    Question & {
+      subtopic: {
+        id: string;
+        name: string;
+        topic: {
+          id: string;
+          name: string;
+          order: number;
+          unit: { id: string; name: string; order: number };
+        };
+      };
+    }
+  >;
   results: QuestionResult[];
   secondsByQuestion: Map<string, number>;
   qNumberByQuestion: Map<string, number>;
@@ -149,16 +143,37 @@ export class ReportService {
     const [questions, results, attempts] = await Promise.all([
       prisma.question.findMany({
         where: { id: { in: paper.questionIds } },
-        include: { subtopic: { select: { id: true, name: true, topic: { select: { id: true, name: true } } } } },
+        include: {
+          subtopic: {
+            select: {
+              id: true,
+              name: true,
+              topic: {
+                select: {
+                  id: true,
+                  name: true,
+                  order: true,
+                  unit: { select: { id: true, name: true, order: true } },
+                },
+              },
+            },
+          },
+        },
       }),
       prisma.questionResult.findMany({ where: { studentPaperId } }),
-      prisma.attempt.findMany({ where: { studentPaperId }, select: { questionId: true, secondsTaken: true } }),
+      prisma.attempt.findMany({
+        where: { studentPaperId },
+        select: { questionId: true, secondsTaken: true },
+      }),
     ]);
 
     const qMap = new Map(questions.map((q) => [q.id, q]));
     const secondsByQuestion = new Map<string, number>();
     for (const a of attempts) {
-      secondsByQuestion.set(a.questionId, (secondsByQuestion.get(a.questionId) ?? 0) + a.secondsTaken);
+      secondsByQuestion.set(
+        a.questionId,
+        (secondsByQuestion.get(a.questionId) ?? 0) + a.secondsTaken,
+      );
     }
     const qNumberByQuestion = new Map<string, number>();
     paper.questionIds.forEach((id, i) => qNumberByQuestion.set(id, i + 1));
@@ -175,7 +190,6 @@ export class ReportService {
     };
   }
 
-  /** 1. Marks Breakdown. */
   async generateMarksBreakdown(studentPaperId: string): Promise<MarksBreakdownReport> {
     const ctx = await this.loadPaperContext(studentPaperId);
 
@@ -218,7 +232,6 @@ export class ReportService {
       .sort((a, b) => b.lost - a.lost)
       .slice(0, 3);
 
-    // Converting Blue (½ marks) → Green recovers the other half.
     const blueGain = round1(byBand.blue);
     const improvementNote =
       bandSummary.blue.count > 0
@@ -236,7 +249,6 @@ export class ReportService {
     };
   }
 
-  /** 2. Question-wise. Sorted by bin (GREEN→PINK) then marks desc. */
   async generateQuestionWise(studentPaperId: string): Promise<QuestionWiseReport> {
     const ctx = await this.loadPaperContext(studentPaperId);
 
@@ -258,14 +270,12 @@ export class ReportService {
       };
     });
 
-    rows.sort((a, b) => BIN_RANK[a.finalBin] - BIN_RANK[b.finalBin] || b.marksEarned - a.marksEarned);
+    rows.sort(
+      (a, b) => BIN_RANK[a.finalBin] - BIN_RANK[b.finalBin] || b.marksEarned - a.marksEarned,
+    );
     return { header: this.header(ctx), rows };
   }
 
-  /**
-   * 3. Topic-wise. Accepts `board` to apply board-correct syllabus grouping
-   * (defaults to the paper's board). Sorted best → worst by dominant bin.
-   */
   async generateTopicWise(studentPaperId: string, board?: Board): Promise<TopicWiseReport> {
     const ctx = await this.loadPaperContext(studentPaperId);
     const useBoard = board ?? ctx.paper.board;
@@ -274,6 +284,8 @@ export class ReportService {
     interface Agg {
       topicId: string;
       rawName: string;
+      topicOrder: number;
+      unit: { id: string; name: string; order: number };
       counts: Record<BinColor, number>;
       totalEarned: number;
       totalPossible: number;
@@ -290,6 +302,8 @@ export class ReportService {
         ({
           topicId: topic.id,
           rawName: topic.name,
+          topicOrder: topic.order,
+          unit: topic.unit,
           counts: { GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 },
           totalEarned: 0,
           totalPossible: 0,
@@ -308,28 +322,28 @@ export class ReportService {
       byTopic.set(topic.id, agg);
     }
 
-    const topics: TopicWiseTopic[] = [...byTopic.values()].map((agg) => ({
+    const ranked = [...byTopic.values()].sort(
+      (a, b) =>
+        BIN_RANK[dominantBin(a.counts)] - BIN_RANK[dominantBin(b.counts)] ||
+        a.unit.order - b.unit.order ||
+        a.topicOrder - b.topicOrder,
+    );
+    const topics: TopicWiseTopic[] = ranked.map((agg) => ({
       topicId: agg.topicId,
-      // Board-correct label/terminology.
       topicName: syllabusTopicLabel(useBoard, grade, agg.rawName),
+      unitId: agg.unit.id,
+      unitName: agg.unit.name,
+      unitOrder: agg.unit.order,
       dominantBin: dominantBin(agg.counts),
       totalEarned: round1(agg.totalEarned),
       totalPossible: round1(agg.totalPossible),
       questions: agg.questions,
     }));
 
-    // Sort best → worst by dominant bin, then by syllabus order.
-    topics.sort(
-      (a, b) =>
-        BIN_RANK[a.dominantBin] - BIN_RANK[b.dominantBin] ||
-        syllabusOrderIndex(useBoard, grade, a.topicName) - syllabusOrderIndex(useBoard, grade, b.topicName),
-    );
-
     const strongest = topics[0] ?? null;
     const watchTopics = topics
       .filter((t) => t.dominantBin === 'BLUE')
       .map((t) => ({ topicId: t.topicId, topicName: t.topicName }));
-    // Weakest first = remedial order (worst dominant bin first).
     const weakestTopics = topics
       .filter((t) => t.dominantBin === 'ORANGE' || t.dominantBin === 'PINK')
       .sort((a, b) => BIN_RANK[b.dominantBin] - BIN_RANK[a.dominantBin])
@@ -338,13 +352,14 @@ export class ReportService {
     return {
       header: this.header(ctx),
       topics,
-      strongestTopic: strongest ? { topicId: strongest.topicId, topicName: strongest.topicName } : null,
+      strongestTopic: strongest
+        ? { topicId: strongest.topicId, topicName: strongest.topicName }
+        : null,
       watchTopics,
       weakestTopics,
     };
   }
 
-  /** 4. Time Analysis. */
   async generateTimeAnalysis(studentPaperId: string): Promise<TimeAnalysisReport> {
     const ctx = await this.loadPaperContext(studentPaperId);
 
@@ -372,15 +387,24 @@ export class ReportService {
     };
   }
 
-  /** 5. Multi-paper Progress Dashboard. Only meaningful with ≥ 3 papers. */
-  async generateProgressDashboard(studentId: string): Promise<ProgressDashboard> {
+  async generateProgressDashboard(
+    tenantId: string,
+    studentId: string,
+    board: Board,
+    grade: Grade,
+  ): Promise<ProgressDashboard> {
     const submitted = await prisma.studentPaper.findMany({
-      where: { studentId, status: 'submitted' },
+      where: { tenantId, studentId, status: 'submitted', paper: { board, grade } },
       orderBy: { submittedAt: 'asc' },
     });
 
     if (submitted.length < 3) {
-      return { eligible: false, papers: [], confidenceBands: [], effortMetrics: await this.effort(studentId) };
+      return {
+        eligible: false,
+        papers: [],
+        confidenceBands: [],
+        effortMetrics: await this.effort(tenantId, studentId, board, grade),
+      };
     }
 
     const spIds = submitted.map((s) => s.id);
@@ -391,27 +415,37 @@ export class ReportService {
         finalBin: true,
         earnedMarks: true,
         question: {
-          select: { maxMarks: true, subtopic: { select: { topic: { select: { id: true, name: true } } } } },
+          select: {
+            maxMarks: true,
+            subtopic: { select: { topic: { select: { id: true, name: true } } } },
+          },
         },
       },
     });
 
-    const dateOf = new Map(submitted.map((s) => [s.id, (s.submittedAt ?? s.startedAt).toISOString()]));
+    const dateOf = new Map(
+      submitted.map((s) => [s.id, (s.submittedAt ?? s.startedAt).toISOString()]),
+    );
 
-    // Paper summaries.
     interface Acc {
       earned: number;
       possible: number;
       binCounts: Record<BinColor, number>;
     }
     const perPaper = new Map<string, Acc>();
-    // Topic trend: topicId -> paperId -> counts.
-    const topicTrend = new Map<string, { name: string; perPaper: Map<string, Record<BinColor, number>> }>();
+    const topicTrend = new Map<
+      string,
+      { name: string; perPaper: Map<string, Record<BinColor, number>> }
+    >();
 
     for (const r of results) {
       const acc =
         perPaper.get(r.studentPaperId) ??
-        ({ earned: 0, possible: 0, binCounts: { GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 } } as Acc);
+        ({
+          earned: 0,
+          possible: 0,
+          binCounts: { GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 },
+        } as Acc);
       acc.earned += r.earnedMarks;
       acc.possible += r.question.maxMarks;
       acc.binCounts[r.finalBin] += 1;
@@ -419,7 +453,13 @@ export class ReportService {
 
       const topic = r.question.subtopic.topic;
       const t = topicTrend.get(topic.id) ?? { name: topic.name, perPaper: new Map() };
-      const counts = t.perPaper.get(r.studentPaperId) ?? { GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 };
+      const counts = t.perPaper.get(r.studentPaperId) ?? {
+        GREEN: 0,
+        PURPLE: 0,
+        BLUE: 0,
+        ORANGE: 0,
+        PINK: 0,
+      };
       counts[r.finalBin] += 1;
       t.perPaper.set(r.studentPaperId, counts);
       topicTrend.set(topic.id, t);
@@ -437,29 +477,36 @@ export class ReportService {
       };
     });
 
-    const confidenceBands: ConfidenceBandTrend[] = [...topicTrend.entries()].map(([topicId, t]) => ({
-      topicId,
-      topicName: t.name,
-      points: submitted
-        .filter((s) => t.perPaper.has(s.id))
-        .map((s) => ({
-          studentPaperId: s.id,
-          date: dateOf.get(s.id)!,
-          band: binToBand(dominantBin(t.perPaper.get(s.id)!)),
-        })),
-    }));
+    const confidenceBands: ConfidenceBandTrend[] = [...topicTrend.entries()].map(
+      ([topicId, t]) => ({
+        topicId,
+        topicName: t.name,
+        points: submitted
+          .filter((s) => t.perPaper.has(s.id))
+          .map((s) => ({
+            studentPaperId: s.id,
+            date: dateOf.get(s.id)!,
+            band: binToBand(dominantBin(t.perPaper.get(s.id)!)),
+          })),
+      }),
+    );
 
     return {
       eligible: true,
       papers,
       confidenceBands,
-      effortMetrics: await this.effort(studentId),
+      effortMetrics: await this.effort(tenantId, studentId, board, grade),
     };
   }
 
-  private async effort(studentId: string): Promise<EffortMetrics> {
+  private async effort(
+    tenantId: string,
+    studentId: string,
+    board: Board,
+    grade: Grade,
+  ): Promise<EffortMetrics> {
     const sessions = await prisma.studentPaper.findMany({
-      where: { studentId },
+      where: { tenantId, studentId, paper: { board, grade } },
       select: { totalTimeOnTask: true, startedAt: true },
     });
     const totalSeconds = sessions.reduce((a, s) => a + s.totalTimeOnTask, 0);
@@ -477,8 +524,6 @@ export class ReportService {
 }
 
 export const reportService = new ReportService();
-
-// ── helpers ──
 
 function dominantBin(counts: Record<BinColor, number>): BinColor {
   let best: BinColor = 'GREEN';
@@ -503,7 +548,11 @@ function round1(n: number): number {
 }
 
 function roundRecord(r: Record<BandGroupKey, number>): Record<BandGroupKey, number> {
-  return { greenPurple: round1(r.greenPurple), blue: round1(r.blue), orangePink: round1(r.orangePink) };
+  return {
+    greenPurple: round1(r.greenPurple),
+    blue: round1(r.blue),
+    orangePink: round1(r.orangePink),
+  };
 }
 
 function roundGroups(

@@ -1,12 +1,18 @@
-// CWY Design System primitives (ported to TSX). Import from '@/components/ds'.
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardProps } from './Card';
+export { Field, Input, Select, Textarea } from './Field';
+export type { ControlSize, InputProps, SelectProps, TextareaProps } from './Field';
+export { Breadcrumbs } from './Breadcrumbs';
+export type { BreadcrumbItem } from './Breadcrumbs';
+export { StudentPage, StudentPageHeader } from './StudentPage';
 export { Bin } from './Bin';
 export type { BinProps } from './Bin';
 export { BinPill } from './BinPill';
 export type { BinPillProps, DsBin } from './BinPill';
+export { BinGlyph } from './BinGlyph';
+export type { BinGlyphProps } from './BinGlyph';
 export { MetricCard } from './MetricCard';
 export type { MetricCardProps, MetricTone } from './MetricCard';
 export { ProgressBar } from './ProgressBar';

@@ -1,0 +1,1242 @@
+import type { Board, BinColor, Grade, PaperMode, QuestionType } from '@cwy/config/contracts';
+import { gradeLabel } from '@cwy/config/contracts';
+import {
+  BIN_MARK_FRACTION,
+  BIN_ORDER,
+  CLASSROOMS,
+  CLASS_TEACHER_OF,
+  PUBLISHED_PAPERS,
+  STAFF,
+  STUDENTS,
+  answeredQuestion,
+  binFor,
+  chapterById,
+  getStudentPaper,
+  isLivePaper,
+  liveSessionId,
+  paperById,
+  papersFor,
+  pick,
+  questionById,
+  ranOverTime,
+  secondsSpentOn,
+  studentById,
+  studentPaperId,
+  submittedPaper,
+  subtopicById,
+  type MockPaper,
+  type MockQuestion,
+  type MockStudent,
+} from '~/mock/data';
+import { DESCRIPTOR } from '~/mock/masterySheet';
+
+export const BAND_ACTION: Record<BinColor, string> = {
+  GREEN: 'Maintain with practice',
+  PURPLE: 'Drill for speed — the method is already there',
+  BLUE: 'Fix with peer support',
+  ORANGE: 'Demonstrate — teach it a different way',
+  PINK: 'Re-teach from the basics',
+};
+
+export const BAND_ACTION_FULL: Record<BinColor, string> = {
+  GREEN: 'Maintain with practice — keep sitting papers.',
+  PURPLE: 'Drill for speed — the method is already there.',
+  BLUE: 'Fix with peer support, then task cards and tips.',
+  ORANGE: 'Peer support first, then theory, explanations and solved examples.',
+  PINK: 'Re-teach from the basics — they read the scaffolding first, AI tutor on hand.',
+};
+
+export const STANDING_NOTE =
+  'Videos and practice sheets are available on every question, in every band — Green and Purple keep practising.';
+
+export const WORK_ORDER = {
+  teacher: ['PINK', 'ORANGE', 'BLUE'] as BinColor[],
+  student: ['BLUE', 'ORANGE', 'PINK'] as BinColor[],
+  studentNote: 'then revisit Green and Purple to keep them there',
+};
+
+export const BAND_ACTION_SHORT: Record<BinColor, string> = {
+  GREEN: 'Maintain',
+  PURPLE: 'Speed drill',
+  BLUE: 'Peer support',
+  ORANGE: 'Demonstrate',
+  PINK: 'Re-teach',
+};
+
+export const NEEDS_RETEACH: BinColor[] = ['ORANGE', 'PINK'];
+
+const isReteach = (bin: BinColor): boolean => NEEDS_RETEACH.includes(bin);
+
+export type BinCounts = Record<BinColor, number>;
+
+export interface ActionPlanHeader {
+  paperId: string;
+  paperCode: string;
+  paperTitle: string;
+  subject: string;
+  board: Board;
+  grade: Grade;
+  mode: PaperMode;
+  gradeSection: string;
+  className: string;
+  principal: string;
+  classTeacher: string;
+  subjectTeacher: string;
+  date: string;
+  round: number;
+  totalMarks: number;
+}
+
+interface QuestionBase {
+  questionId: string;
+  qNumber: number;
+  type: QuestionType;
+  descriptor: string;
+  subtopicName: string;
+  maxMarks: number;
+}
+
+export interface ClassQuestionRow extends QuestionBase {
+  averagePercent: number;
+  bin: BinColor;
+  binCounts: BinCounts;
+  notAttempted: number;
+  reteachStudents: { studentId: string; name: string; bin: ReteachBin }[];
+  wholeClass: boolean;
+  allocatedSeconds: number;
+  averageSeconds: number;
+  commonError: string;
+}
+
+export interface ClassTopicSection {
+  topicId: string;
+  topicName: string;
+  averagePercent: number;
+  bin: BinColor;
+  binCounts: BinCounts;
+  rows: ClassQuestionRow[];
+  footer: {
+    questionsToReteach: number;
+    peerReady: number;
+    notAttempted: number;
+    marksLost: number;
+    marksLostNote: string;
+  };
+}
+
+export type ReteachBin = 'ORANGE' | 'PINK';
+
+export interface BandStudent {
+  studentId: string;
+  name: string;
+  rollNumber: string;
+  pink: number[];
+  orange: number[];
+}
+
+export interface ClassActionPlanReport {
+  header: ActionPlanHeader;
+  submitted: number;
+  totalStudents: number;
+  classAveragePercent: number;
+  binCounts: BinCounts;
+  topics: ClassTopicSection[];
+  startHere: { topicName: string; averagePercent: number; bin: BinColor; action: string }[];
+  footer: {
+    questionsToReteach: number;
+    topicsToReteach: number;
+    peerReady: number;
+    notAttempted: number;
+    marksLost: number;
+    marksLostNote: string;
+  };
+  bandStudents: Record<ReteachBin, BandStudent[]>;
+  clearOfReteach: number;
+}
+
+export interface StudentQuestionRow extends QuestionBase {
+  marksObtained: number;
+  bin: BinColor;
+  action: string;
+  attempted: boolean;
+  classAveragePercent: number;
+}
+
+export interface StudentTopicSection {
+  topicId: string;
+  topicName: string;
+  earned: number;
+  possible: number;
+  averagePercent: number;
+  bin: BinColor;
+  binCounts: BinCounts;
+  rows: StudentQuestionRow[];
+}
+
+export interface StudentActionPlanReport {
+  header: ActionPlanHeader & {
+    studentPaperId: string;
+    studentId: string;
+    studentName: string;
+    rollNumber: string;
+    totalEarned: number;
+    totalPossible: number;
+    percent: number;
+    classAveragePercent: number;
+    submitted: boolean;
+  };
+  binCounts: BinCounts;
+  topics: StudentTopicSection[];
+  focus: { topicName: string; averagePercent: number; bin: BinColor; action: string }[];
+  footer: {
+    topicsMastered: number;
+    topicsToReteach: number;
+    notAttempted: number;
+    marksWaiting: number;
+    marksWaitingNote: string;
+  };
+}
+
+export interface ClassPlanOption {
+  paperId: string;
+  title: string;
+  subject: string;
+  mode: PaperMode;
+  date: string;
+  classAveragePercent: number;
+  submitted: number;
+  totalStudents: number;
+  binCounts: BinCounts;
+}
+
+export interface StudentPlanOption {
+  studentPaperId: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  percent: number;
+  submitted: boolean;
+  binCounts: BinCounts;
+}
+
+const emptyCounts = (): BinCounts => ({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 });
+
+function addCounts(into: BinCounts, from: BinCounts): void {
+  for (const bin of BIN_ORDER) into[bin] += from[bin];
+}
+
+const totalOf = (counts: BinCounts): number => BIN_ORDER.reduce((sum, b) => sum + counts[b], 0);
+
+export function medianBin(counts: BinCounts): BinColor {
+  const total = totalOf(counts);
+  if (total === 0) return 'PINK';
+  let seen = 0;
+  for (const bin of BIN_ORDER) {
+    seen += counts[bin];
+    if (seen * 2 >= total) return bin;
+  }
+  return 'PINK';
+}
+
+const marksFor = (question: MockQuestion, bin: BinColor): number =>
+  Math.round(question.maxMarks * BIN_MARK_FRACTION[bin]);
+
+const marksAt = (maxMarks: number, bin: BinColor): number =>
+  Math.round(maxMarks * BIN_MARK_FRACTION[bin]);
+
+const percent = (earned: number, possible: number): number =>
+  possible > 0 ? Math.round((earned / possible) * 100) : 0;
+
+export function largestRemainder(weights: number[], total: number): number[] {
+  const sum = weights.reduce((s, w) => s + w, 0);
+  if (sum <= 0 || total <= 0) return weights.map(() => 0);
+  const exact = weights.map((w) => (w / sum) * total);
+  const whole = exact.map((e) => Math.floor(e));
+  let left = total - whole.reduce((s, w) => s + w, 0);
+  const byRemainder = exact.map((e, i) => ({ i, rest: e % 1 })).sort((a, b) => b.rest - a.rest);
+  for (const { i } of byRemainder) {
+    if (left <= 0) break;
+    whole[i] += 1;
+    left -= 1;
+  }
+  return whole;
+}
+
+export const paperCodeFor = (paperId: string): string =>
+  String(pick(`${paperId}:code`, 1, 999999)).padStart(6, '0');
+
+function paperRoster(paper: MockPaper): MockStudent[] {
+  const classroomId =
+    paper.classroomId ??
+    CLASSROOMS.find((c) => c.board === paper.board && c.grade === paper.grade)?.id ??
+    null;
+  const rostered = classroomId ? STUDENTS.filter((s) => s.classroomId === classroomId) : [];
+  return rostered.length > 0 ? rostered : STUDENTS.slice(0, 20);
+}
+
+function classroomOf(paper: MockPaper) {
+  return (
+    CLASSROOMS.find((c) => c.id === paper.classroomId) ??
+    CLASSROOMS.find((c) => c.board === paper.board && c.grade === paper.grade) ??
+    CLASSROOMS[0]
+  );
+}
+
+function headerFor(paper: MockPaper): ActionPlanHeader {
+  const classroom = classroomOf(paper);
+  const forSubject = classroom.scope.find((s) => s.subjectId === paper.subjectId);
+  return {
+    paperId: paper.id,
+    paperCode: paperCodeFor(paper.id),
+    paperTitle: paper.title,
+    subject: paper.subjectName,
+    board: paper.board,
+    grade: paper.grade,
+    mode: paper.mode,
+    gradeSection: `Grade ${gradeLabel(paper.grade)} · ${classroom.section}`,
+    className: classroom.name,
+    principal: STAFF.find((s) => s.role === 'SCHOOL_ADMIN')?.name ?? '—',
+    classTeacher:
+      classroom.scope.find((s) => s.membershipId === CLASS_TEACHER_OF[classroom.id])?.teacherName ??
+      '—',
+    subjectTeacher: forSubject?.teacherName ?? '—',
+    date: paper.createdAt,
+    round: 1,
+    totalMarks: paper.totalMarks,
+  };
+}
+
+interface Slot {
+  question: MockQuestion;
+  index: number;
+  topicId: string;
+  topicName: string;
+  subtopicName: string;
+}
+
+function slotsOf(paper: MockPaper): Slot[] {
+  return paper.questionIds.map((qid, index) => {
+    const question = questionById.get(qid)!;
+    const subtopic = subtopicById.get(question.subtopicId)!;
+    const chapter = chapterById.get(subtopic.chapterId)!;
+    return {
+      question,
+      index,
+      topicId: chapter.id,
+      topicName: chapter.name,
+      subtopicName: subtopic.name,
+    };
+  });
+}
+
+function byStrength<T extends { averagePercent: number; bin: BinColor }>(a: T, b: T): number {
+  return b.averagePercent - a.averagePercent || BIN_ORDER.indexOf(a.bin) - BIN_ORDER.indexOf(b.bin);
+}
+
+function groupByTopic<R>(
+  slots: Slot[],
+  rows: R[],
+): { topicId: string; topicName: string; rows: R[] }[] {
+  const groups = new Map<string, { topicId: string; topicName: string; rows: R[] }>();
+  slots.forEach((slot, i) => {
+    const group = groups.get(slot.topicId) ?? {
+      topicId: slot.topicId,
+      topicName: slot.topicName,
+      rows: [],
+    };
+    group.rows.push(rows[i]);
+    groups.set(slot.topicId, group);
+  });
+  return [...groups.values()];
+}
+
+function earnedFrom(counts: BinCounts, maxMarks: number): number {
+  return BIN_ORDER.reduce((sum, bin) => sum + counts[bin] * marksAt(maxMarks, bin), 0);
+}
+
+function classStatsFor(slot: Slot, roster: MockStudent[]) {
+  const binCounts = emptyCounts();
+  const reteachStudents: { studentId: string; name: string; bin: ReteachBin }[] = [];
+  let notAttempted = 0;
+  let secondsSpent = 0;
+
+  for (const student of roster) {
+    if (!answeredQuestion(student, slot.index, slot.question.id)) {
+      notAttempted += 1;
+      continue;
+    }
+    const bin = binFor(student.id, slot.question.id);
+    binCounts[bin] += 1;
+    secondsSpent += secondsSpentOn(student.id, slot.question.id);
+    if (bin === 'ORANGE' || bin === 'PINK') {
+      reteachStudents.push({ studentId: student.id, name: student.name, bin });
+    }
+  }
+
+  const attempted = totalOf(binCounts);
+  const earned = earnedFrom(binCounts, slot.question.maxMarks);
+  const possible = attempted * slot.question.maxMarks;
+
+  return {
+    binCounts,
+    earned,
+    possible,
+    notAttempted,
+    reteachStudents,
+    averagePercent: percent(earned, possible),
+    averageSeconds: attempted > 0 ? Math.round(secondsSpent / attempted) : 0,
+    wholeClass: attempted > 0 && (binCounts.ORANGE + binCounts.PINK) * 2 >= attempted,
+  };
+}
+
+export function buildClassActionPlan(paperId: string): ClassActionPlanReport | null {
+  const paper = paperById.get(paperId);
+  if (!paper) return null;
+
+  const roster = paperRoster(paper);
+  const slots = slotsOf(paper);
+
+  const rows: ClassQuestionRow[] = slots.map((slot) => {
+    const stats = classStatsFor(slot, roster);
+    const bin = medianBin(stats.binCounts);
+    return {
+      questionId: slot.question.id,
+      qNumber: slot.index + 1,
+      type: slot.question.type,
+      descriptor: DESCRIPTOR[slot.question.type],
+      subtopicName: slot.subtopicName,
+      maxMarks: slot.question.maxMarks,
+      averagePercent: stats.averagePercent,
+      bin,
+      binCounts: stats.binCounts,
+      notAttempted: stats.notAttempted,
+      reteachStudents: stats.reteachStudents,
+      wholeClass: stats.wholeClass,
+      allocatedSeconds: slot.question.allocatedSeconds,
+      averageSeconds: stats.averageSeconds,
+      commonError: slot.question.commonErrors[0]?.description ?? '',
+    };
+  });
+
+  const topics: ClassTopicSection[] = groupByTopic(slots, rows)
+    .map((group) => {
+      const binCounts = emptyCounts();
+      let earned = 0;
+      let possible = 0;
+      for (const row of group.rows) {
+        addCounts(binCounts, row.binCounts);
+        earned += earnedFrom(row.binCounts, row.maxMarks);
+        possible += totalOf(row.binCounts) * row.maxMarks;
+      }
+      const chapterMaxMarks = group.rows.reduce((sum, row) => sum + row.maxMarks, 0);
+      const marksLost = roster.length ? Math.round((possible - earned) / roster.length) : 0;
+      return {
+        topicId: group.topicId,
+        topicName: group.topicName,
+        averagePercent: percent(earned, possible),
+        bin: medianBin(binCounts),
+        binCounts,
+        rows: [...group.rows].sort(byStrength),
+        footer: {
+          questionsToReteach: group.rows.filter((r) => isReteach(r.bin)).length,
+          peerReady: group.rows.filter((r) => r.binCounts.GREEN > 0).length,
+          notAttempted: group.rows.reduce((sum, r) => sum + r.notAttempted, 0),
+          marksLost,
+          marksLostNote: marksLost
+            ? `${marksLost} of ${chapterMaxMarks} marks per student are still on the table in this chapter.`
+            : 'Nothing left on the table — this class has this chapter.',
+        },
+      };
+    })
+    .sort(byStrength);
+
+  const binCounts = emptyCounts();
+  for (const topic of topics) addCounts(binCounts, topic.binCounts);
+
+  let earned = 0;
+  let possible = 0;
+  for (const row of rows) {
+    earned += earnedFrom(row.binCounts, row.maxMarks);
+    possible += totalOf(row.binCounts) * row.maxMarks;
+  }
+
+  const marksLost = roster.length ? Math.round((possible - earned) / roster.length) : 0;
+  const weakest = topics.filter((t) => isReteach(t.bin));
+  const bandStudents = splitByBand(rows, roster);
+
+  return {
+    header: headerFor(paper),
+    submitted: roster.filter((student) => submittedPaper(student, paper.id)).length,
+    totalStudents: roster.length,
+    classAveragePercent: percent(earned, possible),
+    binCounts,
+    topics,
+    startHere: (weakest.length > 0 ? weakest : topics.slice(-2))
+      .slice(-3)
+      .reverse()
+      .map((t) => ({
+        topicName: t.topicName,
+        averagePercent: t.averagePercent,
+        bin: t.bin,
+        action: BAND_ACTION[t.bin],
+      })),
+    footer: {
+      questionsToReteach: rows.filter((r) => isReteach(r.bin)).length,
+      topicsToReteach: weakest.length,
+      peerReady: rows.filter((r) => r.binCounts.GREEN > 0).length,
+      notAttempted: rows.reduce((sum, r) => sum + r.notAttempted, 0),
+      marksLost,
+      marksLostNote: marksLost
+        ? `${marksLost} of ${paper.totalMarks} marks per student are still on the table.`
+        : 'Nothing left on the table — this class has the whole paper.',
+    },
+    bandStudents,
+    clearOfReteach: roster.length - bandStudents.PINK.length - bandStudents.ORANGE.length,
+  };
+}
+
+function splitByBand(
+  rows: ClassQuestionRow[],
+  roster: MockStudent[],
+): ClassActionPlanReport['bandStudents'] {
+  const byStudent = new Map<string, BandStudent>();
+  for (const row of [...rows].sort((a, b) => a.qNumber - b.qNumber)) {
+    for (const s of row.reteachStudents) {
+      const entry = byStudent.get(s.studentId) ?? {
+        studentId: s.studentId,
+        name: s.name,
+        rollNumber: roster.find((r) => r.id === s.studentId)?.rollNumber ?? '—',
+        pink: [],
+        orange: [],
+      };
+      (s.bin === 'PINK' ? entry.pink : entry.orange).push(row.qNumber);
+      byStudent.set(s.studentId, entry);
+    }
+  }
+  const all = [...byStudent.values()];
+  const order = (key: 'pink' | 'orange') => (a: BandStudent, b: BandStudent) =>
+    b[key].length - a[key].length || a.rollNumber.localeCompare(b.rollNumber);
+  return {
+    PINK: all.filter((s) => s.pink.length > 0).sort(order('pink')),
+    ORANGE: all.filter((s) => s.pink.length === 0).sort(order('orange')),
+  };
+}
+
+export interface ClassOnQuestion {
+  reached: number;
+  droppedMarks: number;
+  steps: { step: string; marks: number; lostBy: number }[];
+  mistakes: { description: string; frequency: number }[];
+}
+
+export function classOnQuestion(paperId: string, questionId: string): ClassOnQuestion | null {
+  const question = questionById.get(questionId);
+  const row = buildClassActionPlan(paperId)
+    ?.topics.flatMap((t) => t.rows)
+    .find((r) => r.questionId === questionId);
+  if (!question || !row) return null;
+
+  let upTo = 0;
+  const steps = question.markingScheme.map((s) => {
+    upTo += s.marks;
+    const lostBy = BIN_ORDER.reduce(
+      (n, bin) => n + (marksAt(question.maxMarks, bin) < upTo ? row.binCounts[bin] : 0),
+      0,
+    );
+    return { ...s, lostBy };
+  });
+
+  const droppedMarks = steps.at(-1)?.lostBy ?? 0;
+  const split = largestRemainder(
+    question.commonErrors.map((e) => e.frequency),
+    droppedMarks,
+  );
+
+  return {
+    reached: totalOf(row.binCounts),
+    droppedMarks,
+    steps,
+    mistakes: question.commonErrors.map((e, i) => ({
+      description: e.description,
+      frequency: split[i],
+    })),
+  };
+}
+
+export function buildStudentActionPlan(spId: string): StudentActionPlanReport | null {
+  const sp = getStudentPaper(spId);
+  if (!sp) return null;
+  const paper = paperById.get(sp.paperId);
+  if (!paper) return null;
+
+  const student = studentById.get(sp.studentId);
+  const slots = slotsOf(paper);
+  const classRoster = student ? paperRoster(paper) : [];
+
+  const rows: StudentQuestionRow[] = slots.map((slot) => {
+    const attempted = student ? answeredQuestion(student, slot.index, slot.question.id) : true;
+    const bin = binFor(sp.studentId, slot.question.id);
+    return {
+      questionId: slot.question.id,
+      qNumber: slot.index + 1,
+      type: slot.question.type,
+      descriptor: DESCRIPTOR[slot.question.type],
+      subtopicName: slot.subtopicName,
+      maxMarks: slot.question.maxMarks,
+      marksObtained: attempted ? marksFor(slot.question, bin) : 0,
+      bin,
+      action: BAND_ACTION[bin],
+      attempted,
+      classAveragePercent: classRoster.length ? classStatsFor(slot, classRoster).averagePercent : 0,
+    };
+  });
+
+  const topics: StudentTopicSection[] = groupByTopic(slots, rows)
+    .map((group) => {
+      const binCounts = emptyCounts();
+      let earned = 0;
+      let possible = 0;
+      for (const row of group.rows) {
+        if (!row.attempted) continue;
+        binCounts[row.bin] += 1;
+        earned += row.marksObtained;
+        possible += row.maxMarks;
+      }
+      return {
+        topicId: group.topicId,
+        topicName: group.topicName,
+        earned,
+        possible,
+        averagePercent: percent(earned, possible),
+        bin: medianBin(binCounts),
+        binCounts,
+        rows: [...group.rows].sort(
+          (a, b) =>
+            Number(b.attempted) - Number(a.attempted) ||
+            BIN_ORDER.indexOf(a.bin) - BIN_ORDER.indexOf(b.bin) ||
+            a.qNumber - b.qNumber,
+        ),
+      };
+    })
+    .sort(byStrength);
+
+  const binCounts = emptyCounts();
+  for (const row of rows) if (row.attempted) binCounts[row.bin] += 1;
+
+  const totalEarned = rows.reduce((sum, r) => sum + r.marksObtained, 0);
+  const totalPossible = rows.reduce((sum, r) => sum + (r.attempted ? r.maxMarks : 0), 0);
+  const marksWaiting = paper.totalMarks - totalEarned;
+  const classPlan = buildClassActionPlan(paper.id);
+  const focus = topics.filter((t) => isReteach(t.bin));
+
+  return {
+    header: {
+      ...headerFor(paper),
+      studentPaperId: sp.id,
+      studentId: sp.studentId,
+      studentName: student?.name ?? 'Student',
+      rollNumber: student?.rollNumber ?? '—',
+      totalEarned,
+      totalPossible,
+      percent: percent(totalEarned, totalPossible),
+      classAveragePercent: classPlan?.classAveragePercent ?? 0,
+      submitted: student ? submittedPaper(student, paper.id) : true,
+    },
+    binCounts,
+    topics,
+    focus: (focus.length > 0 ? focus : topics.slice(-2))
+      .slice(-3)
+      .reverse()
+      .map((t) => ({
+        topicName: t.topicName,
+        averagePercent: t.averagePercent,
+        bin: t.bin,
+        action: BAND_ACTION[t.bin],
+      })),
+    footer: {
+      topicsMastered: topics.filter((t) => t.bin === 'GREEN' || t.bin === 'PURPLE').length,
+      topicsToReteach: focus.length,
+      notAttempted: rows.filter((r) => !r.attempted).length,
+      marksWaiting,
+      marksWaitingNote: marksWaiting
+        ? `Clear these on the first attempt and ${marksWaiting} mark${marksWaiting === 1 ? '' : 's'} come back.`
+        : 'Nothing left on the table — every mark in this paper is theirs.',
+    },
+  };
+}
+
+export function listClassPlans(
+  board: Board,
+  grade: Grade,
+  subjectIds?: Set<string>,
+): ClassPlanOption[] {
+  const published = PUBLISHED_PAPERS.filter((p) => p.board === board && p.grade === grade);
+  const seeded = papersFor(board, grade).filter((p) => !published.some((q) => q.id === p.id));
+  return [...published, ...seeded]
+    .filter((paper) => !subjectIds || subjectIds.has(paper.subjectId))
+    .map((paper): ClassPlanOption | null => {
+      const plan = buildClassActionPlan(paper.id);
+      if (!plan) return null;
+      return {
+        paperId: paper.id,
+        title: paper.title,
+        subject: paper.subjectName,
+        mode: paper.mode,
+        date: paper.createdAt,
+        classAveragePercent: plan.classAveragePercent,
+        submitted: plan.submitted,
+        totalStudents: plan.totalStudents,
+        binCounts: plan.binCounts,
+      };
+    })
+    .filter((o): o is ClassPlanOption => o !== null)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const RETEACH_SHARE = 0.4;
+
+const CAN_TEACH: BinColor[] = ['GREEN', 'PURPLE'];
+
+const CAN_LEARN: BinColor[] = ['BLUE', 'ORANGE'];
+
+export interface PairedQuestion {
+  questionId: string;
+  qNumber: number;
+  subtopicName: string;
+}
+
+export interface PeerPair {
+  learnerId: string;
+  learnerName: string;
+  mentorId: string;
+  mentorName: string;
+  questions: PairedQuestion[];
+  uncovered: PairedQuestion[];
+}
+
+export interface PairingPlan {
+  paperId: string;
+  pairs: PeerPair[];
+  reteachQuestions: (PairedQuestion & { orangePercent: number })[];
+  unpaired: { studentId: string; studentName: string; questions: number }[];
+}
+
+export function buildPeerPairing(paperId: string): PairingPlan | null {
+  const paper = paperById.get(paperId);
+  if (!paper) return null;
+
+  const slots = slotsOf(paper);
+  const roster = paperRoster(paper);
+  const named = (slot: Slot): PairedQuestion => ({
+    questionId: slot.question.id,
+    qNumber: slot.index + 1,
+    subtopicName: slot.subtopicName,
+  });
+
+  const binAt = (student: MockStudent, slot: Slot): BinColor | null =>
+    answeredQuestion(student, slot.index, slot.question.id)
+      ? binFor(student.id, slot.question.id)
+      : null;
+
+  const reteachQuestions: PairingPlan['reteachQuestions'] = [];
+  const pairable: Slot[] = [];
+
+  for (const slot of slots) {
+    let attempted = 0;
+    let orange = 0;
+    for (const student of roster) {
+      const bin = binAt(student, slot);
+      if (!bin) continue;
+      attempted += 1;
+      if (bin === 'ORANGE') orange += 1;
+    }
+    const share = attempted > 0 ? orange / attempted : 0;
+    if (share >= RETEACH_SHARE) {
+      reteachQuestions.push({ ...named(slot), orangePercent: Math.round(share * 100) });
+    } else {
+      pairable.push(slot);
+    }
+  }
+
+  const mentorsFor = new Map<string, MockStudent[]>();
+  for (const slot of pairable) {
+    mentorsFor.set(
+      slot.question.id,
+      roster.filter((s) => {
+        const bin = binAt(s, slot);
+        return bin !== null && CAN_TEACH.includes(bin);
+      }),
+    );
+  }
+
+  const load = new Map<string, number>();
+  const pairs: PeerPair[] = [];
+  const unpaired: PairingPlan['unpaired'] = [];
+
+  const owedBy = (student: MockStudent) =>
+    pairable
+      .filter((slot) => {
+        const bin = binAt(student, slot);
+        return bin !== null && CAN_LEARN.includes(bin);
+      })
+      .sort((a, b) => {
+        const rank = (slot: Slot) => (binAt(student, slot) === 'ORANGE' ? 0 : 1);
+        return rank(a) - rank(b) || a.index - b.index;
+      });
+
+  for (const learner of roster) {
+    const owed = owedBy(learner);
+    if (owed.length === 0) continue;
+
+    const coverage = new Map<string, Slot[]>();
+    for (const slot of owed) {
+      for (const mentor of mentorsFor.get(slot.question.id) ?? []) {
+        if (mentor.id === learner.id) continue;
+        coverage.set(mentor.id, [...(coverage.get(mentor.id) ?? []), slot]);
+      }
+    }
+
+    if (coverage.size === 0) {
+      unpaired.push({
+        studentId: learner.id,
+        studentName: learner.name,
+        questions: owed.length,
+      });
+      continue;
+    }
+
+    const [mentorId, covered] = [...coverage.entries()].sort(
+      (a, b) =>
+        b[1].length - a[1].length ||
+        (load.get(a[0]) ?? 0) - (load.get(b[0]) ?? 0) ||
+        a[0].localeCompare(b[0]),
+    )[0];
+
+    const mentor = roster.find((s) => s.id === mentorId)!;
+    load.set(mentorId, (load.get(mentorId) ?? 0) + 1);
+
+    const coveredIds = new Set(covered.map((slot) => slot.question.id));
+    pairs.push({
+      learnerId: learner.id,
+      learnerName: learner.name,
+      mentorId,
+      mentorName: mentor.name,
+      questions: covered.map(named),
+      uncovered: owed.filter((slot) => !coveredIds.has(slot.question.id)).map(named),
+    });
+  }
+
+  return { paperId, pairs, reteachQuestions, unpaired };
+}
+
+export interface StrugglerTopic {
+  topicId: string;
+  topicName: string;
+  papers: number;
+  opportunities: number;
+  questions: number;
+}
+
+export const RECUR_SHARE = 0.8;
+
+export const MOST_ATTENTION_LIMIT = 6;
+
+export const NEEDS_TEACHER_SHARE = 0.25;
+
+export function bandShare(counts: BinCounts, bin: BinColor): number {
+  const attempted = totalOf(counts);
+  return attempted === 0 ? 0 : counts[bin] / attempted;
+}
+
+export interface RepeatStruggler {
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  papersSat: number;
+  averagePercent: number;
+  repeatTopics: StrugglerTopic[];
+  reteachQuestions: number;
+}
+
+export function listRepeatStrugglers(
+  board: Board,
+  grade: Grade,
+  subjectIds?: Set<string>,
+): RepeatStruggler[] {
+  return [...tallyRepeats(board, grade, subjectIds).values()]
+    .map((tally): RepeatStruggler => ({
+      studentId: tally.student.id,
+      studentName: tally.student.name,
+      rollNumber: tally.student.rollNumber,
+      papersSat: tally.papersSat,
+      averagePercent: percent(tally.earned, tally.possible),
+      reteachQuestions: tally.reteachQuestions,
+      repeatTopics: recurringTopics(tally),
+    }))
+    .filter((row) => row.repeatTopics.length > 0)
+    .sort(
+      (a, b) =>
+        b.repeatTopics.length - a.repeatTopics.length ||
+        b.reteachQuestions - a.reteachQuestions ||
+        a.averagePercent - b.averagePercent,
+    )
+    .slice(0, MOST_ATTENTION_LIMIT);
+}
+
+export function repeatTopicsFor(
+  studentId: string,
+  board: Board,
+  grade: Grade,
+  subjectIds?: Set<string>,
+): StrugglerTopic[] {
+  const tally = tallyRepeats(board, grade, subjectIds).get(studentId);
+  return tally ? recurringTopics(tally) : [];
+}
+
+interface RepeatTally {
+  student: MockStudent;
+  papersSat: number;
+  earned: number;
+  possible: number;
+  reteachQuestions: number;
+  topics: Map<string, StrugglerTopic>;
+  opportunities: Map<string, number>;
+}
+
+function recurringTopics(tally: RepeatTally): StrugglerTopic[] {
+  return [...tally.topics.values()]
+    .map((topic) => ({ ...topic, opportunities: tally.opportunities.get(topic.topicId) ?? 0 }))
+    .filter((topic) => topic.papers > 1 && topic.papers >= topic.opportunities * RECUR_SHARE)
+    .sort((a, b) => b.papers - a.papers || b.questions - a.questions);
+}
+
+function tallyRepeats(
+  board: Board,
+  grade: Grade,
+  subjectIds?: Set<string>,
+): Map<string, RepeatTally> {
+  const byStudent = new Map<string, RepeatTally>();
+
+  for (const paper of papersFor(board, grade)) {
+    if (subjectIds && !subjectIds.has(paper.subjectId)) continue;
+    const slots = slotsOf(paper);
+
+    for (const student of paperRoster(paper)) {
+      const tally = byStudent.get(student.id) ?? {
+        student,
+        papersSat: 0,
+        earned: 0,
+        possible: 0,
+        reteachQuestions: 0,
+        topics: new Map<string, StrugglerTopic>(),
+        opportunities: new Map<string, number>(),
+      };
+      tally.papersSat += 1;
+
+      const askedThisPaper = new Map<string, number>();
+      const wrongThisPaper = new Map<string, number>();
+
+      for (const slot of slots) {
+        if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
+        askedThisPaper.set(slot.topicId, (askedThisPaper.get(slot.topicId) ?? 0) + 1);
+        const bin = binFor(student.id, slot.question.id);
+        tally.earned += marksFor(slot.question, bin);
+        tally.possible += slot.question.maxMarks;
+        if (!isReteach(bin)) continue;
+
+        tally.reteachQuestions += 1;
+        wrongThisPaper.set(slot.topicId, (wrongThisPaper.get(slot.topicId) ?? 0) + 1);
+        const topic = tally.topics.get(slot.topicId) ?? {
+          topicId: slot.topicId,
+          topicName: slot.topicName,
+          papers: 0,
+          opportunities: 0,
+          questions: 0,
+        };
+        topic.questions += 1;
+        tally.topics.set(slot.topicId, topic);
+      }
+
+      for (const [topicId, asked] of askedThisPaper) {
+        tally.opportunities.set(topicId, (tally.opportunities.get(topicId) ?? 0) + 1);
+
+        const wrong = wrongThisPaper.get(topicId) ?? 0;
+        if (wrong * 2 >= asked) tally.topics.get(topicId)!.papers += 1;
+      }
+      byStudent.set(student.id, tally);
+    }
+  }
+
+  return byStudent;
+}
+
+export function listStudentPlans(paperId: string): StudentPlanOption[] {
+  const paper = paperById.get(paperId);
+  if (!paper) return [];
+  const slots = slotsOf(paper);
+
+  return paperRoster(paper)
+    .map((student): StudentPlanOption => {
+      const binCounts = emptyCounts();
+      let earned = 0;
+      let possible = 0;
+      for (const slot of slots) {
+        if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
+        const bin = binFor(student.id, slot.question.id);
+        binCounts[bin] += 1;
+        earned += marksFor(slot.question, bin);
+        possible += slot.question.maxMarks;
+      }
+      return {
+        studentPaperId: isLivePaper(paper.id)
+          ? liveSessionId(student.id, paper.id)
+          : studentPaperId(student.id, paper.id),
+        studentId: student.id,
+        studentName: student.name,
+        rollNumber: student.rollNumber,
+        percent: percent(earned, possible),
+        submitted: submittedPaper(student, paper.id),
+        binCounts,
+      };
+    })
+    .sort((a, b) => a.percent - b.percent || a.rollNumber.localeCompare(b.rollNumber));
+}
+
+export interface PtmTopicProgress {
+  topicId: string;
+  topicName: string;
+  subject: string;
+  start: BinColor;
+  end: BinColor;
+  papers: number;
+}
+
+export interface PtmPressurePoint {
+  kind: 'recurring' | 'time';
+  topicName: string;
+  subject: string;
+  detail: string;
+}
+
+export interface PtmReport {
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  gradeSection: string;
+  board: Board;
+  grade: Grade;
+  termStart: string | null;
+  termEnd: string | null;
+  scopedTo: string[] | null;
+  papersSat: number;
+  averagePercent: number;
+  binCounts: BinCounts;
+  bySubject: {
+    subject: string;
+    papers: number;
+    averagePercent: number;
+    firstPercent: number;
+    lastPercent: number;
+    binCounts: BinCounts;
+  }[];
+  progress: PtmTopicProgress[];
+  strengths: { topicId: string; topicName: string; subject: string }[];
+  growth: { topicId: string; topicName: string; subject: string; questions: number }[];
+  pressurePoints: PtmPressurePoint[];
+  nextSteps: string[];
+  effort: { totalHours: number; avgSessionMin: number; daysPerWeek: number };
+}
+
+const TIME_PRESSURE_SHARE = 0.5;
+const TIME_PRESSURE_MIN = 3;
+
+export function buildPtmReport(studentId: string, subjectIds?: Set<string>): PtmReport | null {
+  const student = studentById.get(studentId);
+  if (!student) return null;
+
+  const papers = papersFor(student.board, student.grade)
+    .filter((p) => !subjectIds || subjectIds.has(p.subjectId))
+    .filter((p) => paperRoster(p).some((s) => s.id === student.id))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  const binCounts = emptyCounts();
+  let earned = 0;
+  let possible = 0;
+
+  const subjects = new Map<
+    string,
+    { papers: number; earned: number; possible: number; percents: number[]; binCounts: BinCounts }
+  >();
+  const topicRuns = new Map<string, { topicName: string; subject: string; bands: BinColor[] }>();
+  const reteachByTopic = new Map<string, number>();
+  const timeByTopic = new Map<
+    string,
+    { topicName: string; subject: string; over: number; reached: number }
+  >();
+
+  for (const paper of papers) {
+    const perTopic = new Map<string, BinCounts>();
+    let paperEarned = 0;
+    let paperPossible = 0;
+    const subject = subjects.get(paper.subjectName) ?? {
+      papers: 0,
+      earned: 0,
+      possible: 0,
+      percents: [],
+      binCounts: emptyCounts(),
+    };
+
+    for (const slot of slotsOf(paper)) {
+      if (!answeredQuestion(student, slot.index, slot.question.id)) continue;
+      const bin = binFor(student.id, slot.question.id);
+      binCounts[bin] += 1;
+      subject.binCounts[bin] += 1;
+      paperEarned += marksFor(slot.question, bin);
+      paperPossible += slot.question.maxMarks;
+
+      const counts = perTopic.get(slot.topicId) ?? emptyCounts();
+      counts[bin] += 1;
+      perTopic.set(slot.topicId, counts);
+
+      if (isReteach(bin)) {
+        reteachByTopic.set(slot.topicId, (reteachByTopic.get(slot.topicId) ?? 0) + 1);
+      }
+      const time = timeByTopic.get(slot.topicId) ?? {
+        topicName: slot.topicName,
+        subject: paper.subjectName,
+        over: 0,
+        reached: 0,
+      };
+      time.reached += 1;
+      if (ranOverTime(bin)) time.over += 1;
+      timeByTopic.set(slot.topicId, time);
+    }
+
+    if (paperPossible === 0) continue;
+    earned += paperEarned;
+    possible += paperPossible;
+    subject.papers += 1;
+    subject.earned += paperEarned;
+    subject.possible += paperPossible;
+    subject.percents.push(percent(paperEarned, paperPossible));
+    subjects.set(paper.subjectName, subject);
+
+    for (const [topicId, counts] of perTopic) {
+      const run = topicRuns.get(topicId) ?? {
+        topicName: chapterById.get(topicId)?.name ?? '',
+        subject: paper.subjectName,
+        bands: [],
+      };
+      run.bands.push(medianBin(counts));
+      topicRuns.set(topicId, run);
+    }
+  }
+
+  const progress: PtmTopicProgress[] = [...topicRuns]
+    .filter(([, run]) => run.bands.length > 1)
+    .map(([topicId, run]) => ({
+      topicId,
+      topicName: run.topicName,
+      subject: run.subject,
+      start: run.bands[0],
+      end: run.bands.at(-1)!,
+      papers: run.bands.length,
+    }))
+    .sort(
+      (a, b) =>
+        a.subject.localeCompare(b.subject) || BIN_ORDER.indexOf(a.end) - BIN_ORDER.indexOf(b.end),
+    );
+
+  const strengths = progress
+    .filter((t) => t.end === 'GREEN' || t.end === 'PURPLE')
+    .slice(0, 3)
+    .map(({ topicId, topicName, subject }) => ({ topicId, topicName, subject }));
+
+  const growth = [...reteachByTopic]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([topicId, questions]) => ({
+      topicId,
+      topicName: topicRuns.get(topicId)?.topicName ?? chapterById.get(topicId)?.name ?? '',
+      subject: topicRuns.get(topicId)?.subject ?? '',
+      questions,
+    }));
+
+  const recurring = repeatTopicsFor(student.id, student.board, student.grade, subjectIds);
+  const subjectOf = (topicId: string) => topicRuns.get(topicId)?.subject ?? '';
+  const pressurePoints: PtmPressurePoint[] = [
+    ...recurring.map((t) => ({
+      kind: 'recurring' as const,
+      topicName: t.topicName,
+      subject: subjectOf(t.topicId),
+      detail: `Went wrong in ${t.papers} of the ${t.opportunities} papers that asked it.`,
+    })),
+    ...[...timeByTopic.values()]
+      .filter((t) => t.reached >= TIME_PRESSURE_MIN && t.over >= t.reached * TIME_PRESSURE_SHARE)
+      .sort((a, b) => b.over / b.reached - a.over / a.reached)
+      .slice(0, 3)
+      .map((t) => ({
+        kind: 'time' as const,
+        topicName: t.topicName,
+        subject: t.subject,
+        detail: `Ran past the time on ${t.over} of ${t.reached} questions.`,
+      })),
+  ];
+
+  const first = student.name.split(' ')[0];
+  const nextSteps = [
+    ...recurring
+      .slice(0, 2)
+      .map(
+        (t) =>
+          `Rebuild ${t.topicName} from the basics — the scaffold first, then the topic tutor. It has come back in ${t.papers} papers.`,
+      ),
+    ...pressurePoints
+      .filter((p) => p.kind === 'time')
+      .slice(0, 1)
+      .map((p) => `Timed practice on ${p.topicName}: the method is there, the speed is not yet.`),
+    ...strengths
+      .slice(0, 1)
+      .map(
+        (s) =>
+          `Keep ${s.topicName} warm with one practice set a week — it is ${first}’s strongest topic.`,
+      ),
+  ];
+
+  return {
+    studentId: student.id,
+    studentName: student.name,
+    rollNumber: student.rollNumber,
+    gradeSection: `Grade ${student.grade === 'TEN' ? '10' : '12'} · ${student.section}`,
+    board: student.board,
+    grade: student.grade,
+    termStart: papers[0]?.createdAt ?? null,
+    termEnd: papers.at(-1)?.createdAt ?? null,
+    scopedTo: subjectIds ? [...subjects.keys()].sort() : null,
+    papersSat: [...subjects.values()].reduce((s, x) => s + x.papers, 0),
+    averagePercent: percent(earned, possible),
+    binCounts,
+    bySubject: [...subjects]
+      .map(([subject, s]) => ({
+        subject,
+        papers: s.papers,
+        averagePercent: percent(s.earned, s.possible),
+        firstPercent: s.percents[0] ?? 0,
+        lastPercent: s.percents.at(-1) ?? 0,
+        binCounts: s.binCounts,
+      }))
+      .sort((a, b) => a.subject.localeCompare(b.subject)),
+    progress,
+    strengths,
+    growth,
+    pressurePoints,
+    nextSteps: nextSteps.length
+      ? nextSteps
+      : [`Keep the same rhythm — nothing in this term’s papers is pulling ${first} back.`],
+    effort: {
+      totalHours: pick(`${student.id}:hours`, 28, 72),
+      avgSessionMin: pick(`${student.id}:session`, 20, 45),
+      daysPerWeek: pick(`${student.id}:days`, 3, 6),
+    },
+  };
+}

@@ -1,107 +1,160 @@
-/**
- * MVP scope constants and label dictionaries.
- *
- * These deliberately avoid importing `@prisma/client` so that `@cwy/config`
- * stays at the very bottom of the dependency graph and can be consumed by the
- * browser bundle through the `./contracts` entry point.
- */
+export type Board = string;
+export type Grade = string;
 
-export const BOARDS = ['ICSE', 'CBSE'] as const;
-export const GRADES = ['TEN', 'TWELVE'] as const;
+export const LEVEL_CODE_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
 
-export type Board = (typeof BOARDS)[number];
-export type Grade = (typeof GRADES)[number];
+export const SEED_BOARDS = ['ICSE', 'CBSE'] as const;
+export const SEED_GRADES = ['TEN', 'TWELVE'] as const;
 
 export const BIN_COLORS = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'] as const;
 export type BinColor = (typeof BIN_COLORS)[number];
 
-export const ROLES = ['STUDENT', 'TEACHER', 'ADMIN'] as const;
-export type Role = (typeof ROLES)[number];
+export const PLATFORM_ROLES = ['USER', 'PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
-/** Human-readable grade label, used in prompts and report headings. */
-export const GRADE_LABEL: Record<Grade, string> = {
-  TEN: '10',
-  TWELVE: '12',
+export const MEMBERSHIP_ROLES = ['SCHOOL_ADMIN', 'COUNSELLOR', 'TEACHER', 'STUDENT'] as const;
+export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+
+export const MEMBERSHIP_STATUSES = ['INVITED', 'ACTIVE', 'SUSPENDED', 'LEFT'] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const TENANT_TYPES = ['FIRST_PARTY', 'SCHOOL'] as const;
+export type TenantType = (typeof TENANT_TYPES)[number];
+
+export const TENANT_STATUSES = ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] as const;
+export type TenantStatus = (typeof TENANT_STATUSES)[number];
+
+export const PASSWORD_MIN_LENGTH = 12;
+
+export const CREDENTIAL_MODES = ['SELF_MANAGED', 'TENANT_MANAGED'] as const;
+export type CredentialMode = (typeof CREDENTIAL_MODES)[number];
+
+export const SIGNUP_POLICIES = [
+  'CLOSED',
+  'ROSTER_ACTIVATION',
+  'INVITE_CODE',
+  'OPEN_APPROVAL',
+] as const;
+export type SignupPolicy = (typeof SIGNUP_POLICIES)[number];
+
+export const LOGIN_IDENTIFIER_TYPES = [
+  'EMAIL',
+  'USERNAME',
+  'ADMISSION_NUMBER',
+  'ROLL_NUMBER',
+] as const;
+export type LoginIdentifierType = (typeof LOGIN_IDENTIFIER_TYPES)[number];
+
+export const LOGIN_SURFACES = ['STUDENT', 'TEACHER', 'ADMIN'] as const;
+export type LoginSurface = (typeof LOGIN_SURFACES)[number];
+
+export const MEMBERSHIP_ROLE_LABEL: Record<MembershipRole, string> = {
+  SCHOOL_ADMIN: 'School admin',
+  COUNSELLOR: 'Counsellor',
+  TEACHER: 'Teacher',
+  STUDENT: 'Student',
 };
 
-// ── Teacher subject binding ──────────────────────────────────────────────────
-//
-// A teacher account is bound to exactly one subject. Under Keycloak this was a
-// user attribute; it is now a column on the Better Auth `user` table. The value
-// resolves to a canonical `Subject.name` rather than an id, because Subject rows
-// are unique per (name, board, grade) and the concrete row is looked up at
-// use-time from the name plus the board/grade in play.
-
-/** Slug → canonical `Subject.name`. Accepts common variants by convention. */
-export const SUBJECT_SLUGS: Record<string, string> = {
-  maths: 'Mathematics',
-  math: 'Mathematics',
-  mathematics: 'Mathematics',
-  physics: 'Physics',
-  chemistry: 'Chemistry',
-  biology: 'Biology',
-  bio: 'Biology',
-  ai: 'AI',
-  cs: 'Computer Science',
-  'computer-science': 'Computer Science',
-  computerscience: 'Computer Science',
-  science: 'Science',
+export const PLATFORM_ROLE_LABEL: Record<PlatformRole, string> = {
+  USER: 'User',
+  PLATFORM_ADMIN: 'Platform admin',
+  PLATFORM_SUPER_ADMIN: 'Super admin',
 };
 
-/** Every canonical subject name the platform supports. */
-export const SUBJECT_NAMES: string[] = [...new Set(Object.values(SUBJECT_SLUGS))];
+export const FIRST_PARTY_TENANT_SLUG = 'cwy';
 
-/**
- * Resolve a stored teacher subject to the canonical subject name
- * (e.g. "maths" → "Mathematics").
- *
- * Load-bearing, not cosmetic: teacher scoping looks the value up as
- * `Subject.name`, so a raw slug fails with "Subject is not available for that
- * board/grade" and locks the teacher out of their own content. Accepts either a
- * slug or an already-canonical name, since whoever provisions the account will
- * reasonably type either.
- */
-export function subjectFromSlug(value: string | undefined | null): string | null {
-  if (!value) return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
+export const RESERVED_TENANT_SLUGS: readonly string[] = [
+  FIRST_PARTY_TENANT_SLUG,
+  'admin',
+  'api',
+  'app',
+  'auth',
+  'login',
+  'signup',
+  'school',
+  'teacher',
+  'student',
+  'www',
+  'mail',
+  'static',
+  'assets',
+  'support',
+  'help',
+  'status',
+];
 
-  const bySlug = SUBJECT_SLUGS[trimmed.toLowerCase()];
-  if (bySlug) return bySlug;
+export const TENANT_HINT_HEADER = 'x-cwy-tenant-slug';
 
-  const canonical = SUBJECT_NAMES.find((name) => name.toLowerCase() === trimmed.toLowerCase());
-  return canonical ?? null;
+export const INTERNAL_EMAIL_DOMAIN = 'students.cwy.invalid';
+
+export function isInternalEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith(`@${INTERNAL_EMAIL_DOMAIN}`);
 }
 
-/**
- * Normalize free-text school names into a stable, comparable slug.
- *
- * Schools are not a bounded catalogue like subjects — any school can sign up —
- * so there is no dictionary to validate against, only normalization. A
- * teacher's school controls who can discover their uploaded content, so it is
- * set administratively; a student's school only narrows what that student
- * themselves sees, so it is self-reported at onboarding.
- */
-export function slugifySchool(raw: string | undefined | null): string | null {
+const LEGACY_GRADE_NUMBER: Readonly<Record<string, string>> = { TEN: '10', TWELVE: '12' };
+
+export function gradeLabel(grade: Grade): string {
+  const legacy = LEGACY_GRADE_NUMBER[grade];
+  if (legacy) return legacy;
+  const numbered = /^G(\d{1,2})$/.exec(grade);
+  return numbered ? String(Number(numbered[1])) : grade.toLowerCase();
+}
+
+export function slugifyTenantName(raw: string | undefined | null): string | null {
   if (!raw) return null;
   const slug = raw
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug.length > 0 ? slug.slice(0, 80) : null;
+  return slug.length > 0 ? slug.slice(0, 63) : null;
 }
 
-// ── Timezone helpers ────────────────────────────────────────────────────────
-//
-// The product is India-only, and streaks, daily study plans and notification
-// dedupe keys all pivot on the IST calendar day. The old codebase had two
-// divergent implementations of this (Intl-based in routes/garden.ts, offset
-// arithmetic in jobs/studyPlan.ts); this is the single canonical one.
+export function isWellFormedTenantSlug(slug: string): boolean {
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/.test(slug)) return false;
+  return !slug.includes('--');
+}
+
+export function tenantSlugFromHostname(hostname: string, primaryHost: string): string | null {
+  const primary = primaryHost.trim().toLowerCase();
+  if (!primary) return null;
+
+  const host = hostname.trim().toLowerCase();
+  if (host === primary || host === `www.${primary}`) return null;
+  if (!host.endsWith(`.${primary}`)) return null;
+
+  const label = host.slice(0, -(primary.length + 1));
+  if (label.includes('.')) return null;
+  if (label === 'www' || label === 'app') return null;
+
+  return isWellFormedTenantSlug(label) ? label : null;
+}
+
+export function isValidTenantSlug(slug: string): boolean {
+  if (!isWellFormedTenantSlug(slug)) return false;
+  return !RESERVED_TENANT_SLUGS.includes(slug);
+}
+
+export function normalizeLoginIdentifier(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .normalize('NFKC')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+  return cleaned.length > 0 ? cleaned.slice(0, 128) : null;
+}
+
+export function classifyLoginIdentifier(raw: string): LoginIdentifierType {
+  if (raw.includes('@')) return 'EMAIL';
+  if (/^[0-9]+$/.test(raw.trim())) return 'ADMISSION_NUMBER';
+  return 'USERNAME';
+}
 
 export const IST_TIMEZONE = 'Asia/Kolkata';
 
-/** `YYYY-MM-DD` for the IST calendar day containing `at`. */
 export function istDayKey(at: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: IST_TIMEZONE,
@@ -111,16 +164,13 @@ export function istDayKey(at: Date = new Date()): string {
   }).format(at);
 }
 
-/** Days since the epoch in IST — cheap adjacency test for streak arithmetic. */
 export function istDayNumber(at: Date = new Date()): number {
   const [year, month, day] = istDayKey(at).split('-').map(Number);
   return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
-/** ISO-8601 week key (`2026-W33`) for weekly revision sheets. */
 export function isoWeekKey(at: Date = new Date()): string {
   const date = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
-  // ISO weeks run Monday–Sunday and are numbered by the Thursday they contain.
   const dayOfWeek = date.getUTCDay() || 7;
   date.setUTCDate(date.getUTCDate() + 4 - dayOfWeek);
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));

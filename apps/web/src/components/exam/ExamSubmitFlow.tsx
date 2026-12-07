@@ -1,5 +1,3 @@
-// (4) Submit flow: gated button → confirmation modal (lists unattempted) →
-// POST submit → navigate to the report (with a skeleton while it generates).
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +21,7 @@ export function ExamSubmitFlow() {
   const unattempted = useMemo(() => {
     return questions
       .map((q, i) => ({ q, num: i + 1 }))
-      .filter(({ q }) => !results[q.id] && !(attempts[q.id]?.length));
+      .filter(({ q }) => !results[q.id] && !attempts[q.id]?.length);
   }, [questions, results, attempts]);
 
   async function confirmSubmit() {
@@ -31,7 +29,6 @@ export function ExamSubmitFlow() {
     setSubmitting(true);
     try {
       await apiPost(`/student-papers/${spId}/submit`);
-      // The report job may take a few seconds; the report page shows a skeleton.
       navigate(`/reports/${spId}`);
     } catch {
       setSubmitting(false);
@@ -40,7 +37,7 @@ export function ExamSubmitFlow() {
 
   return (
     <>
-      <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur">
+      <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-card/95 p-3 backdrop-blur">
         <div className="mx-auto max-w-3xl">
           <button
             type="button"
@@ -68,7 +65,7 @@ export function ExamSubmitFlow() {
             onClick={() => !submitting && setOpen(false)}
           >
             <motion.div
-              className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+              className="w-full max-w-md rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl"
               initial={{ y: 40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
@@ -80,7 +77,7 @@ export function ExamSubmitFlow() {
             >
               {submitting ? (
                 <div className="py-6">
-                  <p className="mb-3 text-center font-semibold text-slate-800">Submitting…</p>
+                  <p className="mb-3 text-center font-semibold text-ink">Submitting…</p>
                   <div className="space-y-2">
                     <div className="h-3 w-3/4 animate-pulse rounded bg-slate-200" />
                     <div className="h-3 w-full animate-pulse rounded bg-slate-200" />
@@ -90,7 +87,7 @@ export function ExamSubmitFlow() {
                 </div>
               ) : (
                 <>
-                  <h3 className="text-lg font-bold text-slate-900">Submit your paper?</h3>
+                  <h3 className="text-lg font-bold text-ink">Submit your paper?</h3>
                   {unattempted.length > 0 ? (
                     <div className="mt-2">
                       <p className="text-sm text-slate-600">

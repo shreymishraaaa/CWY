@@ -1,5 +1,3 @@
-// Bin colour helpers. Brand hex is used for graphical fills (dots/bars);
-// the *-text variants meet WCAG 2.1 AA (≥ 4.5:1) on a white background.
 import type { BandLevel, BinColor } from '@/types';
 
 export const BIN_FILL: Record<BinColor, string> = {
@@ -10,7 +8,6 @@ export const BIN_FILL: Record<BinColor, string> = {
   PINK: 'var(--bin-pink)',
 };
 
-
 export const BIN_LABEL: Record<BinColor, string> = {
   GREEN: 'Green',
   PURPLE: 'Purple',
@@ -19,7 +16,6 @@ export const BIN_LABEL: Record<BinColor, string> = {
   PINK: 'Pink',
 };
 
-// Encouraging one-liners shown on reveal. Never punitive.
 export const BIN_BLURB: Record<BinColor, string> = {
   GREEN: 'Mastered — quick and correct!',
   PURPLE: 'Correct! A little more speed next time.',
@@ -28,21 +24,16 @@ export const BIN_BLURB: Record<BinColor, string> = {
   PINK: "We'll get there. Your scaffold path is ready.",
 };
 
-// Student-facing column order (aspirational: Green first → Pink last).
 export const BIN_ORDER: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
 
-// Short growth-stage tag per sack — shared by MasteryBoard's row note and the
-// "What's growing" tile grid so the two surfaces never drift apart.
 export const BIN_NOTE: Record<BinColor, string> = {
-  GREEN: 'ready to harvest',
-  PURPLE: 'almost ripe',
-  BLUE: 'growing',
-  ORANGE: 'sprouting',
-  PINK: 'needs replanting',
+  GREEN: 'first attempt',
+  PURPLE: 'mastered, slower',
+  BLUE: 'second attempt',
+  ORANGE: 'third attempt',
+  PINK: 'not solved yet',
 };
 
-// Lowercase key matching the --{key}-bg / --{key}-text / --{key}-border CSS
-// custom property names in styles/tokens.css.
 export const BIN_VAR_KEY: Record<BinColor, string> = {
   GREEN: 'green',
   PURPLE: 'purple',
@@ -51,14 +42,29 @@ export const BIN_VAR_KEY: Record<BinColor, string> = {
   PINK: 'pink',
 };
 
-// ── Confidence-band helpers ──
+export function binRamp(bin: BinColor): {
+  bg: string;
+  fill: string;
+  border: string;
+  text: string;
+  deep: string;
+} {
+  const key = BIN_VAR_KEY[bin];
+  return {
+    bg: `var(--${key}-bg)`,
+    fill: `var(--${key}-fill)`,
+    border: `var(--${key}-border)`,
+    text: `var(--${key}-text)`,
+    deep: `var(--${key}-deep)`,
+  };
+}
+
 export const BAND_LABEL: Record<BandLevel, string> = {
   GREEN: 'Green',
   BLUE: 'Blue',
   ORANGE_PINK: 'Orange-Pink',
 };
 
-// Numeric levels for the timeline chart (Y-axis): green=3, blue=2, orange-pink=1.
 export const BAND_LEVEL: Record<BandLevel, number> = {
   GREEN: 3,
   BLUE: 2,

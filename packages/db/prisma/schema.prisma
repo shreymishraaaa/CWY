@@ -1,24 +1,3 @@
-// Compete With Yourself (CWY) — core data layer.
-//
-// MVP scope: Grades 10 & 12 only · Boards ICSE & CBSE only.
-// The Grade enum (TEN | TWELVE) IS the database-level enforcement of the
-// "grade must be 10 or 12" rule — Postgres rejects any other value at the
-// column type level.
-//
-// Migrated from the pre-monorepo schema. Two structural changes came with the
-// move off Keycloak, both of which fix defects the old schema documented but
-// could not fix while identity lived in another system:
-//
-//   1. Identity is a real table. Better Auth owns `User`/`Session`/`Account`/
-//      `Verification` here in PostgreSQL. The old `UserProfile` table has been
-//      folded into `User`, so there is exactly one row per person instead of a
-//      provider record plus a shadow profile that could disagree.
-//   2. Student ownership is enforced by foreign keys. Previously every
-//      `studentId` was a bare Keycloak subject with no FK, and the old schema
-//      carried an explicit warning that a provider rebuild would silently
-//      detach every student's entire history — papers, bins, garden, streaks —
-//      with no error anywhere. Those columns now reference `User.id`.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -26,12 +5,8 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  // Migrations bypass any connection pooler and hit the writer directly.
-  // Locally (no pooler) DIRECT_URL == DATABASE_URL.
   directUrl = env("DIRECT_URL")
 }
-
-// ─────────────────────────────── Enums ───────────────────────────────
 
 enum BinColor {
   GREEN
@@ -60,6 +35,7 @@ enum AnswerMethod {
   SCAN
   TYPED
   AUDIO
+  SKIPPED
 }
 
 enum PaperMode {
@@ -73,32 +49,155 @@ enum TimerMode {
   ENFORCED
 }
 
+enum AttemptJourney {
+  SAME_QUESTION
+  SIMILAR_QUESTIONS
+}
+
 enum PeerStatus {
   SUGGESTED
   ACTIVE
   DONE
 }
 
-// MVP: only these two boards are supported.
-enum Board {
-  ICSE
-  CBSE
+model CurriculumBoard {
+  code      String   @id
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  studentScopePeriodRows       StudentScopePeriod[]
+  studentMembershipProfileRows StudentMembershipProfile[]
+  classroomRows                Classroom[]
+  tenantGradeOfferingRows      TenantGradeOffering[]
+  subjectRows                  Subject[]
+  questionRows                 Question[]
+  scaffoldLevelRows            ScaffoldLevel[]
+  paperRows                    Paper[]
+  confidenceBandRows           ConfidenceBand[]
+  practiceResultRows           PracticeResult[]
+  notificationRows             Notification[]
+  dailyStudyPlanRows           DailyStudyPlan[]
+  weeklySheetRows              WeeklySheet[]
+  peerPairRows                 PeerPair[]
+  homeworkRows                 Homework[]
+  pTMReportRows                PTMReport[]
+  customPaperRows              CustomPaper[]
+  questionReportRows           QuestionReport[]
+  tenantBoards                 TenantBoard[]
 }
 
-// MVP: only Grade 10 and Grade 12 are supported. Enum (not Int) so the
-// database type itself forbids any out-of-scope grade.
-enum Grade {
-  TEN
-  TWELVE
+model CurriculumGrade {
+  code      String   @id
+  label     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  studentScopePeriodRows       StudentScopePeriod[]
+  studentMembershipProfileRows StudentMembershipProfile[]
+  classroomRows                Classroom[]
+  tenantGradeOfferingRows      TenantGradeOffering[]
+  subjectRows                  Subject[]
+  questionRows                 Question[]
+  scaffoldLevelRows            ScaffoldLevel[]
+  paperRows                    Paper[]
+  confidenceBandRows           ConfidenceBand[]
+  practiceResultRows           PracticeResult[]
+  notificationRows             Notification[]
+  dailyStudyPlanRows           DailyStudyPlan[]
+  weeklySheetRows              WeeklySheet[]
+  peerPairRows                 PeerPair[]
+  homeworkRows                 Homework[]
+  pTMReportRows                PTMReport[]
+  customPaperRows              CustomPaper[]
+  questionReportRows           QuestionReport[]
 }
 
-enum Role {
-  STUDENT
+enum TenantType {
+  FIRST_PARTY
+  SCHOOL
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+  PLATFORM_SUPER_ADMIN
+}
+
+enum MembershipRole {
+  SCHOOL_ADMIN
+  COUNSELLOR
   TEACHER
-  ADMIN
+  STUDENT
 }
 
-// Band level for a (student, topic) within one board+grade combination.
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  LEFT
+}
+
+enum CredentialMode {
+  SELF_MANAGED
+  TENANT_MANAGED
+}
+
+enum SignupPolicy {
+  CLOSED
+  ROSTER_ACTIVATION
+  INVITE_CODE
+  OPEN_APPROVAL
+}
+
+enum ContentVisibility {
+  GLOBAL
+  TENANT
+}
+
+enum LoginIdentifierType {
+  EMAIL
+  USERNAME
+  ADMISSION_NUMBER
+  ROLL_NUMBER
+}
+
+enum AuditAction {
+  TENANT_CREATED
+  TENANT_UPDATED
+  TENANT_SUSPENDED
+  TENANT_ARCHIVED
+  MEMBERSHIP_CREATED
+  MEMBERSHIP_ROLE_CHANGED
+  MEMBERSHIP_STATUS_CHANGED
+  STUDENT_CREATED
+  STUDENT_BULK_IMPORTED
+  STAFF_CREATED
+  CLASSROOM_CREATED
+  CLASSROOM_ASSIGNED
+  CLASSROOM_ENROLLED
+  IDENTIFIER_CREATED
+  IDENTIFIER_DEACTIVATED
+  PASSWORD_RESET_ISSUED
+  SESSIONS_REVOKED
+  CREDENTIAL_MODE_CONVERTED
+  BOOTSTRAP_ADMIN_RECONCILED
+  DEVELOPMENT_BYPASS_LOGIN
+  SUPPORT_ACCESS
+}
+
+enum ScopeChangeReason {
+  ONBOARDING
+  CORRECTION
+  PROGRESSION
+}
+
 enum BandLevel {
   GREEN
   BLUE
@@ -117,10 +216,23 @@ enum NotificationType {
   PARENT_DIGEST
 }
 
+enum StaffEmailKind {
+  REVIEW_WAITING
+  CLASS_WEEKLY
+  SCHOOL_WEEKLY
+  MAIL_FAILURE
+  SCHOOL_CREATED
+}
+
 enum HomeworkStatus {
   PREVIEW
   SENT
   COMPLETED
+}
+
+enum ResourcePickKind {
+  VIDEO
+  PRACTICE
 }
 
 enum ReportStatus {
@@ -131,6 +243,7 @@ enum ReportStatus {
 
 enum JobType {
   AI_GRADE
+  ANSWER_REVIEW
   REPORT_GENERATION
   CUSTOM_PAPER_EXTRACT
 }
@@ -142,19 +255,6 @@ enum JobState {
   failed
 }
 
-// ─────────────────────── Identity (Better Auth) ───────────────────────
-//
-// Better Auth owns the four tables below. `User` additionally carries the
-// application's own fields, declared to Better Auth as `additionalFields` in
-// apps/api/src/auth.ts — keeping them here rather than in a separate profile
-// table means authorization reads role/board/grade/school from the same row the
-// session already resolves, with no second query and nothing to drift.
-//
-// This also removes a specific old bug: board/grade/school used to be mirrored
-// onto provider token claims, and claims lagged a refresh behind a profile
-// save, which is what made onboarding re-prompt students who had already
-// completed it.
-
 model User {
   id            String  @id @default(cuid())
   name          String
@@ -162,33 +262,24 @@ model User {
   emailVerified Boolean @default(false)
   image         String?
 
-  // ── Application fields ──
-  role Role @default(STUDENT)
+  platformRole PlatformRole @default(USER)
 
   firstName String?
   lastName  String?
 
-  // Students self-report board/grade/school at onboarding. A teacher's subject
-  // and school are assigned administratively, because a teacher's school
-  // controls who can discover their uploaded content, whereas a student's only
-  // narrows what that student themselves sees.
-  board          Board?
-  grade          Grade?
-  // Slugified for stable comparison — see slugifySchool() in @cwy/config.
-  school         String?
-  // Canonical Subject.name a teacher is bound to. Null for students.
-  teacherSubject String?
-
   phone       String?
   parentEmail String?
 
-  // Stamped once the sign-up questionnaire (name, school, board, grade) has
-  // been answered. This is the ONLY thing the router consults to decide whether
-  // to show onboarding, so a later edit in settings can never push a student
-  // back into the questionnaire.
+  credentialMode            CredentialMode @default(SELF_MANAGED)
+  credentialManagerTenantId String?
+
+  mustChangePassword Boolean   @default(false)
+  passwordChangedAt  DateTime?
+
+  isBootstrapAdmin Boolean @default(false)
+
   onboardedAt DateTime?
 
-  // Better Auth admin plugin.
   banned     Boolean?
   banReason  String?
   banExpires DateTime?
@@ -196,14 +287,21 @@ model User {
   sessions Session[]
   accounts Account[]
 
-  // Student-owned data. These relations are the foreign keys the old schema
-  // could not have.
+  credentialManager Tenant?                 @relation("CredentialManager", fields: [credentialManagerTenantId], references: [id], onDelete: Restrict)
+  memberships       TenantMembership[]
+  loginIdentifiers  TenantLoginIdentifier[]
+  auditActorEvents  TenantAuditLog[]        @relation("AuditActor")
+  auditTargetEvents TenantAuditLog[]        @relation("AuditTarget")
+
   studentPapers     StudentPaper[]
+  reviewedAttempts  Attempt[]        @relation("AttemptReviewer")
+  markedResults     QuestionResult[] @relation("QuestionResultMarker")
   taskCards         TaskCard[]
   confidenceBands   ConfidenceBand[]
-  gardenState       GardenState?
+  gardenStates      GardenState[]
   practiceResults   PracticeResult[]
   notifications     Notification[]
+  staffEmails       StaffEmail[]
   questionReports   QuestionReport[]
   dailyStudyPlans   DailyStudyPlan[]
   weeklySheets      WeeklySheet[]
@@ -217,9 +315,31 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([role])
-  @@index([school])
-  @@index([board, grade])
+  @@index([platformRole])
+  @@index([credentialManagerTenantId])
+}
+
+model StudentScopePeriod {
+  id           String            @id @default(cuid())
+  tenantId     String
+  membershipId String
+  board        String
+  boardRef     CurriculumBoard   @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade        String
+  gradeRef     CurriculumGrade   @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  reason       ScopeChangeReason
+
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([membershipId, startedAt])
+  @@index([membershipId, endedAt])
+  @@index([tenantId])
 }
 
 model Session {
@@ -232,7 +352,6 @@ model Session {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Better Auth admin plugin (impersonation).
   impersonatedBy String?
 
   createdAt DateTime @default(now())
@@ -249,7 +368,6 @@ model Account {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Hashed credential for the email+password provider.
   password String?
 
   accessToken           String?
@@ -278,90 +396,513 @@ model Verification {
   @@index([identifier])
 }
 
-// ─────────────────────────── Curriculum ───────────────────────────
+model Tenant {
+  id     String       @id @default(cuid())
+  type   TenantType   @default(SCHOOL)
+  status TenantStatus @default(ACTIVE)
 
-model Subject {
-  id           String @id @default(cuid())
-  name         String
-  languageCode String @default("en")
-  board        Board
-  grade        Grade
+  name String
+  slug String @unique
 
-  topics Topic[]
-  papers Paper[]
+  signupPolicy SignupPolicy @default(CLOSED)
+
+  teachersMayCreateStudents Boolean @default(false)
+  teachersMayResetStudents  Boolean @default(false)
+  studentsMayEditOwnName    Boolean @default(false)
+
+  logoUrl    String?
+  themeColor String?
+
+  currentAcademicYearId String?
+  currentAcademicYear   AcademicYear? @relation("TenantCurrentYear", fields: [currentAcademicYearId], references: [id], onDelete: Restrict)
+
+  domains            TenantDomain[]
+  memberships        TenantMembership[]
+  loginIdentifiers   TenantLoginIdentifier[]
+  classrooms         Classroom[]
+  classroomScope     ClassroomTeacherScope[]
+  auditLogs          TenantAuditLog[]
+  scopePeriods       StudentScopePeriod[]
+  managedCredentials User[]                  @relation("CredentialManager")
+
+  boards             TenantBoard[]
+  gradeOfferings     TenantGradeOffering[]
+  chapterOfferings   TenantChapterOffering[]
+  subTopicExclusions TenantSubTopicExclusion[]
+
+  ownedSubjects  Subject[]
+  ownedUnits     Unit[]
+  ownedTopics    Topic[]
+  ownedSubTopics SubTopic[]
+
+  ownedQuestions    Question[]
+  ownedVariantGroups QuestionVariantGroup[]
+  ownedPapers       Paper[]
+  studentPapers     StudentPaper[]
+  taskCards         TaskCard[]
+  confidenceBands   ConfidenceBand[]
+  practiceResults   PracticeResult[]
+  jobs              Job[]
+  notifications     Notification[]
+  staffEmails       StaffEmail[]
+  gardenStates      GardenState[]
+  dailyStudyPlans   DailyStudyPlan[]
+  weeklySheets      WeeklySheet[]
+  peerPairs         PeerPair[]
+  homework          Homework[]
+  ptmReports        PTMReport[]
+  classMoveHolds    ClassMoveHold[]
+  customPapers      CustomPaper[]
+  questionReports   QuestionReport[]
+  resourcePicks     TeacherResourcePick[]
+  topicCommonErrors TopicCommonErrors[]
+  classBooks        ClassBook[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // One subject shell per (name, board, grade) combination.
-  @@unique([name, board, grade])
+  @@index([status])
+  @@index([type, status])
+}
+
+model TenantBoard {
+  tenantId String
+  board    String
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, board])
+}
+
+model TenantDomain {
+  id       String @id @default(cuid())
+  tenantId String
+  hostname String @unique
+
+  verifiedAt DateTime?
+  isPrimary  Boolean   @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model TenantMembership {
+  id       String           @id @default(cuid())
+  tenantId String
+  userId   String
+  role     MembershipRole
+  status   MembershipStatus @default(ACTIVE)
+
+  createdByMembershipId String?
+
+  provisionedByPlatform Boolean @default(false)
+
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdBy TenantMembership?  @relation("MembershipCreator", fields: [createdByMembershipId], references: [id], onDelete: SetNull)
+  created   TenantMembership[] @relation("MembershipCreator")
+
+  studentProfile      StudentMembershipProfile?
+  classroomScope      ClassroomTeacherScope[]
+  classroomEnrollment ClassroomEnrollment[]
+  classTeacherOf      Classroom[]               @relation("ClassTeacher")
+  booksUploaded       ClassBook[]
+  scopePeriods        StudentScopePeriod[]
+  auditEvents         TenantAuditLog[]          @relation("AuditActorMembership")
+  classMoveHold       ClassMoveHold?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, userId])
+  @@index([tenantId, role, status])
+  @@index([userId, status])
+}
+
+model StudentMembershipProfile {
+  id           String @id @default(cuid())
+  membershipId String @unique
+  tenantId     String
+
+  board    String
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade    String
+  gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+
+  section         String?
+  admissionNumber String?
+  rollNumber      String?
+
+  activatedAt DateTime?
+
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, board, grade])
+  @@index([tenantId, admissionNumber])
+  @@index([tenantId, rollNumber])
+}
+
+model Classroom {
+  id             String @id @default(cuid())
+  tenantId       String
+  academicYearId String
+
+  code     String
+  name     String
+  board    String
+  boardRef CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade    String
+  gradeRef CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  section  String?
+
+  classTeacherMembershipId String?
+
+  archivedAt DateTime?
+
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  classTeacher TenantMembership?       @relation("ClassTeacher", fields: [classTeacherMembershipId], references: [id], onDelete: SetNull)
+  books        ClassBook[]
+  teacherScope ClassroomTeacherScope[]
+  enrollments  ClassroomEnrollment[]
+  papers       Paper[]
+  customPapers CustomPaper[]
+  moveHolds    ClassMoveHold[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, academicYearId, code])
+  @@unique([tenantId, academicYearId, name])
+  @@index([tenantId, board, grade])
+  @@index([tenantId, academicYearId])
+}
+
+model ClassroomTeacherScope {
+  id           String  @id @default(cuid())
+  tenantId     String
+  classroomId  String
+  membershipId String
+  subjectId    String
+  unitId       String?
+
+  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  unit       Unit?            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@unique([classroomId, membershipId, subjectId, unitId])
+  @@index([tenantId, classroomId])
+  @@index([membershipId])
+  @@index([subjectId])
+}
+
+model ClassroomEnrollment {
+  id           String @id @default(cuid())
+  classroomId  String
+  membershipId String
+  tenantId     String
+
+  enrolledAt DateTime  @default(now())
+  leftAt     DateTime?
+
+  classroom  Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  membership TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([classroomId, membershipId])
+  @@index([membershipId])
+  @@index([tenantId])
+}
+
+model TenantGradeOffering {
+  id             String          @id @default(cuid())
+  tenantId       String
+  academicYearId String
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, academicYearId, board, grade])
+  @@index([tenantId, academicYearId])
+}
+
+model TenantChapterOffering {
+  id       String @id @default(cuid())
+  tenantId String
+  topicId  String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  topic  Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, topicId])
+  @@index([tenantId])
+  @@index([topicId])
+}
+
+model TenantSubTopicExclusion {
+  id         String @id @default(cuid())
+  tenantId   String
+  subtopicId String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, subtopicId])
+  @@index([tenantId])
+  @@index([subtopicId])
+}
+
+model TenantLoginIdentifier {
+  id       String              @id @default(cuid())
+  tenantId String
+  userId   String
+  type     LoginIdentifierType
+
+  identifierNormalized String
+  displayIdentifier    String
+
+  active Boolean @default(true)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, identifierNormalized])
+  @@index([userId, active])
+  @@index([tenantId, type])
+}
+
+model TenantAuditLog {
+  id       String  @id @default(cuid())
+  tenantId String?
+
+  action AuditAction
+
+  actorUserId       String?
+  actorMembershipId String?
+
+  targetUserId       String?
+  targetMembershipId String?
+  targetResourceId   String?
+
+  metadata  Json?
+  requestId String?
+
+  tenant          Tenant?           @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actorUser       User?             @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUser      User?             @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  actorMembership TenantMembership? @relation("AuditActorMembership", fields: [actorMembershipId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+model AcademicYear {
+  id    String @id @default(cuid())
+  label String @unique
+  slug  String @unique
+
+  startsOn DateTime?
+  endsOn   DateTime?
+
+  isActive Boolean @default(false)
+
+  subjects   Subject[]
+  classrooms Classroom[]
+  offerings  TenantGradeOffering[]
+  tenants    Tenant[]              @relation("TenantCurrentYear")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id             String          @id @default(cuid())
+  academicYearId String
+  name           String
+  slug           String
+  key            String
+  conceptKey     String
+  languageCode   String          @default("en")
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  order          Int             @default(0)
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  academicYear AcademicYear            @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  ownerTenant  Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  units        Unit[]
+  topics       Topic[]
+  papers       Paper[]
+  teacherScope ClassroomTeacherScope[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([key])
+  @@unique([academicYearId, board, grade, slug])
+  @@unique([academicYearId, board, grade, name])
   @@index([board, grade])
+  @@index([conceptKey])
+  @@index([academicYearId, board, grade])
+}
+
+model Unit {
+  id         String @id @default(cuid())
+  subjectId  String
+  name       String
+  slug       String
+  key        String
+  conceptKey String
+  order      Int    @default(0)
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  subject      Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  ownerTenant  Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  topics       Topic[]
+  teacherScope ClassroomTeacherScope[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([key])
+  @@unique([subjectId, slug])
+  @@index([subjectId, order])
+  @@index([conceptKey])
 }
 
 model Topic {
   id        String @id @default(cuid())
+  unitId    String
   subjectId String
-  name      String
-  // Curriculum sequence within the subject (0-based). Powers Scaffold Mode's
-  // "previous chapters" concept — topics with a lower order are candidate
-  // prerequisites for a later one.
-  order     Int    @default(0)
 
-  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  subtopics SubTopic[]
+  name       String
+  slug       String
+  key        String
+  conceptKey String
+  order      Int    @default(0)
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  unit        Unit                    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  subject     Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  ownerTenant Tenant?                 @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  subtopics   SubTopic[]
+  offerings   TenantChapterOffering[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([key])
+  @@unique([unitId, slug])
   @@index([subjectId])
   @@index([subjectId, order])
+  @@index([unitId, order])
+  @@index([conceptKey])
 }
 
 model SubTopic {
   id                    String  @id @default(cuid())
   topicId               String
   name                  String
+  slug                  String
+  key                   String
+  conceptKey            String
+  order                 Int     @default(0)
   scaffoldGroundZeroRef String?
 
-  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  topic          Topic                     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  ownerTenant    Tenant?                   @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
   questions      Question[]
   scaffoldLevels ScaffoldLevel[]
+  resourcePicks  TeacherResourcePick[]
+  exclusions     TenantSubTopicExclusion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([topicId])
+  @@unique([key])
+  @@unique([topicId, slug])
+  @@index([topicId, order])
+  @@index([conceptKey])
 }
 
 model Question {
-  id         String       @id @default(cuid())
+  id         String          @id @default(cuid())
   subtopicId String
-  board      Board
-  grade      Grade
+  conceptKey String
+  board      String
+  boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade      String
+  gradeRef   CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   type       QuestionType
 
   allocatedSeconds Int
   maxMarks         Float
 
-  // Classification metadata (safe to expose to clients — never answer-key data).
+  wordLimit           Int?
+  answerUnlockSeconds Int?
+
   difficulty Difficulty?
   tags       String[]    @default([])
 
-  // The question prompt shown to students (may contain LaTeX in $…$).
   prompt String?
 
-  // Answer-key fields. NEVER serialized to the client before submission.
-  // CONTRACT: the MCQ answer key is `correctOptionIdx` ONLY. The `options`
-  // array is display text shipped to the client by design, so authors must keep
-  // it a plain list of option strings and never embed which one is correct.
   options          Json?
   correctOptionIdx Int?
   correctAnswer    String?
 
-  // Learning-support refs, revealed progressively by the attempt ladder.
   tipsText       String?
+  strongHintText String?
   theoryRef      String?
   videoRef       String?
+  videos         Json[]  @default([])
+  images         Json[]  @default([])
   scaffoldSetRef String?
   workedExamples Json[]
   markingScheme  String?
@@ -370,28 +911,52 @@ model Question {
   boardYears     Int[]
   frequencyCount Int   @default(0)
 
-  subtopic        SubTopic         @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  variantGroupId String?
+
+  subtopic        SubTopic              @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  ownerTenant     Tenant?               @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  variantGroup    QuestionVariantGroup? @relation(fields: [variantGroupId], references: [id], onDelete: SetNull)
   taskCards       TaskCard[]
   questionResults QuestionResult[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([variantGroupId])
   @@index([subtopicId])
   @@index([board, grade])
-  // Supports the `board+grade ORDER BY frequencyCount DESC` pick used by
-  // practice, drills, homework generation and scaffold.
   @@index([board, grade, frequencyCount])
+  @@index([ownerTenantId, board, grade])
+  @@index([visibility, board, grade])
+  @@index([conceptKey])
+}
+
+model QuestionVariantGroup {
+  id            String            @id @default(cuid())
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+  createdBy     String
+
+  ownerTenant Tenant?    @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  questions   Question[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerTenantId])
 }
 
 model ScaffoldLevel {
-  id             String   @id @default(cuid())
+  id             String          @id @default(cuid())
   subtopicId     String
-  // Scaffold content is authored per board+grade and only surfaces to the
-  // matching student.
-  board          Board
-  grade          Grade
-  level          Int // 0–3
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  level          Int
   theoryNote     String
   workedExamples Json[]
   practiceQIds   String[]
@@ -407,31 +972,33 @@ model ScaffoldLevel {
 }
 
 model Paper {
-  id           String    @id @default(cuid())
+  id           String          @id @default(cuid())
   title        String
   subjectId    String
-  board        Board
-  grade        Grade
+  board        String
+  boardRef     CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade        String
+  gradeRef     CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   questionIds  String[]
   totalMarks   Float
   totalSeconds Int
-  timerMode    TimerMode @default(ADVISORY)
-  mode         PaperMode @default(EXAM)
+  timerMode    TimerMode       @default(ADVISORY)
+  mode         PaperMode       @default(EXAM)
   topicFilter  String?
-  // Set for past-year board papers (PYQ practice); null for mocks/custom papers.
   examYear     Int?
-  // Audit stamp: the teacher id for TEACHER_UPLOAD, or a synthetic id for
-  // seeded content. Deliberately not a foreign key — seeded papers must survive
-  // with no corresponding user row.
   createdBy    String
-  // 'SEED' (seeded mocks/PYQ/mini-tests) | 'TEACHER_UPLOAD' (published CustomPaper).
-  source       String    @default("SEED")
-  // Teacher's school slug, stamped from CustomPaper.school at publish time.
-  // Null for SEED papers (open to every student in the board+grade); callers
-  // must treat null as "unscoped", never as "matches every school".
-  school       String?
+  source       String          @default("SEED")
+
+  visibility    ContentVisibility @default(GLOBAL)
+  ownerTenantId String?
+
+  classroomId String?
+
+  withdrawnAt DateTime?
 
   subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  ownerTenant   Tenant?        @relation(fields: [ownerTenantId], references: [id], onDelete: Cascade)
+  classroom     Classroom?     @relation(fields: [classroomId], references: [id], onDelete: SetNull)
   studentPapers StudentPaper[]
 
   createdAt DateTime @default(now())
@@ -440,40 +1007,63 @@ model Paper {
   @@index([subjectId])
   @@index([board, grade])
   @@index([board, grade, source])
-  // teacherTeachesStudent() runs on every teacher dashboard/report/PTM request;
-  // without this it seq-scans Paper in the hot path.
   @@index([createdBy, board, grade])
-  @@index([board, grade, source, school])
+  @@index([visibility, board, grade, source])
+  @@index([ownerTenantId, board, grade, source])
+  @@index([classroomId, createdAt])
 }
 
-// ─────────────────────── Attempts & assessment ───────────────────────
+model ClassMoveHold {
+  id                String    @id @default(cuid())
+  tenantId          String
+  membershipId      String    @unique
+  toClassroomId     String
+  studentPaperId    String
+  requestedByUserId String?
+  requestedAt       DateTime  @default(now())
+  effectiveAt       DateTime?
+  appliedAt         DateTime?
+
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership   TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  toClassroom  Classroom        @relation(fields: [toClassroomId], references: [id], onDelete: Cascade)
+  studentPaper StudentPaper     @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, appliedAt])
+  @@index([appliedAt, effectiveAt])
+  @@index([studentPaperId])
+}
 
 model StudentPaper {
   id          String    @id @default(cuid())
+  tenantId    String
   studentId   String
   paperId     String
   startedAt   DateTime  @default(now())
   submittedAt DateTime?
-  status      String    @default("in_progress") // in_progress | submitted
+  status      String    @default("in_progress")
 
   totalTimeOnTask   Int @default(0)
   hintTimeSeconds   Int @default(0)
   videoTimeSeconds  Int @default(0)
   theoryTimeSeconds Int @default(0)
 
+  journey AttemptJourney @default(SAME_QUESTION)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
   paper           Paper            @relation(fields: [paperId], references: [id], onDelete: Restrict)
   attempts        Attempt[]
   questionResults QuestionResult[]
+  rungs           LadderRung[]
+  classMoveHolds  ClassMoveHold[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([studentId])
+  @@index([tenantId, studentId])
   @@index([paperId])
-  // Resume-instead-of-create lookup on every exam start.
-  @@index([studentId, paperId, status])
-  // Teacher paper view orders sessions by start time.
+  @@index([tenantId, studentId, paperId, status])
   @@index([paperId, startedAt])
 }
 
@@ -481,25 +1071,48 @@ model Attempt {
   id              String       @id @default(cuid())
   studentPaperId  String
   questionId      String
-  attemptIndex    Int // 1–3
+  attemptIndex    Int
+  servedQuestionId String?
   submittedAnswer String?
   answerMethod    AnswerMethod
-  // Null means "pending AI grade" — not "wrong".
   isCorrect       Boolean?
   secondsTaken    Int
-  gradedBy        String       @default("auto") // auto | ai | human
+  gradedBy        String       @default("auto")
   s3Key           String?
+  scanKeys        String[]     @default([])
   partialMarks    Float?
+  aiHint          String?
+  reviewReason    String?
+  scanConfidence  Float?
+  scanTranscript  String?
+  teacherMarks    Float?
+  teacherBin      BinColor?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewedBy      User?        @relation("AttemptReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Idempotency: one row per (session, question, attempt#); routes upsert on this.
   @@unique([studentPaperId, questionId, attemptIndex])
   @@index([studentPaperId])
   @@index([questionId])
+  @@index([servedQuestionId])
+}
+
+model LadderRung {
+  studentPaperId   String
+  questionId       String
+  attemptIndex     Int
+  servedQuestionId String
+  openedAt         DateTime @default(now())
+
+  studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
+
+  @@id([studentPaperId, questionId, attemptIndex])
+  @@index([servedQuestionId])
 }
 
 model QuestionResult {
@@ -511,9 +1124,12 @@ model QuestionResult {
   attemptsUsed   Int
   overTime       Boolean  @default(false)
   scaffoldActive Boolean  @default(false)
+  markedById     String?
+  markedAt       DateTime?
 
   studentPaper StudentPaper @relation(fields: [studentPaperId], references: [id], onDelete: Cascade)
   question     Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  markedBy     User?        @relation("QuestionResultMarker", fields: [markedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -521,15 +1137,12 @@ model QuestionResult {
   @@unique([studentPaperId, questionId])
   @@index([studentPaperId])
   @@index([questionId])
-  // Bin-filtered aggregates (notification batches, practice, drills, study plan)
-  // filter on finalBin and usually bound by createdAt.
   @@index([finalBin, createdAt])
 }
 
-// The spaced-repetition queue. One card per (student, question); scheduling is
-// SM-2, implemented once in packages/core/src/sm2.ts.
 model TaskCard {
   id                    String    @id @default(cuid())
+  tenantId              String
   studentId             String
   questionId            String
   currentBin            BinColor
@@ -540,72 +1153,67 @@ model TaskCard {
   movedToGreenByStudent Boolean   @default(false)
   confirmedGreen        Boolean   @default(false)
 
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student  User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([studentId, questionId])
-  @@index([studentId, dueDate])
+  @@unique([tenantId, studentId, questionId])
+  @@index([tenantId, studentId, dueDate])
   @@index([questionId])
-  // The nightly cross-student sweep filters on dueDate ALONE, which the
-  // ([studentId, dueDate]) index above cannot serve.
   @@index([dueDate])
-  // Drill/roster bucket queries filter by student + bin.
-  @@index([studentId, currentBin])
+  @@index([tenantId, studentId, currentBin])
 }
 
 model ConfidenceBand {
-  id          String     @id @default(cuid())
+  id          String          @id @default(cuid())
+  tenantId    String
   studentId   String
   topicId     String
-  board       Board
-  grade       Grade
-  // Null until the student has ≥ 3 papers for this topic.
+  board       String
+  boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade       String
+  gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   band        BandLevel?
-  papersCount Int        @default(0)
-  computedAt  DateTime   @default(now())
+  papersCount Int             @default(0)
+  computedAt  DateTime        @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   updatedAt DateTime @updatedAt
 
-  // A band is unique per (student, topic) WITHIN a board+grade combination.
-  @@unique([studentId, topicId, board, grade])
-  @@index([studentId, board, grade])
+  @@unique([tenantId, studentId, topicId, board, grade])
+  @@index([tenantId, studentId, board, grade])
 }
 
-// Practice / Scaffold results. Kept SEPARATE from QuestionResult so practice
-// NEVER affects Exam Mode bins.
 model PracticeResult {
-  id         String   @id @default(cuid())
+  id         String          @id @default(cuid())
+  tenantId   String
   studentId  String
   questionId String
-  sessionId  String // the practice StudentPaper id (or scaffold pseudo-session)
-  board      Board
-  grade      Grade
+  sessionId  String
+  board      String
+  boardRef   CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade      String
+  gradeRef   CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   bin        BinColor
-  level      Int? // scaffold level if sourced from a scaffold attempt
-  source     String   @default("practice") // practice | scaffold | task_reattempt
-  createdAt  DateTime @default(now())
+  level      Int?
+  source     String          @default("practice")
+  createdAt  DateTime        @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one row per (session, question) — a double-submit or retry
-  // upserts (latest verdict wins) instead of duplicating rows and skewing
-  // mastery dashboards.
   @@unique([sessionId, questionId])
-  @@index([studentId])
+  @@index([tenantId, studentId])
   @@index([sessionId])
-  // Weekly digest filters practice results by bin within a date window.
   @@index([bin, createdAt])
-  @@index([studentId, questionId])
+  @@index([tenantId, studentId, questionId])
 }
 
-// Server-authoritative per-question timing for exam integrity. The attempt route
-// uses (now − lastEventAt) as the honest time-on-question, closing the
-// client-supplied `secondsTaken` under-report ("0-trick").
 model QuestionTiming {
   studentPaperId String
   questionId     String
@@ -620,13 +1228,11 @@ model QuestionTiming {
   @@index([studentPaperId])
 }
 
-// Exam-integrity signals (tab blur/focus, paste, fullscreen exit, …).
-// Append-only; surfaced to teachers as a soft proctoring indicator.
 model IntegrityEvent {
   id             String   @id @default(cuid())
   studentPaperId String
   questionId     String?
-  type           String // blur | focus | paste | copy | fullscreen_exit | ...
+  type           String
   meta           Json?
   at             DateTime @default(now())
 
@@ -634,19 +1240,12 @@ model IntegrityEvent {
   @@index([studentPaperId, type])
 }
 
-// ─────────────────────────── Async jobs ───────────────────────────
-
-// Authoritative status for every durable background job.
-//
-// PostgreSQL — not BullMQ introspection — is the system of record here, which
-// is what lets the SSE endpoint and the bounded polling fallback answer from any
-// API instance, and lets status survive Redis eviction. `id` is the BullMQ job
-// id, so it stays a natural key (e.g. `${spId}:${questionId}:${attemptIndex}`)
-// and a replayed job updates its row in place.
 model Job {
   id    String   @id
   type  JobType
   state JobState @default(waiting)
+
+  tenantId String
 
   studentId      String?
   studentPaperId String?
@@ -656,170 +1255,190 @@ model Job {
   error    String?
   attempts Int     @default(0)
 
-  student User? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   completedAt DateTime?
 
   @@index([studentPaperId])
-  @@index([studentId])
-  @@index([state, createdAt])
+  @@index([tenantId, studentId])
+  @@index([tenantId, state, createdAt])
 }
-
-// ─────────────────────── Notifications & gamification ───────────────────────
 
 model Notification {
   id        String             @id @default(cuid())
+  tenantId  String
   studentId String
   subjectId String?
   type      NotificationType
   title     String
   body      String
   deepLink  String
-  // Delivery channels attempted. WhatsApp and FCM were retired with the
-  // migration; the surviving channels are "IN_APP" and "EMAIL".
   channels  String[]
-  board     Board
-  grade     Grade
+  board     String
+  boardRef  CurriculumBoard    @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade     String
+  gradeRef  CurriculumGrade    @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   status    NotificationStatus @default(SENT)
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: derived from WHAT the notification is (e.g.
-  // "daily-due:{studentId}:{subjectId}:{istDay}"), never when it was attempted.
-  // Batch jobs insert-claim this key BEFORE dispatching, so a cron re-run or a
-  // worker retry can never message the same student or parent twice.
   dedupeKey String? @unique
 
   createdAt DateTime @default(now())
 
-  @@index([studentId, createdAt])
+  @@index([tenantId, studentId, createdAt])
 }
 
-// Daily Garden gamification — one row per student. Tracks the streak loop and
-// daily "watering" XP. Authoritative server-side state; the web client mirrors
-// it locally for synchronous reads.
+model StaffEmail {
+  id        String             @id @default(cuid())
+  tenantId  String?
+  userId    String
+  kind      StaffEmailKind
+  subject   String
+  status    NotificationStatus @default(PENDING)
+  dedupeKey String             @unique
+  createdAt DateTime           @default(now())
+  sentAt    DateTime?
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, kind, createdAt])
+  @@index([userId, createdAt])
+}
+
 model GardenState {
-  studentId     String    @id
+  id            String    @id @default(cuid())
+  tenantId      String
+  studentId     String
   streak        Int       @default(0)
   longestStreak Int       @default(0)
-  lastActive    DateTime? // last IST day the garden was watered
+  lastActive    DateTime?
   todayXP       Int       @default(0)
-  activeDays    String[] // recent YYYY-MM-DD day keys (capped)
+  activeDays    String[]
 
-  // Streak-freeze (retention): a missed IST day is auto-covered by a credit so
-  // a long streak survives an off-day. Credits accrue on 7-day milestones.
   freezeCredits Int      @default(2)
-  freezeUsedOn  String[] @default([]) // IST day-keys auto-frozen (audit / display)
+  freezeUsedOn  String[] @default([])
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, studentId])
+  @@index([studentId])
 }
 
-// Personalized daily study plan — one row per (student, IST day), generated
-// nightly. Ranks today's due spaced-repetition reviews first, then fills the
-// remaining slots with the student's weakest topics.
 model DailyStudyPlan {
-  id              String   @id @default(cuid())
+  id              String          @id @default(cuid())
+  tenantId        String
   studentId       String
-  board           Board
-  grade           Grade
-  dayKey          String // IST calendar day, e.g. "2026-08-14"
-  items           Json[] // [{ type: 'due_review'|'weak_topic', questionId?, topicId?, label, estSeconds }]
-  focusTopics     String[] @default([])
-  estTotalSeconds Int      @default(0)
-  generatedAt     DateTime @default(now())
+  board           String
+  boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade           String
+  gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  dayKey          String
+  items           Json[]
+  focusTopics     String[]        @default([])
+  estTotalSeconds Int             @default(0)
+  generatedAt     DateTime        @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one plan per student per IST day — a re-run of the nightly job
-  // (or an on-demand refresh) upserts in place.
-  @@unique([studentId, dayKey])
-  @@index([studentId])
+  @@unique([tenantId, studentId, dayKey])
+  @@index([tenantId, studentId])
 }
 
-// Weekly cheat / revision / formula sheet — one row per (student, ISO week).
 model WeeklySheet {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
+  tenantId    String
   studentId   String
-  board       Board
-  grade       Grade
-  weekKey     String // ISO week, e.g. "2026-W33"
-  // [{ subtopicId, subtopicName, formulas: string[], commonErrors: string[], workedExample? }]
+  board       String
+  boardRef    CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade       String
+  gradeRef    CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  weekKey     String
   sections    Json[]
-  generatedAt DateTime @default(now())
+  generatedAt DateTime        @default(now())
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Idempotency: one sheet per student per ISO week.
-  @@unique([studentId, weekKey])
-  @@index([studentId])
+  @@unique([tenantId, studentId, weekKey])
+  @@index([tenantId, studentId])
 }
 
-// ─────────────────────────── Teacher surfaces ───────────────────────────
-
-// A peer-learning group for one question: one helper (teach) + 1–3 learners
-// (help). Group size never exceeds 4.
 model PeerPair {
-  id             String     @id @default(cuid())
+  id             String          @id @default(cuid())
+  tenantId       String
   paperId        String
   questionId     String
-  board          Board
-  grade          Grade
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   teachStudentId String
-  // A scalar list cannot carry a foreign key, so the helper ids are validated
-  // in application code rather than by the database.
   helpStudentIds String[]
-  status         PeerStatus @default(SUGGESTED)
+  status         PeerStatus      @default(SUGGESTED)
   createdBy      String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Regeneration replaces the whole SUGGESTED set atomically, so duplicates
-  // cannot survive a retry or a double-click.
-  @@index([paperId])
-  @@index([paperId, status])
+  @@index([tenantId, paperId])
+  @@index([tenantId, paperId, status])
 }
 
 model Homework {
-  id              String         @id @default(cuid())
+  id              String          @id @default(cuid())
+  tenantId        String
   studentId       String
   paperId         String
   teacherId       String
-  board           Board
-  grade           Grade
-  items           Json[] // [{ type, ref?, subtopicId?, questionId?, estSeconds }]
-  estTotalSeconds Int            @default(0)
+  board           String
+  boardRef        CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade           String
+  gradeRef        CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  items           Json[]
+  estTotalSeconds Int             @default(0)
   timeCap         Int
-  flags           String[] // e.g. ["orange_pending_reteach", "pink_needs_teacher"]
-  status          HomeworkStatus @default(PREVIEW)
+  flags           String[]
+  status          HomeworkStatus  @default(PREVIEW)
+  message         String?
+  heldBack        Int             @default(0)
+  draftedAt       DateTime        @default(now())
+  sentItems       Json[]          @default([])
+  sentMessage     String?
 
-  student User @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  teacher User @relation("HomeworkTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User   @relation("HomeworkTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
 
   createdAt DateTime  @default(now())
   sentAt    DateTime?
 
-  // Idempotency: one homework per student per source paper — a generate retry
-  // or double-click upserts (replaces the preview) instead of duplicating.
-  @@unique([paperId, studentId])
-  @@index([paperId])
-  @@index([studentId])
+  @@unique([tenantId, paperId, studentId])
+  @@index([tenantId, paperId])
+  @@index([tenantId, studentId])
 }
 
-// Teacher-only Parent-Teacher-Meeting report. Never exposed to students or
-// parents. Rendered as printable HTML; the headless-Chromium PDF renderer was
-// retired with the migration.
 model PTMReport {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
+  tenantId  String
   studentId String
   teacherId String
-  board     Board
-  grade     Grade
+  board     String
+  boardRef  CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade     String
+  gradeRef  CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   termStart DateTime
   termEnd   DateTime
 
@@ -829,83 +1448,155 @@ model PTMReport {
   growthTopics   String[]
   nextSteps      String[]
 
-  student User @relation("PTMReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  teacher User @relation("PTMReportTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation("PTMReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  teacher User   @relation("PTMReportTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
-  // Idempotency: one report per (student, teacher, term window) — regeneration
-  // upserts in place instead of stacking duplicates.
-  @@unique([studentId, teacherId, termStart, termEnd])
-  @@index([teacherId])
-  @@index([studentId])
+  @@unique([tenantId, studentId, teacherId, termStart, termEnd])
+  @@index([tenantId, teacherId])
+  @@index([tenantId, studentId])
 }
 
-// Teacher "custom paper" upload → AI solve. The teacher presigns and uploads a
-// PDF straight to S3; the worker fetches it, extracts the text, and an AI job
-// produces a model answer per question. The teacher reviews, then publishes into
-// a real Paper.
 model CustomPaper {
-  id               String  @id @default(cuid())
+  id               String          @id @default(cuid())
+  tenantId         String
   teacherId        String
-  board            Board
-  grade            Grade
+  board            String
+  boardRef         CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade            String
+  gradeRef         CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
   title            String
   fileName         String
-  // processing → worker running · review → awaiting teacher review/publish ·
-  // publishing → publish transaction claimed · published → materialized into a
-  // Paper · failed → see `error`.
-  // ('done' is the legacy pre-review value; treated the same as 'review'.)
-  status           String  @default("processing")
-  // S3 object key of the uploaded PDF.
+  status           String          @default("processing")
   s3Key            String?
-  // Extracted PDF text the AI job solves from. Nulled once solving completes to
-  // keep rows small (the questions and answers live in `items`).
   rawText          String?
-  // sha256 of the extracted text — survives the rawText null-out above, so a
-  // re-upload of the same PDF is detected without re-running a paid solve.
   contentHash      String?
-  // [{ index, question, answer, marks?, hint?, concept?, options?, correctOptionIdx? }]
-  items            Json    @default("[]")
+  items            Json            @default("[]")
   error            String?
-  // Subject resolved from the teacher's bound subject at upload.
+  classroomId      String?
   subjectId        String?
-  // Teacher's school, stamped at upload and copied onto the materialized Paper
-  // at publish so student-facing discovery can scope by school without a join.
-  school           String?
-  // Paper id created at publish time; non-null guards double-publish.
   publishedPaperId String?
 
-  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  isGlobal Boolean @default(false)
+  examYear Int?
+
+  kind String @default("PAPER")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  teacher   User       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classroom Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([teacherId, createdAt])
-  @@index([teacherId, contentHash])
-  @@index([board, grade])
+  @@index([tenantId, teacherId, createdAt])
+  @@index([classroomId])
+  @@index([tenantId, contentHash])
+  @@index([tenantId, board, grade])
+  @@index([isGlobal, board, grade])
 }
 
-// Student-flagged quality reports → teacher/admin moderation queue.
-// One OPEN report per (question, student) is enforced in application code.
 model QuestionReport {
-  id             String       @id @default(cuid())
+  id             String          @id @default(cuid())
+  tenantId       String
   questionId     String
   studentId      String
-  board          Board
-  grade          Grade
-  reason         String // wrong_answer | typo | unclear | off_syllabus | other
+  board          String
+  boardRef       CurriculumBoard @relation(fields: [board], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  grade          String
+  gradeRef       CurriculumGrade @relation(fields: [grade], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  reason         String
   note           String?
-  status         ReportStatus @default(OPEN)
+  status         ReportStatus    @default(OPEN)
   resolvedBy     String?
   resolutionNote String?
 
-  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
 
-  @@index([status, createdAt])
+  @@index([tenantId, status, createdAt])
   @@index([questionId])
-  @@index([studentId])
+  @@index([tenantId, studentId])
+}
+
+model TeacherResourcePick {
+  id         String           @id @default(cuid())
+  tenantId   String
+  subtopicId String
+  kind       ResourcePickKind
+  url        String
+  pickedBy   String
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subtopic SubTopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, subtopicId, kind, url])
+  @@index([tenantId, subtopicId])
+}
+
+enum TheoryNoteLevel {
+  CHAPTER
+  SUBTOPIC
+}
+
+model TheoryNote {
+  id         String          @id @default(cuid())
+  conceptKey String          @unique
+  level      TheoryNoteLevel
+  content    Json
+  fileName   String?
+  updatedBy  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TopicCommonErrors {
+  id         String @id @default(cuid())
+  tenantId   String
+  conceptKey String
+
+  errors       Json      @default("[]")
+  sampleSize   Int       @default(0)
+  studentCount Int       @default(0)
+  model        String?
+  refreshedAt  DateTime?
+  checkedAt    DateTime
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, conceptKey])
+}
+
+model ClassBook {
+  id          String @id @default(cuid())
+  tenantId    String
+  classroomId String
+
+  title     String
+  fileName  String
+  s3Key     String @unique
+  sizeBytes Int
+
+  uploadedByMembershipId String?
+  removedAt              DateTime?
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classroom  Classroom         @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  uploadedBy TenantMembership? @relation(fields: [uploadedByMembershipId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, classroomId, removedAt])
 }

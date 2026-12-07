@@ -12,15 +12,21 @@
     "seed:users": "tsx src/scripts/seed-users.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1110.0",
+    "@aws-sdk/s3-request-presigner": "^3.1110.0",
     "@cwy/config": "workspace:*",
     "@cwy/core": "workspace:*",
     "@cwy/db": "workspace:*",
     "@cwy/utilities": "workspace:*",
+    "@prisma/client": "6.19.3",
     "better-auth": "^1.6.28",
+    "bullmq": "^5.81.3",
     "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "ioredis": "^5.11.1",
     "resend": "^6.20.0",
+    "winston": "^3.19.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

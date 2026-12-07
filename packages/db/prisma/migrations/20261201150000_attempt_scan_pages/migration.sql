@@ -1,0 +1,1 @@
+ALTER TABLE "Attempt" ADD COLUMN     "scanKeys" TEXT[] DEFAULT ARRAY[]::TEXT[];

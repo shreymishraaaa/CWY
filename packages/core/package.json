@@ -15,7 +15,7 @@
     "@cwy/config": "workspace:*",
     "@cwy/db": "workspace:*",
     "@cwy/utilities": "workspace:*",
-    "@google/genai": "^2.17.1",
+    "openai": "^7.30.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

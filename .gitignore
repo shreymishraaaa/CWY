@@ -1,4 +1,3 @@
-# Dependencies and build output
 node_modules/
 .pnpm-store/
 .turbo/
@@ -7,7 +6,6 @@ build/
 coverage/
 *.tsbuildinfo
 
-# Environment files and secrets
 .env
 .env.*
 !.env.example
@@ -16,16 +14,29 @@ coverage/
 *.p12
 *.pfx
 
-# Logs and temporary files
 *.log
 tmp/
 temp/
 *.tmp
 
-# Editors and operating systems
 .DS_Store
 .idea/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
 *.swp
+
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.agents/
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
+.mcp.json
+.github/copilot-instructions.md
+
+*.md
+*.MD
+/docs/

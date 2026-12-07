@@ -1,168 +1,397 @@
 import { Router } from 'express';
-import { prisma } from '@cwy/db';
-import { slugifySchool, type Role } from '@cwy/config';
-import { profileBody } from '@cwy/config/contracts';
-import { requireAuth } from '../middleware/auth';
+import { prisma, ScopeChangeReason } from '@cwy/db';
+import {
+  isInternalEmail,
+  isoWeekKey,
+  istDayKey,
+  logger,
+  type Board,
+  type Grade,
+} from '@cwy/config';
+import { fromNodeHeaders } from 'better-auth/node';
+import { academicScopeBody, profileBody } from '@cwy/config/contracts';
+import {
+  capabilitiesFor,
+  classMoveStatusFor,
+  listMemberships,
+  listStudentHomework,
+} from '@cwy/core';
+import type { ClassMoveStatusDTO } from '@cwy/config/contracts';
+import { auth } from '../auth';
+import { requireAuth, requireTenantContext, capabilityContext } from '../middleware/tenant';
+import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { fail, ok } from '../lib/envelope';
+import { papersRemovedByTeacher } from '../lib/access';
 
-/**
- * The caller's own profile.
- *
- * Deliberately keyed by the session subject with no id in the path, so there is
- * no IDOR surface to get wrong — a caller can only ever read or write their own
- * profile.
- *
- * Notably shorter than its predecessor. The old version had to mirror
- * name/board/grade/school onto the identity provider so the values would reach
- * the next token, and returned a `tokenRefreshRequired` flag telling the client
- * to refresh. With identity in the same database, a write is immediately visible
- * to the next request and all of that disappears.
- */
 export const profileRouter: Router = Router();
 profileRouter.use(requireAuth);
 
-interface OnboardingFields {
+profileRouter.get(
+  '/class-move',
+  requireTenantContext,
+  rateLimit({ windowMs: 60_000, max: 60, label: 'class-move-status', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const membership = req.membership;
+    if (!membership || membership.role !== 'STUDENT') {
+      return ok(res, { status: 'none' } satisfies ClassMoveStatusDTO);
+    }
+    const status = await classMoveStatusFor(req.tenant!.id, membership.id);
+    ok(
+      res,
+      (status.status === 'counting'
+        ? { ...status, effectiveAt: status.effectiveAt.toISOString() }
+        : status) satisfies ClassMoveStatusDTO,
+    );
+  }),
+);
+
+function isOnboardingComplete(input: {
+  role: string;
+  credentialMode: string;
   firstName: string | null;
   lastName: string | null;
-  board: string | null;
-  grade: string | null;
-  school: string | null;
+  board: Board | null;
+  grade: Grade | null;
   onboardedAt: Date | null;
+}): boolean {
+  if (input.role !== 'STUDENT') return true;
+  if (input.credentialMode === 'TENANT_MANAGED') return true;
+  if (input.onboardedAt) return true;
+  return Boolean(input.firstName && input.lastName && input.board && input.grade);
 }
 
-/**
- * Everything the sign-up questionnaire asks for.
- *
- * Onboarding is "done" only when all of it is present — and once done it is
- * stamped, so a later edit (a student clearing their surname in settings) can
- * never push them back into the questionnaire.
- *
- * Teachers and admins are exempt: they have no board or grade, and their school
- * is assigned, so requiring the set would strand them in a form they cannot
- * complete.
- */
-function isOnboardingComplete(user: OnboardingFields | null, role: Role): boolean {
-  if (role !== 'STUDENT') return true;
-  if (!user) return false;
-  if (user.onboardedAt) return true;
-  return Boolean(user.firstName && user.lastName && user.board && user.grade && user.school);
-}
-
-/** GET /api/v1/me/profile */
 profileRouter.get(
   '/profile',
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const user = req.user!;
+    const membership = req.membership!;
     const row = await prisma.user.findUnique({ where: { id: user.id } });
 
     ok(res, {
       id: user.id,
-      email: row?.email ?? user.email,
+      email: isInternalEmail(row?.email) ? null : (row?.email ?? user.email),
       firstName: row?.firstName ?? null,
       lastName: row?.lastName ?? null,
-      board: row?.board ?? null,
-      grade: row?.grade ?? null,
-      school: row?.school ?? null,
+      board: membership.board,
+      grade: membership.grade,
       phone: row?.phone ?? null,
       parentEmail: row?.parentEmail ?? null,
-      // The single source of truth for "show the questionnaire or not". The SPA
-      // routes on this and nothing else.
-      onboardingComplete: isOnboardingComplete(row, user.role),
+      onboardingComplete: isOnboardingComplete({
+        role: membership.role,
+        credentialMode: user.credentialMode,
+        firstName: row?.firstName ?? null,
+        lastName: row?.lastName ?? null,
+        board: membership.board,
+        grade: membership.grade,
+        onboardedAt: row?.onboardedAt ?? null,
+      }),
       onboardedAt: row?.onboardedAt ?? null,
+      canEditName: user.credentialMode === 'SELF_MANAGED',
+      canEditScope: user.credentialMode === 'SELF_MANAGED',
     });
   }),
 );
 
-/**
- * PUT /api/v1/me/profile — create or update the caller's own profile.
- *
- * Idempotent, so onboarding and settings share one endpoint and a retry is safe.
- */
 profileRouter.put(
   '/profile',
+  requireTenantContext,
   asyncHandler(async (req, res) => {
     const parsed = profileBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'Invalid profile fields.');
 
     const user = req.user!;
-    const { school, ...rest } = parsed.data;
+    const membership = req.membership!;
+    const rest = parsed.data;
 
-    // Slugify on write so a comparison against a teacher's school works
-    // regardless of how the student typed it ("DPS R.K. Puram").
-    const schoolSlug = school !== undefined ? slugifySchool(school) : undefined;
-    if (school !== undefined && school !== '' && !schoolSlug) {
-      // Punctuation-only input slugifies to nothing. Rejecting it matters: a
-      // silently-null school leaves onboarding permanently incomplete and
-      // re-prompts the student on every sign-in.
-      return fail(res, 400, 'Enter a valid school or organisation name.');
+    if (
+      user.credentialMode === 'TENANT_MANAGED' &&
+      (rest.firstName !== undefined || rest.lastName !== undefined)
+    ) {
+      return fail(res, 403, 'Your name is kept by your school and cannot be changed here.');
+    }
+
+    if (rest.board !== undefined || rest.grade !== undefined) {
+      const changingBoard =
+        rest.board !== undefined && membership.board && rest.board !== membership.board;
+      const changingGrade =
+        rest.grade !== undefined && membership.grade && rest.grade !== membership.grade;
+      if (changingBoard || changingGrade) {
+        return fail(res, 409, 'Change your board or grade under Advanced in profile settings.');
+      }
     }
 
     const existing = await prisma.user.findUnique({ where: { id: user.id } });
 
-    // Judge completion on the MERGED row: onboarding sends names and school in
-    // one call and board/grade in the next, and neither looks complete alone.
-    const merged: OnboardingFields = {
-      firstName: rest.firstName ?? existing?.firstName ?? null,
-      lastName: rest.lastName ?? existing?.lastName ?? null,
-      board: rest.board ?? existing?.board ?? null,
-      grade: rest.grade ?? existing?.grade ?? null,
-      school: school !== undefined ? (schoolSlug ?? null) : (existing?.school ?? null),
-      onboardedAt: existing?.onboardedAt ?? null,
-    };
+    const mergedFirst = rest.firstName ?? existing?.firstName ?? null;
+    const mergedLast = rest.lastName ?? existing?.lastName ?? null;
+    const mergedBoard = rest.board ?? membership.board;
+    const mergedGrade = rest.grade ?? membership.grade;
 
-    // Stamp once, never re-stamp.
     const onboardedAt =
       existing?.onboardedAt ??
-      (isOnboardingComplete({ ...merged, onboardedAt: null }, user.role) ? new Date() : null);
+      (isOnboardingComplete({
+        role: membership.role,
+        credentialMode: user.credentialMode,
+        firstName: mergedFirst,
+        lastName: mergedLast,
+        board: mergedBoard,
+        grade: mergedGrade,
+        onboardedAt: null,
+      })
+        ? new Date()
+        : null);
 
-    // Keep Better Auth's required `name` in step with the split fields, so the
-    // two never disagree about what to call someone.
-    const displayName =
-      [merged.firstName, merged.lastName].filter(Boolean).join(' ').trim() || undefined;
+    const displayName = [mergedFirst, mergedLast].filter(Boolean).join(' ').trim() || undefined;
 
-    const saved = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        ...rest,
-        ...(school !== undefined ? { school: schoolSlug ?? null } : {}),
-        ...(displayName ? { name: displayName } : {}),
-        onboardedAt,
-      },
+    const hadScope = Boolean(membership.board && membership.grade);
+    const settingScope = Boolean(mergedBoard && mergedGrade) && !hadScope;
+
+    const saved = await prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          firstName: rest.firstName,
+          lastName: rest.lastName,
+          phone: rest.phone,
+          parentEmail: rest.parentEmail,
+          ...(displayName ? { name: displayName } : {}),
+          onboardedAt,
+        },
+      });
+
+      if (membership.role === 'STUDENT' && mergedBoard && mergedGrade) {
+        await tx.studentMembershipProfile.upsert({
+          where: { membershipId: membership.id },
+          create: {
+            membershipId: membership.id,
+            tenantId: req.tenant!.id,
+            board: mergedBoard,
+            grade: mergedGrade,
+          },
+          update: { board: mergedBoard, grade: mergedGrade },
+        });
+      }
+
+      if (settingScope && mergedBoard && mergedGrade) {
+        await tx.studentScopePeriod
+          .create({
+            data: {
+              tenantId: req.tenant!.id,
+              membershipId: membership.id,
+              board: mergedBoard,
+              grade: mergedGrade,
+              reason: ScopeChangeReason.ONBOARDING,
+            },
+          })
+          .catch(() => {});
+      }
+
+      return updatedUser;
     });
 
     ok(res, {
       id: saved.id,
       firstName: saved.firstName,
       lastName: saved.lastName,
-      board: saved.board,
-      grade: saved.grade,
-      school: saved.school,
+      board: mergedBoard,
+      grade: mergedGrade,
       phone: saved.phone,
       parentEmail: saved.parentEmail,
-      onboardingComplete: isOnboardingComplete(saved, user.role),
+      onboardingComplete: isOnboardingComplete({
+        role: membership.role,
+        credentialMode: user.credentialMode,
+        firstName: saved.firstName,
+        lastName: saved.lastName,
+        board: mergedBoard,
+        grade: mergedGrade,
+        onboardedAt: saved.onboardedAt,
+      }),
       onboardedAt: saved.onboardedAt,
     });
   }),
 );
 
-/**
- * GET /api/v1/me — the session-derived account.
- *
- * Replaces the old `/auth/me`. Better Auth owns `/api/auth/*`, so the
- * application's own view of the caller lives here.
- */
-profileRouter.get('/', (req, res) => {
-  const user = req.user!;
-  ok(res, {
-    id: user.id,
-    role: user.role,
-    email: user.email,
-    emailVerified: user.emailVerified,
-    name: user.name,
-    board: user.board,
-    grade: user.grade,
-    school: user.school,
-    subject: user.subject,
-  });
-});
+async function countScopedWork(
+  tenantId: string,
+  studentId: string,
+  board: Board,
+  grade: Grade,
+): Promise<{ submittedPapers: number; practiceAnswers: number }> {
+  const [submittedPapers, practiceAnswers] = await Promise.all([
+    prisma.studentPaper.count({
+      where: { tenantId, studentId, status: 'submitted', paper: { board, grade } },
+    }),
+    prisma.practiceResult.count({ where: { tenantId, studentId, board, grade } }),
+  ]);
+  return { submittedPapers, practiceAnswers };
+}
+
+profileRouter.get(
+  '/academic-scope',
+  requireTenantContext,
+  asyncHandler(async (req, res) => {
+    const membership = req.membership!;
+    if (membership.role !== 'STUDENT') {
+      return fail(res, 403, 'Only students have a board and grade.');
+    }
+    if (!membership.board || !membership.grade) {
+      return fail(res, 409, 'Finish onboarding to set your board and grade first.');
+    }
+
+    const [periods, work] = await Promise.all([
+      prisma.studentScopePeriod.findMany({
+        where: { membershipId: membership.id },
+        orderBy: { startedAt: 'desc' },
+        select: { board: true, grade: true, reason: true, startedAt: true, endedAt: true },
+      }),
+      countScopedWork(req.tenant!.id, req.user!.id, membership.board, membership.grade),
+    ]);
+
+    ok(res, {
+      board: membership.board,
+      grade: membership.grade,
+      periods,
+      current: work,
+      editable: req.user!.credentialMode === 'SELF_MANAGED',
+    });
+  }),
+);
+
+profileRouter.patch(
+  '/academic-scope',
+  requireTenantContext,
+  rateLimit({ windowMs: 60 * 60_000, max: 5, label: 'academic-scope', keyBy: 'user' }),
+  asyncHandler(async (req, res) => {
+    const parsed = academicScopeBody.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, 'Choose a valid board and grade.');
+
+    const user = req.user!;
+    const membership = req.membership!;
+    const tenantId = req.tenant!.id;
+    if (membership.role !== 'STUDENT') {
+      return fail(res, 403, 'Only students have a board and grade.');
+    }
+    if (user.credentialMode === 'TENANT_MANAGED') {
+      return fail(res, 403, 'Ask your school to change your board or grade.');
+    }
+
+    const { board, grade } = parsed.data;
+    if (!membership.board || !membership.grade) {
+      return fail(res, 409, 'Finish onboarding to set your board and grade first.');
+    }
+    if (membership.board === board && membership.grade === grade) {
+      return fail(res, 400, "That's already your board and grade.");
+    }
+
+    const work = await countScopedWork(tenantId, user.id, membership.board, membership.grade);
+    const reason =
+      work.submittedPapers > 0 || work.practiceAnswers > 0
+        ? ScopeChangeReason.PROGRESSION
+        : ScopeChangeReason.CORRECTION;
+
+    const dayKey = istDayKey();
+    const weekKey = isoWeekKey();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentScopePeriod.updateMany({
+        where: { membershipId: membership.id, endedAt: null },
+        data: { endedAt: new Date() },
+      });
+      await tx.studentScopePeriod.create({
+        data: { tenantId, membershipId: membership.id, board, grade, reason },
+      });
+      await tx.studentMembershipProfile.update({
+        where: { membershipId: membership.id },
+        data: { board, grade },
+      });
+
+      await tx.dailyStudyPlan.deleteMany({ where: { tenantId, studentId: user.id, dayKey } });
+      await tx.weeklySheet.deleteMany({ where: { tenantId, studentId: user.id, weekKey } });
+    });
+
+    const refreshed = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+      query: { disableCookieCache: true },
+      returnHeaders: true,
+    });
+    const setCookie = refreshed.headers?.getSetCookie?.() ?? [];
+    if (setCookie.length > 0) res.append('Set-Cookie', setCookie);
+
+    logger.info('Academic scope changed', {
+      tenantId,
+      studentId: user.id,
+      from: `${membership.board}/${membership.grade}`,
+      to: `${board}/${grade}`,
+      reason,
+    });
+
+    ok(res, { board, grade, reason, archived: work });
+  }),
+);
+
+profileRouter.get(
+  '/homework',
+  requireTenantContext,
+  asyncHandler(async (req, res) => {
+    const lists = await listStudentHomework(req.tenant!.id, req.user!.id);
+    const removed = await papersRemovedByTeacher(lists.map((list) => list.paperId));
+    ok(
+      res,
+      lists.filter((list) => !removed.has(list.paperId)),
+    );
+  }),
+);
+
+profileRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const user = req.user!;
+    const tenant = req.tenant ?? null;
+
+    const [membership, memberships] = await Promise.all([
+      tenant
+        ? prisma.tenantMembership.findUnique({
+            where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+            select: {
+              id: true,
+              role: true,
+              status: true,
+              studentProfile: { select: { board: true, grade: true } },
+              classroomScope: { select: { subject: { select: { name: true } } } },
+            },
+          })
+        : Promise.resolve(null),
+      listMemberships(user.id),
+    ]);
+
+    const active = membership && membership.status === 'ACTIVE' ? membership : null;
+    if (active) {
+      req.membership = {
+        id: active.id,
+        role: active.role,
+        status: active.status,
+        board: active.studentProfile?.board ?? null,
+        grade: active.studentProfile?.grade ?? null,
+        subjects: [...new Set(active.classroomScope.map((a) => a.subject.name))],
+      };
+    }
+
+    ok(res, {
+      id: user.id,
+      email: isInternalEmail(user.email) ? null : user.email,
+      emailVerified: user.emailVerified,
+      name: user.name,
+      platformRole: user.platformRole,
+      tenant: tenant
+        ? { id: tenant.id, slug: tenant.slug, name: tenant.name, type: tenant.type }
+        : null,
+      membership: req.membership ?? null,
+      mustChangePassword: user.mustChangePassword,
+      viaDevelopmentBypass: false,
+      memberships,
+      capabilities: capabilitiesFor(capabilityContext(req)),
+    });
+  }),
+);

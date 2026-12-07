@@ -1,89 +1,167 @@
-/**
- * Grading orchestration — the guardrail sandwich around a model call.
- *
- * Ported from the Python service's `_grade` flow. The order is load-bearing:
- *
- *   clamp → Layer 1 screen → Devanagari check → model → Layer 2 screen
- *
- * The clamp comes first because OCR of a dense scan can be pages of text, and an
- * oversized prompt is billed per input token whether or not the provider
- * degrades it. The Layer 1 screen comes before the model call so a hostile answer
- * costs nothing.
- *
- * A guardrail trip must NEVER fail the student. An answer that tries to instruct
- * the examiner still deserves a human look — and the attempt is now in the audit
- * log — so it routes to manual review rather than being marked wrong.
- */
-
-import type { Board, Grade } from '@cwy/config';
-import { generateJson } from './providers/gemini';
-import { gradingHumanPrompt, gradingSystemPrompt } from './prompts';
+import { type Board, type Grade } from '@cwy/config';
+import {
+  ANSWER_SCAN_MODEL,
+  MIN_SCAN_CONFIDENCE,
+  passesWrittenAnswer,
+  scanPageLabels,
+} from '@cwy/config/contracts';
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  MULTIMODAL_TIMEOUT_MS,
+  generateJson,
+  type AiMedia,
+} from './providers/openrouter';
+import { gradingHumanPrompt, gradingSystemPrompt, questionFigureLabels } from './prompts';
 import { gradingResponseJsonSchema, gradingResultSchema } from './schemas';
 import type { CommonErrorInput, GradingResult } from './schemas';
 import { screenInput, screenOutput } from './guardrails';
 import { INPUT_LIMITS, clamp } from './textguard';
 import { containsDevanagari, routeDhruvaStub } from './lang';
 
-/** Below this, a scan is too illegible to grade and goes to a human. */
-export const OCR_CONFIDENCE_FLOOR = 0.7;
-
 export interface GradeArgs {
+  questionText: string;
+  maxMarks: number;
   answerText: string;
   markingScheme: string;
   idealAnswer: string;
   commonErrors: CommonErrorInput[];
   board: Board;
   grade: Grade;
+  attemptIndex: number;
+  images?: AiMedia[];
+  questionImages?: AiMedia[];
 }
 
-/** The shape every early return uses: no verdict, needs a human. */
-function toManualReview(errorFlags: string[], confidence = 0): GradingResult {
+const QUESTION_TEXT_LIMIT = 4_000;
+
+export const TOKENS_PER_EXTRA_SCAN_PAGE = 1_536;
+
+export const TRANSCRIPT_CHARS_PER_EXTRA_SCAN_PAGE = 6_000;
+
+export function transcriptLimit(pages: number): number {
+  return INPUT_LIMITS.ocr + Math.max(0, pages - 1) * TRANSCRIPT_CHARS_PER_EXTRA_SCAN_PAGE;
+}
+
+export function gradingImageLabels(figures: number, pages: number): string[] {
+  const answer = figures > 0 && pages === 1 ? ['Page 1 of 1'] : scanPageLabels(pages);
+  return [...questionFigureLabels(figures), ...answer];
+}
+
+export function gradingOutputTokens(pages: number): number {
+  return DEFAULT_MAX_OUTPUT_TOKENS + Math.max(0, pages - 1) * TOKENS_PER_EXTRA_SCAN_PAGE;
+}
+
+function hintStrengthForAttempt(attemptIndex: number): 'LIGHT' | 'STRONG' | 'NONE' {
+  if (attemptIndex === 1) return 'LIGHT';
+  if (attemptIndex === 2) return 'STRONG';
+  return 'NONE';
+}
+
+function toManualReview(
+  errorFlags: string[],
+  confidence = 0,
+  scanConfidence: number | null = null,
+  transcript = '',
+): GradingResult {
   return {
     isCorrect: null,
     partialMarks: 0,
     matchedKeywords: [],
     errorFlags,
     confidence,
+    scanConfidence,
     manualReview: true,
+    hint: '',
+    transcript,
   };
+}
+
+function boundedMarks(marks: number, maxMarks: number): number {
+  const value = Number.isFinite(marks) ? marks : 0;
+  return Math.round(Math.min(Math.max(value, 0), maxMarks) * 100) / 100;
 }
 
 export async function gradeAnswer(args: GradeArgs): Promise<GradingResult> {
   const answerText = clamp(args.answerText, INPUT_LIMITS.ocr, { surface: 'grading' });
 
-  // Layer 1.
   if (screenInput(answerText, { surface: 'grading' }).tripped) {
     return toManualReview(['guardrail_input']);
   }
 
-  // Hindi support: detect Devanagari and route to the AI4Bharat stub. The stub's
-  // status becomes the error flag, so a Hindi answer is flagged for a human
-  // rather than graded by an English-only prompt.
   if (containsDevanagari(answerText)) {
     const stub = routeDhruvaStub(answerText);
     return toManualReview([stub.status]);
   }
 
+  const hasImage = Boolean(args.images?.length);
+  const pages = args.images?.length ?? 0;
+  const figures = args.questionImages ?? [];
+  const attachments = [...figures, ...(args.images ?? [])];
+
   const result = await generateJson({
     system: gradingSystemPrompt(args.board, args.grade),
     user: gradingHumanPrompt({
+      questionText: clamp(args.questionText, QUESTION_TEXT_LIMIT, { surface: 'grading' }),
+      maxMarks: args.maxMarks,
       answerText,
       markingScheme: args.markingScheme,
       commonErrors: args.commonErrors,
       idealAnswer: args.idealAnswer,
+      hintStrength: hintStrengthForAttempt(args.attemptIndex),
+      hasImage,
+      pages,
+      figures: figures.length,
     }),
     schema: gradingResultSchema,
     responseJsonSchema: gradingResponseJsonSchema,
-    temperature: 0,
+    images: attachments.length ? attachments : undefined,
+    imageLabels: gradingImageLabels(figures.length, pages),
+    model: hasImage ? ANSWER_SCAN_MODEL : undefined,
+    timeoutMs: attachments.length ? MULTIMODAL_TIMEOUT_MS : undefined,
+    reasoningEffort: 'low',
+    maxOutputTokens: gradingOutputTokens(pages),
     surface: 'grading',
   });
 
-  // Layer 2. The response shape is already schema-validated, so this screens the
-  // free-text fields it can still carry.
-  const echoed = [...result.matchedKeywords, ...result.errorFlags].join(' ');
-  if (screenOutput(echoed, { surface: 'grading' }).tripped) {
-    return toManualReview(['guardrail_output']);
+  const transcript = hasImage
+    ? clamp(result.transcript.trim(), transcriptLimit(pages), { surface: 'grading' })
+    : '';
+  const scanConfidence = hasImage ? result.scanConfidence : null;
+
+  if (hasImage && (scanConfidence === null || scanConfidence < MIN_SCAN_CONFIDENCE)) {
+    return toManualReview(['low_scan_confidence'], result.confidence, scanConfidence, transcript);
   }
 
-  return result;
+  if (transcript && screenInput(transcript, { surface: 'grading' }).tripped) {
+    return toManualReview(['guardrail_input'], result.confidence, scanConfidence, transcript);
+  }
+
+  const echoed = [...result.matchedKeywords, ...result.errorFlags, result.hint, transcript].join(
+    ' ',
+  );
+  if (screenOutput(echoed, { surface: 'grading' }).tripped) {
+    return toManualReview(['guardrail_output'], result.confidence, scanConfidence, transcript);
+  }
+
+  const partialMarks = boundedMarks(result.partialMarks, args.maxMarks);
+  if (
+    args.maxMarks > 0 &&
+    ((result.isCorrect === true && partialMarks === 0) ||
+      (result.isCorrect === false && partialMarks >= args.maxMarks))
+  ) {
+    return toManualReview(['marks_inconsistent'], result.confidence, scanConfidence, transcript);
+  }
+
+  const isCorrect =
+    result.isCorrect === null || args.maxMarks <= 0
+      ? result.isCorrect
+      : passesWrittenAnswer(partialMarks, args.maxMarks);
+  return {
+    ...result,
+    isCorrect,
+    hint: isCorrect ? '' : result.hint,
+    partialMarks,
+    transcript,
+    scanConfidence,
+  };
 }

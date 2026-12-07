@@ -13,7 +13,7 @@ export function EmailVerificationResultPage() {
   const errorCode = searchParams.get('error');
   const succeeded = searchParams.get('status') === 'success' && !errorCode;
 
-  const continueToApp = () => window.location.assign('/home');
+  const continueToApp = () => window.location.assign('/today');
   const tryAgain = () => window.location.assign('/verify-email');
 
   return (

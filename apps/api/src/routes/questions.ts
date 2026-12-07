@@ -1,77 +1,83 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '@cwy/db';
+import {
+  frequencyByConcept,
+  offeredSubTopicWhere,
+  offeredSubjectWhere,
+  offeredTopicWhere,
+  onePerScaffoldLevel,
+  prisma,
+  visibleTo,
+} from '@cwy/db';
 import { logger } from '@cwy/config';
-import { boardGradeQuery, zBoard, zGrade } from '@cwy/config/contracts';
-import { stripQuestionForExam } from '@cwy/core';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
+import { QUESTION_BANK_PAPER_PREFIX, stripQuestionForExam } from '@cwy/core';
+import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
 import { param } from '../lib/params';
+import { questionInOpenSitting } from '../lib/access';
 import { fail, ok } from '../lib/envelope';
+import { withPictures } from '../lib/questionImages';
 
-/**
- * Curriculum and paper reads.
- *
- * Every question that leaves this router goes through `stripQuestionForExam`,
- * which removes the answer key AND the learning-support fields. Hints, theory and
- * video are revealed only as the attempt ladder unlocks them, never in an initial
- * payload.
- *
- * This router owns several top-level paths rather than one prefix, which is why
- * `app.ts` mounts it last among the `/api/v1` routers.
- */
 export const questionsRouter: Router = Router();
 
-// ─────────────── Subjects / topics / subtopics ───────────────
+const questionGuards = [requireAuth, requireTenantContext] as const;
 
-/** GET /api/v1/subjects?board=&grade= */
+function audienceOf(membershipId: string) {
+  return {
+    OR: [
+      { classroomId: null },
+      { classroom: { enrollments: { some: { membershipId, leftAt: null } } } },
+    ],
+  };
+}
+
 questionsRouter.get(
   '/subjects',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.safeParse(req.query);
     if (!parsed.success) {
       return fail(
         res,
         400,
-        'Invalid or missing board/grade. board ∈ {ICSE,CBSE}, grade ∈ {TEN,TWELVE}.',
+        'Invalid or missing board/grade: give a board and a grade code, such as board=CBSE&grade=G9.',
       );
     }
     const { board, grade } = parsed.data;
     ok(
       res,
-      await prisma.subject.findMany({ where: { board, grade }, orderBy: { name: 'asc' } }),
+      await prisma.subject.findMany({
+        where: { board, grade, ...offeredSubjectWhere(req.tenant!) },
+        orderBy: { name: 'asc' },
+      }),
     );
   }),
 );
 
-/** GET /api/v1/topics?subjectId=&board=&grade= */
 questionsRouter.get(
   '/topics',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ subjectId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
       return fail(res, 400, 'Invalid query. Require subjectId, board and grade.');
     }
     const { subjectId, board, grade } = parsed.data;
-    // Scoped through the subject's board+grade, so cross-board leakage is
-    // impossible even with a subjectId from another cohort.
     ok(
       res,
       await prisma.topic.findMany({
-        where: { subjectId, subject: { board, grade } },
+        where: { subjectId, subject: { board, grade }, ...offeredTopicWhere(req.tenant!) },
         orderBy: { order: 'asc' },
       }),
     );
   }),
 );
 
-/** GET /api/v1/subtopics?topicId=&board=&grade= */
 questionsRouter.get(
   '/subtopics',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery.extend({ topicId: z.string().min(1) }).safeParse(req.query);
     if (!parsed.success) {
@@ -80,51 +86,45 @@ questionsRouter.get(
     const { topicId, board, grade } = parsed.data;
 
     const subtopics = await prisma.subTopic.findMany({
-      where: { topicId, topic: { subject: { board, grade } } },
+      where: {
+        topicId,
+        AND: [{ topic: { subject: { board, grade } } }, offeredSubTopicWhere(req.tenant!)],
+      },
       orderBy: { name: 'asc' },
-      include: { questions: { where: { board, grade }, select: { frequencyCount: true } } },
     });
 
-    // Weightage: how often questions from this subtopic have appeared in past
-    // board papers, summed across its questions.
+    const frequency = await frequencyByConcept(prisma, subtopics, { board, grade });
     ok(
       res,
-      subtopics.map(({ questions, ...subtopic }) => ({
+      subtopics.map((subtopic) => ({
         ...subtopic,
-        frequencyCount: questions.reduce((total, q) => total + q.frequencyCount, 0),
+        frequencyCount: frequency.get(subtopic.conceptKey) ?? 0,
       })),
     );
   }),
 );
 
-// ─────────────────────────── Questions ───────────────────────────
-
-/** GET /api/v1/questions/:id */
 questionsRouter.get(
   '/questions/:id',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
-    const question = await prisma.question.findUnique({ where: { id: param(req, 'id') } });
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
+    });
     if (!question) return fail(res, 404, 'Question not found.');
-    ok(res, stripQuestionForExam(question as unknown as Record<string, unknown>));
+    const [pictured] = await withPictures([
+      stripQuestionForExam(question as unknown as Record<string, unknown>),
+    ]);
+    ok(res, pictured);
   }),
 );
 
-/**
- * GET /api/v1/questions/:id/parent
- *
- * The enriched, fully-worked "parent" question for a companion practice MCQ,
- * linked by the `seed:<id>` ↔ `sq:<id>` tag pair.
- *
- * GUARDED: the worked solution is revealed only AFTER the student has attempted
- * the companion, so this can never be used to peek at an exam answer.
- */
 questionsRouter.get(
   '/questions/:id/parent',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
-    const companion = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
+    const companion = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
       select: { id: true, tags: true, board: true, grade: true },
     });
     if (!companion) return fail(res, 404, 'Question not found.');
@@ -134,18 +134,29 @@ questionsRouter.get(
 
     const studentId = req.user!.id;
     const [practiced, attempted] = await Promise.all([
-      prisma.practiceResult.count({ where: { studentId, questionId: companion.id } }),
+      prisma.practiceResult.count({
+        where: { tenantId: req.tenant!.id, studentId, questionId: companion.id },
+      }),
       prisma.attempt.count({
-        where: { questionId: companion.id, studentPaper: { studentId } },
+        where: { questionId: companion.id, studentPaper: { tenantId: req.tenant!.id, studentId } },
       }),
     ]);
     if (practiced === 0 && attempted === 0) {
       return fail(res, 403, 'Attempt this question first to unlock the full worked solution.');
     }
 
+    if (await questionInOpenSitting(req.tenant!.id, studentId, companion.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+
     const sqTag = `sq:${seedTag.slice('seed:'.length)}`;
     const parent = await prisma.question.findFirst({
-      where: { tags: { has: sqTag }, board: companion.board, grade: companion.grade },
+      where: {
+        tags: { has: sqTag },
+        board: companion.board,
+        grade: companion.grade,
+        ...visibleTo(req.tenant!.id),
+      },
       select: {
         id: true,
         prompt: true,
@@ -160,16 +171,26 @@ questionsRouter.get(
       },
     });
     if (!parent) return ok(res, { parent: null });
+    if (await questionInOpenSitting(req.tenant!.id, studentId, parent.id)) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+    const [onPaper, answered] = await Promise.all([
+      prisma.paper.count({
+        where: {
+          questionIds: { has: parent.id },
+          mode: { not: 'PRACTICE' },
+          ...visibleTo(req.tenant!.id),
+        },
+      }),
+      prisma.questionResult.count({
+        where: { questionId: parent.id, studentPaper: { tenantId: req.tenant!.id, studentId } },
+      }),
+    ]);
+    if (onPaper > 0 && answered === 0) return ok(res, { parent: null });
     ok(res, { parent: { ...parent, text: parent.prompt } });
   }),
 );
 
-/**
- * POST /api/v1/questions/:id/report — a student flags a quality issue.
- *
- * De-duped to one OPEN report per (question, student), so a frustrated student
- * cannot flood the moderation queue.
- */
 const REPORT_REASONS = ['wrong_answer', 'typo', 'unclear', 'off_syllabus', 'other'] as const;
 const reportBody = z.object({
   reason: z.enum(REPORT_REASONS),
@@ -178,26 +199,27 @@ const reportBody = z.object({
 
 questionsRouter.post(
   '/questions/:id/report',
-  requireAuth,
+  ...questionGuards,
   rateLimit({ windowMs: 60_000, max: 10, label: 'report', keyBy: 'user' }),
   asyncHandler(async (req, res) => {
     const parsed = reportBody.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, 'A valid reason is required.');
 
-    const question = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
       select: { id: true, board: true, grade: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
 
     const studentId = req.user!.id;
     const existing = await prisma.questionReport.findFirst({
-      where: { questionId: question.id, studentId, status: 'OPEN' },
+      where: { tenantId: req.tenant!.id, questionId: question.id, studentId, status: 'OPEN' },
     });
     if (existing) return ok(res, { reported: true, deduped: true });
 
     await prisma.questionReport.create({
       data: {
+        tenantId: req.tenant!.id,
         questionId: question.id,
         studentId,
         board: question.board,
@@ -210,37 +232,32 @@ questionsRouter.post(
   }),
 );
 
-/**
- * GET /api/v1/questions/:id/examples — worked examples for this subtopic.
- *
- * Lived in the practice router before, which forced that router to mount at a
- * bare prefix. Worked examples are a question concern, so it belongs here.
- *
- * Supplements from sibling questions and authored scaffold levels when the
- * question's own set is thin, because three examples is the useful minimum.
- */
 questionsRouter.get(
   '/questions/:id/examples',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
-    const question = await prisma.question.findUnique({
-      where: { id: param(req, 'id') },
-      select: { subtopicId: true, workedExamples: true },
+    const question = await prisma.question.findFirst({
+      where: { id: param(req, 'id'), ...visibleTo(req.tenant!.id) },
+      select: { subtopicId: true, conceptKey: true, workedExamples: true },
     });
     if (!question) return fail(res, 404, 'Question not found.');
 
+    if (await questionInOpenSitting(req.tenant!.id, req.user!.id, param(req, 'id'))) {
+      return fail(res, 409, 'Finish the paper this question is in first.');
+    }
+
     const examples: unknown[] = [...((question.workedExamples as unknown[]) ?? [])];
     if (examples.length < 3) {
-      const [siblings, scaffolds] = await Promise.all([
+      const [siblings, scaffoldRows] = await Promise.all([
         prisma.question.findMany({
-          where: { subtopicId: question.subtopicId },
+          where: { conceptKey: question.conceptKey, ...visibleTo(req.tenant!.id) },
           select: { workedExamples: true },
         }),
         prisma.scaffoldLevel.findMany({
-          where: { subtopicId: question.subtopicId },
-          select: { workedExamples: true },
+          where: { subtopic: { conceptKey: question.conceptKey } },
         }),
       ]);
+      const scaffolds = onePerScaffoldLevel(scaffoldRows, question.subtopicId);
       for (const sibling of siblings) {
         examples.push(...((sibling.workedExamples as unknown[]) ?? []));
       }
@@ -251,8 +268,6 @@ questionsRouter.get(
     ok(res, examples.slice(0, 6));
   }),
 );
-
-// ───────────────────────────── Papers ─────────────────────────────
 
 const createPaperSchema = z.object({
   title: z.string().min(1),
@@ -267,11 +282,10 @@ const createPaperSchema = z.object({
   topicFilter: z.string().optional(),
 });
 
-/** POST /api/v1/papers — teachers and admins only. */
 questionsRouter.post(
   '/papers',
-  requireAuth,
-  requireRole('TEACHER', 'ADMIN'),
+  ...questionGuards,
+  requireCapability('author:content'),
   asyncHandler(async (req, res) => {
     const parsed = createPaperSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -289,15 +303,19 @@ questionsRouter.post(
       return fail(res, 400, 'Paper board/grade must match the subject board/grade.');
     }
 
-    // A subject-bound teacher may only author within their own subject.
-    if (req.user!.role === 'TEACHER' && req.user!.subject && subject.name !== req.user!.subject) {
-      return fail(res, 403, `Your account is limited to ${req.user!.subject} papers.`);
+    const assigned = req.membership!.subjects;
+    if (req.membership!.role === 'TEACHER') {
+      if (assigned.length === 0) {
+        return fail(res, 403, 'Your account has no subject assigned yet.');
+      }
+      if (!assigned.includes(subject.name)) {
+        return fail(res, 403, `Your account is limited to ${assigned.join(', ')}.`);
+      }
     }
 
-    // Every referenced question must exist and share the paper's board+grade.
     const questions = await prisma.question.findMany({
       where: { id: { in: body.questionIds } },
-      select: { id: true, board: true, grade: true },
+      select: { id: true, board: true, grade: true, type: true },
     });
     if (questions.length !== body.questionIds.length) {
       return fail(res, 400, 'One or more questionIds do not exist.');
@@ -305,6 +323,14 @@ questionsRouter.post(
     const mismatch = questions.find((q) => q.board !== body.board || q.grade !== body.grade);
     if (mismatch) {
       return fail(res, 400, `Question ${mismatch.id} board/grade does not match the paper.`);
+    }
+    const notOffered = questions.find((q) => !isEnabledQuestionType(q.type));
+    if (notOffered) {
+      return fail(
+        res,
+        400,
+        `Question ${notOffered.id} uses a question type that is not supported in papers.`,
+      );
     }
 
     const paper = await prisma.paper.create({
@@ -327,15 +353,9 @@ questionsRouter.post(
   }),
 );
 
-/**
- * GET /api/v1/papers?board=&grade=&pyq=&source=
- *
- * Paper summaries with no questions. Drives the Exam Mode picker and the
- * dashboard's "From your teachers" card.
- */
 questionsRouter.get(
   '/papers',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
     const parsed = boardGradeQuery
       .extend({
@@ -347,16 +367,16 @@ questionsRouter.get(
     const { board, grade, pyq, source } = parsed.data;
 
     if (source === 'teacher') {
-      // School-scoped: a teacher's uploaded paper is discoverable only by
-      // students at the SAME school. A student with no school set sees none
-      // rather than everything, and papers with no school stamped are excluded
-      // too — those remain reachable through Homework, which targets specific
-      // students directly.
-      const studentSchool = req.user!.school;
-      if (!studentSchool) return ok(res, []);
-
       const papers = await prisma.paper.findMany({
-        where: { board, grade, source: 'TEACHER_UPLOAD', school: studentSchool },
+        where: {
+          board,
+          grade,
+          source: 'TEACHER_UPLOAD',
+          withdrawnAt: null,
+          visibility: 'TENANT',
+          ownerTenantId: req.tenant!.id,
+          ...audienceOf(req.membership!.id),
+        },
         select: {
           id: true,
           title: true,
@@ -370,9 +390,12 @@ questionsRouter.get(
         orderBy: { createdAt: 'desc' },
       });
 
-      // The caller's latest attempt per paper → Start / Resume / View report.
       const sessions = await prisma.studentPaper.findMany({
-        where: { studentId: req.user!.id, paperId: { in: papers.map((p) => p.id) } },
+        where: {
+          tenantId: req.tenant!.id,
+          studentId: req.user!.id,
+          paperId: { in: papers.map((p) => p.id) },
+        },
         orderBy: { startedAt: 'desc' },
         select: { id: true, paperId: true, status: true },
       });
@@ -401,6 +424,8 @@ questionsRouter.get(
       where: {
         board,
         grade,
+        withdrawnAt: null,
+        AND: [visibleTo(req.tenant!.id), audienceOf(req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'
@@ -420,7 +445,6 @@ questionsRouter.get(
       orderBy: [{ examYear: 'desc' }, { createdAt: 'desc' }],
     });
 
-    // Ship the count, not the ids.
     ok(
       res,
       papers.map(({ questionIds, ...paper }) => ({
@@ -431,25 +455,40 @@ questionsRouter.get(
   }),
 );
 
-/** GET /api/v1/papers/:id — the paper plus its ordered questions. */
 questionsRouter.get(
   '/papers/:id',
-  requireAuth,
+  ...questionGuards,
   asyncHandler(async (req, res) => {
-    const paper = await prisma.paper.findUnique({ where: { id: param(req, 'id') } });
+    const paper = await prisma.paper.findFirst({
+      where: {
+        id: param(req, 'id'),
+        AND: [
+          visibleTo(req.tenant!.id),
+          {
+            OR: [
+              {
+                withdrawnAt: null,
+                ...audienceOf(req.membership!.id),
+                NOT: { id: { startsWith: QUESTION_BANK_PAPER_PREFIX } },
+              },
+              { studentPapers: { some: { tenantId: req.tenant!.id, studentId: req.user!.id } } },
+            ],
+          },
+        ],
+      },
+    });
     if (!paper) return fail(res, 404, 'Paper not found.');
 
     const questions = await prisma.question.findMany({
       where: { id: { in: paper.questionIds } },
     });
 
-    // Preserve the paper's declared order, and strip for exam delivery.
     const byId = new Map(questions.map((q) => [q.id, q]));
     const ordered = paper.questionIds
       .map((id) => byId.get(id))
       .filter((q): q is NonNullable<typeof q> => Boolean(q))
       .map((q) => stripQuestionForExam(q as unknown as Record<string, unknown>));
 
-    ok(res, { paper, questions: ordered });
+    ok(res, { paper, questions: await withPictures(ordered) });
   }),
 );

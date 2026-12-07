@@ -1,5 +1,3 @@
-// (3) Practice topic picker. Topics are board+grade scoped server-side (JWT) —
-// students never see another board/grade's topics.
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiGet } from '@/lib/api';
@@ -10,7 +8,11 @@ import { frequencyTiers } from '@/lib/frequency';
 import { FrequencyBadge } from './FrequencyBadge';
 
 const BAND_RANK: Record<BandLevel, number> = { ORANGE_PINK: 0, BLUE: 1, GREEN: 2 };
-const BAND_TAG: Record<BandLevel, string> = { GREEN: 'Mastered', BLUE: 'Growing', ORANGE_PINK: 'Needs work' };
+const BAND_TAG: Record<BandLevel, string> = {
+  GREEN: 'Mastered',
+  BLUE: 'Growing',
+  ORANGE_PINK: 'Needs work',
+};
 
 export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void }) {
   const [sort, setSort] = useState<'frequency' | 'band'>('frequency');
@@ -21,8 +23,6 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
     queryFn: () => apiGet<PracticeTopic[]>('/practice/topics'),
   });
 
-  // Same subjects query DashboardPage/HomePage already fetch — shares the
-  // React Query cache, so this is free when navigating between them.
   const subjectsQuery = useQuery({
     queryKey: ['subjects', claims?.board, claims?.grade],
     enabled: Boolean(claims?.board && claims?.grade),
@@ -33,7 +33,6 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
   const topics = useMemo(() => {
     const list = [...(data ?? [])];
     if (sort === 'frequency') return list.sort((a, b) => b.frequencyCount - a.frequencyCount);
-    // Worst band first; null bands sort last.
     return list.sort((a, b) => rank(a.confidenceBand) - rank(b.confidenceBand));
   }, [data, sort]);
 
@@ -43,7 +42,11 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
     return (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-2xl" style={{ background: 'var(--surface-sunk)' }} />
+          <div
+            key={i}
+            className="h-28 animate-pulse rounded-2xl"
+            style={{ background: 'var(--surface-sunk)' }}
+          />
         ))}
       </div>
     );
@@ -74,19 +77,27 @@ export function TopicPicker({ onPick }: { onPick: (topic: PracticeTopic) => void
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className="rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+                className="rounded-full px-2.5 py-1 text-fs-11.5 font-bold"
                 style={{ background: 'var(--paper-sunk)', color: 'var(--ink-2)' }}
               >
                 {subjectName(t.subjectId)}
               </span>
               <FrequencyBadge tier={tiers.get(t) ?? 'Low'} />
             </div>
-            <span className="text-[16px] font-extrabold tracking-tight" style={{ color: 'var(--text-strong)' }}>
-              {t.name}
+            <span className="flex flex-col gap-0.5">
+              <span className="text-fs-11.5 font-semibold" style={{ color: 'var(--ink-3)' }}>
+                {t.unitName}
+              </span>
+              <span
+                className="text-fs-16 font-extrabold tracking-tight"
+                style={{ color: 'var(--text-strong)' }}
+              >
+                {t.name}
+              </span>
             </span>
             {t.confidenceBand && (
               <span
-                className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-fs-11 font-bold"
                 style={{ background: BAND_FILL[t.confidenceBand], color: '#fff' }}
               >
                 {BAND_TAG[t.confidenceBand]}

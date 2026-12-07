@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { prisma } from '@cwy/db';
 import type { BinColor } from '@cwy/config';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireTenantContext } from '../middleware/tenant';
 import { asyncHandler } from '../lib/asyncHandler';
-import { param } from '../lib/params';
-import { fail, ok } from '../lib/envelope';
+import { beatYourBestPaperWhere } from '../lib/access';
+import { ok } from '../lib/envelope';
 
 export const challengeRouter: Router = Router();
-challengeRouter.use(requireAuth);
+challengeRouter.use(requireAuth, requireTenantContext);
 
 type Bins = Record<BinColor, number>;
 const emptyBins = (): Bins => ({ GREEN: 0, PURPLE: 0, BLUE: 0, ORANGE: 0, PINK: 0 });
@@ -25,10 +25,13 @@ interface RunSummary {
   earnedMarks: number;
 }
 
-/** All of a student's runs of one paper, oldest → newest, each summarised. */
-async function runsForPaper(studentId: string, paperId: string): Promise<RunSummary[]> {
+async function runsForPaper(
+  tenantId: string,
+  studentId: string,
+  paperId: string,
+): Promise<RunSummary[]> {
   const sessions = await prisma.studentPaper.findMany({
-    where: { studentId, paperId },
+    where: { tenantId, studentId, paperId },
     orderBy: { startedAt: 'asc' },
     select: { id: true, status: true, startedAt: true, submittedAt: true, totalTimeOnTask: true },
   });
@@ -63,7 +66,9 @@ async function runsForPaper(studentId: string, paperId: string): Promise<RunSumm
   });
 }
 
-function bestOf(runs: RunSummary[]): { mastered: number; earnedMarks: number; fastestSeconds: number } | null {
+function bestOf(
+  runs: RunSummary[],
+): { mastered: number; earnedMarks: number; fastestSeconds: number } | null {
   const submitted = runs.filter((r) => r.status === 'submitted');
   if (submitted.length === 0) return null;
   const times = submitted.map((r) => r.totalSeconds).filter((t) => t > 0);
@@ -74,23 +79,33 @@ function bestOf(runs: RunSummary[]): { mastered: number; earnedMarks: number; fa
   };
 }
 
-// GET /api/v1/challenge/papers — papers this student has attempted, with a best-run rollup.
 challengeRouter.get(
   '/papers',
   asyncHandler(async (req, res) => {
     const studentId = req.user!.id;
-    const mySessions = await prisma.studentPaper.findMany({ where: { studentId }, select: { paperId: true } });
+    const tenantId = req.tenant!.id;
+    const mySessions = await prisma.studentPaper.findMany({
+      where: { tenantId, studentId, paper: beatYourBestPaperWhere },
+      select: { paperId: true },
+    });
     const paperIds = [...new Set(mySessions.map((s) => s.paperId))];
     if (paperIds.length === 0) return ok(res, []);
 
     const papers = await prisma.paper.findMany({
       where: { id: { in: paperIds } },
-      select: { id: true, title: true, mode: true, examYear: true, totalMarks: true, questionIds: true },
+      select: {
+        id: true,
+        title: true,
+        mode: true,
+        examYear: true,
+        totalMarks: true,
+        questionIds: true,
+      },
     });
 
     const out = [];
     for (const p of papers) {
-      const runs = await runsForPaper(studentId, p.id);
+      const runs = await runsForPaper(tenantId, studentId, p.id);
       const best = bestOf(runs);
       out.push({
         paperId: p.id,
@@ -104,28 +119,7 @@ challengeRouter.get(
         best,
       });
     }
-    // Most-contested papers first (where self-competition is most meaningful).
     out.sort((a, b) => b.submittedAttempts - a.submittedAttempts || b.attempts - a.attempts);
     return ok(res, out);
-  }),
-);
-
-// GET /api/v1/challenge/papers/:paperId/runs — full run history + best rollup.
-challengeRouter.get(
-  '/papers/:paperId/runs',
-  asyncHandler(async (req, res) => {
-    const studentId = req.user!.id;
-    const paper = await prisma.paper.findUnique({
-      where: { id: param(req, 'paperId') },
-      select: { id: true, title: true, totalMarks: true, questionIds: true },
-    });
-    if (!paper) return fail(res, 404, 'Paper not found.');
-
-    const runs = await runsForPaper(studentId, paper.id);
-    return ok(res, {
-      paper: { id: paper.id, title: paper.title, totalMarks: paper.totalMarks, questionCount: paper.questionIds.length },
-      runs,
-      best: bestOf(runs),
-    });
   }),
 );

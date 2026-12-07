@@ -1,26 +1,23 @@
-/**
- * Shared API DTOs — the single contract between `apps/api` and `apps/web`
- * (and any future mobile client).
- *
- * Ported from the old repo's `web/src/types.ts`, where these lived client-side
- * only and were kept in sync with the server by hand. One fix applied during
- * the move: the old file declared `PaperSummary` twice (once for the exam
- * picker, once for the progress dashboard) and relied on TypeScript's
- * declaration merging to silently union them. They are now `PaperSummary` and
- * `ProgressPaperSummary`.
- */
-
-import type { Board, Grade, BinColor } from '../constants';
+import type {
+  Board,
+  Grade,
+  BinColor,
+  PlatformRole,
+  MembershipRole,
+  MembershipStatus,
+  TenantType,
+  SignupPolicy,
+  LoginSurface,
+} from '../constants';
 
 export type { Board, Grade, BinColor };
 
 export type QuestionType = 'MCQ' | 'SHORT_DESC' | 'MEDIUM_DESC' | 'LONG_DESC' | 'AUDIO';
-export type AnswerMethod = 'OPTION' | 'SCAN' | 'TYPED' | 'AUDIO';
+export type AnswerMethod = 'OPTION' | 'SCAN' | 'TYPED' | 'AUDIO' | 'SKIPPED';
 export type PaperMode = 'EXAM' | 'PRACTICE' | 'MINI_TEST';
 export type TimerMode = 'ADVISORY' | 'ENFORCED';
 export type BandLevel = 'GREEN' | 'BLUE' | 'ORANGE_PINK';
 
-/** Envelope used by every API response. */
 export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
@@ -35,16 +32,47 @@ export interface Question {
   type: QuestionType;
   allocatedSeconds: number;
   maxMarks: number;
-  /** Question prompt (may contain LaTeX wrapped in $…$). */
   text: string;
-  /** MCQ options. The correct index is NEVER sent to the client. */
   options?: string[];
   tipsText?: string | null;
+  strongHintText?: string | null;
   theoryRef?: string | null;
   videoRef?: string | null;
-  /** Denormalised labels for the picker tooltip. */
   topicName?: string;
   subtopicName?: string;
+  wordLimit?: number | null;
+  images?: QuestionImageDTO[];
+}
+
+export interface QuestionImageDTO {
+  url: string;
+  width?: number | null;
+  height?: number | null;
+  alt?: string | null;
+  option?: number | null;
+}
+
+export interface QuestionImageSource {
+  key: string;
+  url?: string;
+  box: [number, number, number, number];
+  rotate?: 0 | 90 | 180 | 270;
+}
+
+export interface QuestionImageItem {
+  key: string;
+  url?: string;
+  width?: number | null;
+  height?: number | null;
+  alt?: string | null;
+  option?: number | null;
+  source?: QuestionImageSource | null;
+}
+
+export interface PaperFigureRef {
+  page: number;
+  box: [number, number, number, number];
+  option?: number | null;
 }
 
 export interface Attempt {
@@ -57,6 +85,11 @@ export interface Attempt {
   isCorrect?: boolean | null;
   secondsTaken: number;
   partialMarks?: number | null;
+  aiHint?: string | null;
+  reviewReason?: string | null;
+  scanConfidence?: number | null;
+  scanTranscript?: string | null;
+  teacherMarks?: number | null;
 }
 
 export interface QuestionResult {
@@ -84,29 +117,66 @@ export interface Paper {
 
 export type WorkedExample = { step?: string; explanation?: string } & Record<string, unknown>;
 
-/** Support tier unlocked by a wrong attempt. */
+export const ATTEMPT_JOURNEYS = ['SAME_QUESTION', 'SIMILAR_QUESTIONS'] as const;
+export type AttemptJourney = (typeof ATTEMPT_JOURNEYS)[number];
+
 export type SupportTier = 'HINTS' | 'CONTENT';
 
-/**
- * Progressive learning support, revealed only as the attempt ladder unlocks it.
- * Arrives inline on a wrong-attempt response and is re-fetchable on reload via
- * `GET /student-papers/:spId/support/:questionId`. `content` carries only the
- * fields the unlocked tier is allowed to show.
- */
 export interface SupportPayload {
   tier: SupportTier;
   content: {
     tipsText?: string | null;
+    strongHintText?: string | null;
     theoryRef?: string | null;
     videoRef?: string | null;
+    videos?: VideoDTO[];
     workedExamples?: WorkedExample[];
   };
 }
 
-/**
- * Result of an async AI grading job. Mirrors the synchronous attempt-response
- * shape so the client applies both the same way.
- */
+export interface ExamScaffoldDTO {
+  subtopicId: string;
+  subtopicName: string;
+  levels: { level: number; theoryNote: string; workedExamples: WorkedExample[] }[];
+}
+
+export interface ScaffoldSteps {
+  title: string;
+  steps: { title: string; detail: string; visual?: ScaffoldVisual | null }[];
+}
+
+export type ScaffoldVisualKind = 'question' | 'picture' | 'compare';
+
+export interface ScaffoldVisual {
+  kind: ScaffoldVisualKind;
+  pictures: ScaffoldPicture[];
+}
+
+export interface ScaffoldPicture {
+  caption: string;
+  brief: string;
+  key?: string | null;
+  width?: number | null;
+  height?: number | null;
+  failed?: boolean;
+}
+
+export interface ScaffoldStepsDTO {
+  title: string;
+  steps: { title: string; detail: string; visual?: ScaffoldVisualDTO | null }[];
+  picturesPending: boolean;
+}
+
+export interface ScaffoldVisualDTO {
+  kind: ScaffoldVisualKind;
+  pictures: {
+    caption: string;
+    url: string | null;
+    width?: number | null;
+    height?: number | null;
+  }[];
+}
+
 export type AiGradeJobResult =
   | {
       finalized: true;
@@ -117,6 +187,7 @@ export type AiGradeJobResult =
       attemptsUsed: number;
       overTime: boolean;
       scaffoldActive: boolean;
+      support?: SupportPayload | null;
     }
   | {
       finalized: false;
@@ -124,6 +195,8 @@ export type AiGradeJobResult =
       attemptIndex: number;
       isCorrect: null;
       confidence: number;
+      scanConfidence: number | null;
+      reviewReason: string;
       errorFlags: string[];
     }
   | {
@@ -136,36 +209,37 @@ export type AiGradeJobResult =
       support: SupportPayload | null;
     };
 
-/**
- * Async job state, read by the bounded polling fallback.
- *
- * Backed by the `Job` table in PostgreSQL rather than by BullMQ introspection,
- * so status survives Redis eviction and is readable from any API instance.
- */
 export interface JobStatus {
   jobId: string;
   state: 'waiting' | 'active' | 'completed' | 'failed';
   result?: AiGradeJobResult | null;
 }
 
-/** Server-sent event names on `GET /events/student-papers/:spId`. */
-export type ExamEventName = 'question-graded' | 'report-ready';
+export type ExamEventName = import('./jobs').SseMessage['event'];
 
-export interface QuestionGradedEvent {
-  questionId: string;
-  finalBin: BinColor;
-  earnedMarks: number;
-  attemptsUsed: number;
-  overTime: boolean;
-  scaffoldActive?: boolean;
-  attempt?: Attempt;
-}
+export type QuestionGradedEvent = { questionId: string } & (
+  | {
+      finalBin: BinColor;
+      earnedMarks: number;
+      attemptsUsed: number;
+      overTime: boolean;
+      scaffoldActive?: boolean;
+      attempt?: Attempt;
+      support?: SupportPayload | null;
+    }
+  | {
+      finalBin: null;
+      isCorrect: false;
+      attemptIndex: number;
+      nextState: string;
+      nextAttemptIndex: number;
+      support: SupportPayload | null;
+    }
+);
 
 export interface ReportReadyEvent {
   studentPaperId: string;
 }
-
-// ─────────────────────────── Dashboard ───────────────────────────
 
 export interface SubjectDTO {
   id: string;
@@ -175,7 +249,6 @@ export interface SubjectDTO {
   languageCode?: string;
 }
 
-/** Paper summary for the Exam-Mode picker (`GET /papers`). */
 export interface PaperSummary {
   id: string;
   title: string;
@@ -186,7 +259,6 @@ export interface PaperSummary {
   questionCount: number;
 }
 
-/** Enriched task card returned by the dashboard API (post-exam context). */
 export interface TaskCardDTO {
   id: string;
   questionId: string;
@@ -203,8 +275,8 @@ export interface TaskCardDTO {
   subtopicId: string;
   subtopicName: string;
   questionText: string;
+  images?: QuestionImageDTO[];
   questionType?: QuestionType;
-  /** MCQ choice text only (no answer key) — powers the one-click reattempt. */
   options?: string[] | null;
   correctAnswer?: string | null;
   submittedAnswer?: string | null;
@@ -241,8 +313,6 @@ export interface EffortStats {
   avgSessionMin: number;
   daysPerWeek: number;
 }
-
-// ─────────────────────────── Reports ───────────────────────────
 
 export interface ReportHeader {
   studentPaperId: string;
@@ -285,7 +355,7 @@ export interface QuestionWiseReport {
   rows: QuestionWiseRow[];
 }
 
-export interface TopicWiseTopic {
+export interface TopicWiseTopic extends TopicUnit {
   topicId: string;
   topicName: string;
   dominantBin: BinColor;
@@ -323,7 +393,6 @@ export interface TimeAnalysisReport {
   }[];
 }
 
-/** One past paper on the You-vs-Past-You progress dashboard. */
 export interface ProgressPaperSummary {
   paperId: string;
   studentPaperId: string;
@@ -345,7 +414,6 @@ export interface ProgressDashboard {
   effortMetrics: EffortStats;
 }
 
-/** Teacher-published papers on the student dashboard (`GET /papers?source=teacher`). */
 export interface TeacherPaperSummaryDTO {
   id: string;
   title: string;
@@ -358,7 +426,20 @@ export interface TeacherPaperSummaryDTO {
   attempt: { studentPaperId: string; status: 'in_progress' | 'submitted' } | null;
 }
 
-// ─────────────────────────── Teacher ───────────────────────────
+export interface VideoDTO {
+  id: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string | null;
+  durationSeconds?: number | null;
+  views?: number | null;
+  publishedAt?: string | null;
+}
+
+export interface VideoSearchResultDTO {
+  videos: VideoDTO[];
+  configured: boolean;
+}
 
 export interface TeacherRosterStudent {
   studentId: string;
@@ -383,48 +464,94 @@ export interface TeacherRosterResponse {
 
 export interface TeacherPaperListItem {
   id: string;
+  paperId: string | null;
   title: string;
   board: Board;
   grade: Grade;
-  mode: PaperMode;
+  source: 'UPLOAD' | 'MANUAL';
+  status: CustomPaperStatus;
+  classroomId: string | null;
+  classroomName: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
+  questionCount: number;
   totalMarks: number;
+  createdAt: string;
+  updatedAt: string;
+  fileName: string | null;
+  uploadedAt: string | null;
+  hasOriginal: boolean;
+  readOnly?: boolean;
 }
 
-/**
- * Teacher custom-paper upload (PDF → AI extract+solve → review → publish).
- * `done` is the legacy pre-review status; the UI treats it like `review`.
- */
 export type CustomPaperStatus =
-  | 'processing'
-  | 'review'
-  | 'done'
-  | 'publishing'
-  | 'published'
-  | 'failed';
+  'draft' | 'processing' | 'review' | 'done' | 'publishing' | 'published' | 'failed';
+
+export type CustomPaperSource = 'UPLOAD' | 'MANUAL';
 
 export interface CustomPaperItem {
   index: number;
+  type?: Exclude<QuestionType, 'AUDIO'>;
   question: string;
   answer: string;
   marks?: number | null;
-  /** AI hint shown after a wrong first attempt (never the answer). */
-  hint?: string;
-  /** 2–4 word concept label; becomes the subtopic (sack chip) at publish. */
+  lightHint?: string;
+  strongHint?: string;
   concept?: string;
-  /** MCQ choices + 0-based correct index (a validated pair, or absent). */
   options?: string[] | null;
   correctOptionIdx?: number | null;
+  explanation?: string;
+  markingScheme?: { step: string; marks: number }[];
+  mistakes?: string[];
+  allocatedSeconds?: number | null;
+  wordLimit?: number | null;
+  videoRef?: string | null;
+  videos?: VideoDTO[];
+  images?: QuestionImageItem[];
+  figures?: PaperFigureRef[];
+  subtopicId?: string | null;
+  bankId?: string | null;
+  aiDrafted?: ('T' | 'E' | 'A' | 'M')[];
+  similar?: SimilarQuestionItem[];
+}
+
+export interface SimilarQuestionItem {
+  question: string;
+  answer: string;
+  options?: string[] | null;
+  correctOptionIdx?: number | null;
+  lightHint?: string;
+  explanation?: string;
+  markingScheme?: { step: string; marks: number }[];
+  mistakes?: string[];
+  images?: QuestionImageItem[];
+}
+
+export interface ExamRungDTO {
+  attemptIndex: number;
+  similar: boolean;
+  question: Question;
 }
 
 export interface CustomPaperListItem {
   id: string;
   title: string;
-  fileName: string;
+  fileName: string | null;
   board: Board;
   grade: Grade;
   status: CustomPaperStatus;
+  source: CustomPaperSource;
+  classroomId: string | null;
+  classroomName: string | null;
+  subjectId: string | null;
+  subjectName: string | null;
   publishedPaperId?: string | null;
+  questionCount: number;
+  totalMarks: number;
   createdAt: string;
+  updatedAt: string;
+  hasOriginal?: boolean;
+  readOnly?: boolean;
 }
 
 export interface CustomPaperDetail extends CustomPaperListItem {
@@ -432,7 +559,6 @@ export interface CustomPaperDetail extends CustomPaperListItem {
   items: CustomPaperItem[];
 }
 
-/** Per-student, question-wise marks for one paper. */
 export interface PaperStudentsMatrix {
   paperId: string;
   paperTitle: string;
@@ -441,7 +567,6 @@ export interface PaperStudentsMatrix {
     studentId: string;
     studentName: string;
     status: 'in_progress' | 'submitted';
-    /** Aligned to `questions` order; null = not attempted / not finalized yet. */
     marks: ({ questionId: string; earnedMarks: number; finalBin: BinColor } | null)[];
     total: number;
     totalMax: number;
@@ -535,9 +660,13 @@ export interface PTMReportDTO {
   nextSteps: string[];
 }
 
-// ─────────────────────── Practice & Scaffold ───────────────────────
+export interface TopicUnit {
+  unitId: string;
+  unitName: string;
+  unitOrder: number;
+}
 
-export interface PracticeTopic {
+export interface PracticeTopic extends TopicUnit {
   topicId: string;
   name: string;
   subjectId: string;
@@ -545,13 +674,11 @@ export interface PracticeTopic {
   confidenceBand: BandLevel | null;
 }
 
-/** `GET /subtopics` — includes board-frequency weightage for the Home page. */
 export interface SubTopicWithWeightage {
   id: string;
   topicId: string;
   name: string;
   scaffoldGroundZeroRef: string | null;
-  /** Summed question `frequencyCount` — how often this has appeared in past board papers. */
   frequencyCount: number;
 }
 
@@ -560,12 +687,6 @@ export interface FormulaItem {
   subtopicName: string;
   theoryRef: string | null;
   lastFailedAt: string;
-}
-
-export interface CommonErrorGroup {
-  subtopicId: string;
-  subtopicName: string;
-  errors: { description: string; frequency: number }[];
 }
 
 export interface PracticeSessionResponse {
@@ -577,16 +698,18 @@ export interface PracticeSessionResponse {
 export interface PracticeAttemptResult {
   isCorrect: boolean;
   bin: BinColor;
-  /** Hint/re-teach material revealed ONLY after a wrong attempt. */
-  support?: { tipsText?: string; theoryRef?: string; videoRef?: string } | null;
+  support?: {
+    tipsText?: string;
+    theoryRef?: string;
+    videoRef?: string;
+    videos?: VideoDTO[];
+  } | null;
 }
 
-/** One topic in the proactive Scaffold Mode picker. */
-export interface ScaffoldTopic {
+export interface ScaffoldTopic extends TopicUnit {
   topicId: string;
   name: string;
   order: number;
-  /** True when this topic precedes the deep-linked `fromTopicId`, same subject. */
   isPrerequisite: boolean;
   confidenceBand: BandLevel | null;
   subtopics: { subtopicId: string; name: string }[];
@@ -613,13 +736,10 @@ export interface ScaffoldAttemptResult {
   nextAction: 'advance' | 'sidebranch' | 'reattempt_original';
 }
 
-// ─────────────────────────── Analytics ───────────────────────────
-
 export interface SubjectMastery {
   subjectId: string;
   subjectName: string;
   attempts: number;
-  /** % of attempts resolved Green/Purple — the "above the Blue line" signal. */
   masteryPct: number;
 }
 
@@ -679,8 +799,6 @@ export interface WeeklySheetDTO {
   generatedAt: string;
 }
 
-// ─────────────────────────── Profile & auth ───────────────────────────
-
 export interface UserProfileDTO {
   id: string;
   email: string | null;
@@ -688,24 +806,61 @@ export interface UserProfileDTO {
   lastName: string | null;
   board: Board | null;
   grade: Grade | null;
-  school: string | null;
   phone: string | null;
   parentEmail: string | null;
   onboardedAt: string | null;
   onboardingComplete: boolean;
+  canEditName: boolean;
+  canEditScope: boolean;
+}
+
+export interface TenantPublicDTO {
+  slug: string;
+  name: string;
+  type: TenantType;
+  signupPolicy: SignupPolicy;
+  logoUrl: string | null;
+  themeColor: string | null;
+  surfaces: LoginSurface[];
+  acceptsLocalIdentifier: boolean;
+}
+
+export interface MembershipSummaryDTO {
+  membershipId: string;
+  tenantId: string;
+  tenantSlug: string;
+  tenantName: string;
+  tenantType: TenantType;
+  role: MembershipRole;
+  status: MembershipStatus;
+  board: Board | null;
+  grade: Grade | null;
 }
 
 export interface AccountDTO {
   id: string;
-  role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   email: string | null;
   emailVerified: boolean;
   name: string | null;
-  board: Board | null;
-  grade: Grade | null;
-  school: string | null;
-  /** Canonical `Subject.name` a teacher is bound to; null for students. */
-  subject: string | null;
+
+  platformRole: PlatformRole;
+
+  tenant: { id: string; slug: string; name: string; type: TenantType } | null;
+
+  membership: {
+    id: string;
+    role: MembershipRole;
+    status: MembershipStatus;
+    board: Board | null;
+    grade: Grade | null;
+    subjects: string[];
+  } | null;
+
+  mustChangePassword: boolean;
+
+  viaDevelopmentBypass: boolean;
+
+  memberships: MembershipSummaryDTO[];
 }
 
 export interface GardenStateDTO {
@@ -717,4 +872,290 @@ export interface GardenStateDTO {
   freezeCredits: number;
   dailyGoal: number;
   goalMet: boolean;
+}
+
+export interface AcademicYearDTO {
+  id: string;
+  label: string;
+  slug: string;
+  isActive: boolean;
+  subjectCount?: number;
+  schoolCount?: number;
+}
+
+interface KeyedNode {
+  id: string;
+  name: string;
+  slug: string;
+  key: string;
+  conceptKey: string;
+  order: number;
+}
+
+export interface ChapterDTO extends KeyedNode {
+  subtopicCount: number;
+}
+export interface UnitDTO extends KeyedNode {
+  chapters: ChapterDTO[];
+}
+export interface CurriculumSubjectDTO extends KeyedNode {
+  units: UnitDTO[];
+}
+export type SubTopicDTO = KeyedNode;
+
+export interface CurriculumTreeDTO {
+  academicYear: AcademicYearDTO;
+  boards: readonly Board[];
+  grades: readonly Grade[];
+  subjects: CurriculumSubjectDTO[];
+}
+
+export interface SyllabusNodeDTO {
+  id: string;
+  name: string;
+}
+export interface SyllabusTopicDTO extends SyllabusNodeDTO {
+  subtopics: SyllabusNodeDTO[];
+}
+export interface SyllabusUnitDTO extends SyllabusNodeDTO {
+  topics: SyllabusTopicDTO[];
+}
+export interface SyllabusSubjectDTO extends SyllabusNodeDTO {
+  units: SyllabusUnitDTO[];
+}
+
+export interface SyllabusDTO {
+  academicYear: AcademicYearDTO;
+  board: Board;
+  grade: Grade;
+  subjects: SyllabusSubjectDTO[];
+}
+
+export interface CurriculumLevelDTO {
+  code: string;
+  label: string;
+  sortOrder: number;
+  inUse: boolean;
+}
+
+export interface CurriculumLevelsDTO {
+  boards: CurriculumLevelDTO[];
+  grades: CurriculumLevelDTO[];
+  cohorts: { board: Board; grade: Grade }[];
+}
+
+export interface CurriculumSelectionDTO {
+  academicYear: { id: string; label: string; slug: string };
+  boards: Board[];
+  grades: { board: Board; grade: Grade }[];
+  chapterIds: string[];
+  excludedSubtopicIds: string[];
+}
+
+export interface ClassroomScopeDTO {
+  membershipId: string;
+  teacherName: string;
+  subjectId: string;
+  subjectName: string;
+  unitId: string | null;
+  unitName: string | null;
+}
+
+export interface ClassroomDTO {
+  id: string;
+  code: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  section: string | null;
+  academicYear: { id: string; label: string } | null;
+  studentCount: number;
+  teacherCount: number;
+  scope: ClassroomScopeDTO[];
+  classTeacher: { membershipId: string; name: string } | null;
+}
+
+export interface StaffAssignmentDTO {
+  classroomId: string;
+  classroomName: string;
+  subjectId: string;
+  subjectName: string;
+  unitId: string | null;
+  unitName: string | null;
+}
+
+export interface TenantStaffMemberDTO {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+  joinedAt: string;
+  pendingPasswordChange: boolean;
+  subjects: string[];
+  classroomCount: number;
+  provisionedByPlatform: boolean;
+  manageable: boolean;
+  classTeacherOf: { id: string; name: string }[];
+  assignments: StaffAssignmentDTO[];
+}
+
+export interface CreatedStudentDTO {
+  userId: string;
+  loginId: string;
+  temporaryPassword: string;
+}
+
+export interface ClassroomOptionDTO {
+  id: string;
+  name: string;
+  code: string;
+  board: Board;
+  grade: Grade;
+  section: string | null;
+}
+
+export interface MoveStudentsResultDTO {
+  moved: number;
+  unchanged: number;
+  waiting: { membershipId: string; name: string; paperTitle: string }[];
+  failed: { membershipId: string; name: string | null; error: string }[];
+}
+
+export type ClassMoveStatusDTO =
+  | { status: 'none' }
+  | { status: 'waiting'; classroomName: string }
+  | { status: 'counting'; classroomName: string; effectiveAt: string }
+  | { status: 'applied'; classroomName: string };
+
+export interface PastRecordSittingDTO {
+  studentPaperId: string;
+  paperTitle: string;
+  status: string;
+  submittedAt: string | null;
+  earnedMarks: number;
+  totalMarks: number;
+  bins: Record<BinColor, number>;
+}
+
+export interface PastRecordClassDTO {
+  classroomId: string;
+  classroomName: string;
+  yearLabel: string | null;
+  archived: boolean;
+  enrolledAt: string;
+  leftAt: string | null;
+  sittings: PastRecordSittingDTO[];
+}
+
+export interface PastRecordStudentDTO {
+  userId: string;
+  name: string;
+  admissionNumber: string | null;
+  classes: PastRecordClassDTO[];
+}
+
+export interface PastRecordsDTO {
+  students: PastRecordStudentDTO[];
+  classrooms: { id: string; name: string; yearLabel: string | null; archived: boolean }[];
+  truncated: boolean;
+}
+
+export interface RosterImportResultDTO {
+  created: {
+    existing?: boolean;
+    row: number;
+    name: string;
+    loginId: string;
+    classroomCode: string;
+  }[];
+  failed: { row: number; name: string; loginId: string; error: string }[];
+}
+
+export interface StaffImportResultDTO {
+  created: {
+    rows: number[];
+    name: string;
+    email: string;
+    role: MembershipRole;
+    temporaryPassword: string | null;
+    scopeCount: number;
+    classTeacherOf: string | null;
+  }[];
+  failed: { rows: number[]; name: string; email: string; error: string }[];
+}
+
+export interface TenantStudentDTO {
+  membershipId: string;
+  userId: string;
+  name: string;
+  status: MembershipStatus;
+  joinedAt: string;
+  loginId: string | null;
+  credentialMode: 'SELF_MANAGED' | 'TENANT_MANAGED';
+  pendingPasswordChange: boolean;
+  board: Board | null;
+  grade: Grade | null;
+  section: string | null;
+  admissionNumber: string | null;
+  rollNumber: string | null;
+  activatedAt: string | null;
+  classrooms: { id: string; name: string }[];
+  pendingMove: PendingClassMoveDTO | null;
+}
+
+export interface PendingClassMoveDTO {
+  classroomName: string;
+  effectiveAt: string | null;
+}
+
+export interface TenantStudentPageDTO {
+  students: TenantStudentDTO[];
+  nextCursor: string | null;
+}
+
+export interface ClassroomStudentDTO {
+  membershipId: string;
+  name: string;
+  rollNumber: string | null;
+  loginId: string | null;
+  status: MembershipStatus;
+}
+
+export interface ClassBookDTO {
+  id: string;
+  classroomId: string;
+  title: string;
+  fileName: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  createdAt: string;
+}
+
+export interface StudentBookDTO {
+  id: string;
+  title: string;
+  fileName: string;
+  sizeBytes: number;
+  classroom: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface TeacherClassroomDTO {
+  id: string;
+  code: string;
+  name: string;
+  board: Board;
+  grade: Grade;
+  studentCount: number;
+  subjects: { id: string; name: string; units: (string | null)[] | null }[];
+  isClassTeacher?: boolean;
+  readOnly?: boolean;
+}
+
+export interface TeacherYearsDTO {
+  current: { id: string; label: string };
+  years: { id: string; label: string; current: boolean }[];
+  classTeacherOf: { id: string; name: string }[];
 }

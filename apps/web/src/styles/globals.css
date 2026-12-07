@@ -1,64 +1,49 @@
-/* Design-system tokens (fonts, brand colours, bins, type, spacing) must load
-   BEFORE Tailwind so the theme below can consume their CSS variables. */
 @import './tokens.css';
 
 @import 'tailwindcss';
 
-/* ============================================================
-   Tailwind 4 theme.
-   Migrated from the Tailwind 3 `tailwind.config.js`. Same palette, same
-   utility names — Tailwind 4 defines the theme in CSS rather than JS, so
-   `--color-slate-50` here is what generates `bg-slate-50`.
-   ============================================================ */
 @theme {
-  /* Brand type. `font-sans` is the brand face app-wide. */
   --font-sans:
     'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-deva: 'Mukta', 'Hanken Grotesk', system-ui, sans-serif;
 
-  /* Re-skin the neutral ramp onto warm paper + forest.
-     ~95% of screens use `slate-*`, so this propagates the brand everywhere
-     without touching a single component. The dark steps map to forest, which is
-     what makes primary buttons and headings brand-green. */
-  --color-slate-50: #f7f6f2; /* paper canvas */
-  --color-slate-100: #f1efe8; /* sunk wells / light sections */
-  --color-slate-200: #e2e0d8; /* hairline borders */
-  --color-slate-300: #cfcdc4; /* strong borders */
-  --color-slate-400: #888780; /* hint text */
-  --color-slate-500: #5f5e5a; /* muted text */
-  --color-slate-600: #4a4a47; /* body text */
-  --color-slate-700: #33322f; /* strong body text */
-  --color-slate-800: #1f3312; /* deepest forest (hover/press) */
-  --color-slate-900: #2e4a1c; /* forest — primary actions */
-  --color-slate-950: #1f3312;
+  --color-slate-50: var(--paper);
+  --color-slate-100: var(--paper-sunk);
+  --color-slate-200: var(--line);
+  --color-slate-300: var(--line-strong);
+  --color-slate-400: var(--ink-3);
+  --color-slate-500: var(--ink-2);
+  --color-slate-600: var(--ink-body);
+  --color-slate-700: var(--ink-strong);
+  --color-slate-800: var(--slab-strong);
+  --color-slate-900: var(--slab);
+  --color-slate-950: var(--slab-strong);
 
-  /* Brand palette, usable directly: bg-forest, text-lime, bg-mint, … */
-  --color-forest: #2e4a1c;
-  --color-forest-700: #365621;
-  --color-forest-900: #1f3312;
-  --color-lime: #c0dd97;
-  --color-lime-soft: #eaf3de;
-  --color-mint: #9fe1cb;
-  --color-mint-border: #0f6e56;
-  --color-mint-text: #04342c;
-  --color-paper: #f7f6f2;
-  --color-paper-sunk: #f1efe8;
-  --color-paper-rule: #eceae2;
-  --color-ink: #2c2c2a;
-  --color-ink-soft: #5f5e5a;
-  --color-ink-faint: #888780;
-  --color-line: #e2e0d8;
-  --color-line-strong: #cfcdc4;
+  --color-forest: var(--brand-ink);
+  --color-forest-700: var(--brand-ink);
+  --color-forest-900: var(--brand-ink);
+  --color-lime: var(--brand-lime);
+  --color-lime-soft: var(--brand-lime-soft);
+  --color-mint: var(--brand-mint);
+  --color-mint-border: var(--brand-mint-border);
+  --color-mint-text: var(--brand-mint-text);
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-card: var(--surface-card);
+  --color-paper-rule: var(--paper-rule);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-2);
+  --color-ink-faint: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
 
-  /* Functional. */
-  --color-danger: #c00000;
-  --color-success: #1d9e75;
-  --color-warning: #ef9f27;
-  --color-info: #185fa5;
+  --color-danger: var(--danger);
+  --color-success: var(--progress-good);
+  --color-warning: var(--progress-time);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
 
-  /* The five mastery bins, each a full ramp. The bare name keeps
-     `bg-bin-green` working as the saturated dot tone. */
   --color-bin-green: var(--bin-green);
   --color-bin-green-bg: var(--green-bg);
   --color-bin-green-fill: var(--green-fill);
@@ -94,19 +79,14 @@
   --color-bin-pink-text: var(--pink-text);
   --color-bin-pink-deep: var(--pink-deep);
 
-  /* Brand card radius, as `rounded-card`. */
   --radius-card: 14px;
 
-  /* Restrained and warm, for floating elements only — resting cards stay flat. */
   --shadow-pop: 0 8px 24px rgba(31, 51, 18, 0.16);
 
   --default-transition-duration: 200ms;
 }
 
 :root {
-  /* Legacy five-bin variables, repointed onto the brand ramps. Components and
-     charts that read `--bin-*` (dots, bars, Recharts fills) adopt the palette
-     without being touched. */
   --bin-green: var(--green-border);
   --bin-purple: var(--purple-border);
   --bin-blue: var(--blue-border);
@@ -118,6 +98,24 @@
   --bin-blue-text: var(--blue-text);
   --bin-orange-text: var(--orange-text);
   --bin-pink-text: var(--pink-text);
+
+  --bin-green-bg: var(--green-bg);
+  --bin-purple-bg: var(--purple-bg);
+  --bin-blue-bg: var(--blue-bg);
+  --bin-orange-bg: var(--orange-bg);
+  --bin-pink-bg: var(--pink-bg);
+
+  --bin-green-border: var(--green-border);
+  --bin-purple-border: var(--purple-border);
+  --bin-blue-border: var(--blue-border);
+  --bin-orange-border: var(--orange-border);
+  --bin-pink-border: var(--pink-border);
+
+  --bin-green-deep: var(--green-deep);
+  --bin-purple-deep: var(--purple-deep);
+  --bin-blue-deep: var(--blue-deep);
+  --bin-orange-deep: var(--orange-deep);
+  --bin-pink-deep: var(--pink-deep);
 }
 
 html,
@@ -126,28 +124,217 @@ body,
   height: 100%;
 }
 
-/* A roomier UI across the app. `rem` is root-relative, so this scales Tailwind's
-   rem-based SPACING scale too, not just text — which is exactly the intent, and
-   exactly why removing it silently shrinks every gap in the product. */
 html {
-  font-size: 112.5%; /* ~16px → 18px */
+  font-size: 112.5%;
 }
 
 body {
   margin: 0;
-  background: var(--surface-app); /* warm paper canvas */
-  color: var(--text-body); /* warm ink */
-  font-family: var(--font-body); /* Hanken Grotesk */
+  background: var(--surface-app);
+  color: var(--text-body);
+  font-family: var(--font-body);
+  font-size: max(var(--font-min), calc(1rem + var(--font-bump)));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Respect reduced-motion: disable non-essential animation. */
+@utility text-fs-* {
+  font-size: max(var(--font-min), calc(--value(number) * 1px + var(--font-bump)));
+}
+
+[data-control]:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+[data-control]:disabled {
+  background: var(--surface-sunk);
+  color: var(--text-hint);
+  cursor: not-allowed;
+}
+
+[data-control]::placeholder {
+  color: var(--text-hint);
+}
+
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+summary,
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  cursor: pointer;
+}
+
+button:disabled,
+[role='button'][aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+[data-surface='inverse'] :focus-visible {
+  --focus-ring: var(--brand-lime);
+}
+
+@supports not selector(:focus-visible) {
+  :focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .cwy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    border-radius: var(--control-radius);
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border: 1px solid var(--btn-border);
+    transition:
+      background var(--dur-fast) var(--ease-standard),
+      transform var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cwy-btn:hover:not(:disabled) {
+      background: var(--btn-bg-hover);
+    }
+  }
+
+  .cwy-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .cwy-btn:disabled {
+    opacity: 0.45;
+  }
+
+  .cwy-bin {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: var(--font-sans);
+    background: var(--bin-bg);
+    color: var(--bin-text);
+    border: var(--border-bin) solid var(--bin-border);
+    border-radius: var(--radius-md);
+    padding: 0.75rem;
+    transition:
+      transform var(--dur-fast) var(--ease-standard),
+      box-shadow var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    button.cwy-bin:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+  }
+
+  .cwy-menu-option {
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    .cwy-menu-option:hover {
+      background: var(--surface-sunk);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  @page portrait-sheet {
+    size: portrait;
+    margin: 14mm;
+  }
+
+  body:has(> #cwy-print-paper) #root,
+  body:has(> #cwy-print-omr) #root {
+    display: none;
+  }
+
+  #cwy-print-paper,
+  #cwy-print-omr {
+    page: portrait-sheet;
+  }
+
+  #root > * {
+    visibility: hidden;
+  }
+
+  #cwy-mastery-sheet,
+  #cwy-mastery-sheet *,
+  #cwy-class-action-plan,
+  #cwy-class-action-plan *,
+  #cwy-student-action-plan,
+  #cwy-student-action-plan *,
+  #cwy-ptm-report,
+  #cwy-ptm-report * {
+    visibility: visible;
+  }
+
+  #cwy-mastery-sheet,
+  #cwy-class-action-plan,
+  #cwy-student-action-plan,
+  #cwy-ptm-report {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  #cwy-mastery-sheet .overflow-x-auto,
+  #cwy-class-action-plan .overflow-x-auto,
+  #cwy-student-action-plan .overflow-x-auto,
+  #cwy-ptm-report .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  #cwy-mastery-sheet table,
+  #cwy-class-action-plan table,
+  #cwy-student-action-plan table {
+    width: 100% !important;
+    font-size: 9px;
+  }
+
+  #cwy-mastery-sheet th,
+  #cwy-mastery-sheet td,
+  #cwy-class-action-plan th,
+  #cwy-class-action-plan td,
+  #cwy-student-action-plan th,
+  #cwy-student-action-plan td {
+    position: static !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  #cwy-class-action-plan > div,
+  #cwy-student-action-plan > div {
+    break-inside: avoid;
   }
 }

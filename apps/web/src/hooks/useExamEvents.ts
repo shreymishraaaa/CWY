@@ -1,30 +1,12 @@
-/**
- * Live exam progress over Server-Sent Events.
- *
- * Replaces the Socket.IO hook. SSE is plain HTTP, so it carries the session
- * cookie with no separate handshake auth, and `EventSource` reconnects on its own.
- *
- * Two fixes over the old hook:
- *
- *   1. `connected` is real state, so the UI actually re-renders when the stream
- *      opens or drops. The old version returned it from a `useRef`, which never
- *      triggered a render — the connection indicator was permanently dead.
- *   2. `degraded` reports when the stream has failed repeatedly, which is the
- *      signal for the caller to lean on `useGradingPoller` instead. Previously the
- *      poller was silently carrying the whole feature in production, because
- *      worker-emitted events never reached the client at all.
- */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { QuestionGradedEvent } from '@cwy/config/contracts';
+import type { Attempt, QuestionGradedEvent } from '@cwy/config/contracts';
 import { useExamStore } from '@/store/examStore';
 
-/** Consecutive failures after which we consider the stream unusable. */
 const DEGRADE_AFTER = 3;
 
 export interface ExamEventsState {
   connected: boolean;
-  /** True when SSE keeps failing — fall back to bounded polling. */
   degraded: boolean;
 }
 
@@ -36,6 +18,7 @@ export function useExamEvents(spId: string | null): ExamEventsState {
 
   const recordResult = useExamStore((s) => s.recordResult);
   const recordAttempt = useExamStore((s) => s.recordAttempt);
+  const setOpenLadderGrade = useExamStore((s) => s.setOpenLadderGrade);
 
   useEffect(() => {
     if (!spId) return;
@@ -57,12 +40,16 @@ export function useExamEvents(spId: string | null): ExamEventsState {
     };
 
     source.addEventListener('question-graded', (event) => {
-      const evt = JSON.parse((event as MessageEvent<string>).data) as QuestionGradedEvent & {
-        finalBin: QuestionGradedEvent['finalBin'] | null;
-      };
-      // A wrong-but-open attempt arrives with finalBin null; there is no result to
-      // record for it, and the attempt response already carried the support tier.
-      if (!evt.finalBin) return;
+      const evt = JSON.parse((event as MessageEvent<string>).data) as QuestionGradedEvent;
+
+      if (evt.finalBin === null) {
+        setOpenLadderGrade({
+          questionId: evt.questionId,
+          attemptIndex: evt.attemptIndex,
+          support: evt.support,
+        });
+        return;
+      }
 
       if (evt.attempt) recordAttempt(evt.attempt);
       recordResult({
@@ -80,11 +67,16 @@ export function useExamEvents(spId: string | null): ExamEventsState {
       navigate(`/reports/${spId}`);
     });
 
+    source.addEventListener('answer-review', (event) => {
+      const attempt = JSON.parse((event as MessageEvent<string>).data) as Attempt;
+      recordAttempt(attempt);
+    });
+
     return () => {
       source.close();
       setConnected(false);
     };
-  }, [spId, navigate, recordResult, recordAttempt]);
+  }, [spId, navigate, recordResult, recordAttempt, setOpenLadderGrade]);
 
   return { connected, degraded };
 }

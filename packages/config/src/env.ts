@@ -3,12 +3,6 @@ import { dirname, resolve } from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-/**
- * One consolidated `.env` lives at the repo root. Apps run from `apps/api` and
- * `apps/worker`, so walk upwards to find it rather than assuming a cwd. Values
- * already present in the real environment always win (Docker, CI, production
- * secret injection), which is what `override: false` gives us.
- */
 function loadDotenv(): void {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
@@ -23,7 +17,6 @@ function loadDotenv(): void {
   }
 }
 
-/** Comma-separated env value → trimmed string array. */
 const csv = z.string().transform((value) =>
   value
     .split(',')
@@ -52,9 +45,13 @@ const schema = z.object({
   S3_ENV: z.enum(['local', 'development', 'test', 'staging', 'production']),
   S3_PRESIGN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
 
-  // Optional so the stack boots and every non-AI surface works without a key.
-  // The Gemini provider raises a typed error when a call is actually attempted.
-  GEMINI_API_KEY: z.string().optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_MODEL: z.string().min(1).default('google/gemini-3.6-flash'),
+  OPENROUTER_TUTOR_MODEL: z.string().min(1).default('openai/gpt-6-astra'),
+  OPENROUTER_IMAGE_MODEL: z.string().min(1).default('google/gemini-3.1-flash-image'),
+  OPENROUTER_HANDWRITING_MODEL: z.string().min(1).default('google/gemini-3.5-flash-lite'),
+
+  YOUTUBE_API_KEY: z.string().optional(),
 
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('Compete With Yourself <no-reply@example.com>'),
@@ -66,6 +63,19 @@ const schema = z.object({
   PARENT_DIGEST_CRON: z.string().default('0 18 * * 0'),
   WEEKLY_SHEET_CRON: z.string().default('0 6 * * 1'),
   STUDY_PLAN_CRON: z.string().default('0 3 * * *'),
+  COMMON_ERRORS_CRON: z.string().default('30 1 * * *'),
+  REVIEW_DIGEST_CRON: z.string().default('0 16 * * 1-6'),
+  CLASS_WEEKLY_CRON: z.string().default('0 7 * * 1'),
+  SCHOOL_WEEKLY_CRON: z.string().default('30 7 * * 1'),
+
+  PLATFORM_SUPER_ADMIN_EMAIL: z.string().email().optional(),
+  PLATFORM_SUPER_ADMIN_PASSWORD: z.string().min(12).optional(),
+
+  PLATFORM_BYPASS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  PLATFORM_BYPASS_PASSWORD: z.string().min(16).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -77,16 +87,42 @@ function parseEnv(): Env {
     const lines = result.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
     throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
   }
-  return result.data;
+  const parsed = result.data;
+
+  if (parsed.PLATFORM_BYPASS_ENABLED && parsed.NODE_ENV === 'production') {
+    throw new Error(
+      'PLATFORM_BYPASS_ENABLED must never be true in production. ' +
+        'Refusing to start. Use the audited impersonation flow for support access.',
+    );
+  }
+
+  if (parsed.NODE_ENV === 'production' && parsed.BETTER_AUTH_SECRET.startsWith('replace-with-')) {
+    throw new Error(
+      'BETTER_AUTH_SECRET is still the .env.example placeholder. Refusing to start. ' +
+        'Generate one with `openssl rand -base64 32`.',
+    );
+  }
+
+  if (parsed.PLATFORM_BYPASS_ENABLED && !parsed.PLATFORM_BYPASS_PASSWORD) {
+    throw new Error(
+      'PLATFORM_BYPASS_ENABLED is true but PLATFORM_BYPASS_PASSWORD is unset or shorter than 16 characters.',
+    );
+  }
+
+  const hasEmail = !!parsed.PLATFORM_SUPER_ADMIN_EMAIL;
+  const hasPassword = !!parsed.PLATFORM_SUPER_ADMIN_PASSWORD;
+  if (hasEmail !== hasPassword) {
+    throw new Error(
+      'PLATFORM_SUPER_ADMIN_EMAIL and PLATFORM_SUPER_ADMIN_PASSWORD must be set together.',
+    );
+  }
+
+  return parsed;
 }
 
-/**
- * Parsed at import time so a misconfigured process dies at boot rather than on
- * the first request. Import this only from `apps/api` and `apps/worker` — the
- * browser bundle must reach for `@cwy/config/contracts`, which has no access to
- * secrets.
- */
 export const env: Env = parseEnv();
+
+export const PRIMARY_HOST = new URL(env.WEB_ORIGIN).hostname.toLowerCase();
 
 export const isProduction = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';

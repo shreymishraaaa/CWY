@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
+import { BinGlyph } from './BinGlyph';
 
 export type DsBin = 'green' | 'purple' | 'blue' | 'orange' | 'pink';
 
@@ -16,7 +17,6 @@ export interface BinPillProps extends HTMLAttributes<HTMLSpanElement> {
   children?: ReactNode;
 }
 
-/** CWY BinPill — a compact status pill in a mastery-bin colour (dot + label). */
 export function BinPill({ bin = 'green', children, dot = true, style, ...rest }: BinPillProps) {
   const c = PILL[bin];
   const label = children ?? bin[0].toUpperCase() + bin.slice(1);
@@ -38,9 +38,7 @@ export function BinPill({ bin = 'green', children, dot = true, style, ...rest }:
       }}
       {...rest}
     >
-      {dot && (
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: `var(--${bin}-border)`, flex: 'none' }} />
-      )}
+      {dot && <BinGlyph bin={bin} size={9} title={null} />}
       {label}
     </span>
   );

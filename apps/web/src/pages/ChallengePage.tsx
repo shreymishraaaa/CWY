@@ -1,9 +1,7 @@
-// "You vs. Past You" — re-attempt a paper and beat your prior best. Read-only over
-// the challenge API; re-attempt reuses POST /student-papers. Additive page.
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiGet, apiPost } from '@/lib/api';
-import { Button, Card } from '@/components/ds';
+import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 
 interface Best {
   mastered: number;
@@ -42,23 +40,25 @@ export function ChallengePage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-bold text-forest">Compete with yourself</h1>
-        <p className="mt-1 text-ink-soft">
-          Re-take a paper and beat your last run — more green, fewer pinks, faster. Your only rival is past you.
-        </p>
-      </div>
+    <StudentPage>
+      <StudentPageHeader
+        title="Compete with yourself"
+        subtitle="Re-take a paper and beat your last run — more green, fewer pinks, faster. Your only rival is past you."
+      />
 
       {papers.isLoading && <p className="text-ink-soft">Loading your papers…</p>}
 
       {papers.data && papers.data.length === 0 && (
         <Card>
           <div className="flex flex-col items-start gap-3 p-1">
-            <p className="text-ink">No attempts yet. Take your diagnostic or a past paper, then come back to beat it.</p>
+            <p className="text-ink">
+              No attempts yet. Take your diagnostic or a past paper, then come back to beat it.
+            </p>
             <div className="flex gap-3">
-              <Button onClick={() => navigate('/diagnostic')}>Take the diagnostic →</Button>
-              <Button variant="ghost" onClick={() => navigate('/papers')}>Browse past papers</Button>
+              <Button onClick={() => navigate('/tests/diagnostic')}>Take the diagnostic →</Button>
+              <Button variant="ghost" onClick={() => navigate('/tests/past-papers')}>
+                Browse past papers
+              </Button>
             </div>
           </div>
         </Card>
@@ -79,16 +79,14 @@ export function ChallengePage() {
                   <div className="text-right">
                     <div className="text-xs font-semibold text-ink-soft">Your best</div>
                     <div className="text-sm font-bold text-forest" data-numeric="">
-                      {p.best.mastered}/{p.questionCount} mastered · {fmtTime(p.best.fastestSeconds)}
+                      {p.best.mastered}/{p.questionCount} mastered ·{' '}
+                      {fmtTime(p.best.fastestSeconds)}
                     </div>
                   </div>
                 ) : (
                   <div className="text-xs text-ink-faint">Not finished yet</div>
                 )}
-                <Button
-                  disabled={reattempt.isPending}
-                  onClick={() => reattempt.mutate(p.paperId)}
-                >
+                <Button disabled={reattempt.isPending} onClick={() => reattempt.mutate(p.paperId)}>
                   {p.best ? 'Beat your best →' : 'Re-attempt →'}
                 </Button>
               </div>
@@ -97,7 +95,9 @@ export function ChallengePage() {
         ))}
       </div>
 
-      {reattempt.isError && <p className="text-sm text-danger">Couldn’t start the paper. Try again.</p>}
-    </div>
+      {reattempt.isError && (
+        <p className="text-sm text-danger">Couldn’t start the paper. Try again.</p>
+      )}
+    </StudentPage>
   );
 }

@@ -1,38 +1,47 @@
-// Zustand exam-session store. Persisted to sessionStorage so a mid-exam
-// connection drop / reload restores the full session.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { Attempt, Paper, Question, QuestionResult } from '@/types';
+import type {
+  Attempt,
+  AttemptJourney,
+  Paper,
+  Question,
+  QuestionResult,
+  SupportPayload,
+} from '@/types';
 
-/** Local state machine for the AnswerPanel (the attempt ladder). */
+export interface OpenLadderGrade {
+  questionId: string;
+  attemptIndex: number;
+  support: SupportPayload | null;
+}
+
 export type AnswerPhase =
-  | 'IDLE'
-  | 'ANSWERING'
-  | 'GRADING'
-  | 'RESULT'
-  | 'ATTEMPT_2'
-  | 'ATTEMPT_3'
-  | 'DONE';
+  'IDLE' | 'ANSWERING' | 'GRADING' | 'RESULT' | 'ATTEMPT_2' | 'ATTEMPT_3' | 'DONE';
 
 export interface ExamStore {
   spId: string | null;
+  journey: AttemptJourney;
   paper: Paper | null;
   questions: Question[];
-  attempts: Record<string, Attempt[]>; // keyed by questionId
-  results: Record<string, QuestionResult>; // keyed by questionId
-  completionOrder: string[]; // questionIds in the order they were finalized
+  attempts: Record<string, Attempt[]>;
+  results: Record<string, QuestionResult>;
+  completionOrder: string[];
   activeQuestionId: string | null;
   elapsedSeconds: number;
   effortTracking: { hintSeconds: number; videoSeconds: number; theorySeconds: number };
   panelPhase: AnswerPhase;
   pendingJobId: string | null;
+  openLadderGrade: OpenLadderGrade | null;
 
-  // hydration / lifecycle
-  initSession: (payload: { spId: string; paper: Paper; questions: Question[] }) => void;
+  initSession: (payload: {
+    spId: string;
+    journey: AttemptJourney;
+    paper: Paper;
+    questions: Question[];
+  }) => void;
   hydrateServerState: (attempts: Attempt[], results: QuestionResult[]) => void;
   reset: () => void;
 
-  // actions
   setActiveQuestion: (id: string) => void;
   recordAttempt: (attempt: Attempt) => void;
   recordResult: (result: QuestionResult) => void;
@@ -40,6 +49,7 @@ export interface ExamStore {
   tick: () => void;
   setPanelPhase: (phase: AnswerPhase) => void;
   setPendingJob: (jobId: string | null) => void;
+  setOpenLadderGrade: (grade: OpenLadderGrade | null) => void;
 }
 
 const EFFORT_KEY: Record<'hint' | 'video' | 'theory', keyof ExamStore['effortTracking']> = {
@@ -50,6 +60,7 @@ const EFFORT_KEY: Record<'hint' | 'video' | 'theory', keyof ExamStore['effortTra
 
 const initialData = {
   spId: null,
+  journey: 'SAME_QUESTION' as AttemptJourney,
   paper: null,
   questions: [] as Question[],
   attempts: {} as Record<string, Attempt[]>,
@@ -60,6 +71,7 @@ const initialData = {
   effortTracking: { hintSeconds: 0, videoSeconds: 0, theorySeconds: 0 },
   panelPhase: 'IDLE' as AnswerPhase,
   pendingJobId: null,
+  openLadderGrade: null as OpenLadderGrade | null,
 };
 
 export const useExamStore = create<ExamStore>()(
@@ -67,11 +79,10 @@ export const useExamStore = create<ExamStore>()(
     (set) => ({
       ...initialData,
 
-      initSession: ({ spId, paper, questions }) =>
+      initSession: ({ spId, journey, paper, questions }) =>
         set((s) => {
-          // Resuming the same session keeps prior progress; a new one resets.
-          if (s.spId === spId) return { paper, questions };
-          return { ...initialData, spId, paper, questions };
+          if (s.spId === spId) return { journey, paper, questions };
+          return { ...initialData, spId, journey, paper, questions };
         }),
 
       hydrateServerState: (attempts, results) =>
@@ -99,7 +110,6 @@ export const useExamStore = create<ExamStore>()(
       recordAttempt: (attempt) =>
         set((s) => {
           const existing = s.attempts[attempt.questionId] ?? [];
-          // Upsert by attemptIndex (idempotent on retry / socket echo).
           const next = existing.filter((a) => a.attemptIndex !== attempt.attemptIndex);
           next.push(attempt);
           next.sort((a, b) => a.attemptIndex - b.attemptIndex);
@@ -114,7 +124,6 @@ export const useExamStore = create<ExamStore>()(
             completionOrder: alreadyDone
               ? s.completionOrder
               : [...s.completionOrder, result.questionId],
-            // If this is the active question, surface the reveal.
             panelPhase: s.activeQuestionId === result.questionId ? 'RESULT' : s.panelPhase,
           };
         }),
@@ -130,13 +139,15 @@ export const useExamStore = create<ExamStore>()(
       setPanelPhase: (phase) => set(() => ({ panelPhase: phase })),
 
       setPendingJob: (jobId) => set(() => ({ pendingJobId: jobId })),
+
+      setOpenLadderGrade: (grade) => set(() => ({ openLadderGrade: grade })),
     }),
     {
       name: 'cwy-exam-session',
       storage: createJSONStorage(() => sessionStorage),
-      // Persist only data, not action fns.
       partialize: (s) => ({
         spId: s.spId,
+        journey: s.journey,
         paper: s.paper,
         questions: s.questions,
         attempts: s.attempts,
@@ -152,13 +163,10 @@ export const useExamStore = create<ExamStore>()(
   ),
 );
 
-// ── Derived selectors (kept outside the store to avoid re-renders) ──
-
 export function attemptsFor(state: ExamStore, questionId: string): Attempt[] {
   return state.attempts[questionId] ?? [];
 }
 
-/** Next attempt index (1..3) for a question, or null if finalized. */
 export function nextAttemptIndex(state: ExamStore, questionId: string): number | null {
   if (state.results[questionId]) return null;
   const used = attemptsFor(state, questionId).filter((a) => a.isCorrect !== null).length;

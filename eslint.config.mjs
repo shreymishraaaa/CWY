@@ -11,28 +11,25 @@ export default tseslint.config(
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'with-single-extends' }],
+      '@typescript-eslint/no-empty-object-type': [
+        'error',
+        { allowInterfaces: 'with-single-extends' },
+      ],
     },
   },
   {
-    // Web-only invariants carried over verbatim from the old repo's
-    // eslint.config.mjs. The two no-restricted-syntax bans are a documented
-    // team rule: React StrictMode double-invokes effects, so a write issued
-    // from an effect fires twice.
     files: ['apps/web/src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
-      // Descendant selectors — "a write call ANYWHERE INSIDE a useEffect call".
-      // The order matters and is easy to invert: a `:has()` form would instead
-      // match a write that CONTAINS a useEffect, which nothing ever does, so the
-      // rule would sit in the config enforcing nothing.
       'no-restricted-syntax': [
         'error',
         {
@@ -44,8 +41,7 @@ export default tseslint.config(
         {
           selector:
             "CallExpression[callee.name='useEffect'] CallExpression[callee.property.name=/^mutate(Async)?$/]",
-          message:
-            'No mutation calls from effects — trigger mutations from user events only.',
+          message: 'No mutation calls from effects — trigger mutations from user events only.',
         },
       ],
     },

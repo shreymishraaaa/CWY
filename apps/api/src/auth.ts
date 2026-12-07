@@ -1,25 +1,38 @@
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, bearer } from 'better-auth/plugins';
+import { createAccessControl } from 'better-auth/plugins/access';
+import { defaultStatements, userAc } from 'better-auth/plugins/admin/access';
 import { prisma } from '@cwy/db';
 import { env, isProduction, logger } from '@cwy/config';
+import { passwordProblem } from '@cwy/config/contracts';
 import { sendPasswordResetEmail, sendVerificationEmail } from './lib/email';
 
-/**
- * Better Auth owns users, credentials, verification, resets and sessions, all in
- * PostgreSQL. It replaces Keycloak entirely, along with the hand-rolled 6-digit
- * Redis OTP the old codebase used for email verification.
- *
- * Two user-visible consequences, both deliberate:
- *   - Email verification is a link, not a 6-digit code.
- *   - There is now a working "Forgot password?" flow. The old app had none; the
- *     only recovery path was the Keycloak account console.
- *
- * The application's own columns (role, board, grade, school, teacherSubject, …)
- * live on the same `User` row rather than in a separate profile table, so
- * authorization reads them from the session lookup with no second query. See the
- * schema header in packages/db/prisma/schema.prisma.
- */
+const ac = createAccessControl(defaultStatements);
+
+const PLATFORM_SUPER_ADMIN_AC = ac.newRole({
+  user: [
+    'create',
+    'list',
+    'set-role',
+    'ban',
+    'impersonate',
+    'impersonate-admins',
+    'delete',
+    'set-password',
+    'set-email',
+    'get',
+    'update',
+  ],
+  session: ['list', 'revoke', 'delete'],
+});
+
+const PLATFORM_ADMIN_AC = ac.newRole({
+  user: ['create', 'list', 'ban', 'impersonate', 'set-password', 'get', 'update'],
+  session: ['list', 'revoke'],
+});
+
 export const auth = betterAuth({
   appName: 'Compete With Yourself',
   baseURL: env.BETTER_AUTH_URL,
@@ -30,12 +43,10 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
+    minPasswordLength: 1,
     maxPasswordLength: 128,
-    // Students cannot reach the app until they verify (the web AuthGate holds
-    // them at /verify-email), but sign-in itself must succeed so the client has
-    // a session to resend the verification mail with.
     requireEmailVerification: false,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendPasswordResetEmail({ to: user.email, url });
     },
@@ -44,8 +55,6 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    // A fresh link on every request; the old OTP had a 30s request cooldown,
-    // which the API's rate limiter now provides instead.
     sendVerificationEmail: async ({ user, url }) => {
       await sendVerificationEmail({ to: user.email, url });
     },
@@ -53,21 +62,21 @@ export const auth = betterAuth({
 
   user: {
     additionalFields: {
-      role: { type: 'string', required: false, defaultValue: 'STUDENT', input: false },
+      platformRole: { type: 'string', required: false, defaultValue: 'USER', input: false },
       firstName: { type: 'string', required: false },
       lastName: { type: 'string', required: false },
-      // Self-reported by students at onboarding. `input: false` keeps them out
-      // of the sign-up payload — they are written through PUT /me/profile, which
-      // slugifies the school and stamps onboardedAt.
-      board: { type: 'string', required: false, input: false },
-      grade: { type: 'string', required: false, input: false },
-      school: { type: 'string', required: false, input: false },
-      // Assigned administratively. A teacher's subject and school decide who can
-      // discover their uploaded content, so they must never be self-settable.
-      teacherSubject: { type: 'string', required: false, input: false },
       phone: { type: 'string', required: false, input: false },
       parentEmail: { type: 'string', required: false, input: false },
       onboardedAt: { type: 'date', required: false, input: false },
+      credentialMode: {
+        type: 'string',
+        required: false,
+        defaultValue: 'SELF_MANAGED',
+        input: false,
+      },
+      credentialManagerTenantId: { type: 'string', required: false, input: false },
+      mustChangePassword: { type: 'boolean', required: false, defaultValue: false, input: false },
+      isBootstrapAdmin: { type: 'boolean', required: false, defaultValue: false, input: false },
     },
   },
 
@@ -88,15 +97,56 @@ export const auth = betterAuth({
     },
   },
 
-  plugins: [
-    // Role management. `adminRoles` is what may administer others; the app's own
-    // route guards still enforce STUDENT/TEACHER/ADMIN per endpoint.
-    admin({
-      defaultRole: 'STUDENT',
-      adminRoles: ['ADMIN'],
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.request && ctx.path?.startsWith('/admin/')) {
+        throw new APIError('NOT_FOUND');
+      }
+      if (
+        ctx.request &&
+        ctx.path === '/update-user' &&
+        (ctx.body as { name?: unknown } | undefined)?.name !== undefined
+      ) {
+        const session = await getSessionFromCtx(ctx);
+        const owner = session
+          ? await prisma.user.findUnique({
+              where: { id: session.user.id },
+              select: { credentialMode: true },
+            })
+          : null;
+        if (owner?.credentialMode === 'TENANT_MANAGED') {
+          throw new APIError('FORBIDDEN', {
+            message: 'Your name is kept by your school and cannot be changed here.',
+          });
+        }
+      }
+      if (ctx.request) {
+        const body = (ctx.body ?? {}) as { password?: unknown; newPassword?: unknown };
+        const chosen = body.newPassword ?? (ctx.path === '/sign-up/email' ? body.password : null);
+        if (typeof chosen === 'string') {
+          const problem = passwordProblem(chosen);
+          if (problem) throw new APIError('BAD_REQUEST', { message: problem });
+        }
+      }
     }),
-    // Bearer tokens alongside cookies, so a future native client can
-    // authenticate without a cookie jar.
+  },
+
+  plugins: [
+    admin({
+      ac,
+      roles: {
+        USER: userAc,
+        PLATFORM_ADMIN: PLATFORM_ADMIN_AC,
+        PLATFORM_SUPER_ADMIN: PLATFORM_SUPER_ADMIN_AC,
+      },
+      defaultRole: 'USER',
+      adminRoles: ['PLATFORM_ADMIN', 'PLATFORM_SUPER_ADMIN'],
+      schema: {
+        user: {
+          fields: { role: 'platformRole' },
+        },
+      },
+    }),
     bearer(),
   ],
 

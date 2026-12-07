@@ -1,43 +1,57 @@
-/**
- * Axios instance.
- *
- * `withCredentials` is the whole story: the session travels as an HTTP-only
- * cookie, so requests must carry it and CORS must allow credentials.
- *
- * Gone from the old version: the Bearer-token request interceptor and the
- * 401 → refresh → retry response interceptor. There is no access token to attach
- * and none to refresh. A 401 now means the session has genuinely expired, so the
- * only sensible response is to send the user to sign in.
- */
 import axios from 'axios';
-import type { ApiEnvelope } from '@cwy/config/contracts';
+import {
+  HANDWRITING_REQUEST_TIMEOUT_MS,
+  MARKING_SCHEME_REQUEST_TIMEOUT_MS,
+  TENANT_HINT_HEADER,
+  TUTOR_REQUEST_TIMEOUT_MS,
+  type ApiEnvelope,
+} from '@cwy/config/contracts';
+import { apiOrigin } from '@/lib/apiOrigin';
+import { errorText, FALLBACK_ERROR_TEXT } from '@/lib/httpErrors';
+import { LOGIN_PATH, supportSchoolSlug, surfaceForPath, tenant, tenantPath } from '@/lib/tenant';
 
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${apiOrigin}/api/v1`,
   timeout: 20_000,
   withCredentials: true,
+});
+
+api.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/tutor/')) config.timeout = TUTOR_REQUEST_TIMEOUT_MS;
+  if (config.url === '/platform/handwriting/read') config.timeout = HANDWRITING_REQUEST_TIMEOUT_MS;
+  if (config.url?.endsWith('/marking-schemes')) config.timeout = MARKING_SCHEME_REQUEST_TIMEOUT_MS;
+  const support = config.url?.startsWith('/tenant-admin') ? supportSchoolSlug() : null;
+  const slug = tenant.slug ?? support;
+  if (slug) {
+    config.headers.set(TENANT_HINT_HEADER, slug);
+  }
+  return config;
 });
 
 api.interceptors.response.use(
   (res) => res,
   (error) => {
     const status = error.response?.status;
-    // Never redirect away from the auth screens themselves, or a failed sign-in
-    // attempt would bounce the user mid-typing.
-    const onAuthScreen = ['/login', '/signup', '/', '/verify-email'].includes(
-      window.location.pathname,
+    const withinTenant =
+      tenant.basename === '/'
+        ? window.location.pathname
+        : window.location.pathname.slice(tenant.basename.length) || '/';
+    const onAuthScreen = ['/login', '/staff', '/signup', '/', '/verify-email'].includes(
+      withinTenant,
     );
     if (status === 401 && !onAuthScreen) {
-      window.location.assign('/login');
+      window.location.assign(tenantPath(LOGIN_PATH[surfaceForPath(withinTenant)]));
+    }
+    if (axios.isAxiosError(error) && error.code !== 'ERR_CANCELED') {
+      error.message = errorText(error);
     }
     return Promise.reject(error);
   },
 );
 
-/** Unwrap the `{ success, data, error }` envelope, throwing on failure. */
 export function unwrap<T>(envelope: ApiEnvelope<T>): T {
   if (!envelope.success || envelope.data === undefined) {
-    throw new Error(envelope.error ?? 'Request failed');
+    throw new Error(envelope.error ?? FALLBACK_ERROR_TEXT);
   }
   return envelope.data;
 }
@@ -62,14 +76,15 @@ export async function apiPatch<T>(url: string, body?: unknown): Promise<T> {
   return unwrap(data);
 }
 
-/**
- * Upload a file straight to S3 with a presigned PUT URL.
- *
- * Not an API call at all — that is the point. `baseURL` is cleared and the body
- * is passed through untransformed so axios does not JSON-encode the blob. Every
- * upload path in the app goes through here now, including the teacher's question
- * paper, which used to be multiparted through Express.
- */
+export async function apiDelete<T>(url: string): Promise<T> {
+  const { data } = await api.delete<ApiEnvelope<T>>(url);
+  return unwrap(data);
+}
+
+export function apiErrorMessage(err: unknown): string {
+  return errorText(err);
+}
+
 export async function uploadToS3(
   uploadUrl: string,
   blob: Blob,

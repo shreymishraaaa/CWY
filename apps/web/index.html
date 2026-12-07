@@ -6,6 +6,22 @@
     <link rel="icon" type="image/svg+xml" href="/cwy-mark.svg" />
     <meta name="theme-color" content="#2E4A1C" />
     <title>CWY · Compete With Yourself</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('cwy-theme');
+          if (pref === 'light' || pref === 'dark') {
+            document.documentElement.setAttribute('data-theme', pref);
+          }
+          var dark =
+            pref === 'dark' ||
+            (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#14160F');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

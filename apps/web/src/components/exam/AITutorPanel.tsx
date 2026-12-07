@@ -1,13 +1,6 @@
-// Pink-bucket-only Socratic AI Tutor chat. One panel per question, mounted
-// ONLY inside MasteryBoard's Pink "AI Tutor" tab (see MasteryBoard.tsx) — but
-// the real gate lives server-side: src/routes/tutor.ts independently
-// re-checks that this question is the calling student's own Pink card on
-// every single turn, regardless of where the request came from. Stateless:
-// nothing here is persisted server-side, so a page refresh clears the
-// conversation.
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiPost } from '@/lib/api';
+import { apiErrorMessage, apiPost } from '@/lib/api';
 
 interface TutorTurn {
   role: 'student' | 'tutor';
@@ -19,19 +12,7 @@ interface TutorReplyResult {
   suggestScaffold: boolean;
 }
 
-// Mirrors the Node route's cap (src/routes/tutor.ts's zod schema, max 8) —
-// keeping the client's own history trimmed to the same bound avoids a
-// surprise 400 on the turn that would have pushed it over.
 const MAX_HISTORY = 8;
-
-/** Human-friendly message from an API error. */
-function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const e = err as { message?: string };
-    if (e.message) return e.message;
-  }
-  return 'The tutor is unavailable right now.';
-}
 
 export function AITutorPanel({
   questionId,
@@ -53,7 +34,10 @@ export function AITutorPanel({
     const text = input.trim();
     if (!text || sending) return;
     setError('');
-    const nextHistory: TutorTurn[] = [...history, { role: 'student', message: text } as TutorTurn].slice(-MAX_HISTORY);
+    const nextHistory: TutorTurn[] = [
+      ...history,
+      { role: 'student', message: text } as TutorTurn,
+    ].slice(-MAX_HISTORY);
     setHistory(nextHistory);
     setInput('');
     setSending(true);
@@ -62,17 +46,19 @@ export function AITutorPanel({
         questionId,
         studentHistory: nextHistory,
       });
-      setHistory((h) => [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY));
+      setHistory((h) =>
+        [...h, { role: 'tutor' as const, message: result.tutorMessage }].slice(-MAX_HISTORY),
+      );
       setSuggestScaffold(result.suggestScaffold);
     } catch (err: unknown) {
-      setError(messageFor(err));
+      setError(apiErrorMessage(err));
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
+    <div className="rounded-xl border border-slate-200 bg-card">
       <div className="border-b border-slate-100 px-3 py-2">
         <p className="text-sm font-semibold text-slate-700">AI Tutor</p>
         <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">{questionText}</p>
@@ -81,7 +67,9 @@ export function AITutorPanel({
       <div className="max-h-56 space-y-2 overflow-y-auto p-3">
         {history.length === 0 && (
           <p className="text-sm text-slate-400">
-            Stuck? Ask the tutor a question — it will guide you, not give the answer.
+            Stuck? Ask the tutor — it can already see this question, each of your tries at it
+            (photos of written answers too) and the hints you were shown. It will guide you, not
+            give the answer, and it only talks about this question.
           </p>
         )}
         {history.map((turn, i) => (
@@ -89,7 +77,7 @@ export function AITutorPanel({
             <span
               className={[
                 'inline-block max-w-[85%] rounded-2xl px-3 py-2 text-sm',
-                turn.role === 'student' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800',
+                turn.role === 'student' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-ink',
               ].join(' ')}
             >
               {turn.message}
@@ -100,11 +88,11 @@ export function AITutorPanel({
       </div>
 
       {suggestScaffold && subtopicId && (
-        <div className="border-t border-slate-100 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="border-t border-slate-100 bg-bin-orange-bg px-3 py-2 text-xs text-bin-orange-text">
           Still stuck?{' '}
           <button
             type="button"
-            onClick={() => navigate(`/scaffold/${subtopicId}`)}
+            onClick={() => navigate(`/learn/basics/${subtopicId}`)}
             className="font-semibold underline"
           >
             Try Scaffold Mode
@@ -113,7 +101,7 @@ export function AITutorPanel({
         </div>
       )}
 
-      {error && <p className="px-3 py-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="px-3 py-1 text-xs text-danger">{error}</p>}
 
       <div className="flex gap-2 border-t border-slate-100 p-2">
         <input
@@ -122,7 +110,7 @@ export function AITutorPanel({
           onKeyDown={(e) => e.key === 'Enter' && send()}
           placeholder="Ask the tutor…"
           maxLength={1_000}
-          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-slate-400"
+          className="flex-1 rounded-[var(--control-radius)] border border-line px-3 py-2 text-sm outline-none focus:border-forest"
           disabled={sending}
         />
         <button

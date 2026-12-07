@@ -1,27 +1,17 @@
-// "From your teachers" — papers teachers uploaded + published for this board &
-// grade, grouped by subject. Each paper starts through the normal exam flow
-// (POST /student-papers → /exam/:spId), so the attempt ladder, hints, grading
-// and the mastery sacks all behave exactly like any other paper.
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { apiGet, apiPost } from '@/lib/api';
-import { decodeClaims } from '@/lib/auth';
+import { useMutation } from '@tanstack/react-query';
+import { apiPost } from '@/lib/api';
+import { useAssignedPapers } from '@/hooks/useAssignedPapers';
 import { Card, Button } from '@/components/ds';
 import { Icon } from '@/components/garden';
 import type { TeacherPaperSummaryDTO } from '@/types';
 
 export function TeacherPapersCard() {
-  const claims = useMemo(() => decodeClaims(), []);
   const navigate = useNavigate();
   const [startingId, setStartingId] = useState<string | null>(null);
 
-  const papersQuery = useQuery({
-    queryKey: ['papers', 'teacher', claims?.board, claims?.grade],
-    enabled: Boolean(claims?.board && claims?.grade),
-    queryFn: () =>
-      apiGet<TeacherPaperSummaryDTO[]>(`/papers?board=${claims!.board}&grade=${claims!.grade}&source=teacher`),
-  });
+  const { papers } = useAssignedPapers();
 
   const startExam = useMutation({
     mutationFn: (paperId: string) => apiPost<{ id: string }>('/student-papers', { paperId }),
@@ -29,20 +19,21 @@ export function TeacherPapersCard() {
     onSettled: () => setStartingId(null),
   });
 
-  const papers = papersQuery.data ?? [];
-
-  // Group by subject so a student sees "Physics — from your teacher" etc.
   const bySubject = useMemo(() => {
+    const newest = (list: TeacherPaperSummaryDTO[]) =>
+      Math.max(...list.map((p) => Date.parse(p.createdAt) || 0));
     const m = new Map<string, TeacherPaperSummaryDTO[]>();
     for (const p of papers) {
       const arr = m.get(p.subjectName) ?? [];
       arr.push(p);
       m.set(p.subjectName, arr);
     }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    for (const list of m.values()) {
+      list.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+    }
+    return [...m.entries()].sort((a, b) => newest(b[1]) - newest(a[1]));
   }, [papers]);
 
-  // Quietly absent until a teacher publishes something for this board/grade.
   if (papers.length === 0) return null;
 
   return (
@@ -52,7 +43,7 @@ export function TeacherPapersCard() {
           <div key={subjectName}>
             <div className="mb-1.5 flex items-center gap-2">
               <span
-                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+                className="rounded-full px-2.5 py-0.5 text-fs-11 font-bold uppercase tracking-wide"
                 style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
               >
                 {subjectName}
@@ -64,21 +55,42 @@ export function TeacherPapersCard() {
               {subjectPapers.map((p) => {
                 const minutes = Math.max(1, Math.round(p.totalSeconds / 60));
                 return (
-                  <div key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5">
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2.5"
+                  >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-ink">{p.title}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-bold text-ink">{p.title}</span>
+                        {!p.attempt && (
+                          <span
+                            className="shrink-0 rounded-full px-2 py-0.5 text-fs-10 font-bold uppercase tracking-wide"
+                            style={{ background: 'var(--green-bg)', color: 'var(--green-text)' }}
+                          >
+                            New
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-ink-faint" data-numeric="">
-                        {p.questionCount} question{p.questionCount === 1 ? '' : 's'} · {p.totalMarks} marks · about {minutes} min
+                        {p.questionCount} question{p.questionCount === 1 ? '' : 's'} ·{' '}
+                        {p.totalMarks} marks · about {minutes} min
                       </div>
                     </div>
 
                     {p.attempt?.status === 'submitted' ? (
-                      <Button size="sm" variant="secondary" onClick={() => navigate(`/reports/${p.attempt!.studentPaperId}`)}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate(`/reports/${p.attempt!.studentPaperId}`)}
+                      >
                         View report
                       </Button>
                     ) : p.attempt?.status === 'in_progress' ? (
-                      <Button size="sm" onClick={() => navigate(`/exam/${p.attempt!.studentPaperId}`)}
-                        iconLeft={<Icon name="play" size={13} />}>
+                      <Button
+                        size="sm"
+                        onClick={() => navigate(`/exam/${p.attempt!.studentPaperId}`)}
+                        iconLeft={<Icon name="play" size={13} />}
+                      >
                         Resume
                       </Button>
                     ) : (
@@ -100,7 +112,9 @@ export function TeacherPapersCard() {
             </div>
           </div>
         ))}
-        {startExam.isError && <p className="text-xs text-danger">Couldn’t start that paper. Please try again.</p>}
+        {startExam.isError && (
+          <p className="text-xs text-danger">Couldn’t start that paper. Please try again.</p>
+        )}
       </div>
     </Card>
   );

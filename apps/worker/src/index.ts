@@ -2,14 +2,30 @@ import { Worker, type Job } from 'bullmq';
 import { env, logger } from '@cwy/config';
 import {
   AI_JOB_RETRY,
+  CLASS_MOVE_JOBS,
+  COMMON_ERRORS_JOBS,
   NOTIFICATION_JOBS,
+  PAPER_CLOCK_JOBS,
   QUEUE_NAMES,
   STUDY_PLAN_JOB,
   aiGradeJobSchema,
+  answerReviewJobSchema,
+  classMoveJobSchema,
+  CUSTOM_PAPER_JOBS,
   customPaperExtractJobSchema,
   reportJobSchema,
+  scaffoldPicturesJobSchema,
+  schoolCreatedJobSchema,
+  topicCommonErrorsJobSchema,
 } from '@cwy/config/contracts';
-import { processDailyStudyPlans } from '@cwy/core';
+import {
+  applyClassMove,
+  applyDueClassMoves,
+  processDailyStudyPlans,
+  submitTimedOutSittings,
+} from '@cwy/core';
+import { checkOpenRouterKey } from '@cwy/core/ai';
+import { prisma } from '@cwy/db';
 import {
   closeQueues,
   closeRedis,
@@ -20,36 +36,28 @@ import {
   scheduleRepeatableJobs,
 } from '@cwy/utilities';
 import { processAiGrade } from './jobs/aiGrade';
+import { processAnswerReview } from './jobs/answerReview';
 import { processReportGeneration } from './jobs/reportGeneration';
 import { processCustomPaperExtract } from './jobs/customPaperExtract';
+import { processPaperFigures } from './jobs/paperFigures';
+import { processScaffoldPictures } from './jobs/scaffoldPictures';
 import {
   processDailyDueCards,
   processFormulaBrushup,
   processParentDigest,
   processWeeklySheets,
 } from './jobs/notifications';
-
-/**
- * The background worker: every BullMQ consumer plus the repeatable cron
- * registrations. It listens on no port and accepts no product traffic.
- *
- * Job payloads are Zod-parsed on receipt, not just on enqueue. A malformed job —
- * from an older deploy's producer, say — then fails at the boundary with a clear
- * error rather than somewhere deep inside a processor.
- *
- * `Job` rows in PostgreSQL are updated around each durable job so the API can
- * answer a status poll without touching Redis. `markJob*` never throws on a
- * missing row: the row is a status mirror, not a lock.
- */
+import { processCommonErrorsSweep, processTopicCommonErrors } from './jobs/commonErrors';
+import {
+  processClassWeekly,
+  processMailHealth,
+  processReviewDigest,
+  processSchoolCreated,
+  processSchoolWeekly,
+} from './jobs/staffMail';
 
 const workers: Worker[] = [];
 
-/**
- * Wrap a processor with `Job` row bookkeeping.
- *
- * The result is stored on the row, which is what makes a completed job's verdict
- * survive Redis eviction and readable from any API instance.
- */
 function tracked<T, R>(handler: (job: Job<T>) => Promise<R>) {
   return async (job: Job<T>): Promise<R> => {
     const id = job.id ?? '';
@@ -60,9 +68,6 @@ function tracked<T, R>(handler: (job: Job<T>) => Promise<R>) {
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // Only mark failed once BullMQ has exhausted its attempts — an earlier
-      // failure is about to be retried, and a premature terminal state would make
-      // a client's poller give up on a job that is still going to succeed.
       const attemptsAllowed = job.opts.attempts ?? 1;
       if (job.attemptsMade + 1 >= attemptsAllowed) {
         await markJobFailed(id, message);
@@ -88,15 +93,23 @@ async function main(): Promise<void> {
 
   register(
     new Worker(
+      QUEUE_NAMES.ANSWER_REVIEW,
+      tracked(async (job) => {
+        job.data = answerReviewJobSchema.parse(job.data);
+        return processAnswerReview(job);
+      }),
+      { connection, concurrency: 3 },
+    ),
+    'answer-review',
+  );
+
+  register(
+    new Worker(
       QUEUE_NAMES.AI_GRADE,
       tracked(async (job) => {
-        // Validate in place: spreading the job would lose BullMQ's own methods
-        // (attemptsMade, opts, …) that the processors rely on.
         job.data = aiGradeJobSchema.parse(job.data);
         return processAiGrade(job);
       }),
-      // Concurrency 5 keeps a batch of scanned answers moving without opening an
-      // unbounded number of paid model calls at once.
       { connection, concurrency: 5 },
     ),
     'ai-grade',
@@ -119,10 +132,10 @@ async function main(): Promise<void> {
       QUEUE_NAMES.CUSTOM_PAPER_EXTRACT,
       tracked(async (job) => {
         job.data = customPaperExtractJobSchema.parse(job.data);
-        return processCustomPaperExtract(job);
+        return job.name === CUSTOM_PAPER_JOBS.FIND_FIGURES
+          ? processPaperFigures(job)
+          : processCustomPaperExtract(job);
       }),
-      // Serial: a paper solve is a 16k-output-token call, and two at once mostly
-      // buys rate-limit errors.
       { connection, concurrency: 1 },
     ),
     'custom-paper-extract',
@@ -141,6 +154,16 @@ async function main(): Promise<void> {
             return processParentDigest();
           case NOTIFICATION_JOBS.WEEKLY_SHEET:
             return processWeeklySheets();
+          case NOTIFICATION_JOBS.REVIEW_DIGEST:
+            return processReviewDigest();
+          case NOTIFICATION_JOBS.CLASS_WEEKLY:
+            return processClassWeekly();
+          case NOTIFICATION_JOBS.SCHOOL_WEEKLY:
+            return processSchoolWeekly();
+          case NOTIFICATION_JOBS.MAIL_HEALTH:
+            return processMailHealth();
+          case NOTIFICATION_JOBS.SCHOOL_CREATED:
+            return processSchoolCreated(schoolCreatedJobSchema.parse(job.data).tenantId);
           default:
             logger.warn('Unknown notification job', { name: job.name });
             return null;
@@ -164,6 +187,80 @@ async function main(): Promise<void> {
     'study-plan',
   );
 
+  register(
+    new Worker(
+      QUEUE_NAMES.COMMON_ERRORS,
+      async (job: Job) => {
+        switch (job.name) {
+          case COMMON_ERRORS_JOBS.SWEEP:
+            return processCommonErrorsSweep();
+          case COMMON_ERRORS_JOBS.REFRESH_TOPIC:
+            job.data = topicCommonErrorsJobSchema.parse(job.data);
+            return processTopicCommonErrors(job);
+          default:
+            logger.warn('Unknown common-errors job', { name: job.name });
+            return null;
+        }
+      },
+      { connection, concurrency: 1 },
+    ),
+    'common-errors',
+  );
+
+  register(
+    new Worker(
+      QUEUE_NAMES.CLASS_MOVES,
+      async (job: Job) => {
+        switch (job.name) {
+          case CLASS_MOVE_JOBS.APPLY: {
+            job.data = classMoveJobSchema.parse(job.data);
+            const { tenantId, holdId } = job.data as { tenantId: string; holdId: string };
+            const hold = await prisma.classMoveHold.findUnique({
+              where: { id: holdId },
+              select: { tenantId: true },
+            });
+            if (hold && hold.tenantId !== tenantId) {
+              throw new Error('Tenant mismatch between class-move job and its hold');
+            }
+            return applyClassMove(holdId);
+          }
+          case CLASS_MOVE_JOBS.SWEEP:
+            return applyDueClassMoves();
+          default:
+            logger.warn('Unknown class-move job', { name: job.name });
+            return null;
+        }
+      },
+      { connection },
+    ),
+    'class-moves',
+  );
+
+  register(
+    new Worker(
+      QUEUE_NAMES.PAPER_CLOCK,
+      async (job: Job) => {
+        if (job.name === PAPER_CLOCK_JOBS.SWEEP) return submitTimedOutSittings();
+        logger.warn('Unknown paper-clock job', { name: job.name });
+        return null;
+      },
+      { connection },
+    ),
+    'paper-clock',
+  );
+
+  register(
+    new Worker(
+      QUEUE_NAMES.SCAFFOLD_PICTURES,
+      async (job: Job) => {
+        job.data = scaffoldPicturesJobSchema.parse(job.data);
+        return processScaffoldPictures(job);
+      },
+      { connection, concurrency: 2 },
+    ),
+    'scaffold-pictures',
+  );
+
   await scheduleRepeatableJobs();
 
   logger.info('CWY worker started', {
@@ -171,12 +268,11 @@ async function main(): Promise<void> {
     env: env.NODE_ENV,
     aiRetry: AI_JOB_RETRY.attempts,
   });
+  void checkOpenRouterKey();
 }
 
 const shutdown = async (signal: string): Promise<void> => {
   logger.info('Shutting down worker', { signal });
-  // Close consumers first so nothing new is picked up, then the producers and the
-  // shared connection.
   await Promise.allSettled(workers.map((worker) => worker.close()));
   await closeQueues();
   await closeRedis();

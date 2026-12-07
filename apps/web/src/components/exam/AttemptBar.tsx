@@ -1,20 +1,46 @@
-// (e) Attempt ladder indicator: "Attempt N of 3" + what's unlocked.
+import type { AttemptJourney } from '@/types';
+
 interface AttemptBarProps {
-  attemptIndex: number; // 1..3
+  attemptIndex: number;
+  scaffold?: boolean;
+  helping?: boolean;
+  journey?: AttemptJourney;
 }
 
-const SUBTITLE: Record<number, string> = {
-  1: 'Give it your best shot',
-  2: 'Hints unlocked',
-  3: 'Full support',
+const SUBTITLE: Record<AttemptJourney, Record<number, string>> = {
+  SAME_QUESTION: {
+    1: 'Give it your best shot',
+    2: 'Hints unlocked',
+    3: 'Video and theory unlocked',
+  },
+  SIMILAR_QUESTIONS: {
+    1: 'Give it your best shot',
+    2: 'A similar question — use the tip above',
+    3: 'One more similar question — use the theory above',
+  },
 };
 
-export function AttemptBar({ attemptIndex }: AttemptBarProps) {
+const HELP_SUBTITLE: Record<number, string> = {
+  1: 'Tips unlocked',
+  2: 'Theory, examples and explanation unlocked',
+};
+
+export function AttemptBar({
+  attemptIndex,
+  scaffold = false,
+  helping = false,
+  journey = 'SAME_QUESTION',
+}: AttemptBarProps) {
+  const subtitle = scaffold
+    ? 'Scaffolding unlocked'
+    : helping
+      ? (HELP_SUBTITLE[attemptIndex] ?? '')
+      : (SUBTITLE[journey][attemptIndex] ?? '');
   return (
     <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-      <span className="text-sm font-semibold text-slate-800">
+      <span className="text-sm font-semibold text-ink">
         Attempt {attemptIndex} of 3
-        <span className="ml-2 font-normal text-slate-500">— {SUBTITLE[attemptIndex] ?? ''}</span>
+        <span className="ml-2 font-normal text-slate-500">— {subtitle}</span>
       </span>
       <div className="flex gap-1" aria-hidden>
         {[1, 2, 3].map((n) => (

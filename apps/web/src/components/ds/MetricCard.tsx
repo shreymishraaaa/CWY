@@ -15,7 +15,6 @@ export interface MetricCardProps extends HTMLAttributes<HTMLDivElement> {
   tone?: MetricTone;
 }
 
-/** CWY MetricCard — a label + big mono value tile for report headlines. */
 export function MetricCard({ label, value, tone = 'default', style, ...rest }: MetricCardProps) {
   return (
     <div
@@ -28,8 +27,19 @@ export function MetricCard({ label, value, tone = 'default', style, ...rest }: M
       }}
       {...rest}
     >
-      <div style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{label}</div>
-      <div data-numeric="" style={{ fontSize: 'var(--text-h1)', fontWeight: 700, marginTop: '3px', color: TONE[tone] }}>
+      <div
+        style={{
+          fontFamily: 'var(--font-sans)',
+          fontSize: 'var(--text-xs)',
+          color: 'var(--text-muted)',
+        }}
+      >
+        {label}
+      </div>
+      <div
+        data-numeric=""
+        style={{ fontSize: 'var(--text-h1)', fontWeight: 700, marginTop: '3px', color: TONE[tone] }}
+      >
         {value}
       </div>
     </div>

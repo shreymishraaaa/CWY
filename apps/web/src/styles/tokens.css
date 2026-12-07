@@ -1,129 +1,430 @@
-/* ============================================================
-   CWY Design System — tokens (vendored into the web app)
-   Source: "CWY Design System" kit. Fonts served from /public/fonts.
-   Layers: webfonts · color primitives + semantics · type · spacing.
-   Consumed app-wide via globals.css + tailwind.config.js.
-   ============================================================ */
-
-/* ---------------- Webfonts ---------------- */
 @font-face {
-  font-family: "Hanken Grotesk";
+  font-family: 'Hanken Grotesk';
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url("/fonts/hanken-grotesk-var.woff2") format("woff2");
-}
-/* Student-shell-only "child friendly" face — see --font-child. Latin only;
-   Devanagari content keeps using Mukta. */
-@font-face {
-  font-family: "Playpen Sans";
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url("/fonts/playpen-sans-var.woff2") format("woff2");
+  src: url('/fonts/hanken-grotesk-var.woff2') format('woff2');
 }
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: 'JetBrains Mono';
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/jetbrains-mono-var.woff2") format("woff2");
+  src: url('/fonts/jetbrains-mono-var.woff2') format('woff2');
 }
-/* Mukta — Devanagari + Latin (Hindi-reading content / numerals fallback) */
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url("/fonts/mukta-400.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url("/fonts/mukta-500.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url("/fonts/mukta-600.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; src: url("/fonts/mukta-700.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-400-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-500-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-600-deva.woff2") format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839; src: url("/fonts/mukta-700-deva.woff2") format("woff2"); }
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/mukta-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/mukta-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/mukta-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/mukta-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-400-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-500-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-600-deva.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mukta';
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+A830-A839;
+  src: url('/fonts/mukta-700-deva.woff2') format('woff2');
+}
 
 :root {
-  /* ---------- Brand ---------- */
-  --brand-forest:      #2E4A1C;
-  --brand-forest-700:  #365621;
-  --brand-forest-900:  #1F3312;
-  --brand-lime:        #C0DD97;
-  --brand-lime-soft:   #EAF3DE;
-  --brand-mint:        #9FE1CB;
-  --brand-mint-border: #0F6E56;
-  --brand-mint-text:   #04342C;
+  --brand-forest: #2e4a1c;
+  --brand-forest-700: #365621;
+  --brand-forest-900: #1f3312;
+  --brand-lime: #c0dd97;
+  --brand-lime-soft: #eaf3de;
+  --brand-mint: #9fe1cb;
+  --brand-mint-border: #0f6e56;
+  --brand-mint-text: #04342c;
 
-  /* ---------- Neutrals (warm, paper-toned) ---------- */
-  --paper:        #F7F6F2;
-  --paper-sunk:   #F1EFE8;
-  --paper-rule:   #ECEAE2;
-  --white:        #FFFFFF;
-  --line:         #E2E0D8;
-  --line-strong:  #CFCDC4;
-  --ink:          #2C2C2A;
-  --ink-2:        #5F5E5A;
-  --ink-3:        #888780;
+  --paper: #f7f6f2;
+  --paper-sunk: #f1efe8;
+  --paper-rule: #eceae2;
+  --white: #ffffff;
+  --line: #e2e0d8;
+  --line-strong: #cfcdc4;
+  --ink: #2c2c2a;
+  --ink-2: #5f5e5a;
+  --ink-3: #888780;
 
-  /* ---------- Mastery bin ramps (bg · fill · border · text · deep) ---------- */
-  --green-bg: #EAF3DE;  --green-fill: #C0DD97;  --green-border: #639922;  --green-text: #27500A;  --green-deep: #173404;
-  --purple-bg: #EEEDFE; --purple-fill: #CECBF6; --purple-border: #534AB7; --purple-text: #3C3489; --purple-deep: #26215C;
-  --blue-bg: #E6F1FB;   --blue-fill: #B5D4F4;   --blue-border: #185FA5;   --blue-text: #0C447C;   --blue-deep: #042C53;
-  --orange-bg: #FAEEDA; --orange-fill: #FAC775; --orange-border: #BA7517; --orange-text: #633806; --orange-deep: #412402;
-  --pink-bg: #FBEAF0;   --pink-fill: #F4C0D1;   --pink-border: #D4537E;   --pink-text: #72243E;   --pink-deep: #4B1528;
+  --green-bg: #eaf3de;
+  --green-fill: #c0dd97;
+  --green-border: #639922;
+  --green-text: #27500a;
+  --green-deep: #173404;
+  --purple-bg: #eeedfe;
+  --purple-fill: #cecbf6;
+  --purple-border: #534ab7;
+  --purple-text: #3c3489;
+  --purple-deep: #26215c;
+  --blue-bg: #e6f1fb;
+  --blue-fill: #b5d4f4;
+  --blue-border: #185fa5;
+  --blue-text: #0c447c;
+  --blue-deep: #042c53;
+  --orange-bg: #faeeda;
+  --orange-fill: #fac775;
+  --orange-border: #ba7517;
+  --orange-text: #633806;
+  --orange-deep: #412402;
+  --pink-bg: #fbeaf0;
+  --pink-fill: #f4c0d1;
+  --pink-border: #d4537e;
+  --pink-text: #72243e;
+  --pink-deep: #4b1528;
 
-  /* ---------- Functional ---------- */
-  --danger:        #C00000;
-  --danger-soft:   #A32D2D;
-  --progress-good: #1D9E75;
-  --progress-time: #EF9F27;
-  --info:          #185FA5;
-  --info-bg:       #E6F1FB;
+  --danger: #c00000;
+  --danger-soft: #a32d2d;
+  --progress-good: #1d9e75;
+  --progress-time: #ef9f27;
+  --info: #185fa5;
+  --info-bg: #e6f1fb;
 
-  /* ---------- Semantic surface/text aliases ---------- */
-  --surface-app:     var(--paper);
-  --surface-card:    var(--white);
-  --surface-sunk:    var(--paper-sunk);
+  --surface-app: var(--paper);
+  --surface-card: var(--white);
+  --surface-sunk: var(--paper-sunk);
   --surface-inverse: var(--brand-forest);
-  --border-default:  var(--line);
-  --border-strong:   var(--line-strong);
-  --track:           var(--paper-rule);
-  --text-strong:     var(--ink);
-  --text-body:       var(--ink);
-  --text-muted:      var(--ink-2);
-  --text-hint:       var(--ink-3);
-  --text-on-forest:  #FFFFFF;
-  --text-accent:     var(--brand-forest);
-  --action-bg:       var(--brand-forest);
+  --border-default: var(--line);
+  --border-strong: var(--line-strong);
+  --border-subtle: var(--paper-rule);
+  --track: var(--paper-rule);
+  --text-strong: var(--ink);
+  --text-body: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-hint: var(--ink-3);
+  --text-on-forest: #ffffff;
+  --text-accent: var(--brand-ink);
+
+  --brand-ink: #243a15;
+  --slab: var(--brand-forest);
+  --slab-strong: var(--brand-forest-900);
+  --ink-body: #4a4a47;
+  --ink-strong: #33322f;
+  --action-bg: var(--brand-forest);
   --action-bg-hover: var(--brand-forest-700);
   --action-bg-press: var(--brand-forest-900);
-  --action-text:     #FFFFFF;
-  --confirm-bg:      var(--brand-mint);
-  --confirm-border:  var(--brand-mint-border);
-  --confirm-text:    var(--brand-mint-text);
+  --action-text: #ffffff;
+  --note-bg: #fff4bf;
+  --note-text: #5a4b12;
+  --note-tape: rgba(255, 255, 255, 0.55);
+  --note-tape-edge: rgba(0, 0, 0, 0.05);
 
-  /* ---------- Type ---------- */
-  --font-sans: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-deva: "Mukta", "Hanken Grotesk", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --focus-ring: var(--brand-ink);
+  --sidebar-fg: #ffffff;
+  --sidebar-link: rgba(255, 255, 255, 0.86);
+  --sidebar-rule: rgba(255, 255, 255, 0.18);
+  --sidebar-hover: rgba(255, 255, 255, 0.14);
+  --focus-halo: var(--brand-lime);
+  --confirm-bg: var(--brand-mint);
+  --confirm-border: var(--brand-mint-border);
+  --confirm-text: var(--brand-mint-text);
+
+  --font-sans:
+    'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-deva: 'Mukta', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --font-body: var(--font-sans);
-  /* Student-shell-only face (GardenShell sets this on its root wrapper; the
-     teacher AppShell never references it, so it keeps --font-sans). */
-  --font-child: "Playpen Sans", "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
 
-  /* ---------- Radii / borders / shadows / motion ---------- */
-  --radius-xs: 4px; --radius-sm: 7px; --radius-md: 10px; --radius-lg: 14px; --radius-pill: 999px;
-  --border-hair: 1px; --border-bin: 1.5px;
-  --shadow-sm: 0 1px 2px rgba(44,44,42,.05);
-  --shadow-md: 0 4px 12px rgba(44,44,42,.08);
-  --shadow-lg: 0 12px 32px rgba(44,44,42,.12);
-  --shadow-pop: 0 8px 24px rgba(31,51,18,.16);
-  --content-max: 1000px; --reading-max: 780px; --topbar-height: 56px;
+  --font-bump: 2pt;
+  --font-min: 12px;
+
+  --text-2xs: max(var(--font-min), calc(0.6875rem + var(--font-bump)));
+  --text-xs: max(var(--font-min), calc(0.75rem + var(--font-bump)));
+  --text-sm: max(var(--font-min), calc(0.8125rem + var(--font-bump)));
+  --text-base: max(var(--font-min), calc(0.9375rem + var(--font-bump)));
+  --text-lg: max(var(--font-min), calc(1.0625rem + var(--font-bump)));
+  --text-h3: max(var(--font-min), calc(1rem + var(--font-bump)));
+  --text-h2: max(var(--font-min), calc(1.25rem + var(--font-bump)));
+  --text-h1: max(var(--font-min), calc(1.625rem + var(--font-bump)));
+  --text-xl: max(var(--font-min), calc(1.25rem + var(--font-bump)));
+  --text-2xl: max(var(--font-min), calc(1.5rem + var(--font-bump)));
+  --text-3xl: max(var(--font-min), calc(1.875rem + var(--font-bump)));
+  --text-4xl: max(var(--font-min), calc(2.25rem + var(--font-bump)));
+  --text-5xl: max(var(--font-min), calc(3rem + var(--font-bump)));
+
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --border-hair: 1px;
+  --border-bin: 1.5px;
+  --shadow-sm: 0 1px 2px rgba(44, 44, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(44, 44, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(44, 44, 42, 0.12);
+  --shadow-pop: 0 8px 24px rgba(31, 51, 18, 0.16);
+  --content-max: 1000px;
+  --reading-max: 780px;
+  --topbar-height: 56px;
+
+  --dur-instant: 90ms;
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-slow: 180ms;
+  --dur-flip: 600ms;
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --control-h-sm: 2rem;
+  --control-h-md: 2.5rem;
+  --control-px-sm: 0.75rem;
+  --control-px-md: 1rem;
+  --control-text-sm: max(var(--font-min), calc(0.8125rem + var(--font-bump)));
+  --control-text-md: max(var(--font-min), calc(0.9375rem + var(--font-bump)));
+  --control-radius: var(--radius-sm);
 }
 
-/* Devanagari content + tabular numerals helpers */
+:root {
+  color-scheme: light;
+
+  --dk-paper: #14160f;
+  --dk-paper-sunk: #0e100a;
+  --dk-paper-rule: #24281d;
+  --dk-card: #1b1f16;
+  --dk-line: #2e3327;
+  --dk-line-strong: #454c3b;
+  --dk-ink: #ecede6;
+  --dk-ink-2: #b3b5aa;
+  --dk-ink-3: #8a8d80;
+  --dk-ink-body: #d5d6ce;
+  --dk-ink-strong: #ecede6;
+
+  --dk-brand-ink: #a9ce84;
+  --dk-slab: #3e6427;
+  --dk-slab-strong: #2e4a1c;
+  --dk-lime-soft: #26331a;
+  --dk-mint: #0f2a22;
+  --dk-mint-border: #3fa98b;
+  --dk-mint-text: #b7eedc;
+
+  --dk-danger: #ff7b72;
+  --dk-danger-soft: #ff9a93;
+  --dk-progress-good: #3ecfa0;
+  --dk-progress-time: #f5b54a;
+  --dk-info: #74b3ec;
+  --dk-info-bg: #12253a;
+
+  --dk-green-bg: #1b2a11;
+  --dk-green-fill: #4e7a22;
+  --dk-green-border: #86bc4b;
+  --dk-green-text: #c9e6a6;
+  --dk-green-deep: #e6f3d6;
+  --dk-purple-bg: #201e38;
+  --dk-purple-fill: #4b44a8;
+  --dk-purple-border: #918ae6;
+  --dk-purple-text: #ccc8f7;
+  --dk-purple-deep: #e4e2fb;
+  --dk-blue-bg: #12253a;
+  --dk-blue-fill: #1e5a93;
+  --dk-blue-border: #64a8e4;
+  --dk-blue-text: #bcdaf6;
+  --dk-blue-deep: #dcebfa;
+  --dk-orange-bg: #33230d;
+  --dk-orange-fill: #8a5410;
+  --dk-orange-border: #e0a44e;
+  --dk-orange-text: #f5d19b;
+  --dk-orange-deep: #fae7cc;
+  --dk-pink-bg: #33141f;
+  --dk-pink-fill: #97325a;
+  --dk-pink-border: #e884a9;
+  --dk-pink-text: #f6c3d5;
+  --dk-pink-deep: #fadfe8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --paper: var(--dk-paper);
+    --paper-sunk: var(--dk-paper-sunk);
+    --paper-rule: var(--dk-paper-rule);
+    --line: var(--dk-line);
+    --line-strong: var(--dk-line-strong);
+    --ink: var(--dk-ink);
+    --ink-2: var(--dk-ink-2);
+    --ink-3: var(--dk-ink-3);
+    --ink-body: var(--dk-ink-body);
+    --ink-strong: var(--dk-ink-strong);
+
+    --surface-card: var(--dk-card);
+    --surface-inverse: var(--dk-paper-sunk);
+    --brand-ink: var(--dk-brand-ink);
+    --slab: var(--dk-slab);
+    --slab-strong: var(--dk-slab-strong);
+    --brand-lime-soft: var(--dk-lime-soft);
+    --brand-mint: var(--dk-mint);
+    --brand-mint-border: var(--dk-mint-border);
+    --brand-mint-text: var(--dk-mint-text);
+
+    --action-bg: var(--dk-slab);
+    --action-bg-hover: #4a7530;
+    --action-bg-press: var(--dk-slab-strong);
+
+    --danger: var(--dk-danger);
+    --danger-soft: var(--dk-danger-soft);
+    --progress-good: var(--dk-progress-good);
+    --progress-time: var(--dk-progress-time);
+    --info: var(--dk-info);
+    --info-bg: var(--dk-info-bg);
+
+    --green-bg: var(--dk-green-bg);
+    --green-fill: var(--dk-green-fill);
+    --green-border: var(--dk-green-border);
+    --green-text: var(--dk-green-text);
+    --green-deep: var(--dk-green-deep);
+    --purple-bg: var(--dk-purple-bg);
+    --purple-fill: var(--dk-purple-fill);
+    --purple-border: var(--dk-purple-border);
+    --purple-text: var(--dk-purple-text);
+    --purple-deep: var(--dk-purple-deep);
+    --blue-bg: var(--dk-blue-bg);
+    --blue-fill: var(--dk-blue-fill);
+    --blue-border: var(--dk-blue-border);
+    --blue-text: var(--dk-blue-text);
+    --blue-deep: var(--dk-blue-deep);
+    --orange-bg: var(--dk-orange-bg);
+    --orange-fill: var(--dk-orange-fill);
+    --orange-border: var(--dk-orange-border);
+    --orange-text: var(--dk-orange-text);
+    --orange-deep: var(--dk-orange-deep);
+    --pink-bg: var(--dk-pink-bg);
+    --pink-fill: var(--dk-pink-fill);
+    --pink-border: var(--dk-pink-border);
+    --pink-text: var(--dk-pink-text);
+    --pink-deep: var(--dk-pink-deep);
+
+    --focus-halo: rgba(169, 206, 132, 0.32);
+    --note-bg: #3a3208;
+    --note-text: #f2e3a4;
+    --note-tape: rgba(255, 255, 255, 0.12);
+    --note-tape-edge: rgba(255, 255, 255, 0.08);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: var(--dk-paper);
+  --paper-sunk: var(--dk-paper-sunk);
+  --paper-rule: var(--dk-paper-rule);
+  --line: var(--dk-line);
+  --line-strong: var(--dk-line-strong);
+  --ink: var(--dk-ink);
+  --ink-2: var(--dk-ink-2);
+  --ink-3: var(--dk-ink-3);
+  --ink-body: var(--dk-ink-body);
+  --ink-strong: var(--dk-ink-strong);
+
+  --surface-card: var(--dk-card);
+  --surface-inverse: var(--dk-paper-sunk);
+  --brand-ink: var(--dk-brand-ink);
+  --slab: var(--dk-slab);
+  --slab-strong: var(--dk-slab-strong);
+  --brand-lime-soft: var(--dk-lime-soft);
+  --brand-mint: var(--dk-mint);
+  --brand-mint-border: var(--dk-mint-border);
+  --brand-mint-text: var(--dk-mint-text);
+
+  --action-bg: var(--dk-slab);
+  --action-bg-hover: #4a7530;
+  --action-bg-press: var(--dk-slab-strong);
+
+  --danger: var(--dk-danger);
+  --danger-soft: var(--dk-danger-soft);
+  --progress-good: var(--dk-progress-good);
+  --progress-time: var(--dk-progress-time);
+  --info: var(--dk-info);
+  --info-bg: var(--dk-info-bg);
+
+  --green-bg: var(--dk-green-bg);
+  --green-fill: var(--dk-green-fill);
+  --green-border: var(--dk-green-border);
+  --green-text: var(--dk-green-text);
+  --green-deep: var(--dk-green-deep);
+  --purple-bg: var(--dk-purple-bg);
+  --purple-fill: var(--dk-purple-fill);
+  --purple-border: var(--dk-purple-border);
+  --purple-text: var(--dk-purple-text);
+  --purple-deep: var(--dk-purple-deep);
+  --blue-bg: var(--dk-blue-bg);
+  --blue-fill: var(--dk-blue-fill);
+  --blue-border: var(--dk-blue-border);
+  --blue-text: var(--dk-blue-text);
+  --blue-deep: var(--dk-blue-deep);
+  --orange-bg: var(--dk-orange-bg);
+  --orange-fill: var(--dk-orange-fill);
+  --orange-border: var(--dk-orange-border);
+  --orange-text: var(--dk-orange-text);
+  --orange-deep: var(--dk-orange-deep);
+  --pink-bg: var(--dk-pink-bg);
+  --pink-fill: var(--dk-pink-fill);
+  --pink-border: var(--dk-pink-border);
+  --pink-text: var(--dk-pink-text);
+  --pink-deep: var(--dk-pink-deep);
+
+  --focus-halo: rgba(169, 206, 132, 0.32);
+  --note-bg: #3a3208;
+  --note-text: #f2e3a4;
+  --note-tape: rgba(255, 255, 255, 0.12);
+  --note-tape-edge: rgba(255, 255, 255, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
 :lang(hi),
-[data-script="deva"] { font-family: var(--font-deva); }
+[data-script='deva'] {
+  font-family: var(--font-deva);
+}
 
 .cwy-mono,
 [data-numeric] {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+  font-feature-settings: 'tnum' 1;
 }

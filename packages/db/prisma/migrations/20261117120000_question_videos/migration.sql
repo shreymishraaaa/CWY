@@ -1,0 +1,1 @@
+ALTER TABLE "Question" ADD COLUMN "videos" JSONB[] DEFAULT ARRAY[]::JSONB[];

@@ -8,8 +8,9 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "dev": "turbo run dev --ui=stream",
+    "dev": "turbo run dev --ui=stream --filter=!@cwy/prototype",
     "build": "turbo run build",
+    "prototype": "pnpm --filter @cwy/prototype dev",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
     "test": "turbo run test",
@@ -17,12 +18,11 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,css,json,md}\"",
     "db:generate": "pnpm --filter @cwy/db generate",
     "db:migrate": "pnpm --filter @cwy/db migrate",
-    "db:deploy": "pnpm --filter @cwy/db deploy",
-    "db:studio": "pnpm --filter @cwy/db studio",
-    "seed": "pnpm seed:users && pnpm seed:content",
-    "seed:users": "pnpm --filter @cwy/api seed:users",
-    "seed:content": "pnpm --filter @cwy/db seed",
-    "seed:demo": "pnpm --filter @cwy/db seed:demo"
+    "db:deploy": "pnpm --filter @cwy/db run deploy",
+    "db:seed": "pnpm --filter @cwy/db seed",
+    "db:seed:syllabus": "pnpm --filter @cwy/db seed:syllabus",
+    "db:seed:users": "pnpm --filter @cwy/api seed:users",
+    "db:status": "pnpm --filter @cwy/db status"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,31 +1,15 @@
 import type { BandLevel, BinColor, Board, Grade } from '@cwy/db';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma, topicsOfYearByConcept } from '@cwy/db';
 import { logger } from '@cwy/config';
-
-/**
- * Confidence-band computation.
- *
- * MVP: bands are partitioned by board+grade — an ICSE Grade 10 Maths band is
- * entirely separate from any other (board, grade) combination. The pure
- * function below only sees one combination's results at a time.
- */
 
 export const MIN_PAPERS_FOR_BAND = 3;
 
-/** A QuestionResult reduced to what band computation needs. */
 export interface BandInputResult {
   studentPaperId: string;
   finalBin: BinColor;
 }
 
-// Deterministic tie-break order when two bins share the top count.
-const BIN_PRIORITY: BinColor[] = [
-  'GREEN',
-  'PURPLE',
-  'BLUE',
-  'ORANGE',
-  'PINK',
-];
+const BIN_PRIORITY: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
 
 const BIN_TO_BAND: Record<BinColor, BandLevel> = {
   GREEN: 'GREEN',
@@ -41,10 +25,6 @@ export interface BandComputation {
   dominantBin: BinColor | null;
 }
 
-/**
- * Pure: given all results for one (student, topic, board, grade), compute the
- * band. Returns band=null until the student has ≥ 3 distinct papers.
- */
 export function computeBand(results: BandInputResult[]): BandComputation {
   const papers = new Set(results.map((r) => r.studentPaperId));
   const papersCount = papers.size;
@@ -62,7 +42,6 @@ export function computeBand(results: BandInputResult[]): BandComputation {
   };
   for (const r of results) counts[r.finalBin] += 1;
 
-  // Dominant bin = highest count; ties broken by BIN_PRIORITY order.
   let dominantBin: BinColor = BIN_PRIORITY[0];
   let max = -1;
   for (const bin of BIN_PRIORITY) {
@@ -75,39 +54,40 @@ export function computeBand(results: BandInputResult[]): BandComputation {
   return { band: BIN_TO_BAND[dominantBin], papersCount, dominantBin };
 }
 
-/**
- * Trigger integration: recompute and upsert all confidence bands for a student,
- * scoped to their board+grade. Call after each new QuestionResult batch.
- *
- * I/O orchestration around the pure `computeBand` above — covered by integration
- * tests rather than unit tests.
- */
-/* istanbul ignore next */
 export async function recomputeConfidenceBands(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
 ): Promise<number> {
-  // Pull every result for this student within the board+grade, with topic id.
   const results = await prisma.questionResult.findMany({
     where: {
-      studentPaper: { studentId },
+      studentPaper: { studentId, tenantId },
       question: { board, grade },
     },
     select: {
       studentPaperId: true,
       finalBin: true,
-      question: { select: { subtopic: { select: { topicId: true } } } },
+      question: {
+        select: { subtopic: { select: { topic: { select: { id: true, conceptKey: true } } } } },
+      },
     },
   });
 
-  // Group by topicId.
-  const byTopic = new Map<string, BandInputResult[]>();
+  const byConcept = new Map<string, { topicId: string; results: BandInputResult[] }>();
   for (const r of results) {
-    const topicId = r.question.subtopic.topicId;
-    const list = byTopic.get(topicId) ?? [];
-    list.push({ studentPaperId: r.studentPaperId, finalBin: r.finalBin });
-    byTopic.set(topicId, list);
+    const topic = r.question.subtopic.topic;
+    const entry = byConcept.get(topic.conceptKey) ?? { topicId: topic.id, results: [] };
+    entry.results.push({ studentPaperId: r.studentPaperId, finalBin: r.finalBin });
+    byConcept.set(topic.conceptKey, entry);
+  }
+  const year = byConcept.size > 0 ? await academicYearOfTenant(prisma, tenantId) : null;
+  const ownYear = year
+    ? await topicsOfYearByConcept(prisma, year.id, byConcept.keys())
+    : new Map<string, { id: string }>();
+  const byTopic = new Map<string, BandInputResult[]>();
+  for (const [conceptKey, entry] of byConcept) {
+    byTopic.set(ownYear.get(conceptKey)?.id ?? entry.topicId, entry.results);
   }
 
   let upserts = 0;
@@ -115,14 +95,75 @@ export async function recomputeConfidenceBands(
     const { band, papersCount } = computeBand(topicResults);
     await prisma.confidenceBand.upsert({
       where: {
-        studentId_topicId_board_grade: { studentId, topicId, board, grade },
+        tenantId_studentId_topicId_board_grade: { tenantId, studentId, topicId, board, grade },
       },
-      create: { studentId, topicId, board, grade, band, papersCount, computedAt: new Date() },
+      create: {
+        tenantId,
+        studentId,
+        topicId,
+        board,
+        grade,
+        band,
+        papersCount,
+        computedAt: new Date(),
+      },
       update: { band, papersCount, computedAt: new Date() },
     });
     upserts += 1;
   }
 
-  logger.info('Confidence bands recomputed', { studentId, board, grade, topics: upserts });
+  logger.info('Confidence bands recomputed', {
+    tenantId,
+    studentId,
+    board,
+    grade,
+    topics: upserts,
+  });
   return upserts;
+}
+
+export interface ConfidenceBandRead {
+  band: BandLevel | null;
+  papersCount: number;
+  computedAt: Date;
+}
+
+export async function confidenceBandsFor(
+  scope: { tenantId: string; studentId: string; board: Board; grade: Grade },
+  topics: readonly { id: string; conceptKey: string }[],
+): Promise<Map<string, ConfidenceBandRead>> {
+  if (topics.length === 0) return new Map();
+  const bands = await prisma.confidenceBand.findMany({
+    where: {
+      tenantId: scope.tenantId,
+      studentId: scope.studentId,
+      board: scope.board,
+      grade: scope.grade,
+    },
+    select: { topicId: true, band: true, papersCount: true, computedAt: true },
+  });
+  if (bands.length === 0) return new Map();
+
+  const conceptOf = new Map(
+    (
+      await prisma.topic.findMany({
+        where: { id: { in: [...new Set(bands.map((b) => b.topicId))] } },
+        select: { id: true, conceptKey: true },
+      })
+    ).map((t) => [t.id, t.conceptKey]),
+  );
+  const byConcept = new Map<string, ConfidenceBandRead>();
+  for (const { topicId, ...band } of bands) {
+    const conceptKey = conceptOf.get(topicId);
+    if (!conceptKey) continue;
+    const held = byConcept.get(conceptKey);
+    if (!held || band.computedAt > held.computedAt) byConcept.set(conceptKey, band);
+  }
+
+  const out = new Map<string, ConfidenceBandRead>();
+  for (const topic of topics) {
+    const band = byConcept.get(topic.conceptKey);
+    if (band) out.set(topic.id, band);
+  }
+  return out;
 }

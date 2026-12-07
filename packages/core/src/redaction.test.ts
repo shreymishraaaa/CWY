@@ -1,8 +1,3 @@
-/**
- * Redaction is a security boundary, so it gets its own tests even though the old
- * repo had none for it. A regression here leaks an exam's answer key.
- */
-
 import { describe, expect, it } from 'vitest';
 import { ASSIST_FIELDS, stripQuestionAnswerFields, stripQuestionForExam } from './redaction';
 
@@ -19,8 +14,10 @@ const question = {
   correctOptionIdx: 1,
   correctAnswer: '4 — since 96 = 2^5·3 and 404 = 2^2·101.',
   tipsText: 'Prime-factorise both numbers.',
+  strongHintText: 'Write both prime decompositions and select their common factors.',
   theoryRef: 'Fundamental Theorem of Arithmetic',
   videoRef: 'https://example.test/v',
+  videos: [{ id: 'dQw4w9WgXcQ', title: 'HCF', channel: 'C', thumbnailUrl: null }],
   scaffoldSetRef: 'set-1',
   workedExamples: [{ step: 'Step 1', explanation: '…' }],
   markingScheme: 'One mark for the correct factorisation.',
@@ -78,7 +75,12 @@ describe('stripQuestionForExam', () => {
     expect(safe.maxMarks).toBe(1);
   });
 
-  it('covers all seven assist fields', () => {
-    expect(ASSIST_FIELDS).toHaveLength(7);
+  it('keeps the teacher’s display setting — the word limit', () => {
+    const safe = stripQuestionForExam({ ...question, wordLimit: 40 }) as Record<string, unknown>;
+    expect(safe.wordLimit).toBe(40);
+  });
+
+  it('covers all assist fields', () => {
+    expect(ASSIST_FIELDS).toHaveLength(9);
   });
 });

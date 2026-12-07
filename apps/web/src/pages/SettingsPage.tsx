@@ -1,40 +1,26 @@
-// Profile & settings — a standalone authenticated page reachable from either
-// shell (student sidebar / teacher top bar) via the ProfileMenu. Lets the user
-// edit their display name, see their verification status + curriculum, change
-// their password, and log out. The profile is read/written through the app's
-// own API (GET/PUT /me/profile); board/grade are shown read-only because
-// they're fixed at onboarding. Password changes belong to Keycloak, so that
-// button hands off to its account console rather than reimplementing it.
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { decodeClaims } from '@/lib/auth';
-import { apiGet, apiPut } from '@/lib/api';
+import { AnimatePresence, motion } from 'framer-motion';
+import { decodeClaims, roleLabel } from '@/lib/auth';
+import { apiGet, apiPatch, apiPut } from '@/lib/api';
 import { requestPasswordReset, signOut } from '@/lib/session';
-import { useSession } from '@/hooks/useSession';
-import type { Board, Grade } from '@/types';
-import { Button, Card } from '@/components/ds';
-import { AnalyticsCard } from '@/components/dashboard/AnalyticsCard';
+import { useAccount, useSession } from '@/hooks/useSession';
+import { useCurriculumLevels } from '@/hooks/useCurriculumLevels';
+import { gradeLabel } from '@cwy/config/contracts';
+import type { Board, Grade, UserProfileDTO } from '@/types';
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  StudentPage,
+  StudentPageHeader,
+} from '@/components/ds';
 
-/** Shape returned by GET /me/profile. */
-interface Account {
-  id: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  board: Board | null;
-  grade: Grade | null;
-  school: string | null;
-}
+type Account = UserProfileDTO;
 
-const GRADE_LABEL: Record<Grade, string> = { TEN: 'Grade 10', TWELVE: 'Grade 12' };
+const gradeName = (grade: Grade): string => `Grade ${gradeLabel(grade)}`;
 
-function roleLabel(role: string | undefined): string {
-  if (role === 'ADMIN') return 'Admin';
-  if (role === 'TEACHER') return 'Teacher';
-  return 'Student';
-}
-
-/** Human-friendly message from an API error. */
 function messageFor(err: unknown, fallback: string): string {
   if (typeof err === 'object' && err !== null) {
     const e = err as { message?: string };
@@ -44,7 +30,6 @@ function messageFor(err: unknown, fallback: string): string {
 }
 
 export function SettingsPage() {
-  const navigate = useNavigate();
   const [user, setUser] = useState<Account | null>(null);
   const [loadError, setLoadError] = useState('');
 
@@ -62,53 +47,37 @@ export function SettingsPage() {
     };
   }, []);
 
-  // The session guard lives on the route (RequireAuth in components/AuthGate),
-  // so anyone rendering here is signed in, verified and onboarded.
   const claimsForRole = decodeClaims();
-  const role = roleLabel(claimsForRole?.role);
-  const isStaff = role === 'Teacher' || role === 'Admin';
-  const backTo = isStaff ? '/teacher' : '/dashboard';
-  const claims = decodeClaims();
+  const membershipRole = claimsForRole?.role;
+  const isStaff =
+    membershipRole === 'TEACHER' ||
+    membershipRole === 'COUNSELLOR' ||
+    membershipRole === 'SCHOOL_ADMIN';
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="mx-auto flex max-w-[640px] items-center gap-3 px-5 py-4">
-        <img src="/cwy-mark.svg" alt="CWY" width={30} height={30} style={{ borderRadius: '7px' }} />
-        <span className="text-sm font-semibold text-forest">Compete With Yourself</span>
-        <button
-          onClick={() => navigate(backTo)}
-          className="ml-auto text-sm font-medium text-ink-soft transition hover:text-forest"
-          style={{ background: 'none', border: 'none', cursor: 'pointer' }}
-        >
-          ← Back
-        </button>
-      </header>
+    <StudentPage>
+      <StudentPageHeader
+        title="Profile & settings"
+        subtitle="Your account, sign-in and curriculum."
+      />
 
-      <main className="mx-auto flex max-w-[640px] flex-col gap-5 px-5 py-6">
-        <h1 className="text-2xl font-bold text-forest">Profile &amp; settings</h1>
-
+      <div className="flex max-w-[640px] flex-col gap-5">
         {loadError && <p className="text-sm text-danger">{loadError}</p>}
         {!user && !loadError && <p className="text-ink-soft">Loading your account…</p>}
 
         {user && (
           <>
-            <ProfileCard user={user} role={role} onUpdated={setUser} />
+            <ProfileCard user={user} role={roleLabel(claimsForRole)} onUpdated={setUser} />
             <PasswordCard />
-            {!isStaff && claims?.sub && claims.board && claims.grade && (
-              <AnalyticsCard studentId={claims.sub} board={claims.board} grade={claims.grade} />
+            {!isStaff && user.board && user.grade && (
+              <AdvancedCard user={user} onUpdated={(u) => setUser({ ...user, ...u })} />
             )}
-            <Card>
+            <Card title="Sign out">
               <div className="flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm font-semibold text-ink">Sign out</div>
-                  <div className="text-xs text-ink-soft">End your session on this device.</div>
-                </div>
+                <div className="text-sm text-ink-soft">End your session on this device.</div>
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    // Ends the Keycloak SSO session too, then redirects — so
-                    // the next visitor on a shared machine is not signed
-                    // straight back in without a password.
                     void signOut();
                   }}
                 >
@@ -118,12 +87,11 @@ export function SettingsPage() {
             </Card>
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </StudentPage>
   );
 }
 
-// ─────────────────────────── Profile card ───────────────────────────
 function ProfileCard({
   user,
   role,
@@ -133,8 +101,6 @@ function ProfileCard({
   role: string;
   onUpdated: (u: Account) => void;
 }) {
-  // Verification state lives on the token claim (Keycloak's email_verified),
-  // which our OTP flow sets server-side — not on the profile row.
   const emailVerified = decodeClaims()?.emailVerified === true;
   const [firstName, setFirstName] = useState(user.firstName ?? '');
   const [lastName, setLastName] = useState(user.lastName ?? '');
@@ -143,7 +109,7 @@ function ProfileCard({
   const [err, setErr] = useState('');
 
   const curriculum =
-    user.board && user.grade ? `${GRADE_LABEL[user.grade]} · ${user.board}` : 'Not set';
+    user.board && user.grade ? `${gradeName(user.grade)} · ${user.board}` : 'Not set';
   const dirty =
     firstName.trim() !== (user.firstName ?? '') || lastName.trim() !== (user.lastName ?? '');
 
@@ -191,22 +157,27 @@ function ProfileCard({
       </div>
 
       <div className="mt-5">
-        <label className="mb-1.5 block text-sm font-semibold text-ink">Name</label>
-        <div className="flex flex-wrap gap-2">
-          <input
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            placeholder="First name"
-            maxLength={60}
-            className="min-w-[160px] flex-1 rounded-card border border-line bg-paper px-4 py-2.5 text-base outline-none focus:border-forest"
-          />
-          <input
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            placeholder="Last name"
-            maxLength={60}
-            className="min-w-[160px] flex-1 rounded-card border border-line bg-paper px-4 py-2.5 text-base outline-none focus:border-forest"
-          />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="First name" className="min-w-[150px] flex-1">
+            {({ id }) => (
+              <Input
+                id={id}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                maxLength={60}
+              />
+            )}
+          </Field>
+          <Field label="Last name" className="min-w-[150px] flex-1">
+            {({ id }) => (
+              <Input
+                id={id}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                maxLength={60}
+              />
+            )}
+          </Field>
           <Button disabled={!dirty || saving} onClick={save}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
@@ -218,17 +189,22 @@ function ProfileCard({
   );
 }
 
-// ─────────────────────────── Password card ───────────────────────────
-//
-// An emailed reset link rather than an in-page form. The reasoning that pointed
-// the old version at a hosted account console still applies: proving possession
-// of the mailbox is a stronger check than a form field, and it keeps the new
-// credential out of the app's own UI. What changed is that the flow is now ours
-// — there is no external console to open in a new tab.
 function PasswordCard() {
   const { data: session } = useSession();
+  const account = useAccount(Boolean(session?.user));
   const [resetSent, setResetSent] = useState(false);
   const [resetError, setResetError] = useState('');
+
+  if (account.data && account.data.email === null) {
+    return (
+      <Card title="Password & security" hint="Managed by your school">
+        <div className="text-sm font-semibold text-ink">Change your password</div>
+        <div className="text-xs text-ink-soft">
+          Forgotten it? Ask your class teacher — they can reset it for you.
+        </div>
+      </Card>
+    );
+  }
 
   const handlePasswordReset = async () => {
     const email = session?.user.email;
@@ -248,7 +224,8 @@ function PasswordCard() {
         <div>
           <div className="text-sm font-semibold text-ink">Change your password</div>
           <div className="text-xs text-ink-soft">
-            {resetError || (resetSent ? 'Check your inbox.' : "We'll email you a link to set a new one.")}
+            {resetError ||
+              (resetSent ? 'Check your inbox.' : "We'll email you a link to set a new one.")}
           </div>
         </div>
         <Button variant="secondary" onClick={() => void handlePasswordReset()}>
@@ -259,13 +236,234 @@ function PasswordCard() {
   );
 }
 
+interface ScopeInfo {
+  board: Board;
+  grade: Grade;
+  periods: {
+    board: Board;
+    grade: Grade;
+    reason: string;
+    startedAt: string;
+    endedAt: string | null;
+  }[];
+  current: { submittedPapers: number; practiceAnswers: number };
+}
+
+function scopeLabel(board: Board, grade: Grade): string {
+  return `${gradeName(grade)} · ${board}`;
+}
+
+function AdvancedCard({
+  user,
+  onUpdated,
+}: {
+  user: Account;
+  onUpdated: (u: Partial<Account>) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [board, setBoard] = useState<Board>(user.board!);
+  const [grade, setGrade] = useState<Grade>(user.grade!);
+  const [info, setInfo] = useState<ScopeInfo | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const levels = useCurriculumLevels(expanded);
+  const cohorts = levels.data?.cohorts ?? [{ board: user.board!, grade: user.grade! }];
+  const boardChoices = [...new Set(cohorts.map((c) => c.board))];
+  const gradeChoices = cohorts.filter((c) => c.board === board).map((c) => c.grade);
+
+  useEffect(() => {
+    if (!expanded || info) return;
+    let alive = true;
+    apiGet<ScopeInfo>('/me/academic-scope')
+      .then((s) => alive && setInfo(s))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [expanded, info]);
+
+  const changed = board !== user.board || grade !== user.grade;
+
+  const confirm = async () => {
+    setSaving(true);
+    setErr('');
+    try {
+      const saved = await apiPatch<{ board: Board; grade: Grade }>('/me/academic-scope', {
+        board,
+        grade,
+      });
+      onUpdated({ board: saved.board, grade: saved.grade });
+      setInfo(null);
+      setConfirming(false);
+      setMsg(`You're now in ${scopeLabel(saved.board, saved.grade)}.`);
+    } catch (e) {
+      setErr(messageFor(e, 'Could not change your board or grade.'));
+      setConfirming(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const hasWork = (info?.current.submittedPapers ?? 0) + (info?.current.practiceAnswers ?? 0) > 0;
+
+  return (
+    <Card>
+      <button
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-controls="advanced-panel"
+        className="flex w-full items-center justify-between gap-4 text-left"
+        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+      >
+        <span>
+          <span
+            className="block"
+            style={{
+              fontFamily: 'var(--font-sans)',
+              fontSize: 'var(--text-h3)',
+              fontWeight: 600,
+              color: 'var(--text-accent)',
+            }}
+          >
+            Advanced
+          </span>
+          <span className="mt-1 block text-xs text-ink-soft">Change your board or grade</span>
+        </span>
+        <span
+          aria-hidden
+          className="text-ink-soft"
+          style={{
+            transform: expanded ? 'rotate(180deg)' : 'none',
+            transition: 'transform var(--dur-base) var(--ease-standard)',
+          }}
+        >
+          ▾
+        </span>
+      </button>
+
+      {expanded && (
+        <div id="advanced-panel" className="mt-5 border-t border-line pt-5">
+          <p className="text-xs text-ink-soft">
+            Your board and grade decide which syllabus, papers and practice you see. Changing them
+            keeps everything you've already done — it just stops showing work from the syllabus
+            you've left.
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <Field label="Board" className="min-w-[150px] flex-1">
+              {({ id }) => (
+                <Select
+                  id={id}
+                  value={board}
+                  onChange={(e) => {
+                    const next = e.target.value as Board;
+                    setBoard(next);
+                    const grades = cohorts.filter((c) => c.board === next).map((c) => c.grade);
+                    if (!grades.includes(grade) && grades[0]) setGrade(grades[0]);
+                  }}
+                >
+                  {boardChoices.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Grade" className="min-w-[150px] flex-1">
+              {({ id }) => (
+                <Select id={id} value={grade} onChange={(e) => setGrade(e.target.value as Grade)}>
+                  {gradeChoices.map((g) => (
+                    <option key={g} value={g}>
+                      {gradeName(g)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Button disabled={!changed || saving} onClick={() => setConfirming(true)}>
+              Save
+            </Button>
+          </div>
+
+          {msg && <p className="mt-2 text-sm text-forest">{msg}</p>}
+          {err && <p className="mt-2 text-sm text-danger">{err}</p>}
+        </div>
+      )}
+
+      <AnimatePresence>
+        {confirming && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => !saving && setConfirming(false)}
+          >
+            <motion.div
+              className="w-full max-w-md rounded-t-2xl bg-card p-5 shadow-xl sm:rounded-2xl"
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Confirm board and grade change"
+            >
+              <h3 className="text-lg font-bold text-forest">Change your board and grade?</h3>
+              <p className="mt-2 text-sm text-ink-soft">
+                You're moving from <strong>{scopeLabel(user.board!, user.grade!)}</strong> to{' '}
+                <strong>{scopeLabel(board, grade)}</strong>.
+              </p>
+
+              <ul className="mt-3 flex flex-col gap-2 text-sm text-ink-soft">
+                {hasWork ? (
+                  <li>
+                    Your {scopeLabel(user.board!, user.grade!)} work —{' '}
+                    {info!.current.submittedPapers} paper
+                    {info!.current.submittedPapers === 1 ? '' : 's'} and{' '}
+                    {info!.current.practiceAnswers} practice answer
+                    {info!.current.practiceAnswers === 1 ? '' : 's'} — stays saved to your account,
+                    but stops appearing in your dashboards, reports and review queue.
+                  </li>
+                ) : (
+                  <li>
+                    You haven't completed any papers or practice yet, so there's nothing to carry
+                    over.
+                  </li>
+                )}
+                <li>Your streak, progress and account details are not affected.</li>
+                <li>Today's study plan and this week's sheet are rebuilt for the new syllabus.</li>
+                <li>Your mastery cards from the old syllabus stop coming up for review.</li>
+              </ul>
+
+              <div className="mt-5 flex justify-end gap-2">
+                <Button variant="secondary" disabled={saving} onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+                <Button disabled={saving} onClick={() => void confirm()}>
+                  {saving ? 'Changing…' : 'Yes, change it'}
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Card>
+  );
+}
+
 function Badge({ children, tone }: { children: React.ReactNode; tone: 'green' | 'amber' }) {
   const styles =
     tone === 'green'
       ? { background: 'var(--green-bg, #dcfce7)', color: 'var(--green-text, #166534)' }
       : { background: '#fef3c7', color: '#92400e' };
   return (
-    <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold" style={styles}>
+    <span className="flex-none rounded-full px-2 py-0.5 text-fs-11 font-semibold" style={styles}>
       {children}
     </span>
   );

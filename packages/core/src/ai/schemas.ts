@@ -1,21 +1,8 @@
-/**
- * Zod schemas for AI request and response shapes, ported from the Python
- * service's Pydantic models.
- *
- * Each response schema is paired with a hand-written JSON Schema handed to
- * Gemini as `responseJsonSchema`. They are kept adjacent deliberately — the JSON
- * Schema constrains what the model emits, the Zod schema is what actually
- * validates it, and a mismatch between them would let malformed output through.
- */
-
 import { z } from 'zod';
-import { BOARDS, GRADES } from '@cwy/config';
-
-export const zBoard = z.enum(BOARDS);
-export const zGrade = z.enum(GRADES);
+import type { PaperFigureRef } from '@cwy/config/contracts';
+export { zBoard, zGrade } from '@cwy/config/contracts';
 export const zBin = z.enum(['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK']);
 
-/** Common errors carry arbitrary extra keys from the question bank. */
 export const commonErrorSchema = z.looseObject({
   description: z.string(),
   weight: z.number().default(0),
@@ -23,51 +10,132 @@ export const commonErrorSchema = z.looseObject({
 });
 export type CommonErrorInput = z.infer<typeof commonErrorSchema>;
 
-// ─────────────────────────────── Grading ───────────────────────────────
-
 export const gradingResultSchema = z.object({
-  /** Null means "no verdict" — pending or routed to manual review. */
   isCorrect: z.boolean().nullish().default(null),
   partialMarks: z.number().default(0),
   matchedKeywords: z.array(z.string()).default([]),
   errorFlags: z.array(z.string()).default([]),
   confidence: z.number().default(0),
+  scanConfidence: z.number().min(0).max(1).nullable().catch(null).default(null),
   manualReview: z.boolean().default(false),
+  hint: z.string().default(''),
+  transcript: z.string().catch('').default(''),
 });
 export type GradingResult = z.infer<typeof gradingResultSchema>;
 
-/** What the model is asked to return — a subset of GradingResult. */
 export const gradingResponseJsonSchema = {
   type: 'object',
   properties: {
-    isCorrect: { type: 'boolean' },
+    isCorrect: { type: ['boolean', 'null'] },
     partialMarks: { type: 'number' },
     matchedKeywords: { type: 'array', items: { type: 'string' } },
     errorFlags: { type: 'array', items: { type: 'string' } },
     confidence: { type: 'number' },
+    scanConfidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
+    manualReview: { type: 'boolean' },
+    hint: { type: 'string' },
+    transcript: { type: 'string' },
   },
-  required: ['isCorrect', 'partialMarks', 'confidence'],
+  required: [
+    'isCorrect',
+    'partialMarks',
+    'confidence',
+    'scanConfidence',
+    'manualReview',
+    'hint',
+    'transcript',
+  ],
 } as const;
 
-// ──────────────────────────── Scan transcription ────────────────────────────
-
-export const scanTranscriptionSchema = z.object({
-  text: z.string().default(''),
-  /** Model-reported legibility, 0–1. Replaces Vision's mean word confidence. */
-  legibility: z.number().min(0).max(1).default(0),
+export const teamDraftSchema = z.object({
+  lightHint: z.string().max(500).default(''),
+  strongHint: z.string().max(800).default(''),
+  theory: z.string().max(400).default(''),
+  workedSteps: z
+    .array(z.object({ step: z.string().max(80), explanation: z.string().max(400) }))
+    .max(10)
+    .default([]),
+  answer: z.string().max(8_000).default(''),
+  markingScheme: z
+    .array(z.object({ step: z.string().max(300), marks: z.number().min(0).max(100) }))
+    .max(20)
+    .default([]),
+  mistakes: z.array(z.string().max(300)).max(5).default([]),
 });
-export type ScanTranscription = z.infer<typeof scanTranscriptionSchema>;
+export type TeamDraftResponse = z.infer<typeof teamDraftSchema>;
 
-export const scanTranscriptionJsonSchema = {
+export const teamDraftJsonSchema = {
   type: 'object',
   properties: {
-    text: { type: 'string' },
-    legibility: { type: 'number' },
+    lightHint: { type: 'string' },
+    strongHint: { type: 'string' },
+    theory: { type: 'string' },
+    workedSteps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { step: { type: 'string' }, explanation: { type: 'string' } },
+        required: ['step', 'explanation'],
+      },
+    },
+    answer: { type: 'string' },
+    markingScheme: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { step: { type: 'string' }, marks: { type: 'number' } },
+        required: ['step', 'marks'],
+      },
+    },
+    mistakes: { type: 'array', items: { type: 'string' } },
   },
-  required: ['text', 'legibility'],
+  required: [
+    'lightHint',
+    'strongHint',
+    'theory',
+    'workedSteps',
+    'answer',
+    'markingScheme',
+    'mistakes',
+  ],
 } as const;
 
-// ──────────────────────────────── Doubt ────────────────────────────────
+export const contentIngestResponseSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        question: z.string().min(1).max(4_000),
+        answer: z.string().max(8_000).default(''),
+        source: z.string().max(400).default(''),
+        marks: z.number().min(0.5).max(20).nullish(),
+        type: z.enum(['SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).catch('SHORT_DESC'),
+      }),
+    )
+    .max(24)
+    .default([]),
+});
+export type ContentIngestResponse = z.infer<typeof contentIngestResponseSchema>;
+
+export const contentIngestJsonSchema = {
+  type: 'object',
+  properties: {
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          answer: { type: 'string' },
+          source: { type: 'string' },
+          marks: { type: 'number' },
+          type: { type: 'string', enum: ['SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC'] },
+        },
+        required: ['question', 'answer', 'source', 'marks', 'type'],
+      },
+    },
+  },
+  required: ['questions'],
+} as const;
 
 export const doubtResponseSchema = z.object({
   problemText: z.string().default(''),
@@ -100,8 +168,6 @@ export const doubtVisionResponseJsonSchema = {
   required: ['problemText', 'steps', 'finalAnswer', 'confidence'],
 } as const;
 
-// ──────────────────────────────── Tutor ────────────────────────────────
-
 export const tutorTurnSchema = z.object({
   role: z.enum(['student', 'tutor']),
   message: z.string().max(1_000),
@@ -121,51 +187,150 @@ export const tutorResponseJsonSchema = {
     suggestScaffold: { type: 'boolean' },
   },
   required: ['tutorMessage', 'suggestScaffold'],
-} as const;
+  additionalProperties: false,
+};
 
-// ──────────────────────────── Paper solve ────────────────────────────
+export const pinkTutorResponseSchema = tutorResponseSchema.extend({
+  offTopic: z.boolean().default(false),
+});
+export type PinkTutorResponse = z.infer<typeof pinkTutorResponseSchema>;
+
+export const pinkTutorResponseJsonSchema = {
+  type: 'object',
+  properties: {
+    tutorMessage: { type: 'string' },
+    suggestScaffold: { type: 'boolean' },
+    offTopic: { type: 'boolean' },
+  },
+  required: ['tutorMessage', 'suggestScaffold', 'offTopic'],
+  additionalProperties: false,
+};
+
+const figuresSchema = z
+  .array(
+    z.object({
+      page: z.number(),
+      box: z.array(z.number()),
+      option: z.number().nullish(),
+    }),
+  )
+  .catch([])
+  .default([]);
+
+const figuresJsonSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      page: { type: 'integer' },
+      box: { type: 'array', items: { type: 'integer' } },
+      option: { type: ['integer', 'null'] },
+    },
+    required: ['page', 'box', 'option'],
+  },
+} as const;
 
 export const paperSolveItemSchema = z.object({
   index: z.number(),
+  type: z.enum(['MCQ', 'SHORT_DESC', 'MEDIUM_DESC', 'LONG_DESC']).optional(),
   question: z.string(),
   answer: z.string(),
   marks: z.number().nullish(),
-  hint: z.string().default(''),
+  lightHint: z.string().default(''),
+  strongHint: z.string().default(''),
+  explanation: z.string().default(''),
   concept: z.string().default(''),
   options: z.array(z.string()).nullish(),
   correctOptionIdx: z.number().nullish(),
+  figures: figuresSchema,
 });
-export type PaperSolveItem = z.infer<typeof paperSolveItemSchema>;
+export type PaperSolveItem = Omit<z.infer<typeof paperSolveItemSchema>, 'figures'> & {
+  figures: PaperFigureRef[];
+};
 
-/**
- * Deliberately permissive: a single malformed item must not discard a
- * 60-question paper, so items are validated and filtered individually by the
- * paper chain rather than by an all-or-nothing array parse.
- */
 export const paperSolveResponseSchema = z.object({
   items: z.array(z.unknown()).default([]),
 });
 
 export const paperSolveResponseJsonSchema = {
   type: 'object',
+  additionalProperties: false,
   properties: {
     items: {
       type: 'array',
       items: {
         type: 'object',
+        additionalProperties: false,
         properties: {
           index: { type: 'number' },
           question: { type: 'string' },
-          hint: { type: 'string' },
+          lightHint: { type: 'string' },
+          strongHint: { type: 'string' },
           answer: { type: 'string' },
+          explanation: { type: 'string' },
           marks: { type: ['number', 'null'] },
           concept: { type: 'string' },
-          options: { type: 'array', items: { type: 'string' } },
-          correctOptionIdx: { type: 'number' },
+          options: { type: ['array', 'null'], items: { type: 'string' } },
+          correctOptionIdx: { type: ['integer', 'null'] },
+          figures: figuresJsonSchema,
         },
-        required: ['index', 'question', 'hint', 'answer', 'concept'],
+        required: [
+          'index',
+          'question',
+          'lightHint',
+          'strongHint',
+          'answer',
+          'explanation',
+          'marks',
+          'concept',
+          'options',
+          'correctOptionIdx',
+          'figures',
+        ],
       },
     },
   },
   required: ['items'],
+} as const;
+
+export const figureFindResponseSchema = z.object({
+  items: z
+    .array(z.object({ index: z.number(), figures: figuresSchema }))
+    .catch([])
+    .default([]),
+});
+export type FigureFindResponse = z.infer<typeof figureFindResponseSchema>;
+
+export const figureFindJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { index: { type: 'integer' }, figures: figuresJsonSchema },
+        required: ['index', 'figures'],
+      },
+    },
+  },
+  required: ['items'],
+} as const;
+
+export const handwritingReadingSchema = z.object({
+  text: z.string().default(''),
+  confidence: z.number().min(0).max(1).nullable().catch(null).default(null),
+});
+export type HandwritingReadingResponse = z.infer<typeof handwritingReadingSchema>;
+
+export const handwritingReadingJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    text: { type: 'string' },
+    confidence: { type: 'number' },
+  },
+  required: ['text', 'confidence'],
 } as const;

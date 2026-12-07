@@ -1,9 +1,6 @@
-/**
- * Project ONLY a support tier's allowlisted fields off a Question, used to
- * reveal hints / re-teach content at the exact moment a ladder rung unlocks.
- * Shared by the synchronous exam route and the async AI grading worker so the
- * reveal is identical everywhere. Omits null/undefined and empty-array values.
- */
+import type { SupportPayload } from '@cwy/config/contracts';
+import { revealedFields, type SupportUnlock } from './binAssignment';
+
 export function revealSupportContent(
   question: Record<string, unknown>,
   fields: readonly string[],
@@ -16,4 +13,26 @@ export function revealSupportContent(
     out[f] = v;
   }
   return out;
+}
+
+export function supportPayloadFor(
+  question: Record<string, unknown>,
+  support: SupportUnlock | null,
+  questionAskedAgain: boolean,
+  aiHint?: string | null,
+): SupportPayload | null {
+  if (!support) return null;
+  const hint = aiHint?.trim();
+  if (hint && questionAskedAgain) {
+    return {
+      tier: support.tier,
+      content: support.tier === 'HINTS' ? { tipsText: hint } : { strongHintText: hint },
+    };
+  }
+  const content = revealSupportContent(question, revealedFields(support, questionAskedAgain));
+  if (hint) {
+    if (support.tier === 'HINTS') content.tipsText = hint;
+    else content.strongHintText = hint;
+  }
+  return { tier: support.tier, content: content as SupportPayload['content'] };
 }

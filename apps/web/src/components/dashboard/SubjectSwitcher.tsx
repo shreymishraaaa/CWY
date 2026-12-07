@@ -1,5 +1,3 @@
-// (5) Pill-style subject tabs. Only the student's board+grade subjects appear
-// (the parent fetches them with the JWT's board+grade — never mixed).
 import type { SubjectDTO } from '@/types';
 
 interface SubjectSwitcherProps {
@@ -21,11 +19,7 @@ export function SubjectSwitcher({ subjects, activeId, onSelect, loading }: Subje
   }
 
   return (
-    <div
-      className="flex gap-2 overflow-x-auto px-3 py-3"
-      role="tablist"
-      aria-label="Subjects"
-    >
+    <div className="flex gap-2 overflow-x-auto px-3 py-3" role="tablist" aria-label="Subjects">
       {subjects.map((s) => {
         const active = s.id === activeId;
         return (
@@ -38,7 +32,7 @@ export function SubjectSwitcher({ subjects, activeId, onSelect, loading }: Subje
               'shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition',
               active
                 ? 'bg-slate-900 text-white'
-                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50',
+                : 'bg-card text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50',
             ].join(' ')}
           >
             {s.name}

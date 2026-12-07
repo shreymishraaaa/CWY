@@ -1,25 +1,44 @@
-// Tag-driven weak-area drills. Pulls fresh MCQs on the concepts where the student
-// is weak (ORANGE/PINK), graded via the existing practice endpoint. Each companion
-// MCQ can reveal its enriched "parent" worked solution AFTER it's been attempted.
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { BinColor } from '@/types';
 import { apiGet, apiPost } from '@/lib/api';
 import { BIN_FILL } from '@/lib/bins';
-import { Button, Card } from '@/components/ds';
+import { Button, Card, StudentPage, StudentPageHeader } from '@/components/ds';
 import { MathText } from '@/components/exam/MathText';
 import { ReportButton } from '@/components/ReportButton';
 import { MotivationBanner } from '@/components/MotivationBanner';
+import { fontPx } from '@/lib/fontSize';
 
-interface WeakTag { tag: string; count: number }
-interface DrillQuestion { id: string; text?: string; options?: string[]; tags?: string[]; maxMarks: number }
-interface DrillStart { session: { id: string }; tags: string[]; questions: DrillQuestion[] }
-interface Parent { id: string; text?: string; correctAnswer?: string; workedExamples?: { step?: string; explanation?: string }[] }
+interface WeakTag {
+  tag: string;
+  count: number;
+}
+interface DrillQuestion {
+  id: string;
+  text?: string;
+  options?: string[];
+  tags?: string[];
+  maxMarks: number;
+}
+interface DrillStart {
+  session: { id: string };
+  tags: string[];
+  questions: DrillQuestion[];
+}
+interface Parent {
+  id: string;
+  text?: string;
+  correctAnswer?: string;
+  workedExamples?: { step?: string; explanation?: string }[];
+}
 
 export function DrillsPage() {
   const navigate = useNavigate();
-  const weak = useQuery({ queryKey: ['drills', 'weak-tags'], queryFn: () => apiGet<WeakTag[]>('/drills/weak-tags') });
+  const weak = useQuery({
+    queryKey: ['drills', 'weak-tags'],
+    queryFn: () => apiGet<WeakTag[]>('/drills/weak-tags'),
+  });
 
   const [drill, setDrill] = useState<DrillStart | null>(null);
   const [idx, setIdx] = useState(0);
@@ -38,7 +57,10 @@ export function DrillsPage() {
     try {
       const d = await apiPost<DrillStart>('/drills/start', {});
       setDrill(d);
-      setIdx(0); setPicked(null); setResult(null); setParent(null);
+      setIdx(0);
+      setPicked(null);
+      setResult(null);
+      setParent(null);
       startedAt.current = Date.now();
     } finally {
       setStarting(false);
@@ -69,37 +91,61 @@ export function DrillsPage() {
 
   function next() {
     if (!drill) return;
-    setPicked(null); setResult(null); setParent(null);
+    setPicked(null);
+    setResult(null);
+    setParent(null);
     startedAt.current = Date.now();
     setIdx((i) => i + 1);
   }
 
-  // ── Runner ──
+  function leaveDrill() {
+    setDrill(null);
+    setIdx(0);
+    setPicked(null);
+    setResult(null);
+    setParent(null);
+  }
+
   if (drill) {
     if (idx >= drill.questions.length) {
       return (
-        <div className="mx-auto flex max-w-[620px] flex-col gap-4">
-          <h1 className="text-2xl font-bold text-forest">Drill complete 💪</h1>
-          <p className="text-ink-soft">Nice work on your weak spots. Run another set or head back to your garden.</p>
-          <div className="flex gap-3">
-            <Button disabled={starting} onClick={startDrill}>Another drill →</Button>
-            <Button variant="ghost" onClick={() => navigate('/dashboard')}>Back to garden</Button>
+        <StudentPage className="gap-4">
+          <StudentPageHeader
+            breadcrumbs={[
+              { label: 'Weak areas', onClick: leaveDrill },
+              { label: 'Drill complete' },
+            ]}
+            title="Drill complete 💪"
+            subtitle="Nice work on your weak spots. Run another focused set when you're ready."
+          />
+          <div>
+            <Button disabled={starting} onClick={startDrill}>
+              Another drill →
+            </Button>
           </div>
-        </div>
+        </StudentPage>
       );
     }
     return (
-      <div className="mx-auto flex max-w-[680px] flex-col gap-4">
+      <StudentPage className="gap-4">
+        <StudentPageHeader
+          breadcrumbs={[
+            { label: 'Weak areas', onClick: leaveDrill },
+            { label: 'Drill' },
+            { label: `Question ${idx + 1}` },
+          ]}
+          title={`Question ${idx + 1} of ${drill.questions.length}`}
+          subtitle={`Drilling: ${drill.tags.slice(0, 3).join(', ')}`}
+          action={q ? <ReportButton questionId={q.id} /> : undefined}
+        />
         <div className="flex items-center justify-between text-xs text-ink-soft" data-numeric="">
-          <span>Question {idx + 1} of {drill.questions.length}</span>
-          <span className="flex items-center gap-3">
-            <span>Drilling: {drill.tags.slice(0, 3).join(', ')}</span>
-            {q && <ReportButton questionId={q.id} />}
-          </span>
+          <span>Choose the best answer.</span>
         </div>
         <Card>
           <div className="flex flex-col gap-4 p-1">
-            <div className="text-lg leading-relaxed text-ink"><MathText>{q?.text}</MathText></div>
+            <div className="text-lg leading-relaxed text-ink">
+              <MathText>{q?.text}</MathText>
+            </div>
             <div className="flex flex-col gap-2">
               {q?.options?.map((opt, i) => {
                 const isPicked = picked === i;
@@ -123,8 +169,15 @@ export function DrillsPage() {
             </div>
 
             {result && (
-              <div className="rounded-2xl p-4 text-center text-white" style={{ backgroundColor: BIN_FILL[result.bin ?? (result.isCorrect ? 'GREEN' : 'PINK')] }}>
-                <p className="text-base font-bold">{result.isCorrect ? 'Correct!' : 'Not quite — review and retry later'}</p>
+              <div
+                className="rounded-2xl p-4 text-center text-white"
+                style={{
+                  backgroundColor: BIN_FILL[result.bin ?? (result.isCorrect ? 'GREEN' : 'PINK')],
+                }}
+              >
+                <p className="text-base font-bold">
+                  {result.isCorrect ? 'Correct!' : 'Not quite — review and retry later'}
+                </p>
               </div>
             )}
 
@@ -141,44 +194,57 @@ export function DrillsPage() {
             {parent && (
               <div className="rounded-card border border-line p-4">
                 <div className="mb-2 text-sm font-bold text-forest">Worked solution</div>
-                <div className="text-sm text-ink"><MathText>{parent.text}</MathText></div>
+                <div className="text-sm text-ink">
+                  <MathText>{parent.text}</MathText>
+                </div>
                 {parent.workedExamples?.map((w, i) => (
-                  <p key={i} className="mt-2 text-sm text-ink-soft"><MathText>{w.explanation ?? ''}</MathText></p>
+                  <p key={i} className="mt-2 text-sm text-ink-soft">
+                    <MathText>{w.explanation ?? ''}</MathText>
+                  </p>
                 ))}
                 {parent.correctAnswer && (
-                  <p className="mt-2 text-sm text-ink"><span className="font-semibold">Answer: </span><MathText>{parent.correctAnswer}</MathText></p>
+                  <p className="mt-2 text-sm text-ink">
+                    <span className="font-semibold">Answer: </span>
+                    <MathText>{parent.correctAnswer}</MathText>
+                  </p>
                 )}
               </div>
             )}
 
             {result && (
               <div className="flex justify-end">
-                <Button onClick={next}>{idx + 1 < drill.questions.length ? 'Next question →' : 'Finish'}</Button>
+                <Button onClick={next}>
+                  {idx + 1 < drill.questions.length ? 'Next question →' : 'Finish'}
+                </Button>
               </div>
             )}
           </div>
         </Card>
-      </div>
+      </StudentPage>
     );
   }
 
-  // ── Picker ──
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-bold text-forest">Drill your weak spots</h1>
-        <p className="mt-1 text-ink-soft">Fresh questions on the concepts you’ve been missing — quick, focused practice.</p>
-      </div>
+    <StudentPage>
+      <StudentPageHeader
+        title="Drill your weak spots"
+        subtitle="Fresh questions on the concepts you’ve been missing — quick, focused practice."
+      />
 
       {weak.isLoading && <p className="text-ink-soft">Finding your weak areas…</p>}
 
       {weak.data && weak.data.length === 0 && (
         <Card>
           <div className="flex flex-col items-start gap-3 p-1">
-            <p className="text-ink">No weak areas yet — take a paper or the diagnostic and we’ll spot the concepts to drill.</p>
+            <p className="text-ink">
+              No weak areas yet — take a paper or the diagnostic and we’ll spot the concepts to
+              drill.
+            </p>
             <div className="flex gap-3">
-              <Button onClick={() => navigate('/diagnostic')}>Take the diagnostic →</Button>
-              <Button variant="ghost" onClick={() => navigate('/papers')}>Browse papers</Button>
+              <Button onClick={() => navigate('/tests/diagnostic')}>Take the diagnostic →</Button>
+              <Button variant="ghost" onClick={() => navigate('/tests/past-papers')}>
+                Browse papers
+              </Button>
             </div>
           </div>
         </Card>
@@ -188,18 +254,30 @@ export function DrillsPage() {
         <>
           <div className="flex flex-wrap gap-2">
             {weak.data.slice(0, 12).map((w) => (
-              <span key={w.tag} className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: 'var(--orange-bg, #FFF1E0)', color: 'var(--orange-text, #9A5300)' }} data-numeric="">
+              <span
+                key={w.tag}
+                className="rounded-full px-3 py-1 text-xs font-semibold"
+                style={{
+                  background: 'var(--orange-bg, #FFF1E0)',
+                  color: 'var(--orange-text, #9A5300)',
+                }}
+                data-numeric=""
+              >
                 {w.tag} · {w.count}
               </span>
             ))}
           </div>
           <div>
-            <Button style={{ padding: '12px 22px', fontSize: '15px' }} disabled={starting} onClick={startDrill}>
+            <Button
+              style={{ padding: '12px 22px', fontSize: fontPx(15) }}
+              disabled={starting}
+              onClick={startDrill}
+            >
               {starting ? 'Building your drill…' : 'Start drill →'}
             </Button>
           </div>
         </>
       )}
-    </div>
+    </StudentPage>
   );
 }

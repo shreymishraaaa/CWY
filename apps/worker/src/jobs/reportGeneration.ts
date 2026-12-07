@@ -1,21 +1,29 @@
 import type { Job } from 'bullmq';
 import { logger } from '@cwy/config';
 import type { ReportJobData } from '@cwy/config/contracts';
+import { prisma } from '@cwy/db';
 import { reportService } from '@cwy/core';
 import { getOrSetReport, publishExamEvent } from '@cwy/utilities';
 
-/**
- * Report generation, consumed from the queue the submit route enqueues onto.
- *
- * Warms the Redis cache for all four per-paper reports, then publishes
- * `report-ready` so the client can navigate. Warming is why a student usually
- * sees their report instantly rather than waiting on four aggregations.
- *
- * Every write is an idempotent get-or-set, so a re-delivered job is harmless.
- */
 export async function processReportGeneration(job: Job<ReportJobData>): Promise<{ ok: true }> {
-  const { studentPaperId } = job.data;
-  logger.info('Report generation started', { studentPaperId });
+  const { tenantId, studentPaperId } = job.data;
+
+  const session = await prisma.studentPaper.findUnique({
+    where: { id: studentPaperId },
+    select: { tenantId: true },
+  });
+  if (!session) throw new Error(`StudentPaper ${studentPaperId} not found for report job`);
+  if (session.tenantId !== tenantId) {
+    logger.error('report-generation: tenant mismatch; refusing to process', {
+      jobId: job.id,
+      studentPaperId,
+      payloadTenantId: tenantId,
+      recordTenantId: session.tenantId,
+    });
+    throw new Error('Tenant mismatch between report job payload and StudentPaper');
+  }
+
+  logger.info('Report generation started', { tenantId, studentPaperId });
 
   await Promise.all([
     getOrSetReport(studentPaperId, 'marks-breakdown', () =>
@@ -32,9 +40,6 @@ export async function processReportGeneration(job: Job<ReportJobData>): Promise<
     ),
   ]);
 
-  // Reaches every API instance through the Redis relay. The old Socket.IO
-  // implementation had no adapter, so this emit never left the worker process and
-  // the client only ever found out by polling.
   await publishExamEvent({
     studentPaperId,
     event: 'report-ready',

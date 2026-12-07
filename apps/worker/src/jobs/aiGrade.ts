@@ -1,65 +1,38 @@
 import type { Job } from 'bullmq';
 import { prisma } from '@cwy/db';
 import { logger } from '@cwy/config';
-import type { AiGradeJobData } from '@cwy/config/contracts';
 import {
-  OCR_CONFIDENCE_FLOOR,
-  gradeAnswer,
-  mimeForKey,
-  transcribeScan,
-} from '@cwy/core/ai';
-import { finalizeAttempt, revealSupportContent, supportAfterWrongAttempt } from '@cwy/core';
-import { getObjectBytes, publishExamEvent } from '@cwy/utilities';
+  MAX_IMAGE_BYTES,
+  MAX_SCAN_BYTES,
+  scanKeysOf,
+  type AiGradeJobData,
+  type AiGradeJobResult,
+  type QuestionImageItem,
+} from '@cwy/config/contracts';
+import { gradeAnswer, mimeForKey, type AiMedia } from '@cwy/core/ai';
+import {
+  figureMediaFor,
+  finalizeAttempt,
+  questionAskedAgain,
+  servedQuestionIdFor,
+  supportAfterAttempt,
+  supportPayloadFor,
+} from '@cwy/core';
+import { getObjectBytes, ObjectTooLargeError, publishExamEvent } from '@cwy/utilities';
 
-/**
- * AI grading.
- *
- * The API enqueues at submit time and returns `{ pending, jobId }`; the client
- * either receives the verdict over SSE or polls `GET /jobs/:jobId`. This worker:
- *
- *   1. loads the question (with its answer key) and the pending attempt,
- *   2. transcribes the scan if there is one, then grades,
- *   3. leaves the attempt pending for a human on an inconclusive result,
- *   4. otherwise runs the SAME ladder and persistence as the MCQ path.
- *
- * The return value is the job's `returnvalue` and is stored on the `Job` row, so
- * it mirrors the synchronous attempt-response shape — the client applies both the
- * same way.
- */
-export type AiGradeResult =
-  | {
-      finalized: true;
-      attemptIndex: number;
-      isCorrect: boolean;
-      finalBin: string;
-      earnedMarks: number;
-      attemptsUsed: number;
-      overTime: boolean;
-      scaffoldActive: boolean;
-    }
-  | {
-      finalized: false;
-      manualReview: true;
-      attemptIndex: number;
-      isCorrect: null;
-      confidence: number;
-      errorFlags: string[];
-    }
-  | {
-      finalized: false;
-      manualReview: false;
-      attemptIndex: number;
-      isCorrect: false;
-      nextState: string;
-      nextAttemptIndex: number;
-      support: { tier: string; content: Record<string, unknown> } | null;
-    };
+export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeJobResult> {
+  const {
+    tenantId,
+    studentPaperId,
+    questionId,
+    attemptIndex,
+    submittedAnswer,
+    answerMethod,
+    s3Key,
+    s3Keys,
+  } = job.data;
 
-export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeResult> {
-  const { studentPaperId, questionId, attemptIndex, submittedAnswer, answerMethod, s3Key } =
-    job.data;
-
-  const [session, question, attempt] = await Promise.all([
+  const [session, paperQuestion, attempt] = await Promise.all([
     prisma.studentPaper.findUnique({ where: { id: studentPaperId } }),
     prisma.question.findUnique({ where: { id: questionId } }),
     prisma.attempt.findUnique({
@@ -69,17 +42,96 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     }),
   ]);
   if (!session) throw new Error(`StudentPaper ${studentPaperId} not found for grade job`);
-  if (!question) throw new Error(`Question ${questionId} not found for grade job`);
+  if (!paperQuestion) throw new Error(`Question ${questionId} not found for grade job`);
 
-  /**
-   * Already graded? A job re-delivered after a crash, or a duplicate enqueue.
-   *
-   * Return the STORED verdict rather than grading again. This is load-bearing
-   * twice over: it avoids paying for a second model call, and it avoids re-running
-   * `finalizeAttempt`, which would reset the task card's SM-2 schedule and quietly
-   * corrupt the student's review queue.
-   */
-  if (attempt && attempt.isCorrect !== null) {
+  const servedQuestionId = attempt?.servedQuestionId ?? questionId;
+  const question =
+    servedQuestionId === questionId
+      ? paperQuestion
+      : await prisma.question.findUnique({ where: { id: servedQuestionId } });
+  if (!question) throw new Error(`Question ${servedQuestionId} not found for grade job`);
+  const journey = session.journey;
+
+  const attemptPages = attempt ? scanKeysOf(attempt) : [];
+  const scanPages = attemptPages.length
+    ? attemptPages
+    : s3Keys?.length
+      ? s3Keys
+      : s3Key
+        ? [s3Key]
+        : [];
+
+  if (session.tenantId !== tenantId) {
+    logger.error('ai-grade: tenant mismatch; refusing to process', {
+      jobId: job.id,
+      studentPaperId,
+      payloadTenantId: tenantId,
+      recordTenantId: session.tenantId,
+    });
+    throw new Error('Tenant mismatch between grade job payload and StudentPaper');
+  }
+
+  if (!attempt) throw new Error('Pending attempt not found for grade job');
+  if (attempt.reviewReason && attempt.isCorrect === null) {
+    return {
+      finalized: false,
+      manualReview: true,
+      attemptIndex,
+      isCorrect: null,
+      confidence: 0,
+      scanConfidence: attempt.scanConfidence,
+      reviewReason: attempt.reviewReason,
+      errorFlags: [attempt.reviewReason],
+    };
+  }
+
+  const flagForReview = async (
+    reason: string,
+    confidence: number,
+    scanConfidence: number | null,
+    errorFlags: string[],
+    transcript: string | null = null,
+  ): Promise<AiGradeJobResult> => {
+    const flagged = await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: {
+        reviewReason: reason,
+        scanConfidence,
+        scanTranscript: transcript || null,
+        isCorrect: null,
+        partialMarks: null,
+        aiHint: null,
+      },
+    });
+    await publishExamEvent({
+      studentPaperId,
+      event: 'answer-review',
+      payload: {
+        id: flagged.id,
+        studentPaperId,
+        questionId,
+        attemptIndex,
+        answerMethod: flagged.answerMethod,
+        submittedAnswer: flagged.submittedAnswer,
+        isCorrect: null,
+        secondsTaken: flagged.secondsTaken,
+        reviewReason: reason,
+        scanConfidence,
+      },
+    });
+    return {
+      finalized: false,
+      manualReview: true,
+      attemptIndex,
+      isCorrect: null,
+      confidence,
+      scanConfidence,
+      reviewReason: reason,
+      errorFlags,
+    };
+  };
+
+  if (attempt.isCorrect !== null) {
     logger.info('ai-grade: attempt already graded, replaying', {
       jobId: job.id,
       studentPaperId,
@@ -90,6 +142,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     const stored = await prisma.questionResult.findUnique({
       where: { studentPaperId_questionId: { studentPaperId, questionId } },
     });
+    const help = supportAfterAttempt(journey, attemptIndex, attempt.isCorrect);
     if (stored) {
       return {
         finalized: true,
@@ -100,11 +153,24 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
         attemptsUsed: stored.attemptsUsed,
         overTime: stored.overTime,
         scaffoldActive: stored.scaffoldActive,
+        support:
+          stored.attemptsUsed === attemptIndex
+            ? supportPayloadFor(
+                question as unknown as Record<string, unknown>,
+                help,
+                false,
+                attempt.aiHint,
+              )
+            : null,
       };
     }
     if (attempt.isCorrect === false) {
-      // Wrong, ladder still open — mirror the normal wrong-attempt shape.
-      const unlocked = supportAfterWrongAttempt(attemptIndex);
+      const next = await servedQuestionIdFor({
+        studentPaperId,
+        questionId,
+        attemptIndex: attemptIndex + 1,
+        journey,
+      });
       return {
         finalized: false,
         manualReview: false,
@@ -112,68 +178,73 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
         isCorrect: false,
         nextState: attemptIndex === 1 ? 'unlock_attempt_2' : 'unlock_attempt_3',
         nextAttemptIndex: attemptIndex + 1,
-        support: unlocked
-          ? {
-              tier: unlocked.tier,
-              content: revealSupportContent(
-                question as unknown as Record<string, unknown>,
-                unlocked.fields,
-              ),
-            }
-          : null,
+        support: supportPayloadFor(
+          question as unknown as Record<string, unknown>,
+          help,
+          next === null || next === servedQuestionId,
+          attempt.aiHint,
+        ),
       };
     }
-    // `isCorrect === true` with no QuestionResult should be impossible — both are
-    // written in one transaction — so fall through and re-grade defensively.
   }
 
-  // ── Resolve the answer text ──
-  //
-  // A scan is transcribed first, and an illegible one never reaches the grader:
-  // it goes to a human, without paying for a grading call.
   let answerText = submittedAnswer ?? '';
+  let gradingImages: AiMedia[] | undefined;
 
   if (answerMethod === 'SCAN') {
-    if (!s3Key) throw new Error('SCAN attempt has no s3Key');
-    const mimeType = mimeForKey(s3Key);
-    if (!mimeType) {
-      return {
-        finalized: false,
-        manualReview: true,
-        attemptIndex,
-        isCorrect: null,
-        confidence: 0,
-        errorFlags: ['unsupported_image_type'],
-      };
+    if (scanPages.length === 0) throw new Error('SCAN attempt has no s3Key');
+    const pages: AiMedia[] = [];
+    for (const key of scanPages) {
+      const mimeType = mimeForKey(key);
+      if (!mimeType) {
+        return flagForReview('unsupported_image_type', 0, null, ['unsupported_image_type']);
+      }
+      try {
+        pages.push({ data: await getObjectBytes(key, MAX_IMAGE_BYTES), mimeType });
+      } catch (err) {
+        if (!(err instanceof ObjectTooLargeError)) throw err;
+        return flagForReview('image_too_large', 0, null, ['image_too_large']);
+      }
     }
-
-    const data = await getObjectBytes(s3Key);
-    const transcription = await transcribeScan({ data, mimeType });
-
-    if (transcription.confidence < OCR_CONFIDENCE_FLOOR) {
-      logger.info('ai-grade: scan below the legibility floor, routing to manual review', {
-        jobId: job.id,
-        confidence: transcription.confidence,
-      });
-      return {
-        finalized: false,
-        manualReview: true,
-        attemptIndex,
-        isCorrect: null,
-        confidence: transcription.confidence,
-        errorFlags: ['low_ocr_confidence'],
-      };
+    if (pages.reduce((sum, page) => sum + page.data.byteLength, 0) > MAX_SCAN_BYTES) {
+      return flagForReview('image_too_large', 0, null, ['image_too_large']);
     }
-    answerText = transcription.text;
+    gradingImages = pages;
+    answerText =
+      pages.length > 1
+        ? `[The student answer is supplied in the ${pages.length} attached images.]`
+        : '[The student answer is supplied in the attached image.]';
   }
 
+  const questionImages: AiMedia[] = [];
+  if (question.images.length > 0) {
+    const { figures = [] } = await figureMediaFor({
+      images: question.images as unknown as QuestionImageItem[],
+      figures: [],
+      options: [],
+    });
+    let room =
+      MAX_SCAN_BYTES - (gradingImages ?? []).reduce((sum, page) => sum + page.data.byteLength, 0);
+    for (const figure of figures) {
+      if (figure.data.byteLength > room) break;
+      room -= figure.data.byteLength;
+      questionImages.push(figure);
+    }
+  }
+
+  const startedAt = Date.now();
   const grade = await gradeAnswer({
+    questionText: question.prompt ?? '',
+    maxMarks: paperQuestion.maxMarks,
     answerText,
     markingScheme: question.markingScheme ?? '',
     commonErrors: (question.commonErrors as never[]) ?? [],
     idealAnswer: question.correctAnswer ?? '',
     board: question.board,
     grade: question.grade,
+    attemptIndex,
+    images: gradingImages,
+    questionImages,
   });
 
   logger.info('ai-grade graded', {
@@ -184,26 +255,36 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     isCorrect: grade.isCorrect,
     manualReview: grade.manualReview,
     confidence: grade.confidence,
+    scanConfidence: grade.scanConfidence,
+    gradeMs: Date.now() - startedAt,
+    answerMethod,
+    imageBytes: gradingImages?.reduce((sum, page) => sum + page.data.byteLength, 0) ?? null,
+    pages: gradingImages?.length ?? 0,
+    figures: questionImages.length,
   });
 
-  // Inconclusive — a guardrail trip, an unsupported language, or the model
-  // abstaining. The attempt stays pending (`isCorrect` null) for a human.
   if (grade.manualReview || grade.isCorrect === null) {
-    return {
-      finalized: false,
-      manualReview: true,
-      attemptIndex,
-      isCorrect: null,
-      confidence: grade.confidence,
-      errorFlags: grade.errorFlags,
-    };
+    return flagForReview(
+      grade.errorFlags.includes('low_scan_confidence') ? 'low_scan_confidence' : 'ai_review',
+      grade.confidence,
+      grade.scanConfidence,
+      grade.errorFlags,
+      answerMethod === 'SCAN' ? grade.transcript : null,
+    );
   }
 
-  // `secondsTaken` was captured on the pending attempt at submit time. It only
-  // affects the GREEN/PURPLE boundary on a first-attempt-correct.
-  const secondsTaken = attempt?.secondsTaken ?? question.allocatedSeconds;
+  await prisma.attempt.update({
+    where: { id: attempt.id },
+    data: {
+      scanConfidence: answerMethod === 'SCAN' ? grade.scanConfidence : null,
+      scanTranscript: answerMethod === 'SCAN' ? grade.transcript || null : null,
+    },
+  });
+
+  const secondsTaken = attempt.secondsTaken;
 
   const outcome = await finalizeAttempt({
+    tenantId: session.tenantId,
     studentPaperId,
     studentId: session.studentId,
     questionId,
@@ -213,14 +294,21 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
     answerMethod,
     submittedAnswer: submittedAnswer ?? null,
     gradedBy: 'ai',
-    allocatedSeconds: question.allocatedSeconds,
-    maxMarks: question.maxMarks,
+    servedQuestionId,
+    journey,
+    allocatedSeconds: paperQuestion.allocatedSeconds,
+    maxMarks: paperQuestion.maxMarks,
     partialMarks: grade.partialMarks,
+    aiHint: grade.isCorrect ? null : grade.hint,
   });
+  const support = supportPayloadFor(
+    question as unknown as Record<string, unknown>,
+    outcome.decision.support,
+    questionAskedAgain(outcome, servedQuestionId),
+    grade.isCorrect ? null : grade.hint,
+  );
 
   if (outcome.finalized && outcome.result) {
-    // Push the verdict to any live SSE listener. This is the fan-out the old
-    // Socket.IO setup could not do from a worker process.
     await publishExamEvent({
       studentPaperId,
       event: 'question-graded',
@@ -231,6 +319,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
         attemptsUsed: outcome.result.attemptsUsed,
         overTime: outcome.result.overTime,
         scaffoldActive: outcome.result.scaffoldActive,
+        support,
       },
     });
 
@@ -243,19 +332,9 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
       attemptsUsed: outcome.result.attemptsUsed,
       overTime: outcome.result.overTime,
       scaffoldActive: outcome.result.scaffoldActive,
+      support,
     };
   }
-
-  // Wrong, ladder still open — unlock the next support tier.
-  const support = outcome.decision.support
-    ? {
-        tier: outcome.decision.support.tier,
-        content: revealSupportContent(
-          question as unknown as Record<string, unknown>,
-          outcome.decision.support.fields,
-        ),
-      }
-    : null;
 
   await publishExamEvent({
     studentPaperId,
@@ -264,6 +343,7 @@ export async function processAiGrade(job: Job<AiGradeJobData>): Promise<AiGradeR
       questionId,
       finalBin: null,
       isCorrect: false,
+      attemptIndex,
       nextState: outcome.decision.nextState,
       nextAttemptIndex: attemptIndex + 1,
       support,

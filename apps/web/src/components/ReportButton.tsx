@@ -1,5 +1,3 @@
-// One-tap "report this question" → moderation queue. Self-contained and additive:
-// drop <ReportButton questionId={id} /> anywhere a question is shown.
 import { useState } from 'react';
 import { apiPost } from '@/lib/api';
 
@@ -23,7 +21,6 @@ export function ReportButton({ questionId }: { questionId: string }) {
       setDone(true);
       setOpen(false);
     } catch {
-      /* best-effort: reporting must never disrupt the flow */
     } finally {
       setBusy(false);
     }
@@ -33,12 +30,18 @@ export function ReportButton({ questionId }: { questionId: string }) {
 
   return (
     <div className="relative inline-block">
-      <button type="button" className="text-xs text-ink-faint underline" onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="text-xs text-ink-faint underline"
+        onClick={() => setOpen((o) => !o)}
+      >
         ⚑ Report
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-48 rounded-card border border-line bg-white p-1 shadow-lg">
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">What’s wrong?</div>
+        <div className="absolute right-0 z-20 mt-1 w-48 rounded-card border border-line bg-card p-1 shadow-lg">
+          <div className="px-2 py-1 text-fs-10 font-semibold uppercase tracking-wide text-ink-faint">
+            What’s wrong?
+          </div>
           {REASONS.map((r) => (
             <button
               key={r.value}

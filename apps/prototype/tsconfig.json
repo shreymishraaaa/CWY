@@ -1,0 +1,36 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "declaration": false,
+    "paths": {
+      "@/lib/api": ["./src/mock/api.ts"],
+      "@/lib/authClient": ["./src/mock/authClient.ts"],
+      "@/lib/apiOrigin": ["./src/mock/apiOrigin.ts"],
+      "@/pages/LoginPage": ["./src/pages/PersonaLoginPage.tsx"],
+      "@/pages/ReportPage": ["./src/pages/MasterySheetReportPage.tsx"],
+      "@/pages/ProgressDashboardPage": ["./src/pages/ProgressSheetPage.tsx"],
+      "@/pages/TeacherAnalyticsPage": ["./src/pages/TeacherActionPlansPage.tsx"],
+      "@/hooks/useExamEvents": ["./src/mock/useExamEvents.ts"],
+      "@/components/teacher/CustomPaperPanel": ["./src/components/paper/PaperEditor.tsx"],
+      "@/pages/PTMReportPage": ["./src/pages/PTMReportPage.tsx"],
+      "@/pages/AuthorQuestionPage": ["./src/pages/AuthorQuestionPage.tsx"],
+      "@/pages/TeacherPapersPage": ["./src/pages/TeacherPapersPage.tsx"],
+      "@/components/AppShell": ["./src/components/AppShell.tsx"],
+      "@/components/dashboard/NotificationBadge": ["./src/components/NotificationBadge.tsx"],
+      "@cwy/core/redaction": ["../../packages/core/src/redaction.ts"],
+      "@/*": ["../web/src/*"],
+      "~/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "../web/src/**/*.ts",
+    "../web/src/**/*.tsx"
+  ]
+}

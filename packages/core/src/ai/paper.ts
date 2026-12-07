@@ -1,72 +1,34 @@
-/**
- * Teacher custom-paper solver.
- *
- * A teacher uploads a question paper (PDF); the worker extracts its text and
- * sends it here. This does two jobs in one model pass:
- *
- *   1. Extract every distinct question from the raw paper text.
- *   2. Produce a correct, concise model answer for each, at the right syllabus
- *      level, plus a hint that never reveals the answer and a concept label used
- *      to group questions into subtopics at publish time.
- *
- * Like the doubt solver, the teacher explicitly asked for the answers, so they
- * are provided in full.
- *
- * Two failure philosophies differ here from the other surfaces, both deliberate:
- *
- * - A Layer-1 trip **rejects outright** rather than degrading. A paper carrying
- *   injection text is not something to silently half-solve.
- * - A Layer-2 trip is applied **per item**, so one poisoned question cannot
- *   discard a 60-question paper; the teacher gets a placeholder on that item only
- *   and fills it in by hand.
- */
-
 import { logger, type Board, type Grade } from '@cwy/config';
-import { PAPER_MAX_OUTPUT_TOKENS, generateJson } from './providers/gemini';
+import { paperFigureRefs, type PaperFigureRef } from '@cwy/config/contracts';
+import {
+  PAPER_BUDGET_MS,
+  PAPER_MAX_OUTPUT_TOKENS,
+  generateJson,
+  type AiMedia,
+} from './providers/openrouter';
 import { paperHumanPrompt, paperSystemPrompt } from './prompts';
 import { paperSolveResponseJsonSchema, paperSolveResponseSchema } from './schemas';
 import type { PaperSolveItem } from './schemas';
-import { screenInput, screenOutput } from './guardrails';
-import { INPUT_LIMITS, clamp } from './textguard';
+import { screenOutput } from './guardrails';
+import { questionWithoutChoices } from '../mcqChoices';
 
-/** Hard cap so a malformed or huge upload cannot produce an unbounded answer set. */
 export const MAX_ITEMS = 60;
 
 export const REFUSAL_PAPER_ITEM =
   '[Answer withheld by the content guardrail — please review this question ' +
   'and add the answer manually.]';
 
-/** Thrown when the paper text reads as instructions to the model. */
-export class PaperInjectionRejected extends Error {
-  constructor() {
-    super(
-      'This paper contains text that looks like instructions to the AI rather than exam ' +
-        "questions, so it wasn't solved. Please check the PDF and re-upload.",
-    );
-    this.name = 'PaperInjectionRejected';
-  }
-}
-
-/**
- * Normalize one raw model entry, or null if it is not a usable question.
- *
- * Exported for testing: the MCQ acceptance rule below decides whether a
- * published question carries an answer key, so it is worth pinning directly.
- */
 export function normalizePaperItem(entry: unknown, fallbackIndex: number): PaperSolveItem | null {
   if (typeof entry !== 'object' || entry === null) return null;
   const record = entry as Record<string, unknown>;
 
-  const question = String(record.question ?? '').trim();
-  if (!question) return null;
+  const printed = String(record.question ?? '').trim();
+  if (!printed) return null;
 
   const marksRaw = record.marks;
   const marksNumber = marksRaw === null || marksRaw === undefined ? null : Number(marksRaw);
   const marks = marksNumber !== null && Number.isFinite(marksNumber) ? marksNumber : null;
 
-  // MCQ fields: accept only a well-formed pair — 2–6 non-empty option strings
-  // plus an in-range integer index. Anything else degrades to descriptive, which
-  // is safer than publishing a question whose "correct" option is wrong.
   let options: string[] | null = null;
   let correctOptionIdx: number | null = null;
   if (Array.isArray(record.options)) {
@@ -85,48 +47,53 @@ export function normalizePaperItem(entry: unknown, fallbackIndex: number): Paper
     }
   }
 
+  const question = options ? questionWithoutChoices(printed, options) : printed;
+
   const indexRaw = Number(record.index);
   return {
     index: Number.isInteger(indexRaw) && indexRaw > 0 ? indexRaw : fallbackIndex,
     question,
     answer: String(record.answer ?? '').trim(),
     marks,
-    hint: String(record.hint ?? '').trim(),
+    lightHint: String(record.lightHint ?? record.hint ?? '').trim(),
+    strongHint: String(record.strongHint ?? '').trim(),
+    explanation: String(record.explanation ?? '').trim(),
     concept: String(record.concept ?? '').trim(),
     options,
     correctOptionIdx,
+    figures: figuresForRow(record.figures, options),
   };
 }
 
+export function figuresForRow(
+  raw: unknown,
+  options: readonly string[] | null | undefined,
+): PaperFigureRef[] {
+  return paperFigureRefs(raw).map(({ page, box, option }) =>
+    option != null && options && option < options.length ? { page, box, option } : { page, box },
+  );
+}
+
 export async function solvePaper({
-  rawText,
+  pdf,
   board,
   grade,
+  deadline,
 }: {
-  rawText: string;
+  pdf: AiMedia;
   board: Board;
   grade: Grade;
+  deadline: number;
 }): Promise<{ items: PaperSolveItem[] }> {
-  const trimmed = (rawText ?? '').trim();
-  if (!trimmed) return { items: [] };
-
-  // Clamp before the prompt: MAX_ITEMS bounds only the OUTPUT count, so without
-  // this a many-page PDF becomes one giant billed prompt.
-  const text = clamp(trimmed, INPUT_LIMITS.paper, { surface: 'paper' });
-
-  // Layer 1. A teacher's PDF is semi-trusted — it can be any file they were
-  // sent — so it is screened like any other user input.
-  if (screenInput(text, { surface: 'paper' }).tripped) {
-    throw new PaperInjectionRejected();
-  }
-
   const response = await generateJson({
     system: paperSystemPrompt(board, grade),
-    user: paperHumanPrompt(text),
+    user: paperHumanPrompt(),
     schema: paperSolveResponseSchema,
-    responseJsonSchema: paperSolveResponseJsonSchema,
-    temperature: 0,
+    jsonSchema: { name: 'paper_solve', schema: paperSolveResponseJsonSchema },
     maxOutputTokens: PAPER_MAX_OUTPUT_TOKENS,
+    images: [pdf],
+    timeoutMs: PAPER_BUDGET_MS,
+    deadline,
     surface: 'paper',
   });
 
@@ -135,10 +102,16 @@ export async function solvePaper({
     const item = normalizePaperItem(entry, i + 1);
     if (!item) continue;
 
-    // Layer 2, per item.
-    if (screenOutput(`${item.question} ${item.answer} ${item.hint}`, { surface: 'paper' }).tripped) {
+    if (
+      screenOutput(
+        `${item.question} ${item.answer} ${item.lightHint} ${item.strongHint} ${item.explanation}`,
+        { surface: 'paper' },
+      ).tripped
+    ) {
       item.answer = REFUSAL_PAPER_ITEM;
-      item.hint = '';
+      item.lightHint = '';
+      item.strongHint = '';
+      item.explanation = '';
     }
 
     items.push(item);

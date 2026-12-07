@@ -1,24 +1,10 @@
-/**
- * Student analytics: mastery breakdown by subject and topic, plus the most
- * frequent common errors.
- *
- * Extracted from the old `src/routes/dashboard.ts`, where it sat inline in a
- * route handler alongside its helpers.
- *
- * Mastery here is "resolved GREEN or PURPLE", which is the same signal the
- * MasteryBoard's "above the Blue line" visual uses. It is a bin-based count
- * rather than a marks-weighted accuracy, because practice attempts carry only a
- * bin and no marks — so a marks-weighted figure could not include them.
- */
-
 import type { Board, Grade } from '@cwy/db';
-import { prisma } from '@cwy/db';
+import { academicYearOfTenant, prisma } from '@cwy/db';
 import type { AnalyticsSummary, BandLevel, BinColor } from '@cwy/config';
 
 const MASTER_BINS: BinColor[] = ['GREEN', 'PURPLE'];
 const STRUGGLE_BINS: BinColor[] = ['ORANGE', 'PINK'];
 
-/** Per-paper dominant bin → band level, for the progress timeline. */
 export const DOMINANT_TO_BAND: Record<BinColor, BandLevel> = {
   GREEN: 'GREEN',
   PURPLE: 'GREEN',
@@ -27,12 +13,19 @@ export const DOMINANT_TO_BAND: Record<BinColor, BandLevel> = {
   PINK: 'ORANGE_PINK',
 };
 
+const TOPIC_FOR_ANALYTICS = {
+  id: true,
+  name: true,
+  subjectId: true,
+  conceptKey: true,
+  subject: { select: { name: true, conceptKey: true } },
+} as const;
+
 interface AnalyticsAgg {
   attempts: number;
   mastered: number;
 }
 
-/** `commonErrors` is Json, so entries may be objects or bare strings. */
 function describeError(entry: unknown): string {
   return typeof entry === 'object' && entry !== null && 'description' in entry
     ? String((entry as { description: unknown }).description)
@@ -40,22 +33,25 @@ function describeError(entry: unknown): string {
 }
 
 export async function computeAnalyticsSummary(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
 ): Promise<AnalyticsSummary> {
-  // Seed EVERY subject and topic in this board+grade at 0 attempts / 0% mastery
-  // FIRST. A brand-new student — or one who has not touched a given subject yet
-  // — must see their full curriculum at 0%, not have it silently disappear from
-  // the breakdown.
+  const year = await academicYearOfTenant(prisma, tenantId);
   const [allSubjects, allTopics] = await Promise.all([
-    prisma.subject.findMany({ where: { board, grade }, select: { id: true, name: true } }),
+    prisma.subject.findMany({
+      where: { board, grade, academicYearId: year.id },
+      select: { id: true, name: true, conceptKey: true },
+    }),
     prisma.topic.findMany({
-      where: { subject: { board, grade } },
-      select: { id: true, name: true, subjectId: true },
+      where: { subject: { board, grade, academicYearId: year.id } },
+      select: { id: true, name: true, subjectId: true, conceptKey: true },
     }),
   ]);
   const subjectNameById = new Map(allSubjects.map((s) => [s.id, s.name]));
+  const subjectByConcept = new Map(allSubjects.map((s) => [s.conceptKey, s.id]));
+  const topicByConcept = new Map(allTopics.map((t) => [t.conceptKey, t]));
 
   const bySubject = new Map<string, AnalyticsAgg>();
   const byTopic = new Map<string, AnalyticsAgg & { topicName: string; subjectId: string }>();
@@ -71,27 +67,23 @@ export async function computeAnalyticsSummary(
 
   const [examResults, practiceResults] = await Promise.all([
     prisma.questionResult.findMany({
-      where: { studentPaper: { studentId }, question: { board, grade } },
+      where: { studentPaper: { tenantId, studentId }, question: { board, grade } },
       select: {
         finalBin: true,
         question: {
           select: {
             commonErrors: true,
-            subtopic: {
-              select: { name: true, topic: { select: { id: true, name: true, subjectId: true } } },
-            },
+            subtopic: { select: { name: true, topic: { select: TOPIC_FOR_ANALYTICS } } },
           },
         },
       },
     }),
     prisma.practiceResult.findMany({
-      where: { studentId, board, grade },
+      where: { tenantId, studentId, board, grade },
       select: { bin: true, questionId: true },
     }),
   ]);
 
-  // PracticeResult has no relation to Question, so join separately for just the
-  // subset of questions actually practiced.
   const practiceQIds = [...new Set(practiceResults.map((p) => p.questionId))];
   const practiceQuestions = practiceQIds.length
     ? await prisma.question.findMany({
@@ -99,13 +91,25 @@ export async function computeAnalyticsSummary(
         select: {
           id: true,
           commonErrors: true,
-          subtopic: {
-            select: { name: true, topic: { select: { id: true, name: true, subjectId: true } } },
-          },
+          subtopic: { select: { name: true, topic: { select: TOPIC_FOR_ANALYTICS } } },
         },
       })
     : [];
   const practiceQById = new Map(practiceQuestions.map((q) => [q.id, q]));
+
+  function inYear(topic: {
+    id: string;
+    name: string;
+    subjectId: string;
+    conceptKey: string;
+    subject: { name: string; conceptKey: string };
+  }): { id: string; name: string; subjectId: string } {
+    const own = topicByConcept.get(topic.conceptKey);
+    if (own) return own;
+    const subjectId = subjectByConcept.get(topic.subject.conceptKey) ?? topic.subjectId;
+    if (!subjectNameById.has(subjectId)) subjectNameById.set(subjectId, topic.subject.name);
+    return { id: topic.id, name: topic.name, subjectId };
+  }
 
   const errorAgg = new Map<
     string,
@@ -125,9 +129,12 @@ export async function computeAnalyticsSummary(
     subject.mastered += mastered;
     bySubject.set(topic.subjectId, subject);
 
-    const topicAgg =
-      byTopic.get(topic.id) ??
-      { attempts: 0, mastered: 0, topicName: topic.name, subjectId: topic.subjectId };
+    const topicAgg = byTopic.get(topic.id) ?? {
+      attempts: 0,
+      mastered: 0,
+      topicName: topic.name,
+      subjectId: topic.subjectId,
+    };
     topicAgg.attempts += 1;
     topicAgg.mastered += mastered;
     byTopic.set(topic.id, topicAgg);
@@ -148,19 +155,17 @@ export async function computeAnalyticsSummary(
       result.finalBin,
       (result.question.commonErrors as unknown[]) ?? [],
       result.question.subtopic.name,
-      result.question.subtopic.topic,
+      inYear(result.question.subtopic.topic),
     );
   }
   for (const practice of practiceResults) {
     const question = practiceQById.get(practice.questionId);
-    // The question may have been deleted or reseeded since the attempt — skip
-    // rather than crash.
     if (!question) continue;
     record(
       practice.bin,
       (question.commonErrors as unknown[]) ?? [],
       question.subtopic.name,
-      question.subtopic.topic,
+      inYear(question.subtopic.topic),
     );
   }
 
@@ -199,7 +204,6 @@ export async function computeAnalyticsSummary(
   };
 }
 
-/** Dominant bin across a per-paper bin count, with a deterministic tie-break. */
 export function dominantBinOf(counts: Record<BinColor, number>): BinColor {
   const order: BinColor[] = ['GREEN', 'PURPLE', 'BLUE', 'ORANGE', 'PINK'];
   let dominant: BinColor = 'GREEN';
@@ -213,8 +217,8 @@ export function dominantBinOf(counts: Record<BinColor, number>): BinColor {
   return dominant;
 }
 
-/** Paper-by-paper bin counts per topic, for the progress timeline. */
 export async function computeProgressTimeline(
+  tenantId: string,
   studentId: string,
   board: Board,
   grade: Grade,
@@ -231,7 +235,7 @@ export async function computeProgressTimeline(
   }>
 > {
   const results = await prisma.questionResult.findMany({
-    where: { studentPaper: { studentId }, question: { board, grade } },
+    where: { studentPaper: { tenantId, studentId }, question: { board, grade } },
     select: {
       finalBin: true,
       studentPaperId: true,
@@ -279,14 +283,18 @@ export async function computeProgressTimeline(
   }));
 }
 
-/** Effort metrics: total hours, average session length, active days per week. */
-export async function computeEffort(studentId: string): Promise<{
+export async function computeEffort(
+  tenantId: string,
+  studentId: string,
+  board: Board,
+  grade: Grade,
+): Promise<{
   totalHours: number;
   avgSessionMin: number;
   daysPerWeek: number;
 }> {
   const sessions = await prisma.studentPaper.findMany({
-    where: { studentId },
+    where: { tenantId, studentId, paper: { board, grade } },
     select: { totalTimeOnTask: true, startedAt: true },
   });
 
@@ -294,8 +302,6 @@ export async function computeEffort(studentId: string): Promise<{
   const totalHours = Math.round((totalSeconds / 3600) * 10) / 10;
   const avgSessionMin = sessions.length ? Math.round(totalSeconds / sessions.length / 60) : 0;
 
-  // Active days per week over the observed span, floored at one week so a single
-  // day of activity does not divide by zero.
   const days = new Set(sessions.map((s) => s.startedAt.toISOString().slice(0, 10)));
   let weeks = 1;
   if (sessions.length > 1) {

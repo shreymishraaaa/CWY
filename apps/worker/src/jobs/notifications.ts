@@ -1,22 +1,6 @@
 import { Prisma, prisma, type Board, type Grade, type PrismaClient } from '@cwy/db';
-import { isoWeekKey, istDayKey, logger, type BinColor } from '@cwy/config';
+import { isInternalEmail, isoWeekKey, istDayKey, logger, type BinColor } from '@cwy/config';
 import { sendNotificationEmail, sendParentDigestEmail } from '../lib/email';
-
-/**
- * Batched notifications: daily due cards, the quarterly formula brush-up, the
- * weekly revision sheet and the parent weekly digest.
- *
- * **Delivery changed with the migration.** WhatsApp and FCM are gone, so a
- * notification is now an in-app `Notification` row plus — where an address exists
- * — an email through Resend. The parent digest emails `parentEmail` instead of
- * WhatsApping `parentPhone`.
- *
- * The idempotency mechanism is unchanged and is the important part: every job
- * CLAIMS its dedupe key by inserting the `Notification` row BEFORE dispatching.
- * A cron re-tick, a worker retry or a second worker instance all lose the race on
- * the unique index and skip. That is what makes it impossible to email the same
- * parent twice for one week.
- */
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -28,15 +12,13 @@ const MAX_SHEET_SUBTOPICS = 5;
 
 function buildDeepLink(subjectId: string, board: Board, grade: Grade): string {
   const qs = new URLSearchParams({ subject: subjectId, filter: 'due', board, grade });
-  return `/dashboard?${qs.toString()}`;
+  return `/today?${qs.toString()}`;
 }
 
-/**
- * Claim a dedupe key by inserting the row before dispatching.
- *
- * Returns null when another run already owns the key — the caller must then skip
- * dispatch entirely.
- */
+function dedupeKey(tenantId: string, ...parts: string[]): string {
+  return [tenantId, ...parts].join(':');
+}
+
 async function claimNotification(
   db: PrismaClient,
   dedupeKey: string,
@@ -48,19 +30,11 @@ async function claimNotification(
       select: { id: true },
     });
   } catch (err) {
-    // P2002 is a unique violation on dedupeKey: someone else claimed it first.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return null;
     throw err;
   }
 }
 
-/**
- * Deliver a claimed notification and record the outcome.
- *
- * IN_APP always succeeds — the row IS the notification. EMAIL is attempted only
- * when the student has an address. A send failure marks the row FAILED but never
- * throws: one bad address must not abort a batch of hundreds.
- */
 async function deliver(
   db: PrismaClient,
   claimId: string,
@@ -75,10 +49,11 @@ async function deliver(
     select: { email: true, firstName: true },
   });
 
-  if (student?.email) {
+  if (student?.email && !isInternalEmail(student.email)) {
     channels.push('EMAIL');
     try {
       await sendNotificationEmail({
+        claimId,
         to: student.email,
         firstName: student.firstName,
         subject: title,
@@ -100,14 +75,13 @@ async function deliver(
   });
 }
 
-// ───────────────────────── Daily due cards ─────────────────────────
-
 export async function processDailyDueCards(db: PrismaClient = prisma): Promise<number> {
   const cutoff = new Date(Date.now() + HOUR_MS);
 
   const dueCards = await db.taskCard.findMany({
     where: { dueDate: { lte: cutoff } },
     select: {
+      tenantId: true,
       studentId: true,
       question: {
         select: {
@@ -124,6 +98,7 @@ export async function processDailyDueCards(db: PrismaClient = prisma): Promise<n
   });
 
   interface Group {
+    tenantId: string;
     studentId: string;
     subjectId: string;
     subjectName: string;
@@ -134,10 +109,11 @@ export async function processDailyDueCards(db: PrismaClient = prisma): Promise<n
   const groups = new Map<string, Group>();
   for (const card of dueCards) {
     const topic = card.question.subtopic.topic;
-    const key = `${card.studentId}::${topic.subjectId}`;
+    const key = `${card.tenantId}::${card.studentId}::${topic.subjectId}`;
     const group =
       groups.get(key) ??
       ({
+        tenantId: card.tenantId,
         studentId: card.studentId,
         subjectId: topic.subjectId,
         subjectName: topic.subject.name,
@@ -155,11 +131,11 @@ export async function processDailyDueCards(db: PrismaClient = prisma): Promise<n
     const body = `You have ${group.count} card${group.count === 1 ? '' : 's'} due in ${group.subjectName}`;
     const deepLink = buildDeepLink(group.subjectId, group.board, group.grade);
 
-    // At most one message per student, per subject, per IST day.
     const claim = await claimNotification(
       db,
-      `daily-due:${group.studentId}:${group.subjectId}:${istDayKey()}`,
+      dedupeKey(group.tenantId, 'daily-due', group.studentId, group.subjectId, istDayKey()),
       {
+        tenantId: group.tenantId,
         studentId: group.studentId,
         subjectId: group.subjectId,
         type: 'DUE_CARDS',
@@ -180,13 +156,11 @@ export async function processDailyDueCards(db: PrismaClient = prisma): Promise<n
   return sent;
 }
 
-// ───────────────────────── Quarterly brush-up ─────────────────────────
-
 export async function processFormulaBrushup(db: PrismaClient = prisma): Promise<number> {
   const missed = await db.questionResult.findMany({
     where: { finalBin: { in: MISSED_BINS } },
     select: {
-      studentPaper: { select: { studentId: true } },
+      studentPaper: { select: { tenantId: true, studentId: true } },
       question: {
         select: { board: true, grade: true, subtopic: { select: { id: true, name: true } } },
       },
@@ -201,41 +175,45 @@ export async function processFormulaBrushup(db: PrismaClient = prisma): Promise<
   }
   const byStudent = new Map<string, Map<string, Miss>>();
   for (const result of missed) {
-    const studentId = result.studentPaper.studentId;
+    const { tenantId, studentId } = result.studentPaper;
     const subtopic = result.question.subtopic;
-    const inner = byStudent.get(studentId) ?? new Map<string, Miss>();
-    const current =
-      inner.get(subtopic.id) ??
-      {
-        name: subtopic.name,
-        count: 0,
-        board: result.question.board,
-        grade: result.question.grade,
-      };
+    const inner = byStudent.get(`${tenantId}::${studentId}`) ?? new Map<string, Miss>();
+    const current = inner.get(subtopic.id) ?? {
+      name: subtopic.name,
+      count: 0,
+      board: result.question.board,
+      grade: result.question.grade,
+    };
     current.count += 1;
     inner.set(subtopic.id, current);
-    byStudent.set(studentId, inner);
+    byStudent.set(`${tenantId}::${studentId}`, inner);
   }
 
   let sent = 0;
-  for (const [studentId, inner] of byStudent) {
+  for (const [key, inner] of byStudent) {
+    const [tenantId, studentId] = key.split('::') as [string, string];
     const top5 = [...inner.values()].sort((a, b) => b.count - a.count).slice(0, 5);
     if (top5.length === 0) continue;
     const { board, grade } = top5[0];
 
     const title = 'Quarterly formula brushup';
     const body = `Revisit your trickiest topics: ${top5.map((t) => t.name).join(', ')}`;
-    const deepLink = `/dashboard?filter=brushup&board=${board}&grade=${grade}`;
+    const deepLink = `/today?filter=brushup&board=${board}&grade=${grade}`;
 
-    const claim = await claimNotification(db, `formula-brushup:${studentId}:${istDayKey()}`, {
-      studentId,
-      type: 'FORMULA_BRUSHUP',
-      title,
-      body,
-      deepLink,
-      board,
-      grade,
-    });
+    const claim = await claimNotification(
+      db,
+      dedupeKey(tenantId, 'formula-brushup', studentId, istDayKey()),
+      {
+        tenantId,
+        studentId,
+        type: 'FORMULA_BRUSHUP',
+        title,
+        body,
+        deepLink,
+        board,
+        grade,
+      },
+    );
     if (!claim) continue;
 
     await deliver(db, claim.id, studentId, { title, body, deepLink });
@@ -245,12 +223,6 @@ export async function processFormulaBrushup(db: PrismaClient = prisma): Promise<
   logger.info('Formula-brushup notifications sent', { students: sent });
   return sent;
 }
-
-// ───────────────────────── Weekly revision sheet ─────────────────────────
-//
-// The same "what has this student struggled with" shape as the brush-up, scoped to
-// the last seven days so each week's sheet is genuinely fresh, and persisted as a
-// WeeklySheet row so the content outlives the notification banner.
 
 function describeErrors(errors: unknown[]): string[] {
   return [
@@ -266,7 +238,6 @@ function describeErrors(errors: unknown[]): string[] {
   ];
 }
 
-/** Best-effort single-line rendering of a worked-example blob. */
 function renderWorkedExample(example: unknown): string | undefined {
   if (typeof example !== 'object' || example === null) return undefined;
   const entry = example as { step?: unknown; explanation?: unknown };
@@ -301,7 +272,7 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
     db.questionResult.findMany({
       where: { finalBin: { in: MISSED_BINS }, createdAt: { gte: cutoff } },
       select: {
-        studentPaper: { select: { studentId: true } },
+        studentPaper: { select: { tenantId: true, studentId: true } },
         question: {
           select: {
             board: true,
@@ -316,11 +287,10 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
     }),
     db.practiceResult.findMany({
       where: { bin: { in: MISSED_BINS }, createdAt: { gte: cutoff } },
-      select: { studentId: true, questionId: true },
+      select: { tenantId: true, studentId: true, questionId: true },
     }),
   ]);
 
-  // PracticeResult has no relation to Question, so join separately.
   const practiceQIds = [...new Set(practiceMisses.map((p) => p.questionId))];
   const practiceQuestions = practiceQIds.length
     ? await db.question.findMany({
@@ -341,6 +311,7 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
   const byStudent = new Map<string, Map<string, SheetSubtopicAgg>>();
 
   function record(
+    tenantId: string,
     studentId: string,
     subtopic: { id: string; name: string },
     board: Board,
@@ -349,7 +320,7 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
     commonErrors: unknown,
     workedExamples: unknown,
   ): void {
-    const inner = byStudent.get(studentId) ?? new Map<string, SheetSubtopicAgg>();
+    const inner = byStudent.get(`${tenantId}::${studentId}`) ?? new Map<string, SheetSubtopicAgg>();
     const current =
       inner.get(subtopic.id) ??
       ({
@@ -376,11 +347,12 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
     }
 
     inner.set(subtopic.id, current);
-    byStudent.set(studentId, inner);
+    byStudent.set(`${tenantId}::${studentId}`, inner);
   }
 
   for (const miss of examMisses) {
     record(
+      miss.studentPaper.tenantId,
       miss.studentPaper.studentId,
       miss.question.subtopic,
       miss.question.board,
@@ -394,6 +366,7 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
     const question = practiceQById.get(miss.questionId);
     if (!question) continue;
     record(
+      miss.tenantId,
       miss.studentId,
       question.subtopic,
       question.board,
@@ -407,7 +380,8 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
   const weekKey = isoWeekKey();
   let sent = 0;
 
-  for (const [studentId, inner] of byStudent) {
+  for (const [key, inner] of byStudent) {
+    const [tenantId, studentId] = key.split('::') as [string, string];
     const top = [...inner.entries()]
       .sort((a, b) => b[1].count - a[1].count)
       .slice(0, MAX_SHEET_SUBTOPICS);
@@ -422,11 +396,10 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
       workedExample: agg.workedExample,
     }));
 
-    // One sheet per student per ISO week: a mid-week re-run replaces it rather
-    // than stacking duplicates.
     await db.weeklySheet.upsert({
-      where: { studentId_weekKey: { studentId, weekKey } },
+      where: { tenantId_studentId_weekKey: { tenantId, studentId, weekKey } },
       create: {
+        tenantId,
         studentId,
         board,
         grade,
@@ -441,18 +414,22 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
 
     const title = 'Your weekly revision sheet';
     const body = `Formulas and common errors for: ${sections.map((s) => s.subtopicName).join(', ')}`;
-    const deepLink = `/sheets/${weekKey}`;
+    const deepLink = `/practice/weekly-sheet/${weekKey}`;
 
-    const claim = await claimNotification(db, `weekly-sheet:${studentId}:${weekKey}`, {
-      studentId,
-      // Reuses the brush-up type: same theme, different cadence.
-      type: 'FORMULA_BRUSHUP',
-      title,
-      body,
-      deepLink,
-      board,
-      grade,
-    });
+    const claim = await claimNotification(
+      db,
+      dedupeKey(tenantId, 'weekly-sheet', studentId, weekKey),
+      {
+        tenantId,
+        studentId,
+        type: 'FORMULA_BRUSHUP',
+        title,
+        body,
+        deepLink,
+        board,
+        grade,
+      },
+    );
     if (!claim) continue;
 
     await deliver(db, claim.id, studentId, { title, body, deepLink });
@@ -463,53 +440,56 @@ export async function processWeeklySheets(db: PrismaClient = prisma): Promise<nu
   return sent;
 }
 
-// ───────────────────────── Parent weekly digest ─────────────────────────
-//
-// A growth-framed weekly summary for the parent: streak, time practised, concepts
-// mastered. Deliberately NO marks or scores — that distinction from the
-// teacher-only PTM report is a product decision, not an oversight.
-
 export async function processParentDigest(db: PrismaClient = prisma): Promise<number> {
   const cutoff = new Date(Date.now() - WEEK_MS);
 
-  // Only students whose parent can actually be reached.
-  const students = await db.user.findMany({
+  const memberships = await db.tenantMembership.findMany({
     where: {
-      parentEmail: { not: null },
-      board: { not: null },
-      grade: { not: null },
       role: 'STUDENT',
+      status: 'ACTIVE',
+      tenant: { status: 'ACTIVE' },
+      user: { parentEmail: { not: null } },
+      studentProfile: { isNot: null },
     },
-    select: { id: true, firstName: true, lastName: true, parentEmail: true, board: true, grade: true },
+    select: {
+      tenantId: true,
+      user: { select: { id: true, firstName: true, lastName: true, parentEmail: true } },
+      studentProfile: { select: { board: true, grade: true } },
+    },
   });
 
   let sent = 0;
-  for (const student of students) {
+  for (const membership of memberships) {
+    const student = membership.user;
+    const profile = membership.studentProfile;
     const parentEmail = student.parentEmail;
-    if (!parentEmail || !student.board || !student.grade) continue;
+    const tenantId = membership.tenantId;
+    if (!parentEmail || !profile) continue;
+    const { board, grade } = profile;
 
     const [sessions, mastered, garden] = await Promise.all([
       db.studentPaper.findMany({
-        where: { studentId: student.id, startedAt: { gte: cutoff } },
+        where: { tenantId, studentId: student.id, startedAt: { gte: cutoff } },
         select: { totalTimeOnTask: true },
       }),
       db.questionResult.findMany({
         where: {
-          studentPaper: { studentId: student.id },
+          studentPaper: { tenantId, studentId: student.id },
           finalBin: { in: MASTERY_BINS },
           createdAt: { gte: cutoff },
         },
         select: { question: { select: { subtopic: { select: { name: true } } } } },
       }),
-      db.gardenState.findUnique({ where: { studentId: student.id }, select: { streak: true } }),
+      db.gardenState.findUnique({
+        where: { tenantId_studentId: { tenantId, studentId: student.id } },
+        select: { streak: true },
+      }),
     ]);
 
     const totalSeconds = sessions.reduce((acc, s) => acc + s.totalTimeOnTask, 0);
     const hours = Math.round((totalSeconds / 3600) * 10) / 10;
     const streak = garden?.streak ?? 0;
 
-    // Skip a silent week: there is nothing encouraging to say, and a digest
-    // reporting zeros is just spam.
     if (sessions.length === 0 && mastered.length === 0 && streak === 0) continue;
 
     const topTopics = [...new Set(mastered.map((m) => m.question.subtopic.name))].slice(0, 3);
@@ -524,23 +504,28 @@ export async function processParentDigest(db: PrismaClient = prisma): Promise<nu
       'Keep cheering them on — small daily wins add up.',
     ];
     const body = lines.join('\n');
-    const deepLink = `/progress?board=${student.board}&grade=${student.grade}`;
+    const deepLink = `/progress?board=${board}&grade=${grade}`;
 
-    // Claim first, send second: a re-run can never email a parent twice.
-    const claim = await claimNotification(db, `parent-digest:${student.id}:${istDayKey()}`, {
-      studentId: student.id,
-      type: 'PARENT_DIGEST',
-      title: 'Weekly progress',
-      body,
-      deepLink,
-      board: student.board,
-      grade: student.grade,
-    });
+    const claim = await claimNotification(
+      db,
+      dedupeKey(tenantId, 'parent-digest', student.id, istDayKey()),
+      {
+        tenantId,
+        studentId: student.id,
+        type: 'PARENT_DIGEST',
+        title: 'Weekly progress',
+        body,
+        deepLink,
+        board,
+        grade,
+      },
+    );
     if (!claim) continue;
 
     let failed = false;
     try {
       await sendParentDigestEmail({
+        claimId: claim.id,
         to: parentEmail,
         studentFirstName: who,
         lines: lines.slice(1),

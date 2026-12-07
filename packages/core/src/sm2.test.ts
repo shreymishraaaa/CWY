@@ -1,19 +1,3 @@
-/**
- * SM-2 parity suite: initial, review progression, failed recall, EF floor.
- *
- * Every golden value here is ported from `ai-service/tests/test_sm2.py`, which
- * was the only test coverage the algorithm had in the old codebase. Because the
- * scheduler existed twice (Python and an untested TypeScript mirror) and now
- * exists once, these numbers are what prove the surviving implementation matches
- * the one that was actually verified.
- *
- * Note on rounding: Python's `round()` is banker's rounding and `Math.round` is
- * not, so the two can disagree at exact `.5` boundaries. The interval ladder
- * below (1 / 6 / 15 / 38) happens to agree — 6×2.5=15 and 15×2.5=37.5 rounds to
- * 38 either way — but it is pinned here precisely so a future change to the ease
- * factor cannot quietly move an interval.
- */
-
 import { describe, expect, it } from 'vitest';
 import {
   BIN_QUALITY,
@@ -28,8 +12,6 @@ import {
 
 const NOW = new Date('2026-06-06T00:00:00.000Z');
 const day = (iso: string): Date => new Date(iso);
-
-// ───────────────────────── bin → quality ─────────────────────────
 
 describe('qualityFromBin', () => {
   it.each([
@@ -51,8 +33,6 @@ describe('qualityFromBin', () => {
   });
 });
 
-// ───────────────────────── ease factor ─────────────────────────
-
 describe('updateEaseFactor', () => {
   it('increases on q=5 (delta = +0.1)', () => {
     expect(updateEaseFactor(2.5, 5)).toBeCloseTo(2.6, 10);
@@ -73,12 +53,9 @@ describe('updateEaseFactor', () => {
   });
 
   it('clamps a computed sub-floor value from a low start', () => {
-    // q=0 from 1.4 would compute below 1.3.
     expect(updateEaseFactor(1.4, 0)).toBe(MIN_EASE);
   });
 });
-
-// ───────────────────────── intervals ─────────────────────────
 
 describe('computeInterval', () => {
   it('is one day for the first review', () => {
@@ -101,8 +78,6 @@ describe('computeInterval', () => {
     expect(computeInterval(0, 2.5)).toBe(1);
   });
 });
-
-// ───────────────────────── scheduleCard ─────────────────────────
 
 describe('scheduleCard', () => {
   it('schedules an initial GREEN card', () => {
@@ -143,7 +118,6 @@ describe('scheduleCard', () => {
     });
     expect(out.newReviewCount).toBe(0);
     expect(out.intervalDays).toBe(1);
-    // 2.0 + (-0.8) = 1.2, floored to 1.3.
     expect(out.newEaseFactor).toBe(MIN_EASE);
     expect(out.newDueDate).toEqual(day('2026-06-07T00:00:00.000Z'));
   });
@@ -175,8 +149,6 @@ describe('scheduleCard', () => {
   });
 });
 
-// ───────────────────────── batch ─────────────────────────
-
 describe('scheduleBatch', () => {
   it('preserves order and ids', () => {
     const out = scheduleBatch(
@@ -187,7 +159,7 @@ describe('scheduleBatch', () => {
       NOW,
     );
     expect(out.map((u) => u.taskCardId)).toEqual(['a', 'b']);
-    expect(out[1].newReviewCount).toBe(0); // PINK reset
+    expect(out[1].newReviewCount).toBe(0);
   });
 
   it('applies defaults when ease factor and review count are missing', () => {

@@ -1,0 +1,81 @@
+@import '../../../web/src/styles/globals.css';
+
+@source '../../../web/src';
+@source '../';
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  @page portrait-sheet {
+    size: portrait;
+    margin: 14mm;
+  }
+
+  body:has(> #cwy-print-paper) #root,
+  body:has(> #cwy-print-omr) #root {
+    display: none;
+  }
+
+  #cwy-print-paper,
+  #cwy-print-omr {
+    page: portrait-sheet;
+  }
+
+  #root > * {
+    visibility: hidden;
+  }
+
+  #cwy-mastery-sheet,
+  #cwy-mastery-sheet *,
+  #cwy-class-action-plan,
+  #cwy-class-action-plan *,
+  #cwy-student-action-plan,
+  #cwy-student-action-plan *,
+  #cwy-ptm-report,
+  #cwy-ptm-report * {
+    visibility: visible;
+  }
+
+  #cwy-mastery-sheet,
+  #cwy-class-action-plan,
+  #cwy-student-action-plan,
+  #cwy-ptm-report {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  #cwy-mastery-sheet .overflow-x-auto,
+  #cwy-class-action-plan .overflow-x-auto,
+  #cwy-student-action-plan .overflow-x-auto,
+  #cwy-ptm-report .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  #cwy-mastery-sheet table,
+  #cwy-class-action-plan table,
+  #cwy-student-action-plan table {
+    width: 100% !important;
+    font-size: 9px;
+  }
+
+  #cwy-mastery-sheet th,
+  #cwy-mastery-sheet td,
+  #cwy-class-action-plan th,
+  #cwy-class-action-plan td,
+  #cwy-student-action-plan th,
+  #cwy-student-action-plan td {
+    position: static !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  #cwy-class-action-plan > div,
+  #cwy-student-action-plan > div {
+    break-inside: avoid;
+  }
+}

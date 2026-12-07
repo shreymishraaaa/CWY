@@ -1,0 +1,90 @@
+import { prisma } from '@cwy/db';
+import { finalizeAttempt } from './finalizeAttempt';
+
+export async function resolveAnswerReview(tenantId: string, attemptId: string) {
+  return prisma.$transaction(async (tx) => {
+    const attempt = await tx.attempt.findFirst({
+      where: { id: attemptId, studentPaper: { tenantId } },
+      include: {
+        studentPaper: {
+          select: {
+            id: true,
+            tenantId: true,
+            studentId: true,
+            paperId: true,
+            journey: true,
+            paper: { select: { board: true, grade: true } },
+          },
+        },
+      },
+    });
+    if (!attempt) throw new Error('Review not found in this tenant');
+    if (!attempt.teacherBin || !attempt.reviewReason) throw new Error('No teacher decision saved');
+
+    const claimed = await tx.attempt.updateMany({
+      where: { id: attemptId, reviewedAt: null, isCorrect: null },
+      data: { reviewedAt: new Date() },
+    });
+    const key = { studentPaperId: attempt.studentPaperId, questionId: attempt.questionId };
+    let result = await tx.questionResult.findUnique({ where: { studentPaperId_questionId: key } });
+    if (claimed.count === 0) {
+      if (!result) throw new Error('Completed review has no result');
+    } else {
+      if (result) throw new Error('Question already has a result');
+      const question = await tx.question.findUniqueOrThrow({
+        where: { id: attempt.questionId },
+        select: { allocatedSeconds: true, maxMarks: true },
+      });
+      await finalizeAttempt(
+        {
+          tenantId,
+          ...key,
+          studentId: attempt.studentPaper.studentId,
+          attemptIndex: attempt.attemptIndex,
+          isCorrect: attempt.teacherBin !== 'PINK',
+          secondsTaken: attempt.secondsTaken,
+          answerMethod: attempt.answerMethod,
+          submittedAnswer: attempt.submittedAnswer,
+          gradedBy: 'human',
+          journey: attempt.studentPaper.journey,
+          allocatedSeconds: question.allocatedSeconds,
+          maxMarks: question.maxMarks,
+          teacherBin: attempt.teacherBin,
+          teacherMarks: attempt.teacherMarks,
+          markedById: attempt.reviewedById,
+        },
+        tx,
+      );
+      result = await tx.questionResult.findUniqueOrThrow({
+        where: { studentPaperId_questionId: key },
+      });
+    }
+    return { result, session: attempt.studentPaper };
+  });
+}
+
+export async function setQuestionMarks(input: {
+  tenantId: string;
+  studentPaperId: string;
+  questionId: string;
+  marks: number;
+  teacherId: string;
+}) {
+  const changed = await prisma.questionResult.updateMany({
+    where: {
+      studentPaperId: input.studentPaperId,
+      questionId: input.questionId,
+      studentPaper: { tenantId: input.tenantId },
+    },
+    data: { earnedMarks: input.marks, markedById: input.teacherId, markedAt: new Date() },
+  });
+  if (changed.count === 0) return null;
+  return prisma.questionResult.findUniqueOrThrow({
+    where: {
+      studentPaperId_questionId: {
+        studentPaperId: input.studentPaperId,
+        questionId: input.questionId,
+      },
+    },
+  });
+}

@@ -1,24 +1,16 @@
-/**
- * Sign up (/signup) — email, password, confirm password. Nothing else.
- *
- * Everything about the person (name, school, board, grade) is asked for AFTER
- * the email is confirmed, in /onboarding. Keeping this form to three fields is
- * deliberate: a student who abandons a long form has given us an unverified
- * address and nothing to show for it, while one who gets past this screen is
- * already signed in and can be walked through the rest.
- *
- * POST /api/v1/auth/register creates the Keycloak account, signs it in, and
- * emails the first 6-digit code, so the next screen is /verify-email with the
- * code already on its way.
- */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ds';
-import { AUTH_BUTTON_STYLE, AuthError, AuthHeading, AuthLayout, TextField } from '@/components/auth/AuthLayout';
+import {
+  AUTH_BUTTON_STYLE,
+  AuthError,
+  AuthHeading,
+  AuthLayout,
+  TextField,
+} from '@/components/auth/AuthLayout';
+import { passwordProblem } from '@cwy/config/contracts';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { signUp } from '@/lib/session';
-
-/** Mirrors the realm password policy so the common failures never round-trip. */
-const MIN_PASSWORD_LENGTH = 10;
 
 export function SignupPage() {
   const navigate = useNavigate();
@@ -27,20 +19,12 @@ export function SignupPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Field errors appear only after a submit attempt: flagging "too short" while
-  // someone is still typing their tenth character is just nagging.
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
-  const passwordError =
-    password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-      ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
-      : '';
+  const problem = passwordProblem(password);
+  const passwordError = password.length > 0 && problem ? problem : '';
   const confirmError = confirm.length > 0 && confirm !== password ? 'Passwords do not match.' : '';
-  const canSubmit =
-    email.trim().length > 3 &&
-    password.length >= MIN_PASSWORD_LENGTH &&
-    confirm === password &&
-    !busy;
+  const canSubmit = email.trim().length > 3 && !problem && confirm === password && !busy;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -78,22 +62,25 @@ export function SignupPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={busy}
-          hint="We'll send a 6-digit code here to confirm it's yours."
+          hint="We'll send a link here to confirm it's yours."
         />
 
-        <TextField
-          label="Password"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          required
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          disabled={busy}
-          error={showFieldErrors ? passwordError : ''}
-          hint={`At least ${MIN_PASSWORD_LENGTH} characters, and not your email address.`}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <TextField
+            label="Password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            required
+            placeholder="Choose a password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={busy}
+            error={showFieldErrors ? passwordError : ''}
+            hint="Not your email address. A few words with a symbol are easy to remember."
+          />
+          <PasswordStrengthMeter password={password} avoid={[email.split('@')[0] ?? '']} />
+        </div>
 
         <TextField
           label="Confirm password"
@@ -114,7 +101,10 @@ export function SignupPage() {
 
         <p className="text-center text-sm text-ink-soft">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-forest underline-offset-2 hover:underline">
+          <Link
+            to="/login"
+            className="font-semibold text-forest underline-offset-2 hover:underline"
+          >
             Sign in
           </Link>
         </p>

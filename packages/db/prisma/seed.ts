@@ -1,66 +1,24 @@
-/**
- * CWY content seed — Mathematics curriculum + empty subject shells
- * (Class 10 & 12 · CBSE & ICSE/ISC).
- *
- * 1. Ensures the 7 supported teacher subjects exist per (board, grade) —
- *    Mathematics, Physics, Chemistry, Biology, AI, Computer Science, Science.
- *    Teacher-published papers hang off these; the seed never deletes them.
- * 2. Builds the Maths subject → chapter (topic) → subtopic tree from
- *    `curriculum.ts`.
- * 3. Loads the fully-detailed, TAGGED question bank from `prisma/data/math-*.json`
- *    (real questions: prompt, worked solution, marks, difficulty, tags, board
- *    years, marking scheme, common errors) and one EXAM paper per subject.
- * 4. Layers the flagship hand-authored Grade-10 CBSE Maths demo on top
- *    (`paper_cbse10_mock1`, scaffold levels).
- * 5. Seeds past-year board papers (PYQ) from `prisma/data/pyq/`.
- *
- * Idempotent: stable IDs + upserts, safe to re-run.
- *
- * Dev *accounts* are created separately by `apps/api` (`pnpm seed:users`), which
- * runs the real Better Auth signup path so credentials hash correctly. Run that
- * first — `pnpm seed` at the root does both in order.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  Board,
-  Difficulty,
-  Grade,
-  PaperMode,
-  QuestionType,
-  TimerMode,
-  prisma,
-} from '../src/index';
+import { Difficulty, PaperMode, QuestionType, TimerMode, prisma } from '../src/index';
 import { CURRICULUM, type SeedCurriculum } from './curriculum';
+import { seedYear, syncEverySubject } from './syllabus/sync';
+import { offerFullCurriculum } from '../src/offerings';
+import {
+  FIRST_PARTY_TENANT_SLUG,
+  classroomCode,
+  classroomName,
+  curriculumSlug,
+  type Board,
+  type Grade,
+} from '@cwy/config';
+import { isEnabledQuestionType, timerModeForPaper } from '@cwy/config/contracts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * `Paper.createdBy` is an audit stamp with no foreign key, so seeded content
- * does not require a user row. When the dev teacher exists (because
- * `seed:users` ran first) we stamp their real id, which is what makes
- * teacherTeachesStudent() resolve for seeded papers in local development.
- */
-const DEV_TEACHER_EMAIL = 'teacher@cwy.local';
-const FALLBACK_CREATED_BY = 'tch_dev_001';
+const SEED_CREATED_BY = 'tch_dev_001';
 
-async function resolveCreatedBy(): Promise<string> {
-  const teacher = await prisma.user.findUnique({
-    where: { email: DEV_TEACHER_EMAIL },
-    select: { id: true },
-  });
-  if (!teacher) {
-    console.warn(
-      `  ! no ${DEV_TEACHER_EMAIL} user — stamping Paper.createdBy as "${FALLBACK_CREATED_BY}".\n` +
-        '    Run `pnpm seed:users` first (or `pnpm seed` at the root) for a usable dev teacher.',
-    );
-    return FALLBACK_CREATED_BY;
-  }
-  return teacher.id;
-}
-
-// ── ID helpers (deterministic) ──
 const slug = (s: string): string =>
   s
     .toLowerCase()
@@ -68,21 +26,9 @@ const slug = (s: string): string =>
     .replace(/(^_|_$)/g, '') || 'x';
 const keyFor = (c: SeedCurriculum, subjectName: string): string =>
   `${c.board.toLowerCase()}_${c.grade.toLowerCase()}_${slug(subjectName)}`;
-const topicId = (key: string, ti: number): string => `top_${key}_${ti}`;
-const subtopicId = (key: string, ti: number, si: number): string => `sub_${key}_${ti}_${si}`;
-
-function resolveSubtopicId(
-  board: Board,
-  grade: Grade,
-  subject: string,
-  topic: string,
-  subtopic: string,
-): string {
-  const c = CURRICULUM.find((x) => x.board === board && x.grade === grade)!;
-  const s = c.subjects.find((x) => x.name === subject)!;
-  const ti = s.topics.findIndex((x) => x.name === topic);
-  const si = s.topics[ti].subtopics.findIndex((x) => x === subtopic);
-  return subtopicId(keyFor(c, subject), ti, si);
+interface CurriculumAnchor {
+  id: string;
+  conceptKey: string;
 }
 
 async function inChunks<T>(
@@ -95,7 +41,6 @@ async function inChunks<T>(
   }
 }
 
-// ── Authored question-bank JSON shape (prisma/data/math-*.json) ──
 interface BankQuestion {
   chapter: string;
   subtopic: string;
@@ -115,10 +60,6 @@ interface BankQuestion {
   workedExamples?: unknown[];
   markingScheme?: string;
   commonErrors?: unknown[];
-  /**
-   * Source dataset id (enriched parent questions). Surfaced as an `sq:<id>` tag
-   * so companion practice MCQs (tagged `seed:<id>`) can resolve to their parent.
-   */
   sourceId?: string;
 }
 interface Bank {
@@ -137,23 +78,124 @@ const asDifficulty = (d?: string): Difficulty | null =>
 const asCommonErrors = (e?: unknown[]): unknown[] =>
   (e ?? []).map((x) => (typeof x === 'string' ? { description: x, weight: 1 } : x));
 
-/** Build a name → subtopicId lookup (and chapter → first-subtopic fallback). */
-function subtopicLookup(
-  c: SeedCurriculum,
-  subjectName: string,
-): { exact: Map<string, string>; firstOfChapter: Map<string, string> } {
-  const key = keyFor(c, subjectName);
-  const s = c.subjects.find((x) => x.name === subjectName)!;
-  const exact = new Map<string, string>();
-  const firstOfChapter = new Map<string, string>();
-  s.topics.forEach((t, ti) => {
-    firstOfChapter.set(t.name, subtopicId(key, ti, 0));
-    t.subtopics.forEach((st, si) => exact.set(`${t.name}||${st}`, subtopicId(key, ti, si)));
+async function loadAnchors(subjectId: string): Promise<{
+  exact: Map<string, CurriculumAnchor>;
+  firstOfChapter: Map<string, CurriculumAnchor>;
+}> {
+  const rows = await prisma.subTopic.findMany({
+    where: { topic: { subjectId } },
+    orderBy: [{ topic: { order: 'asc' } }, { order: 'asc' }],
+    select: {
+      id: true,
+      slug: true,
+      conceptKey: true,
+      topic: { select: { slug: true } },
+    },
   });
+
+  const exact = new Map<string, CurriculumAnchor>();
+  const firstOfChapter = new Map<string, CurriculumAnchor>();
+  for (const row of rows) {
+    const anchor = { id: row.id, conceptKey: row.conceptKey };
+    exact.set(`${row.topic.slug}||${row.slug}`, anchor);
+    if (!firstOfChapter.has(row.topic.slug)) firstOfChapter.set(row.topic.slug, anchor);
+  }
   return { exact, firstOfChapter };
 }
 
-// ── Past-year board papers (PYQ): prisma/data/pyq/<board>-<grade>-<range>.json ──
+function anchorFor(
+  lookup: { exact: Map<string, CurriculumAnchor>; firstOfChapter: Map<string, CurriculumAnchor> },
+  chapter: string,
+  subtopic: string,
+): CurriculumAnchor | undefined {
+  const chapterSlug = curriculumSlug(chapter);
+  return (
+    lookup.exact.get(`${chapterSlug}||${curriculumSlug(subtopic)}`) ??
+    lookup.firstOfChapter.get(chapterSlug)
+  );
+}
+
+interface DevCohort {
+  board: Board;
+  grade: Grade;
+  sections: (string | null)[];
+}
+
+const TENANT_SETUP: { slug: string; cohorts: DevCohort[] }[] = [
+  {
+    slug: FIRST_PARTY_TENANT_SLUG,
+    cohorts: [
+      { board: 'CBSE', grade: 'TEN', sections: [null] },
+      { board: 'CBSE', grade: 'TWELVE', sections: [null] },
+      { board: 'ICSE', grade: 'TEN', sections: [null] },
+      { board: 'ICSE', grade: 'TWELVE', sections: [null] },
+    ],
+  },
+];
+
+async function seedTenantSetup(year: { id: string; slug: string }): Promise<void> {
+  for (const setup of TENANT_SETUP) {
+    const tenant = await prisma.tenant.findUnique({
+      where: { slug: setup.slug },
+      select: { id: true, name: true },
+    });
+    if (!tenant) {
+      console.warn(`  ! no tenant "${setup.slug}" yet — start the API once, then re-run.`);
+      continue;
+    }
+
+    await offerFullCurriculum(prisma, tenant.id, year.id, [
+      ...new Set(setup.cohorts.map((cohort) => cohort.board)),
+    ]);
+
+    for (const cohort of setup.cohorts) {
+      for (const section of cohort.sections) {
+        const code = classroomCode(cohort.board, cohort.grade, section);
+        const classroom = await prisma.classroom.upsert({
+          where: {
+            tenantId_academicYearId_code: {
+              tenantId: tenant.id,
+              academicYearId: year.id,
+              code,
+            },
+          },
+          create: {
+            tenantId: tenant.id,
+            academicYearId: year.id,
+            code,
+            name: classroomName(cohort.board, cohort.grade, section),
+            board: cohort.board,
+            grade: cohort.grade,
+            section,
+          },
+          update: {},
+          select: { id: true },
+        });
+
+        if (section === cohort.sections[0]) {
+          const students = await prisma.tenantMembership.findMany({
+            where: {
+              tenantId: tenant.id,
+              role: 'STUDENT',
+              studentProfile: { board: cohort.board, grade: cohort.grade },
+            },
+            select: { id: true },
+          });
+          await prisma.classroomEnrollment.createMany({
+            data: students.map((student) => ({
+              classroomId: classroom.id,
+              membershipId: student.id,
+              tenantId: tenant.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+    }
+    console.log(`  ${setup.slug}: ${setup.cohorts.length} cohort(s) offered.`);
+  }
+}
+
 interface PyqYear {
   year: number;
   questions: BankQuestion[];
@@ -176,20 +218,16 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
   for (const c of CURRICULUM) {
     const s = c.subjects[0];
     const key = keyFor(c, s.name);
-    const subject = await prisma.subject.findUniqueOrThrow({
-      where: { name_board_grade: { name: s.name, board: c.board, grade: c.grade } },
-    });
-    const { exact, firstOfChapter } = subtopicLookup(c, s.name);
+    const subject = await findSubject(c.board, c.grade, s.name);
+    const lookup = await loadAnchors(subject.id);
     const prefix = `${c.board.toLowerCase()}-${c.grade.toLowerCase()}-`;
     const files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith('.json'));
     if (files.length === 0) continue;
 
-    // Idempotency: drop prior PYQ questions for this board·grade before re-inserting.
     await prisma.question.deleteMany({ where: { id: { startsWith: `qy_${key}_` } } });
 
-    const gradeLabel = c.grade === Grade.TEN ? '10' : '12';
-    const boardLabel =
-      c.board === Board.ICSE && c.grade === Grade.TWELVE ? 'ISC' : (c.board as string);
+    const gradeLabel = c.grade === 'TEN' ? '10' : '12';
+    const boardLabel = c.board === 'ICSE' && c.grade === 'TWELVE' ? 'ISC' : (c.board as string);
 
     for (const f of files) {
       const bank = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as PyqBank;
@@ -197,13 +235,14 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
         const year = yr.year;
         const rows = yr.questions
           .map((q, i) => {
-            const subId = exact.get(`${q.chapter}||${q.subtopic}`) ?? firstOfChapter.get(q.chapter);
-            if (!subId) return null;
+            const anchor = anchorFor(lookup, q.chapter, q.subtopic);
+            if (!anchor) return null;
             const type = asQuestionType(q.type);
             return {
               id: `qy_${key}_${year}_${i}`,
               data: {
-                subtopicId: subId,
+                subtopicId: anchor.id,
+                conceptKey: anchor.conceptKey,
                 board: c.board,
                 grade: c.grade,
                 type,
@@ -228,17 +267,33 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
           .filter((r): r is NonNullable<typeof r> => r !== null);
 
         await inChunks(rows, 25, (r) =>
-          prisma.question.upsert({ where: { id: r.id }, update: r.data, create: { id: r.id, ...r.data } }),
+          prisma.question.upsert({
+            where: { id: r.id },
+            update: r.data,
+            create: { id: r.id, ...r.data },
+          }),
         );
         nQ += rows.length;
 
-        const qids = rows.map((r) => r.id);
+        const deliverable = rows.filter((r) => isEnabledQuestionType(r.data.type));
+        if (deliverable.length === 0) continue;
+        const qids = deliverable.map((r) => r.id);
         const title = `${boardLabel} Class ${gradeLabel} Mathematics — ${year}`;
-        const totalMarks = rows.reduce((a, r) => a + (r.data.maxMarks as number), 0);
-        const totalSeconds = rows.reduce((a, r) => a + (r.data.allocatedSeconds as number), 0);
+        const totalMarks = deliverable.reduce((a, r) => a + (r.data.maxMarks as number), 0);
+        const totalSeconds = deliverable.reduce(
+          (a, r) => a + (r.data.allocatedSeconds as number),
+          0,
+        );
         await prisma.paper.upsert({
           where: { id: `pyq_${key}_${year}` },
-          update: { title, questionIds: qids, totalMarks, totalSeconds, examYear: year },
+          update: {
+            title,
+            questionIds: qids,
+            totalMarks,
+            totalSeconds,
+            examYear: year,
+            timerMode: timerModeForPaper({ examYear: year }),
+          },
           create: {
             id: `pyq_${key}_${year}`,
             title,
@@ -248,7 +303,7 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
             questionIds: qids,
             totalMarks,
             totalSeconds,
-            timerMode: TimerMode.ADVISORY,
+            timerMode: timerModeForPaper({ examYear: year }),
             mode: PaperMode.EXAM,
             examYear: year,
             createdBy,
@@ -261,38 +316,13 @@ async function seedPyq(createdBy: string): Promise<{ papers: number; questions: 
   return { papers: nP, questions: nQ };
 }
 
-/**
- * The supported teacher-subject shells. Every subject exists per (board, grade)
- * so a labelled teacher can upload and publish into it even before any
- * curriculum is authored for it. Teacher-published content lives under these
- * rows — NEVER delete them from the seed.
- */
-const SUBJECT_SHELLS = [
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'AI',
-  'Computer Science',
-  'Science',
-];
-
-async function seedSubjectShells(): Promise<number> {
-  let n = 0;
-  for (const c of CURRICULUM) {
-    for (const name of SUBJECT_SHELLS) {
-      await prisma.subject.upsert({
-        where: { name_board_grade: { name, board: c.board, grade: c.grade } },
-        update: {},
-        create: { name, board: c.board, grade: c.grade, languageCode: 'en' },
-      });
-      n++;
-    }
-  }
-  return n;
+async function findSubject(board: Board, grade: Grade, name: string): Promise<{ id: string }> {
+  return prisma.subject.findFirstOrThrow({
+    where: { board, grade, slug: curriculumSlug(name), academicYear: { isActive: true } },
+    select: { id: true },
+  });
 }
 
-// ── Flagship hand-authored content: Grade 10 · CBSE · Mathematics ──
 interface FlagshipQuestion {
   id: string;
   topic: string;
@@ -458,18 +488,18 @@ const FLAGSHIP_PAPER = {
 };
 
 async function seedFlagship(createdBy: string): Promise<void> {
-  const cbse10MathId = (
-    await prisma.subject.findUniqueOrThrow({
-      where: { name_board_grade: { name: 'Mathematics', board: Board.CBSE, grade: Grade.TEN } },
-    })
-  ).id;
+  const cbse10Math = await findSubject('CBSE', 'TEN', 'Mathematics');
+  const cbse10MathId = cbse10Math.id;
+  const lookup = await loadAnchors(cbse10MathId);
 
   for (const q of FLAGSHIP) {
-    const subId = resolveSubtopicId(Board.CBSE, Grade.TEN, 'Mathematics', q.topic, q.subtopic);
+    const anchor = anchorFor(lookup, q.topic, q.subtopic);
+    if (!anchor) throw new Error(`Flagship question ${q.id} has no chapter: ${q.topic}`);
     const data = {
-      subtopicId: subId,
-      board: Board.CBSE,
-      grade: Grade.TEN,
+      subtopicId: anchor.id,
+      conceptKey: anchor.conceptKey,
+      board: 'CBSE',
+      grade: 'TEN',
       type: QuestionType.MCQ,
       prompt: q.prompt,
       allocatedSeconds: q.allocatedSeconds,
@@ -494,7 +524,11 @@ async function seedFlagship(createdBy: string): Promise<void> {
         { description: 'Skipping a method step (no marks for implied steps)', weight: 1 },
       ],
     };
-    await prisma.question.upsert({ where: { id: q.id }, update: data, create: { id: q.id, ...data } });
+    await prisma.question.upsert({
+      where: { id: q.id },
+      update: data,
+      create: { id: q.id, ...data },
+    });
   }
 
   const inPaper = FLAGSHIP.filter((q) => FLAGSHIP_PAPER.questionIds.includes(q.id));
@@ -512,8 +546,8 @@ async function seedFlagship(createdBy: string): Promise<void> {
       id: FLAGSHIP_PAPER.id,
       title: FLAGSHIP_PAPER.title,
       subjectId: cbse10MathId,
-      board: Board.CBSE,
-      grade: Grade.TEN,
+      board: 'CBSE',
+      grade: 'TEN',
       questionIds: FLAGSHIP_PAPER.questionIds,
       totalMarks,
       totalSeconds,
@@ -523,13 +557,9 @@ async function seedFlagship(createdBy: string): Promise<void> {
     },
   });
 
-  const scaffoldSubId = resolveSubtopicId(
-    Board.CBSE,
-    Grade.TEN,
-    'Mathematics',
-    'Quadratic Equations',
-    'Solution by Factorisation',
-  );
+  const scaffold = anchorFor(lookup, 'Quadratic Equations', 'Solution by Factorisation');
+  if (!scaffold) throw new Error('Scaffold demo has no anchor chapter.');
+  const scaffoldSubId = scaffold.id;
   const levels = [
     {
       level: 0,
@@ -546,7 +576,10 @@ async function seedFlagship(createdBy: string): Promise<void> {
       theoryNote:
         'Bridge: split the middle term and group, e.g. $x^2-5x+6 = x^2-2x-3x+6 = x(x-2)-3(x-2)$.',
     },
-    { level: 3, theoryNote: 'Target: solve a full quadratic by factorisation and state both roots.' },
+    {
+      level: 3,
+      theoryNote: 'Target: solve a full quadratic by factorisation and state both roots.',
+    },
   ];
   for (const l of levels) {
     await prisma.scaffoldLevel.upsert({
@@ -554,15 +587,15 @@ async function seedFlagship(createdBy: string): Promise<void> {
         subtopicId_level_board_grade: {
           subtopicId: scaffoldSubId,
           level: l.level,
-          board: Board.CBSE,
-          grade: Grade.TEN,
+          board: 'CBSE',
+          grade: 'TEN',
         },
       },
       update: { theoryNote: l.theoryNote },
       create: {
         subtopicId: scaffoldSubId,
-        board: Board.CBSE,
-        grade: Grade.TEN,
+        board: 'CBSE',
+        grade: 'TEN',
         level: l.level,
         theoryNote: l.theoryNote,
         workedExamples: [
@@ -578,81 +611,43 @@ async function seedFlagship(createdBy: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log('Seeding Mathematics curriculum + subject shells (Class 10 & 12 · CBSE & ICSE/ISC)…');
+  console.log('Seeding the curriculum of every subject (Class 10 & 12 · CBSE & ICSE/ISC)…');
 
-  const createdBy = await resolveCreatedBy();
+  const createdBy = SEED_CREATED_BY;
 
-  const shells = await seedSubjectShells();
-  console.log(`Ensured ${shells} subject shell(s) across boards/grades.`);
+  const year = await seedYear(prisma);
+  console.log(`Academic year ${year.slug} ready.`);
 
-  let nTopics = 0;
-  let nSubtopics = 0;
+  const tree = await syncEverySubject(prisma, year, 'lay-out');
+  console.log(
+    `Synced ${tree.subjects} subject(s) across boards/grades; ${tree.offered} new topic offering(s) to schools.`,
+  );
+
   let nQuestions = 0;
 
   for (const c of CURRICULUM) {
-    const s = c.subjects[0]; // Mathematics
+    const s = c.subjects[0];
     const key = keyFor(c, s.name);
+    const subject = await findSubject(c.board, c.grade, s.name);
 
-    const subject = await prisma.subject.upsert({
-      where: { name_board_grade: { name: s.name, board: c.board, grade: c.grade } },
-      update: {},
-      create: { name: s.name, board: c.board, grade: c.grade, languageCode: 'en' },
-    });
-
-    // Topics + subtopics. `order` is the curriculum sequence, which is simply
-    // the authored array index — Scaffold Mode's "previous chapters" concept
-    // reads it, and the old repo had to backfill it from createdAt.
-    const topicRows = s.topics.map((t, ti) => ({
-      id: topicId(key, ti),
-      name: t.name,
-      order: ti,
-      subjectId: subject.id,
-    }));
-    const subtopicRows = s.topics.flatMap((t, ti) =>
-      t.subtopics.map((st, si) => ({
-        id: subtopicId(key, ti, si),
-        name: st,
-        topicId: topicId(key, ti),
-      })),
-    );
-    await inChunks(topicRows, 25, (t) =>
-      prisma.topic.upsert({
-        where: { id: t.id },
-        update: { name: t.name, order: t.order, subjectId: t.subjectId },
-        create: t,
-      }),
-    );
-    await inChunks(subtopicRows, 25, (st) =>
-      prisma.subTopic.upsert({
-        where: { id: st.id },
-        update: { name: st.name, topicId: st.topicId },
-        create: st,
-      }),
-    );
-    nTopics += topicRows.length;
-    nSubtopics += subtopicRows.length;
-
-    // Idempotency: drop ALL previously-seeded authored questions for this
-    // board·grade — both thin `q_` and full `qm_` — before re-inserting. This is
-    // what makes *removing* a bank file actually drop its questions instead of
-    // leaving stragglers from an earlier seed.
     await prisma.question.deleteMany({ where: { id: { startsWith: `q_${key}_` } } });
     await prisma.question.deleteMany({ where: { id: { startsWith: `qm_${key}_` } } });
 
-    const file = path.join(here, 'data', `math-${c.board.toLowerCase()}-${c.grade.toLowerCase()}.json`);
+    const file = path.join(
+      here,
+      'data',
+      `math-${c.board.toLowerCase()}-${c.grade.toLowerCase()}.json`,
+    );
     if (!fs.existsSync(file)) {
       console.warn(
         `  ! no authored bank ${path.basename(file)} — ${c.board}·${c.grade} keeps only PYQ (+flagship) questions`,
       );
-      // The per-subject paper from an earlier seed now points at deleted
-      // questions — remove it (and any sessions opened against it) so it cannot
-      // be served as an empty paper.
       await prisma.studentPaper.deleteMany({ where: { paperId: `paper_${key}` } });
       await prisma.paper.deleteMany({ where: { id: `paper_${key}` } });
       continue;
     }
     const bank = JSON.parse(fs.readFileSync(file, 'utf8')) as Bank;
-    const { exact, firstOfChapter } = subtopicLookup(c, s.name);
+    const lookup = await loadAnchors(subject.id);
 
     let unmatched = 0;
     const paperIds: string[] = [];
@@ -660,14 +655,13 @@ async function main(): Promise<void> {
 
     const rows = bank.questions
       .map((q, i) => {
-        const subId = exact.get(`${q.chapter}||${q.subtopic}`) ?? firstOfChapter.get(q.chapter);
-        if (!subId) {
+        const anchor = anchorFor(lookup, q.chapter, q.subtopic);
+        if (!anchor) {
           unmatched++;
           return null;
         }
         const type = asQuestionType(q.type);
         const id = `qm_${key}_${i}`;
-        // One question per chapter feeds the subject paper (first seen, ≤12).
         if (!seenChaptersForPaper.has(q.chapter) && paperIds.length < 12) {
           seenChaptersForPaper.add(q.chapter);
           paperIds.push(id);
@@ -675,7 +669,8 @@ async function main(): Promise<void> {
         return {
           id,
           data: {
-            subtopicId: subId,
+            subtopicId: anchor.id,
+            conceptKey: anchor.conceptKey,
             board: c.board,
             grade: c.grade,
             type,
@@ -700,19 +695,28 @@ async function main(): Promise<void> {
       .filter((r): r is NonNullable<typeof r> => r !== null);
 
     await inChunks(rows, 25, (r) =>
-      prisma.question.upsert({ where: { id: r.id }, update: r.data, create: { id: r.id, ...r.data } }),
+      prisma.question.upsert({
+        where: { id: r.id },
+        update: r.data,
+        create: { id: r.id, ...r.data },
+      }),
     );
     nQuestions += rows.length;
     if (unmatched) {
-      console.warn(`  ! ${unmatched} question(s) had no matching subtopic in ${c.board}·${c.grade}`);
+      console.warn(
+        `  ! ${unmatched} question(s) had no matching subtopic in ${c.board}·${c.grade}`,
+      );
     }
 
-    // One EXAM paper per subject (one question per chapter).
-    const picked = paperIds.length ? paperIds : rows.slice(0, 10).map((r) => r.id);
-    const pickedRows = rows.filter((r) => picked.includes(r.id));
+    const enabled = rows.filter((r) => isEnabledQuestionType(r.data.type));
+    const picked = (paperIds.length ? paperIds : enabled.slice(0, 10).map((r) => r.id)).filter(
+      (id) => enabled.some((r) => r.id === id),
+    );
+    const pickedRows = enabled.filter((r) => picked.includes(r.id));
+    if (pickedRows.length === 0) continue;
     const totalMarks = pickedRows.reduce((a, r) => a + (r.data.maxMarks as number), 0);
     const totalSeconds = pickedRows.reduce((a, r) => a + (r.data.allocatedSeconds as number), 0);
-    const title = `Class ${c.grade === Grade.TEN ? '10' : '12'} ${c.board} Mathematics — Full Paper`;
+    const title = `Class ${c.grade === 'TEN' ? '10' : '12'} ${c.board} Mathematics — Full Paper`;
     await prisma.paper.upsert({
       where: { id: `paper_${key}` },
       update: { title, questionIds: picked, totalMarks, totalSeconds },
@@ -734,11 +738,14 @@ async function main(): Promise<void> {
 
   await seedFlagship(createdBy);
 
+  console.log('Seeding workspace curriculum selection and classrooms…');
+  await seedTenantSetup(year);
+
   console.log('Seeding past-year board papers (PYQ)…');
   const pyq = await seedPyq(createdBy);
 
   console.log(
-    `\nDone.\n  topics:    ${nTopics}\n  subtopics: ${nSubtopics}\n` +
+    `\nDone.\n  units:     ${tree.units}\n  chapters:  ${tree.chapters}\n  subtopics: ${tree.subtopics}\n` +
       `  questions: ${nQuestions} (tagged, full-detail) + ${FLAGSHIP.length} flagship + ${pyq.questions} PYQ\n` +
       `  papers:    ${CURRICULUM.length} subject + 1 flagship mock + ${pyq.papers} past-year papers\n`,
   );

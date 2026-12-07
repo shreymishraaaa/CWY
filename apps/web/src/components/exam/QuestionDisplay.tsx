@@ -1,8 +1,8 @@
-// (a) Question prompt with LaTeX, type badge, marks, allocated time.
 import type { Question } from '@/types';
 import { MathText } from '@/components/exam/MathText';
 import { ClockIcon, typeLabel } from '@/components/exam/icons';
 import { ReportButton } from '@/components/ReportButton';
+import { QuestionFigures } from '@/components/exam/QuestionFigures';
 
 function fmtAlloc(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -28,9 +28,10 @@ export function QuestionDisplay({ question }: { question: Question }) {
           <ReportButton questionId={question.id} />
         </span>
       </div>
-      <div className="text-lg leading-relaxed text-slate-900">
+      <div className="text-lg leading-relaxed text-ink">
         <MathText>{question.text}</MathText>
       </div>
+      <QuestionFigures images={question.images} />
     </div>
   );
 }

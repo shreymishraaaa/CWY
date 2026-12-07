@@ -1,75 +1,143 @@
-// Teacher "assessment" panel: lists PDF papers the teacher uploaded and drives
-// the review → edit → publish flow. The AI extracts each question with a model
-// answer, a per-question hint and a concept label; the teacher can fix anything
-// before publishing, at which point the paper goes live on student dashboards.
-// Bucket-free — the file was parsed to text on upload and never stored. Polls
-// while a paper is solving.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  TEAM_PART_LABEL,
+  conceptPlaceLabel,
+  gradeLabel,
+  lacksMarkingScheme,
+  paperCodeFor,
+  paperSeconds,
+  schemeTotal,
+} from '@cwy/config/contracts';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
-import type { CustomPaperDetail, CustomPaperItem, CustomPaperListItem } from '@/types';
+import { TEACHER_PICTURES, pictureKeys } from '@/lib/questionPictures';
+import { useAccount } from '@/hooks/useSession';
+import type {
+  ConceptOption,
+  ConceptTagResult,
+  CustomPaperDetail,
+  CustomPaperItem,
+  CustomPaperListItem,
+  TeamPart,
+} from '@/types';
+import { PaperItemEditor } from '@/components/teacher/paper/PaperItemEditor';
+import { OriginalPdfButton } from '@/components/teacher/OriginalPdfButton';
+import { useTeacherYear, withYear } from '@/hooks/useTeacherYear';
+import { QuestionBankPicker } from '@/components/teacher/paper/QuestionBankPicker';
+import { OmrSheet, PrintablePaper, type PrintHeader } from '@/components/teacher/paper/PrintSheets';
+import { FindPicturesButton, useFindPictures } from '@/components/teacher/paper/FindPicturesButton';
+import {
+  bankToItem,
+  defaultItem,
+  fromServer,
+  messageFor,
+  serializeItems,
+  type PaperQuestionType,
+} from '@/components/teacher/paper/editorItems';
 
 interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  standalone?: boolean;
+  onBack?: () => void;
 }
 
 const STATUS_BADGE: Record<string, { text: string; cls: string }> = {
-  processing: { text: 'Solving…', cls: 'bg-amber-50 text-amber-700' },
+  draft: { text: 'Draft', cls: 'bg-slate-100 text-slate-700' },
+  processing: { text: 'Reading paper…', cls: 'bg-amber-50 text-amber-700' },
   review: { text: 'Ready to review', cls: 'bg-indigo-50 text-indigo-700' },
-  done: { text: 'Ready to review', cls: 'bg-indigo-50 text-indigo-700' }, // legacy status
+  done: { text: 'Ready to review', cls: 'bg-indigo-50 text-indigo-700' },
+  publishing: { text: 'Publishing…', cls: 'bg-amber-50 text-amber-700' },
   published: { text: 'Published', cls: 'bg-green-50 text-green-700' },
   failed: { text: 'Failed', cls: 'bg-red-50 text-red-700' },
 };
 
-const isReviewable = (status: string) => status === 'review' || status === 'done';
+const isReviewable = (status: string) =>
+  status === 'draft' || status === 'review' || status === 'done';
 
-export function CustomPaperPanel({ selectedId, onSelect }: Props) {
+function detailState(
+  detail: CustomPaperDetail | undefined,
+  detailQuery: { isLoading: boolean },
+  children: ReactNode,
+) {
+  if (detailQuery.isLoading) return <div className="h-32 animate-pulse rounded-2xl bg-slate-100" />;
+  if (!detail)
+    return <p className="py-10 text-center text-sm text-slate-500">Couldn’t load this paper.</p>;
+  if (detail.status === 'processing') {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-card py-14 text-sm text-slate-500">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-300 border-t-forest" />
+        AI is reading and solving “{detail.title}”…
+      </div>
+    );
+  }
+  if (detail.status === 'failed') {
+    return (
+      <p className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">
+        {detail.error ?? 'This paper could not be solved.'}
+      </p>
+    );
+  }
+  return children;
+}
+
+export function CustomPaperPanel({ selectedId, onSelect, standalone = false, onBack }: Props) {
+  const { yearParam } = useTeacherYear();
   const listQuery = useQuery({
-    queryKey: ['custom-papers'],
-    queryFn: () => apiGet<CustomPaperListItem[]>('/teacher/custom-papers'),
-    // Keep statuses fresh while any paper is still solving.
+    queryKey: ['custom-papers', yearParam],
+    queryFn: () => apiGet<CustomPaperListItem[]>(withYear('/teacher/custom-papers', yearParam)),
     refetchInterval: (query) =>
-      (query.state.data ?? []).some((p) => p.status === 'processing') ? 5_000 : false,
+      (query.state.data ?? []).some((paper) => paper.status === 'processing') ? 5_000 : false,
   });
 
   const detailQuery = useQuery({
     queryKey: ['custom-paper', selectedId],
     enabled: Boolean(selectedId),
     queryFn: () => apiGet<CustomPaperDetail>(`/teacher/custom-papers/${selectedId}`),
-    // Poll the open paper until the AI worker finishes.
     refetchInterval: (query) => (query.state.data?.status === 'processing' ? 3_000 : false),
   });
 
-  const papers = listQuery.data ?? [];
   const detail = detailQuery.data;
 
+  if (standalone) {
+    return detailState(
+      detail,
+      detailQuery,
+      detail ? (
+        <CustomPaperReview key={detail.id} detail={detail} standalone onBack={onBack} />
+      ) : null,
+    );
+  }
+
+  const papers = listQuery.data ?? [];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-800">Uploaded papers (review & publish)</h3>
+    <div className="rounded-2xl border border-line bg-card p-4">
+      <h3 className="mb-3 text-sm font-semibold text-ink">My papers</h3>
 
       {papers.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">
-          No uploaded papers yet. Use “+ Upload Paper” to add a PDF — the AI will extract questions, answers and hints.
-        </p>
+        <p className="py-6 text-center text-sm text-slate-500">No papers yet.</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-          {/* Paper list */}
+        <div className="grid gap-4 md:grid-cols-[250px_1fr]">
           <ul className="space-y-1">
-            {papers.map((p) => {
-              const badge = STATUS_BADGE[p.status] ?? STATUS_BADGE.processing;
-              const active = p.id === selectedId;
+            {papers.map((paper) => {
+              const badge = STATUS_BADGE[paper.status] ?? STATUS_BADGE.draft;
+              const active = paper.id === selectedId;
               return (
-                <li key={p.id}>
+                <li key={paper.id}>
                   <button
-                    onClick={() => onSelect(p.id)}
+                    onClick={() => onSelect(paper.id)}
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
                       active ? 'bg-forest/10 ring-1 ring-forest/30' : 'hover:bg-slate-50'
                     }`}
                   >
-                    <span className="truncate font-medium text-slate-700">{p.title}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                    <span className="min-w-0 truncate font-medium text-slate-700">
+                      {paper.title}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-fs-10 font-semibold ${badge.cls}`}
+                    >
                       {badge.text}
                     </span>
                   </button>
@@ -78,25 +146,15 @@ export function CustomPaperPanel({ selectedId, onSelect }: Props) {
             })}
           </ul>
 
-          {/* Selected paper */}
           <div className="min-w-0">
             {!selectedId ? (
-              <p className="py-6 text-center text-sm text-slate-500">Select a paper to review its questions, answers and hints.</p>
-            ) : detailQuery.isLoading ? (
-              <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
-            ) : !detail ? (
-              <p className="py-6 text-center text-sm text-slate-500">Couldn't load this paper.</p>
-            ) : detail.status === 'processing' ? (
-              <div className="flex flex-col items-center gap-2 py-10 text-sm text-slate-500">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-forest" />
-                AI is reading and solving “{detail.title}”…
-              </div>
-            ) : detail.status === 'failed' ? (
-              <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-                {detail.error ?? 'This paper could not be solved.'}
-              </p>
+              <p className="py-10 text-center text-sm text-slate-500">Select a paper to edit it.</p>
             ) : (
-              <CustomPaperReview key={detail.id} detail={detail} />
+              detailState(
+                detail,
+                detailQuery,
+                detail ? <CustomPaperReview key={detail.id} detail={detail} /> : null,
+              )
             )}
           </div>
         </div>
@@ -105,34 +163,57 @@ export function CustomPaperPanel({ selectedId, onSelect }: Props) {
   );
 }
 
-// ── Review / edit / publish ──
-
-function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
+function CustomPaperReview({
+  detail,
+  standalone = false,
+  onBack,
+}: {
+  detail: CustomPaperDetail;
+  standalone?: boolean;
+  onBack?: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [items, setItems] = useState<CustomPaperItem[]>(detail.items);
+  const [items, setItems] = useState<CustomPaperItem[]>(() => fromServer(detail.items));
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [bankOpen, setBankOpen] = useState(false);
 
-  // Fresh server copy (e.g. after save) resets the local draft.
   useEffect(() => {
-    if (!dirty) setItems(detail.items);
+    if (!dirty) setItems(fromServer(detail.items));
   }, [detail.items, dirty]);
 
-  const editable = isReviewable(detail.status);
+  const conceptsQuery = useQuery({
+    queryKey: ['concepts', detail.subjectId],
+    enabled: Boolean(detail.subjectId),
+    queryFn: () => apiGet<ConceptOption[]>(`/teacher/concepts?subjectId=${detail.subjectId}`),
+  });
+  const concepts = useMemo(() => conceptsQuery.data ?? [], [conceptsQuery.data]);
+
+  const editable = isReviewable(detail.status) && !detail.readOnly;
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['custom-papers'] });
-    queryClient.invalidateQueries({ queryKey: ['custom-paper', detail.id] });
-    queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
+    void queryClient.invalidateQueries({ queryKey: ['custom-papers'] });
+    void queryClient.invalidateQueries({ queryKey: ['custom-paper', detail.id] });
+    void queryClient.invalidateQueries({ queryKey: ['teacher-papers'] });
+  };
+
+  const flush = async () => {
+    if (!dirty) return;
+    await apiPatch(`/teacher/custom-papers/${detail.id}`, { items: serializeItems(items) });
+    setDirty(false);
   };
 
   const save = useMutation({
-    mutationFn: () => apiPatch<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}`, { items }),
-    onSuccess: () => {
+    mutationFn: () =>
+      apiPatch<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}`, {
+        items: serializeItems(items),
+      }),
+    onSuccess: (saved) => {
+      setItems(fromServer(saved.items));
       setDirty(false);
-      setMessage('Changes saved.');
+      setMessage('Draft saved.');
       setError('');
       invalidate();
     },
@@ -141,177 +222,448 @@ function CustomPaperReview({ detail }: { detail: CustomPaperDetail }) {
 
   const publish = useMutation({
     mutationFn: async () => {
-      // Persist any pending edits first so what the teacher sees is what ships.
-      if (dirty) await apiPatch(`/teacher/custom-papers/${detail.id}`, { items });
+      await flush();
       return apiPost<{ paperId: string }>(`/teacher/custom-papers/${detail.id}/publish`, {});
     },
     onSuccess: () => {
-      setDirty(false);
-      setMessage('Published! Students in this board/grade can now attempt this paper.');
+      setMessage('Published. Students in this class can now attempt the paper.');
       setError('');
       invalidate();
     },
     onError: (err: unknown) => setError(messageFor(err)),
   });
 
-  const patchItem = (index: number, patch: Partial<CustomPaperItem>) => {
-    setItems((prev) => prev.map((it) => (it.index === index ? { ...it, ...patch } : it)));
+  const generate = useMutation({
+    mutationFn: async (vars: { index: number; parts: TeamPart[]; mode: 'fill' | 'rewrite' }) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(
+        `/teacher/custom-papers/${detail.id}/generate-content`,
+        vars,
+      );
+    },
+    onSuccess: (generated, vars) => {
+      setItems(fromServer(generated.items));
+      setMessage(
+        `Q${vars.index}: AI ${vars.mode === 'rewrite' ? 'rewrote' : 'wrote'} ${vars.parts
+          .map((p) => TEAM_PART_LABEL[p])
+          .join(', ')}. It is marked as a draft until you edit it — read it before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  const similar = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}/similar`, { index });
+    },
+    onSuccess: (drafted, index) => {
+      setItems(fromServer(drafted.items));
+      setMessage(
+        `Q${index}: AI wrote similar questions for tries 2 and 3. Check each answer before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  const videos = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(`/teacher/custom-papers/${detail.id}/videos`, { index });
+    },
+    onSuccess: (found, index) => {
+      setItems(fromServer(found.items));
+      const count = found.items.find((item) => item.index === index)?.videos?.length ?? 0;
+      setMessage(
+        `Q${index}: found ${count} video${count === 1 ? '' : 's'}. Watch them before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  const schemes = useMutation({
+    mutationFn: async (index?: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail>(
+        `/teacher/custom-papers/${detail.id}/marking-schemes`,
+        index === undefined ? {} : { index },
+      );
+    },
+    onSuccess: (drafted, index) => {
+      const next = fromServer(drafted.items);
+      const written =
+        items.filter(lacksMarkingScheme).length - next.filter(lacksMarkingScheme).length;
+      setItems(next);
+      setMessage(
+        index === undefined
+          ? `AI wrote ${written} marking scheme${written === 1 ? '' : 's'} from each question’s answer. Each is marked as a draft until you edit it — check them before publishing.`
+          : `Q${index}: AI wrote the marking scheme from its answer. Check it before publishing.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  const tag = useMutation({
+    mutationFn: async (index: number) => {
+      await flush();
+      return apiPost<CustomPaperDetail & { tag: ConceptTagResult }>(
+        `/teacher/custom-papers/${detail.id}/tag`,
+        { index },
+      );
+    },
+    onSuccess: (tagged, index) => {
+      setItems(fromServer(tagged.items));
+      setMessage(
+        !tagged.tag
+          ? `Q${index}: nothing in the question names a sub-topic in this subject — pick one with ✎ Change.`
+          : tagged.tag.sure
+            ? `Q${index} re-read and tagged ${conceptPlaceLabel(tagged.tag)}.`
+            : `Q${index}: tagged ${conceptPlaceLabel(tagged.tag)} on one shared word — a best guess, check it.`,
+      );
+      setError('');
+      invalidate();
+    },
+    onError: (err: unknown) => setError(messageFor(err)),
+  });
+
+  const patchItem = (index: number, patch: Partial<CustomPaperItem>, part?: TeamPart) => {
+    setItems((current) =>
+      current.map((item) =>
+        item.index === index
+          ? {
+              ...item,
+              ...patch,
+              aiDrafted: part ? (item.aiDrafted ?? []).filter((p) => p !== part) : item.aiDrafted,
+            }
+          : item,
+      ),
+    );
     setDirty(true);
     setMessage('');
   };
 
-  const busy = save.isPending || publish.isPending;
+  const changeType = (index: number, type: PaperQuestionType) => {
+    patchItem(index, {
+      type,
+      options: type === 'MCQ' ? ['', '', '', ''] : null,
+      correctOptionIdx: null,
+    });
+  };
+
+  const addQuestion = () => {
+    setItems((current) => [...current, defaultItem(current.length + 1)]);
+    setDirty(true);
+    setMessage('');
+  };
+
+  const removeQuestion = (index: number) => {
+    setItems((current) =>
+      current.filter((item) => item.index !== index).map((item, i) => ({ ...item, index: i + 1 })),
+    );
+    setDirty(true);
+    setMessage('');
+  };
+
+  const [printing, setPrinting] = useState<'paper' | 'omr' | null>(null);
+  const account = useAccount(true);
+  const printHeader: PrintHeader = {
+    schoolName: account.data?.tenant?.name ?? 'CWY',
+    title: detail.title,
+    classroomName: detail.classroomName ?? '',
+    subjectName: detail.subjectName ?? '',
+    paperCode: paperCodeFor(detail.publishedPaperId ?? detail.id),
+  };
+  const printUrls = (item: CustomPaperItem) =>
+    queryClient.getQueryData<Record<string, string>>([
+      'question-picture-urls',
+      TEACHER_PICTURES.urls,
+      pictureKeys(item.images),
+    ]) ?? {};
+  const print = async (kind: 'paper' | 'omr') => {
+    flushSync(() => setPrinting(kind));
+    const figures = [...document.querySelectorAll<HTMLImageElement>('#cwy-print-paper img')];
+    await Promise.race([
+      Promise.all(figures.map((img) => img.decode().catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+    window.print();
+    setPrinting(null);
+  };
+
+  const inPaper = useMemo(
+    () => new Set(items.map((i) => i.bankId).filter((id): id is string => Boolean(id))),
+    [items],
+  );
+
+  const findPictures = useFindPictures({
+    endpoint: `/teacher/custom-papers/${detail.id}/figures`,
+    beforeStart: flush,
+    onDone: useCallback(
+      ({ message: said, failed }: { message: string; failed: boolean }) => {
+        if (failed) {
+          setError(said);
+          setMessage('');
+        } else {
+          setMessage(said);
+          setError('');
+        }
+        void queryClient.invalidateQueries({ queryKey: ['custom-paper', detail.id] });
+      },
+      [queryClient, detail.id],
+    ),
+  });
+
+  const busy =
+    save.isPending ||
+    publish.isPending ||
+    generate.isPending ||
+    tag.isPending ||
+    similar.isPending ||
+    videos.isPending ||
+    schemes.isPending ||
+    findPictures.running;
+  const totalMarks = items.reduce((sum, i) => sum + (i.marks ?? 0), 0);
+  const schemeless = items.filter(lacksMarkingScheme);
+  const totalMinutes = Math.round(paperSeconds(items) / 60);
+
+  const confirmPublish = () => {
+    const off = items.filter(
+      (i) => (i.markingScheme?.length ?? 0) > 0 && schemeTotal(i.markingScheme) !== (i.marks ?? 0),
+    );
+    const hintless = items.filter((i) => !i.lightHint?.trim());
+    const warning = [
+      off.length
+        ? `The marking scheme does not total the marks on ${off.map((i) => `Q${i.index}`).join(', ')}.`
+        : '',
+      schemeless.length
+        ? `${schemeless.map((i) => `Q${i.index}`).join(', ')} ${schemeless.length === 1 ? 'has' : 'have'} no marking scheme, so answers are marked against the model answer alone — “Generate marking schemes” can write them.`
+        : '',
+      hintless.length
+        ? `${hintless.map((i) => `Q${i.index}`).join(', ')} ${hintless.length === 1 ? 'has' : 'have'} no hint — “Generate TEAM with AI” can write one.`
+        : '',
+    ]
+      .filter(Boolean)
+      .map((line) => `\n\n${line}`)
+      .join('');
+    if (
+      window.confirm(
+        `Publish this paper? Students in the selected class will be able to attempt it.${warning}`,
+      )
+    ) {
+      publish.mutate();
+    }
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">
-          {items.length} question{items.length === 1 ? '' : 's'} · {detail.board} · Grade{' '}
-          {detail.grade === 'TEN' ? '10' : '12'}
-        </p>
-
-        {editable ? (
-          <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          {standalone && onBack && (
             <button
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-              disabled={!dirty || busy}
-              onClick={() => save.mutate()}
+              onClick={onBack}
+              className="mb-2 text-xs font-semibold text-slate-500 hover:text-forest"
             >
-              {save.isPending ? 'Saving…' : 'Save changes'}
+              ← My papers
             </button>
-            <button
-              className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+          )}
+          <h1 className="text-xl font-bold text-ink">{detail.title}</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            {detail.classroomName ?? 'Class not selected'} ·{' '}
+            {detail.subjectName ?? 'Subject not selected'} · {detail.board} · Grade{' '}
+            {gradeLabel(detail.grade)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {detail.hasOriginal && (
+            <OriginalPdfButton
+              customPaperId={detail.id}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
+          {detail.hasOriginal && editable && (
+            <FindPicturesButton
+              running={findPictures.running}
               disabled={busy}
-              onClick={() => {
-                if (window.confirm('Publish this paper? It will appear on student dashboards for attempt.')) {
-                  publish.mutate();
-                }
-              }}
+              onClick={findPictures.start}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+            />
+          )}
+          {(['paper', 'omr'] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={items.length === 0}
+              onClick={() => void print(kind)}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
             >
-              {publish.isPending ? 'Publishing…' : 'Publish to students'}
+              {kind === 'paper' ? 'Print paper' : 'Print OMR sheet'}
             </button>
-          </div>
-        ) : detail.status === 'published' ? (
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700">
-              Live for students
-            </span>
-            {detail.publishedPaperId && (
-              <button
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                onClick={() => navigate(`/teacher/papers/${detail.publishedPaperId}`)}
-              >
-                View class analytics →
-              </button>
-            )}
-          </div>
-        ) : null}
+          ))}
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).cls}`}
+          >
+            {(STATUS_BADGE[detail.status] ?? STATUS_BADGE.draft).text}
+          </span>
+        </div>
       </div>
 
-      {message && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700">{message}</p>}
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
-      {editable && (
-        <p className="text-[11px] text-slate-400">
-          Review the AI's extraction below. The hint is what a student sees after a wrong first attempt — it must never give
-          away the answer. The concept groups questions on the student's mastery board.
+      {message && (
+        <p className="rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+      )}
+
+      {detail.readOnly && (
+        <p className="rounded-xl border border-line bg-paper-sunk px-3 py-2 text-xs text-slate-600">
+          This paper belongs to a previous academic year, so it is read-only. Print it, or download
+          the PDF it was uploaded as.
         </p>
       )}
 
-      {items.map((item) => (
-        <div key={item.index} className="rounded-xl border border-slate-200 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <span className="shrink-0 pt-2 text-sm font-semibold text-slate-900">Q{item.index}.</span>
-            {editable ? (
-              <textarea
-                value={item.question}
-                onChange={(e) => patchItem(item.index, { question: e.target.value })}
-                rows={2}
-                className="w-full resize-y rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-800 outline-none focus:border-forest"
-              />
-            ) : (
-              <p className="w-full pt-1.5 text-sm text-slate-800">{item.question}</p>
-            )}
-            <label className="flex shrink-0 items-center gap-1 pt-1.5 text-[11px] text-slate-500">
-              Marks
-              <input
-                type="number"
-                min={0.5}
-                step={0.5}
-                value={item.marks ?? ''}
-                placeholder="1"
-                disabled={!editable}
-                onChange={(e) => patchItem(item.index, { marks: e.target.value === '' ? null : Number(e.target.value) })}
-                className="w-14 rounded-lg border border-slate-200 px-1.5 py-1 text-center text-xs outline-none focus:border-forest disabled:bg-slate-50"
-              />
-            </label>
-          </div>
-
-          {/* MCQ options (read-only display; editing choices happens via answer text) */}
-          {Array.isArray(item.options) && item.options.length > 0 && (
-            <div className="mt-2 space-y-1">
-              {item.options.map((opt, oi) => (
-                <label key={oi} className="flex items-center gap-2 text-sm text-slate-700">
-                  <input
-                    type="radio"
-                    name={`mcq-${detail.id}-${item.index}`}
-                    checked={item.correctOptionIdx === oi}
-                    disabled={!editable}
-                    onChange={() => patchItem(item.index, { correctOptionIdx: oi })}
-                  />
-                  <span className={item.correctOptionIdx === oi ? 'font-semibold text-forest' : ''}>{opt}</span>
-                </label>
-              ))}
-            </div>
+      {editable && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-3">
+          <p className="mr-auto text-xs text-slate-500">
+            {items.length} question{items.length === 1 ? '' : 's'} · {totalMarks} marks · about{' '}
+            {totalMinutes} min · Save keeps this paper as a draft.
+          </p>
+          <button
+            onClick={addQuestion}
+            disabled={busy}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+          >
+            + Add question
+          </button>
+          <button
+            onClick={() => setBankOpen(true)}
+            disabled={busy || !detail.subjectId}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-paper-sunk disabled:opacity-50"
+          >
+            + Add from bank
+          </button>
+          {(schemeless.length > 0 || (schemes.isPending && schemes.variables === undefined)) && (
+            <button
+              onClick={() => schemes.mutate(undefined)}
+              disabled={busy}
+              title="Write a marking scheme with AI for every written question that has none, from its model answer"
+              className="rounded-lg border border-forest px-3 py-1.5 text-xs font-semibold text-forest hover:bg-forest/5 disabled:opacity-50"
+            >
+              {schemes.isPending && schemes.variables === undefined
+                ? 'Writing marking schemes…'
+                : `Generate marking schemes (${schemeless.length})`}
+            </button>
           )}
-
-          <div className="mt-2 rounded-lg bg-slate-50 p-3">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-forest">Model answer</p>
-            {editable ? (
-              <textarea
-                value={item.answer}
-                onChange={(e) => patchItem(item.index, { answer: e.target.value })}
-                rows={3}
-                className="w-full resize-y rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 outline-none focus:border-forest"
-              />
-            ) : (
-              <p className="whitespace-pre-wrap text-sm text-slate-700">{item.answer}</p>
-            )}
-          </div>
-
-          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_200px]">
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-amber-600">
-                Hint (after 1st wrong attempt)
-              </span>
-              <input
-                value={item.hint ?? ''}
-                disabled={!editable}
-                placeholder="Point to the method — never the answer"
-                onChange={(e) => patchItem(item.index, { hint: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Concept</span>
-              <input
-                value={item.concept ?? ''}
-                disabled={!editable}
-                placeholder="e.g. Quadratic Formula"
-                onChange={(e) => patchItem(item.index, { concept: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-forest disabled:bg-slate-50"
-              />
-            </label>
-          </div>
+          <button
+            onClick={() => save.mutate()}
+            disabled={!dirty || busy}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {save.isPending ? 'Saving…' : 'Save draft'}
+          </button>
+          <button
+            onClick={confirmPublish}
+            disabled={busy || items.length === 0}
+            className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {publish.isPending ? 'Publishing…' : 'Publish'}
+          </button>
         </div>
-      ))}
+      )}
+
+      {!editable && detail.status === 'published' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3">
+          <span className="text-xs font-semibold text-green-700">Live for students</span>
+          {detail.publishedPaperId && (
+            <button
+              onClick={() =>
+                navigate(
+                  `/teacher/analytics?paperId=${encodeURIComponent(detail.publishedPaperId!)}`,
+                )
+              }
+              className="ml-auto rounded-lg border border-green-300 bg-white px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-100"
+            >
+              View analytics →
+            </button>
+          )}
+        </div>
+      )}
+
+      {editable && (
+        <p className="text-xs text-slate-500">
+          Each question carries its TEAM — Tips, the Explanation, the Answer with its marking
+          scheme, and common Mistakes. “Generate TEAM with AI” fills what is blank and leaves what
+          you wrote alone; ↻ on a part rewrites just that part. A written question’s marking scheme
+          is what a student’s answer is marked against — an upload writes one for each, and
+          “Generate marking scheme with AI” writes one from the model answer. Everything AI writes
+          stays editable, and is marked as a draft until you touch it.
+        </p>
+      )}
+
+      {items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line bg-card py-12 text-center">
+          <p className="text-sm font-semibold text-ink">This draft is empty.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add a question to start building the paper, or pull some from the bank.
+          </p>
+        </div>
+      ) : (
+        items.map((item) => (
+          <PaperItemEditor
+            pictures={TEACHER_PICTURES}
+            key={item.index}
+            idPrefix={detail.id}
+            item={item}
+            concepts={concepts}
+            editable={editable}
+            busy={busy}
+            generating={generate.isPending && generate.variables?.index === item.index}
+            tagging={tag.isPending && tag.variables === item.index}
+            onPatch={patchItem}
+            onTypeChange={changeType}
+            onGenerate={(parts, mode) => generate.mutate({ index: item.index, parts, mode })}
+            onTag={() => tag.mutate(item.index)}
+            onRemove={() => removeQuestion(item.index)}
+            draftingSimilar={similar.isPending && similar.variables === item.index}
+            onDraftSimilar={() => similar.mutate(item.index)}
+            findingVideos={videos.isPending && videos.variables === item.index}
+            onFindVideos={() => videos.mutate(item.index)}
+            draftingScheme={schemes.isPending && schemes.variables === item.index}
+            onDraftScheme={() => schemes.mutate(item.index)}
+          />
+        ))
+      )}
+
+      {printing === 'paper' &&
+        createPortal(
+          <PrintablePaper header={printHeader} items={items} pictureUrls={printUrls} />,
+          document.body,
+        )}
+      {printing === 'omr' &&
+        createPortal(<OmrSheet header={printHeader} items={items} />, document.body)}
+
+      {bankOpen && detail.subjectId && (
+        <QuestionBankPicker
+          subjectId={detail.subjectId}
+          subjectName={detail.subjectName ?? 'This subject'}
+          inPaper={inPaper}
+          onClose={() => setBankOpen(false)}
+          onAdd={(b) => {
+            setItems((current) => [...current, bankToItem(b, current.length + 1)]);
+            setDirty(true);
+            setMessage(`Added from the bank: ${b.subtopicName}. Save to keep it.`);
+          }}
+        />
+      )}
     </div>
   );
-}
-
-function messageFor(err: unknown): string {
-  if (typeof err === 'object' && err !== null) {
-    const e = err as { message?: string };
-    if (e.message) return e.message;
-  }
-  return 'Something went wrong. Please try again.';
 }
