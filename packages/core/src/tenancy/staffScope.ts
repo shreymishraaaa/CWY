@@ -1,6 +1,7 @@
 import { prisma, type Prisma } from '@cwy/db';
 import type { Board, Grade } from '@cwy/config';
 import type { SittingTarget } from '../reports/service';
+import { classPapersReaching } from './roster';
 
 export interface StaffReader {
   tenantId: string;
@@ -104,10 +105,16 @@ export async function readableTargetsFor(
   const enrolled = [...new Set(rooms.flatMap((r) => r.studentIds))];
   const [setForClass, sat] = await Promise.all([
     prisma.paper.findMany({
-      where: { ownerTenantId: tenantId, classroomId: { in: rooms.map((r) => r.id) } },
+      where: {
+        ownerTenantId: tenantId,
+        ...classPapersReaching(
+          rooms.map((r) => ({ academicYearId: year.id, board: r.board, grade: r.grade })),
+        ),
+      },
       select: {
         id: true,
         classroomId: true,
+        classroom: { select: { academicYearId: true, board: true, grade: true } },
         createdBy: true,
         subjectId: true,
         subject: { select: { name: true } },
@@ -146,13 +153,16 @@ export async function readableTargetsFor(
     out.set(`${paperId}:${room.id}`, { paperId, classroomId: room.id });
 
   for (const paper of setForClass) {
-    const room = rooms.find((r) => r.id === paper.classroomId);
-    if (!room) continue;
-    if (
-      paper.createdBy === userId ||
-      holds(room, { id: paper.subjectId, name: paper.subject.name })
-    ) {
-      add(paper.id, room);
+    const home = paper.classroom;
+    if (!home || home.academicYearId !== year.id) continue;
+    for (const room of rooms) {
+      if (room.board !== home.board || room.grade !== home.grade) continue;
+      if (
+        (room.id === paper.classroomId && paper.createdBy === userId) ||
+        holds(room, { id: paper.subjectId, name: paper.subject.name })
+      ) {
+        add(paper.id, room);
+      }
     }
   }
   for (const sp of sat) {

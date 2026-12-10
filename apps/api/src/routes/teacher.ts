@@ -37,6 +37,7 @@ import type {
 import {
   ARCHIVED_CLASS,
   SIMILAR_QUESTION_TAG,
+  classPapersReaching,
   computeOverview,
   questionTypeFor,
   resolveStudentNames,
@@ -281,7 +282,15 @@ teacherRouter.get(
         enrollments: { some: { tenantId, ...ended } },
       },
       orderBy: [{ archivedAt: 'desc' }, { name: 'asc' }],
-      select: { id: true, name: true, archivedAt: true, academicYear: { select: { label: true } } },
+      select: {
+        id: true,
+        name: true,
+        archivedAt: true,
+        academicYearId: true,
+        board: true,
+        grade: true,
+        academicYear: { select: { label: true } },
+      },
     });
     const classrooms = rooms.map((room) => ({
       id: room.id,
@@ -393,7 +402,7 @@ teacherRouter.get(
       where: {
         tenantId,
         studentId: { in: [...students.keys()] },
-        paper: { classroomId: { in: roomIds } },
+        paper: classPapersReaching(rooms.filter((room) => roomIds.includes(room.id))),
       },
       orderBy: { startedAt: 'desc' },
       select: {
@@ -401,14 +410,29 @@ teacherRouter.get(
         studentId: true,
         status: true,
         submittedAt: true,
-        paper: { select: { title: true, totalMarks: true, classroomId: true } },
+        paper: {
+          select: {
+            title: true,
+            totalMarks: true,
+            classroom: { select: { academicYearId: true, board: true, grade: true } },
+          },
+        },
         questionResults: { select: { finalBin: true, earnedMarks: true } },
       },
     });
+    const sectionOf = new Map(rooms.map((room) => [room.id, room]));
     for (const sitting of sittings) {
-      const place = students
-        .get(sitting.studentId)
-        ?.classes.find((c) => c.classroomId === sitting.paper.classroomId);
+      const home = sitting.paper.classroom;
+      const place = students.get(sitting.studentId)?.classes.find((c) => {
+        const room = sectionOf.get(c.classroomId);
+        return (
+          home !== null &&
+          room !== undefined &&
+          room.academicYearId === home.academicYearId &&
+          room.board === home.board &&
+          room.grade === home.grade
+        );
+      });
       if (!place) continue;
       const bins = Object.fromEntries(BIN_COLORS.map((bin) => [bin, 0])) as Record<
         (typeof BIN_COLORS)[number],

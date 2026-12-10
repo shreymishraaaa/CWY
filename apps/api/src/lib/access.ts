@@ -2,10 +2,11 @@ import type { Request } from 'express';
 import { prisma, type Prisma } from '@cwy/db';
 import {
   can,
+  gradeMatesOf,
   scopeOfStudentInTenant,
   staffTaughtStudentInClassroom,
   staffTeachesStudent,
-  studentInClassroomNow,
+  studentReachedByClassPaper,
 } from '@cwy/core';
 import type { Board, Grade } from '@cwy/config';
 import { capabilityContext } from '../middleware/tenant';
@@ -48,17 +49,20 @@ export async function canAccessPaper(req: Request, studentPaperId: string): Prom
 
   if (req.user?.id === session.studentId) {
     if ((await papersRemovedByTeacher([session.paperId])).size > 0) return false;
-    return !classroomId || studentInClassroomNow(tenant.id, session.studentId, classroomId);
+    return !classroomId || studentReachedByClassPaper(tenant.id, session.studentId, classroomId);
   }
   if (await canAccessStudent(req, session.studentId)) return true;
 
   const membership = req.membership;
-  return Boolean(
-    classroomId &&
-    membership &&
-    can(capabilityContext(req), 'read:assigned-students') &&
-    (await staffTaughtStudentInClassroom(tenant.id, membership.id, session.studentId, classroomId)),
-  );
+  if (!classroomId || !membership || !can(capabilityContext(req), 'read:assigned-students')) {
+    return false;
+  }
+  for (const room of await gradeMatesOf(tenant.id, classroomId)) {
+    if (await staffTaughtStudentInClassroom(tenant.id, membership.id, session.studentId, room)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function studentScope(req: Request): { board: Board; grade: Grade } | null {

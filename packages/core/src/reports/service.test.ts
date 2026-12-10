@@ -48,9 +48,11 @@ beforeEach(() => {
   ]);
   db.classroom.findMany.mockResolvedValue([room(true), room(false)]);
   db.tenantMembership.findFirst.mockResolvedValue(null);
-  db.tenantMembership.findMany.mockResolvedValue([
-    { userId: 'student', studentProfile: { rollNumber: '01' } },
-  ]);
+  db.tenantMembership.findMany.mockImplementation(async (args: { where?: { role?: string } }) =>
+    args?.where?.role === 'TEACHER'
+      ? []
+      : [{ userId: 'student', studentProfile: { rollNumber: '01' } }],
+  );
   db.studentPaper.findMany.mockResolvedValue([
     {
       id: 'new-attempt',
@@ -165,5 +167,53 @@ describe('historical class reports', () => {
   it('keeps the latest sitting for workspace-wide reports', async () => {
     const reports = await loadPaperSittings('school', [{ paperId: 'paper', classroomId: null }]);
     expect(reports.get('paper:')?.sittings.get('student')?.studentPaperId).toBe('new-attempt');
+  });
+});
+
+describe('subject teacher on the report header', () => {
+  const assigned = {
+    ...room(false),
+    teacherScope: [
+      { subjectId: 'math', subject: { name: 'Maths' }, membership: { user: { name: 'Viewer' } } },
+    ],
+  };
+  const withPaperBy = (createdBy: string) => {
+    db.paper.findMany.mockResolvedValue([
+      {
+        id: 'paper',
+        title: 'Mathematics',
+        board: 'CBSE',
+        grade: 'TEN',
+        mode: 'MOCK',
+        createdAt: start,
+        totalMarks: 0,
+        questionIds: [],
+        subjectId: 'math',
+        subject: { name: 'Maths' },
+        createdBy,
+      },
+    ]);
+    db.classroom.findMany.mockResolvedValue([assigned]);
+  };
+
+  it('names the teacher who uploaded the paper, not other assigned staff', async () => {
+    withPaperBy('uploader');
+    db.tenantMembership.findMany.mockImplementation(async (args: { where?: { role?: string } }) =>
+      args?.where?.role === 'TEACHER'
+        ? [{ userId: 'uploader', user: { name: 'Surendra Pratap' } }]
+        : [{ userId: 'student', studentProfile: { rollNumber: '01' } }],
+    );
+    const reports = await loadPaperSittings('school', [
+      { paperId: 'paper', classroomId: 'current' },
+    ]);
+    expect(reports.get('paper:current')?.header.subjectTeacher).toBe('Surendra Pratap');
+  });
+
+  it('falls back to the assigned subject teachers when no teacher uploaded it', async () => {
+    withPaperBy('platform-admin');
+    const reports = await loadPaperSittings('school', [
+      { paperId: 'paper', classroomId: 'current' },
+    ]);
+    expect(reports.get('paper:current')?.header.subjectTeacher).toBe('Viewer');
   });
 });

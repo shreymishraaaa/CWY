@@ -175,6 +175,8 @@ export async function loadPaperSittings(
         questionIds: true,
         subjectId: true,
         subject: { select: { name: true } },
+        createdBy: true,
+        classroomId: true,
       },
     }),
     classroomIds.length
@@ -216,6 +218,15 @@ export async function loadPaperSittings(
   ]);
 
   const paperById = new Map(papers.map((p) => [p.id, p]));
+  const uploaders = await prisma.tenantMembership.findMany({
+    where: {
+      tenantId,
+      role: 'TEACHER',
+      userId: { in: [...new Set(papers.map((p) => p.createdBy))] },
+    },
+    select: { userId: true, user: { select: { name: true } } },
+  });
+  const uploaderName = new Map(uploaders.map((m) => [m.userId, m.user.name]));
   const classroomById = new Map(classrooms.map((c) => [c.id, c]));
 
   const sittingsQuery = await prisma.studentPaper.findMany({
@@ -325,17 +336,21 @@ export async function loadPaperSittings(
       });
     }
 
-    const subjectTeachers = room
-      ? [
-          ...new Set(
-            room.teacherScope
-              .filter(
-                (s) => s.subjectId === paper.subjectId || s.subject.name === paper.subject.name,
-              )
-              .map((s) => s.membership.user.name),
-          ),
-        ]
-      : [];
+    const homeClass = !paper.classroomId || room?.id === paper.classroomId;
+    const uploadedBy = homeClass ? uploaderName.get(paper.createdBy) : undefined;
+    const subjectTeachers = uploadedBy
+      ? [uploadedBy]
+      : room
+        ? [
+            ...new Set(
+              room.teacherScope
+                .filter(
+                  (s) => s.subjectId === paper.subjectId || s.subject.name === paper.subject.name,
+                )
+                .map((s) => s.membership.user.name),
+            ),
+          ]
+        : [];
 
     out.set(targetKey(target), {
       header: {

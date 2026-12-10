@@ -2,6 +2,7 @@ import { prisma, type Prisma } from '@cwy/db';
 import { CLASS_MOVE_GRACE_SECONDS } from '@cwy/config/contracts';
 import { placeStudentInClassroom } from './enrolment';
 import { writeAudit } from './audit';
+import { classPapersReaching } from './roster';
 
 export const SITTING_GRACE_MS = 15 * 60_000;
 
@@ -40,12 +41,16 @@ export async function liveSittingInClasses(
   args: { tenantId: string; studentUserId: string; classroomIds: string[]; now: Date },
 ): Promise<{ id: string; paperTitle: string } | null> {
   if (args.classroomIds.length === 0) return null;
+  const leaving = await db.classroom.findMany({
+    where: { tenantId: args.tenantId, id: { in: args.classroomIds } },
+    select: { academicYearId: true, board: true, grade: true },
+  });
   const open = await db.studentPaper.findMany({
     where: {
       tenantId: args.tenantId,
       studentId: args.studentUserId,
       status: 'in_progress',
-      paper: { classroomId: { in: args.classroomIds } },
+      paper: classPapersReaching(leaving),
     },
     orderBy: { startedAt: 'desc' },
     take: 5,
