@@ -11,7 +11,12 @@ import {
 } from '@cwy/db';
 import { logger } from '@cwy/config';
 import { boardGradeQuery, isEnabledQuestionType, zBoard, zGrade } from '@cwy/config/contracts';
-import { QUESTION_BANK_PAPER_PREFIX, stripQuestionForExam } from '@cwy/core';
+import {
+  classPapersReaching,
+  currentClassesOf,
+  QUESTION_BANK_PAPER_PREFIX,
+  stripQuestionForExam,
+} from '@cwy/core';
 import { requireAuth, requireTenantContext, requireCapability } from '../middleware/tenant';
 import { rateLimit } from '../middleware/rateLimit';
 import { asyncHandler } from '../lib/asyncHandler';
@@ -24,12 +29,10 @@ export const questionsRouter: Router = Router();
 
 const questionGuards = [requireAuth, requireTenantContext] as const;
 
-function audienceOf(membershipId: string) {
+async function audienceOf(tenantId: string, membershipId: string) {
+  const rooms = await currentClassesOf(tenantId, membershipId);
   return {
-    OR: [
-      { classroomId: null },
-      { classroom: { enrollments: { some: { membershipId, leftAt: null } } } },
-    ],
+    OR: [{ classroomId: null }, ...(rooms.length ? [classPapersReaching(rooms)] : [])],
   };
 }
 
@@ -375,7 +378,7 @@ questionsRouter.get(
           withdrawnAt: null,
           visibility: 'TENANT',
           ownerTenantId: req.tenant!.id,
-          ...audienceOf(req.membership!.id),
+          ...(await audienceOf(req.tenant!.id, req.membership!.id)),
         },
         select: {
           id: true,
@@ -425,7 +428,7 @@ questionsRouter.get(
         board,
         grade,
         withdrawnAt: null,
-        AND: [visibleTo(req.tenant!.id), audienceOf(req.membership!.id)],
+        AND: [visibleTo(req.tenant!.id), await audienceOf(req.tenant!.id, req.membership!.id)],
         ...(pyq === 'true'
           ? { examYear: { not: null } }
           : pyq === 'false'
@@ -468,7 +471,7 @@ questionsRouter.get(
             OR: [
               {
                 withdrawnAt: null,
-                ...audienceOf(req.membership!.id),
+                ...(await audienceOf(req.tenant!.id, req.membership!.id)),
                 NOT: { id: { startsWith: QUESTION_BANK_PAPER_PREFIX } },
               },
               { studentPapers: { some: { tenantId: req.tenant!.id, studentId: req.user!.id } } },

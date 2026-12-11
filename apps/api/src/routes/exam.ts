@@ -34,7 +34,8 @@ import {
   stripQuestionForExam,
   submitIfTimeUp,
   submitSitting,
-  studentInClassroomNow,
+  gradeMatesOf,
+  studentReachedByClassPaper,
   supportAfterAttempt,
   supportPayloadFor,
   theoryForSubtopic,
@@ -79,7 +80,7 @@ async function loadOwnedSession(spId: string, tenantId: string, studentId: strin
   });
   if (
     paper?.classroomId &&
-    !(await studentInClassroomNow(tenantId, studentId, paper.classroomId))
+    !(await studentReachedByClassPaper(tenantId, studentId, paper.classroomId))
   ) {
     return null;
   }
@@ -205,10 +206,13 @@ examRouter.post(
       return fail(res, 404, 'Paper not found.');
     }
 
+    const reachedRooms = paper.classroomId
+      ? await gradeMatesOf(req.tenant!.id, paper.classroomId)
+      : [];
     if (paper.classroomId) {
       const enrolled = await prisma.classroomEnrollment.findFirst({
         where: {
-          classroomId: paper.classroomId,
+          classroomId: { in: reachedRooms },
           membershipId: req.membership!.id,
           leftAt: null,
         },
@@ -235,7 +239,7 @@ examRouter.post(
         where: { tenantId: req.tenant!.id, membershipId: req.membership!.id, appliedAt: null },
         select: { toClassroomId: true, toClassroom: { select: { name: true } } },
       });
-      if (hold && hold.toClassroomId !== paper.classroomId) {
+      if (hold && !reachedRooms.includes(hold.toClassroomId)) {
         return fail(
           res,
           409,

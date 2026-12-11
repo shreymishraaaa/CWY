@@ -84,6 +84,7 @@ export async function canReadPaperClass(
         board: true,
         grade: true,
         classroomId: true,
+        classroom: { select: { academicYearId: true } },
         createdBy: true,
         subjectId: true,
         subject: { select: { name: true } },
@@ -92,6 +93,7 @@ export async function canReadPaperClass(
     prisma.classroom.findFirst({
       where: { id: classroomId, tenantId },
       select: {
+        academicYearId: true,
         board: true,
         grade: true,
         classTeacherMembershipId: true,
@@ -104,10 +106,10 @@ export async function canReadPaperClass(
   ]);
   if (!paper || !room) return false;
   if (paper.board !== room.board || paper.grade !== room.grade) return false;
-  if (paper.classroomId && paper.classroomId !== classroomId) return false;
+  if (paper.classroom && paper.classroom.academicYearId !== room.academicYearId) return false;
   if (readsWholeTenant(req)) return true;
   if (room.classTeacherMembershipId === req.membership!.id) return true;
-  if (paper.classroomId && paper.createdBy === req.user!.id) return true;
+  if (paper.classroomId === classroomId && paper.createdBy === req.user!.id) return true;
   return room.teacherScope.some(
     (s) => s.subjectId === paper.subjectId || s.subject.name === paper.subject.name,
   );
